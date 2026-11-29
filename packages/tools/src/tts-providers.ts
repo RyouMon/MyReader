@@ -14,6 +14,7 @@ export type TtsAudioFormat = "mp3" | "opus" | "aac" | "flac" | "wav"
 export type TtsProviderMetadata = {
   kind: TtsProviderKind
   defaultName: string
+  monogram: string
   defaultEndpoint: string
   defaultModel: string
   defaultFormat: TtsAudioFormat
@@ -84,6 +85,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   openAiCompatible: {
     kind: "openAiCompatible",
     defaultName: "OpenAI",
+    monogram: "OA",
     defaultEndpoint: "https://api.openai.com/v1",
     defaultModel: "gpt-4o-mini-tts",
     defaultFormat: "mp3",
@@ -96,6 +98,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   qwen: {
     kind: "qwen",
     defaultName: "Qwen",
+    monogram: "QW",
     defaultEndpoint: QWEN_CHINA_ENDPOINT,
     defaultModel: "",
     defaultFormat: "wav",
@@ -108,6 +111,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   miniMax: {
     kind: "miniMax",
     defaultName: "MiniMax",
+    monogram: "MM",
     defaultEndpoint: MINIMAX_CHINA_ENDPOINT,
     defaultModel: "speech-2.8-turbo",
     defaultFormat: "mp3",
@@ -120,6 +124,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   volcengine: {
     kind: "volcengine",
     defaultName: "Volcengine",
+    monogram: "VE",
     defaultEndpoint:
       "https://openspeech.bytedance.com/api/v3/tts/unidirectional",
     defaultModel: "seed-tts-2.0",
@@ -133,6 +138,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   elevenLabs: {
     kind: "elevenLabs",
     defaultName: "ElevenLabs",
+    monogram: "EL",
     defaultEndpoint: "https://api.elevenlabs.io",
     defaultModel: "eleven_multilingual_v2",
     defaultFormat: "mp3",
@@ -145,6 +151,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   fishAudio: {
     kind: "fishAudio",
     defaultName: "Fish Audio",
+    monogram: "FA",
     defaultEndpoint: "https://api.fish.audio",
     defaultModel: "s2.1-pro-free",
     defaultFormat: "mp3",
@@ -157,6 +164,7 @@ const PROVIDER_METADATA: Record<TtsProviderKind, TtsProviderMetadata> = {
   gemini: {
     kind: "gemini",
     defaultName: "Google Gemini",
+    monogram: "GM",
     defaultEndpoint: "https://generativelanguage.googleapis.com",
     defaultModel: "gemini-2.5-flash-preview-tts",
     defaultFormat: "wav",

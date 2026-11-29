@@ -133,10 +133,11 @@ jest.mock("@/src/components", () => {
       },
       React.createElement(Text, null, title || label),
     )
-  const Row = ({ title, label, detail, onPress, children }: any) =>
+  const Row = ({ title, label, detail, icon, onPress, children }: any) =>
     React.createElement(
       View,
       null,
+      icon?.render ? icon.render({ size: 22, color: "#b5651d" }) : null,
       React.createElement(Button, { title, label, onPress }),
       detail ? React.createElement(Text, null, detail) : null,
       children,
@@ -783,4 +784,16 @@ it("virtualizes large shared and model-scoped voice catalogs on initial mount wi
   await waitFor(() => expect(tts.saveTtsProvider).toHaveBeenCalledTimes(2))
   const savedScoped = jest.mocked(tts.saveTtsProvider).mock.calls[1]![0]
   expect(savedScoped.provider.models[0]?.voices).toHaveLength(150)
+})
+
+it("renders provider type options with monogram icons and navigates to the chosen form", () => {
+  mount({})
+  for (const monogram of ["OA", "QW", "MM", "VE", "EL", "FA", "GM"]) {
+    expect(screen.getByText(monogram)).toBeTruthy()
+  }
+  fireEvent.press(screen.getByText("MiniMax"))
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: "/tts-providers/form",
+    params: { kind: "miniMax" },
+  })
 })

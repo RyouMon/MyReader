@@ -15,6 +15,7 @@ import {
   SectionLabel,
   SuggestionsOverlayHost,
 } from "@/src/components"
+import { ttsProviderRowIcon } from "@/src/components/ui/provider-icons"
 import { useFormValidation } from "@/src/components/ui/use-form-validation"
 import { showErrorAlert } from "@/src/constants/alert-with-status-bar"
 import { useThemePalette } from "@/src/design/tokens"
@@ -138,6 +139,7 @@ function ProviderTypeList() {
           {TTS_PROVIDER_KINDS.map((kind, index) => (
             <ListRow
               key={kind}
+              icon={ttsProviderRowIcon(kind)}
               title={providerKindLabel(kind, t)}
               isLast={index === TTS_PROVIDER_KINDS.length - 1}
               onPress={() =>

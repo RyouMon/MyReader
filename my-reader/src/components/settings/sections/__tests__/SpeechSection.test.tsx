@@ -1021,20 +1021,26 @@ it("lists all native TTS providers, discovers shared voices with display names, 
       gender: null,
     },
   ])
+  mocks.saveTtsProvider.mockImplementationOnce(async ({ provider }) => ({
+    ...config,
+    providers: [{ ...provider, id: "saved-minimax", hasCredential: true }],
+  }))
   const user = userEvent.setup()
   render(<TtsProvidersSection />)
   await user.click(await screen.findByRole("button", { name: "添加语音服务" }))
   const picker = within(screen.getByRole("dialog"))
-  for (const label of [
-    "添加 OpenAI 兼容服务",
-    "Qwen",
-    "MiniMax",
-    "火山引擎（豆包语音）",
-    "ElevenLabs",
-    "Fish Audio",
-    "Google Gemini",
-  ]) {
-    expect(picker.getByRole("button", { name: label })).toBeInTheDocument()
+  for (const [label, monogram] of [
+    ["添加 OpenAI 兼容服务", "OA"],
+    ["Qwen", "QW"],
+    ["MiniMax", "MM"],
+    ["火山引擎（豆包语音）", "VE"],
+    ["ElevenLabs", "EL"],
+    ["Fish Audio", "FA"],
+    ["Google Gemini", "GM"],
+  ] as const) {
+    const button = picker.getByRole("button", { name: label })
+    expect(button).toBeInTheDocument()
+    expect(within(button).getByText(monogram)).toBeInTheDocument()
   }
 
   await user.click(picker.getByRole("button", { name: "MiniMax" }))
@@ -1067,6 +1073,11 @@ it("lists all native TTS providers, discovers shared voices with display names, 
       }),
     ),
   )
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  )
+  expect(screen.queryByText("语音服务已保存。")).not.toBeInTheDocument()
+  expect(screen.getByText("MM")).toBeInTheDocument()
 })
 
 it("configures Volcengine with model-scoped voices and dual-auth credential hint", async () => {

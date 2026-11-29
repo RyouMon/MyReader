@@ -23,10 +23,15 @@ it("declares metadata for every supported TTS provider kind", () => {
     "fishAudio",
     "gemini",
   ])
+  const monograms = new Set<string>()
   for (const kind of TTS_PROVIDER_KINDS) {
     expect(isTtsProviderKind(kind)).toBe(true)
-    expect(ttsProviderMeta(kind).kind).toBe(kind)
+    const meta = ttsProviderMeta(kind)
+    expect(meta.kind).toBe(kind)
+    expect(meta.monogram).toMatch(/^[A-Z]{2}$/)
+    monograms.add(meta.monogram)
   }
+  expect(monograms.size).toBe(TTS_PROVIDER_KINDS.length)
   expect(isTtsProviderKind("unknown")).toBe(false)
 })
 

@@ -101,18 +101,21 @@ export function FlowDialogHeader({
   )
 }
 
-interface FlowDialogChoiceProps {
-  icon: LucideIcon
+type FlowDialogChoiceProps = {
   title: string
   description?: string
   onClick: () => void
   compact?: boolean
   disabled?: boolean
   loading?: boolean
-}
+} & (
+  | { icon: LucideIcon; monogram?: never }
+  | { monogram: string; icon?: never }
+)
 
 export function FlowDialogChoice({
   icon: Icon,
+  monogram,
   title,
   description,
   onClick,
@@ -133,6 +136,7 @@ export function FlowDialogChoice({
       )}
     >
       <span
+        aria-hidden="true"
         className={cn(
           "flex shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground",
           compact ? "size-8" : "size-10",
@@ -140,9 +144,13 @@ export function FlowDialogChoice({
       >
         {loading ? (
           <Loader2 className="size-4 animate-spin" />
-        ) : (
+        ) : monogram ? (
+          <span className="select-none text-xs font-semibold tracking-tight">
+            {monogram}
+          </span>
+        ) : Icon ? (
           <Icon className="size-4" />
-        )}
+        ) : null}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-foreground">
