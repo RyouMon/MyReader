@@ -4,6 +4,7 @@ import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ActivityIndicator } from "react-native"
 import { Button, ListRow, Screen, SectionCard } from "@/src/components"
+import { ttsProviderRowIcon } from "@/src/components/ui/provider-icons"
 import { showErrorAlert } from "@/src/constants/alert-with-status-bar"
 import { useThemePalette } from "@/src/design/tokens"
 import { useScreenHeader } from "@/src/navigation/hooks/use-screen-header"
@@ -65,6 +66,7 @@ function TtsProviderList({
           {profiles.map((profile, index) => (
             <ListRow
               key={profile.id}
+              icon={ttsProviderRowIcon(profile.kind)}
               title={profile.name}
               detail={`${
                 profile.kind === "openAiCompatible"

@@ -6,7 +6,7 @@ import {
 } from "@my-reader/tools/tts-providers"
 import { ttsUsageMessage } from "@my-reader/tools/tts-selection-usage"
 import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
-import { Loader2, Server, Volume2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import {
   type CSSProperties,
   useCallback,
@@ -380,7 +380,6 @@ export function TtsProviderManager({
   const [providerDialogOpen, setProviderDialogOpen] = useState(false)
   const [providerError, setProviderError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const loadCredential = useCallback((credential: string) => {
     setDraft((current) =>
       current
@@ -418,7 +417,6 @@ export function TtsProviderManager({
     }
     setSaving(true)
     setProviderError(null)
-    setMessage(null)
     const input = {
       provider: {
         id: draft.id,
@@ -440,7 +438,6 @@ export function TtsProviderManager({
       await onConfigChange(await api.saveTtsProvider(input))
       setDraft(null)
       setProviderDialogOpen(false)
-      setMessage(t("settings.speech.saved"))
     } catch (saveError: unknown) {
       setProviderError(errorMessage(saveError))
     } finally {
@@ -452,7 +449,6 @@ export function TtsProviderManager({
     removal.reset()
     setDraft(null)
     setProviderError(null)
-    setMessage(null)
     setProviderDialogOpen(true)
   }
 
@@ -460,7 +456,6 @@ export function TtsProviderManager({
     removal.reset()
     setDraft(profileDraft(profile))
     setProviderError(null)
-    setMessage(null)
     setProviderDialogOpen(true)
   }
 
@@ -475,7 +470,6 @@ export function TtsProviderManager({
 
   const removeProfile = async (profileId: string) => {
     setSaving(true)
-    setMessage(null)
     try {
       await onConfigChange(await api.removeTtsProfile(profileId))
       setDraft((current) => (current?.id === profileId ? null : current))
@@ -487,19 +481,17 @@ export function TtsProviderManager({
   return (
     <TtsRemovalContext.Provider value={removal.confirm}>
       <div data-slot="tts-provider-manager" style={themeStyle}>
-        {message ? (
-          <div className="mb-3">
-            <StatusNotice tone="success">{message}</StatusNotice>
-          </div>
-        ) : null}
         {config.providers.length ? (
           <GroupList>
             {config.providers.map((profile) => (
               <GroupListItem key={profile.id}>
                 <AppRow
                   head={
-                    <div className="flex size-8 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                      <Server className="size-4" />
+                    <div
+                      aria-hidden="true"
+                      className="flex size-8 select-none items-center justify-center rounded-md bg-accent text-xs font-semibold tracking-tight text-accent-foreground"
+                    >
+                      {ttsProviderMeta(profile.kind).monogram}
                     </div>
                   }
                   body={profile.name}
@@ -614,7 +606,7 @@ function ProviderDialog({
               {TTS_PROVIDER_KINDS.map((kind) => (
                 <FlowDialogChoice
                   key={kind}
-                  icon={kind === "openAiCompatible" ? Server : Volume2}
+                  monogram={ttsProviderMeta(kind).monogram}
                   title={
                     kind === "openAiCompatible"
                       ? t("settings.speech.addOpenAi")
