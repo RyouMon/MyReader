@@ -27,7 +27,15 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$version" = "$(jq -er .version my-reader/src-tauri/tauri.conf.json)"
           test "$version" = "$(jq -er .expo.version my-reader-mobile/app.json)"
-          grep -Fq "## [$version] -" CHANGELOG.md
+          for changelog in CHANGELOG.md CHANGELOG_EN.md; do
+            grep -Fq "## [$version] -" "$changelog"
+            awk -v v="$version" '
+              index($0, "## [" v "] -") == 1 { found = 1; next }
+              found && /^## \[/ { exit }
+              found && /[^[:space:]]/ { body = 1 }
+              END { exit(found && body ? 0 : 1) }
+            ' "$changelog"
+          done
 
   windows:
     name: Windows

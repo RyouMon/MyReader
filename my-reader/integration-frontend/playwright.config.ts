@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test"
 
+const port = Number(process.env.PLAYWRIGHT_PORT || 1420)
+const baseURL = `http://localhost:${port}`
+
 const projects = [
   { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ...(process.platform === "darwin"
@@ -16,14 +19,14 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: [["list"], ["json", { outputFile: "reports/integration.json" }]],
   use: {
-    baseURL: "http://localhost:1420",
+    baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects,
   webServer: {
-    command: "pnpm run dev",
-    url: "http://localhost:1420",
+    command: `pnpm run dev --port ${port} --strictPort`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     cwd: "..",
   },

@@ -129,6 +129,16 @@ class DriverPackagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
             driver.verify_checksum(self.jar, "0" * 64)
 
+    def test_supported_checksum_matches_pinned_versions_and_rejects_unknown(self):
+        actual = driver.sha256(self.jar)
+        version, digest = driver.verify_supported_checksum(
+            self.jar, {"2.11.0": "0" * 64, "2.12.1": actual}
+        )
+        self.assertEqual(version, "2.12.1")
+        self.assertEqual(digest, actual)
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            driver.verify_supported_checksum(self.jar, {"2.11.0": "0" * 64})
+
     def archive(self, entries):
         path = self.root / "source.tar.gz"
         with tarfile.open(path, "w:gz") as archive:

@@ -14,7 +14,12 @@ from pathlib import Path
 SOURCE_COMMIT = "c8c361be1cc89b2e742f185466a302a22778be6b"
 SOURCE_SHA256 = "0b6eff3e892a4ff87b2b1a1e133257fdc50c2cb741578fb90ed965368dd5c3d5"
 PATCH_SHA256 = "8a3dd51fb83a4259c9ce9fdbfe9dc701d3bc1a057c6b8a1e35c216c9bd8d50cd"
-OFFICIAL_JAR_SHA256 = "5316a3f28d2d50319138f9e2f46bbc817b8fc0e328aa7277ed50375ad291c34e"
+# Maestro 2.11.0 and 2.12.1 ship identical maestro-ios-xctest-runner sources.
+SUPPORTED_OFFICIAL_JAR_SHA256S = {
+    "2.11.0": "5316a3f28d2d50319138f9e2f46bbc817b8fc0e328aa7277ed50375ad291c34e",
+    "2.12.1": "42ae3795bdac415913bdf8d36d98735ef34257b9e3eeb8d09256afeb169d3ad3",
+}
+OFFICIAL_JAR_SHA256 = SUPPORTED_OFFICIAL_JAR_SHA256S["2.11.0"]
 SOURCE_URL = (
     "https://codeload.github.com/mobile-dev-inc/Maestro/tar.gz/" + SOURCE_COMMIT
 )
@@ -36,6 +41,19 @@ def verify_checksum(path, expected):
         raise ValueError(
             f"Checksum mismatch for {path}: expected {expected}, got {actual}"
         )
+
+
+def verify_supported_checksum(path, supported):
+    actual = sha256(path)
+    for version, expected in supported.items():
+        if actual == expected:
+            return version, actual
+    expected_list = ", ".join(
+        f"{version}={digest}" for version, digest in supported.items()
+    )
+    raise ValueError(
+        f"Checksum mismatch for {path}: expected one of [{expected_list}], got {actual}"
+    )
 
 
 def extract_sources(archive_path, destination):
@@ -158,7 +176,9 @@ def main():
     )
     verify_checksum(patch, PATCH_SHA256)
     original_jar = args.official_cli / "lib/maestro-ios-driver.jar"
-    verify_checksum(original_jar, OFFICIAL_JAR_SHA256)
+    maestro_version, expected_jar_sha256 = verify_supported_checksum(
+        original_jar, SUPPORTED_OFFICIAL_JAR_SHA256S
+    )
     args.evidence.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="myreader-maestro-build-") as temporary:
         work = Path(temporary)
@@ -233,9 +253,10 @@ def main():
                     timeout=30,
                 )
         proof = create_overlay(args.official_cli, products, args.output)
-    verify_checksum(original_jar, OFFICIAL_JAR_SHA256)
+    verify_checksum(original_jar, expected_jar_sha256)
     proof.update(
         {
+            "officialMaestroVersion": maestro_version,
             "builderSha256": sha256(__file__),
             "sourceCommit": SOURCE_COMMIT,
             "sourceUrl": SOURCE_URL,

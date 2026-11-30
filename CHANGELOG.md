@@ -5,6 +5,33 @@
 MyReader 的重要变更均记录于此。
 格式基于 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [Semantic Versioning](https://semver.org/)。
 
+## [0.24.0] - 2026-11-30
+
+### Added
+
+- 新增五家原生云端 TTS 供应商（MiniMax、火山引擎 / 豆包语音、ElevenLabs、Fish Audio、Google Gemini），覆盖共享核心、桌面端与移动端，并支持区域感知默认服务地址、空白地址建议、模型/音色自动发现、凭据行内校验以及供应商缩写图标（[#158](https://github.com/RyouMon/MyReader/pull/158)）。
+- 阅读器新增 TXT/TXTZ、Markdown、HTML/HTM/XHTML/HTMLZ、FB2/FBZ/FB2.ZIP、MOBI/AZW/AZW3/KF8/PRC 与 KEPUB/KEPUB.EPUB 格式支持，保留统一的定位、书签、标注、搜索高亮与朗读流程（[#154](https://github.com/RyouMon/MyReader/pull/154)）。
+
+### Changed
+
+- 移动端设置将「书库管理」与「数据源管理」统一收纳至「资源」分组，支持原生弹层选择并添加数据源，同时整理移动端模型发现为原生 `formSheet` 界面、移除桌面端保存朗读供应商后的常驻成功横幅（[#151](https://github.com/RyouMon/MyReader/pull/151)、[#158](https://github.com/RyouMon/MyReader/pull/158)）。
+- 移除 TTS 供应商配置中的默认音色字段，收敛音色目录与模型管理流程（[#153](https://github.com/RyouMon/MyReader/pull/153)）。
+
+### Performance and Internals
+
+- 同步层对超过 256 个小对象的增量积压自动执行全量压缩，降低新设备首次同步的下载次数与等待时间（[#152](https://github.com/RyouMon/MyReader/pull/152)）。
+- 移动端 TTS 供应商表单接入 `FlatList` 虚拟化与输入项记忆化，优化包含上百个音色目录的打开与编辑性能（[#158](https://github.com/RyouMon/MyReader/pull/158)）。
+
+### Fixed
+
+- 启用 iOS 基于视图控制器的状态栏外观控制（`UIViewControllerBasedStatusBarAppearance`），修复导航切换与阅读工具栏显隐时的状态栏同步问题（[#157](https://github.com/RyouMon/MyReader/pull/157)）。
+- 修复移动端 TTS 试听在静音模式或加载超时下一直转圈无声、iOS 单行地址截断及重复触发密码保存提示的问题，并规范化 Windows 下的 SQLite 文件 URL（[#158](https://github.com/RyouMon/MyReader/pull/158)）。
+- 修复并加固本地与 CI 发布校验流程：支持 Maestro 2.12.1 驱动校验、隔离桌面端 E2E 端口、补齐中英文更新日志正文检查，并自动清理发布临时 worktree。
+
+### Security
+
+- 更新 `cookie`、`url` 与 `i18next` 依赖至安全补丁版本（[#158](https://github.com/RyouMon/MyReader/pull/158)）。
+
 ## [0.23.1] - 2026-11-20
 
 - 自本版起停止发布 Linux 的 AppImage、DEB 和 RPM 安装包。历史版本的安装包仍可在对应的 GitHub Release 下载。

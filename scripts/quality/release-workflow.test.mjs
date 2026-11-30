@@ -39,6 +39,11 @@ test("only release PRs into main can build or promote; no tag or manual entry po
   assert.equal(release.jobs["desktop-e2e"].with.windows_only, true)
   assert.ok(release.jobs["desktop-e2e"].with.advisory)
   assert.match(release.jobs.report.if, /always\(\)/)
+  const verifyRun = release.jobs.verify.steps.find((s) =>
+    s.run?.includes("CHANGELOG.md"),
+  )?.run
+  assert.match(verifyRun, /CHANGELOG\.md/)
+  assert.match(verifyRun, /CHANGELOG_EN\.md/)
 })
 test("required QA checks the candidate status on this PR head only on release PRs", () => {
   const gate = workflow("quality").jobs["qa-gate"].steps.find(
