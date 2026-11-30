@@ -126,7 +126,7 @@ Given("用户正在选择语音服务来源", async ({ page }) => {
 
 When("用户填写 Qwen 地址{string}", async ({ page }, endpoint: string) => {
   await page.getByRole("button", { name: "Qwen", exact: true }).click()
-  await page.getByRole("textbox", { name: /服务器地址/ }).fill(endpoint)
+  await page.getByLabel(/服务器地址/).fill(endpoint)
   await page.locator("#tts-profile-credential").fill("fixture-key")
 })
 
@@ -149,9 +149,7 @@ Then("导入模型的声音 ID 为{string}", async ({ page }, voice: string) => 
 })
 
 Then("服务地址为{string}", async ({ page }, endpoint: string) => {
-  await expect(page.getByRole("textbox", { name: /服务器地址/ })).toHaveValue(
-    endpoint,
-  )
+  await expect(page.getByLabel(/服务器地址/)).toHaveValue(endpoint)
 })
 
 Then(
@@ -161,9 +159,7 @@ Then(
     await page
       .getByRole("button", { name: `编辑 ${name}`, exact: true })
       .click()
-    await expect(page.getByRole("textbox", { name: /服务器地址/ })).toHaveValue(
-      endpoint,
-    )
+    await expect(page.getByLabel(/服务器地址/)).toHaveValue(endpoint)
     await expect(page.getByRole("textbox", { name: /^名称/ })).toHaveValue(name)
     await expect(page.getByRole("textbox", { name: /模型 ID/ })).toHaveValue(
       "qwen-audio-3.0-tts-plus",
