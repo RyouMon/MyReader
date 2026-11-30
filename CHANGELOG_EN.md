@@ -6,6 +6,33 @@ All notable changes to MyReader are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.24.0] - 2026-11-30
+
+### Added
+
+- Added five native cloud TTS providers (MiniMax, Volcengine / Doubao, ElevenLabs, Fish Audio, and Google Gemini) across Rust Core, desktop, and mobile, with region-aware default endpoints, blank-field endpoint suggestions, model/voice discovery, inline credential validation, and provider monogram icons ([#158](https://github.com/RyouMon/MyReader/pull/158)).
+- Added reader format support for TXT/TXTZ, Markdown, HTML/HTM/XHTML/HTMLZ, FB2/FBZ/FB2.ZIP, MOBI/AZW/AZW3/KF8/PRC, and KEPUB/KEPUB.EPUB while preserving shared Readium locators, bookmarks, annotations, search highlights, and TTS flows ([#154](https://github.com/RyouMon/MyReader/pull/154)).
+
+### Changed
+
+- Unified mobile library and data-source management under the Resources section in Settings with native modal source setup, moved mobile model discovery to a native `formSheet` route, and removed the persistent inline save banner from desktop TTS provider settings ([#151](https://github.com/RyouMon/MyReader/pull/151), [#158](https://github.com/RyouMon/MyReader/pull/158)).
+- Removed provider default voice fields from TTS configuration to streamline voice catalogs and model management ([#153](https://github.com/RyouMon/MyReader/pull/153)).
+
+### Performance and Internals
+
+- Added automatic full-sync compaction for backlogs of 256+ small sync objects to reduce initial download counts on new devices ([#152](https://github.com/RyouMon/MyReader/pull/152)).
+- Virtualized the mobile TTS provider voice form with `FlatList` and memoized inputs so catalogs with 100+ voices open and edit smoothly ([#158](https://github.com/RyouMon/MyReader/pull/158)).
+
+### Fixed
+
+- Enabled view-controller-based status bar appearance (`UIViewControllerBasedStatusBarAppearance`) on iOS, fixing status bar synchronization across navigation and reader chrome visibility changes ([#157](https://github.com/RyouMon/MyReader/pull/157)).
+- Fixed mobile TTS previews stalling or staying silent in silent mode, iOS single-line URL truncation, repeated password-save prompts, and Windows SQLite file URL normalization ([#158](https://github.com/RyouMon/MyReader/pull/158)).
+- Hardened local and CI release verification: support pinned Maestro 2.12.1 iOS driver packaging, isolate desktop E2E ports, verify non-empty Chinese and English changelog entries before merge, and clean up temporary release worktrees.
+
+### Security
+
+- Updated `cookie`, `url`, and `i18next` dependencies to patched releases ([#158](https://github.com/RyouMon/MyReader/pull/158)).
+
 ## [0.23.1] - 2026-11-20
 
 - Linux AppImage, DEB and RPM packages are discontinued starting with this version. Previously published packages are available from their original GitHub Releases.

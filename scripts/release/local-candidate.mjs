@@ -64,8 +64,35 @@ mkdirSync(releaseRoot, { recursive: true, mode: 0o700 })
 const assets = join(releaseRoot, "assets")
 mkdirSync(assets, { recursive: true })
 const lock = join(releaseRoot, "running")
-mkdirSync(lock)
-writeFileSync(join(lock, "pid"), String(process.pid))
+const e2eDone = join(releaseRoot, "e2e-done")
+function acquireLock(dir) {
+  if (existsSync(dir)) {
+    const pidFile = join(dir, "pid")
+    const pid = existsSync(pidFile)
+      ? Number(readFileSync(pidFile, "utf8").trim())
+      : Number.NaN
+    let alive = false
+    if (Number.isInteger(pid) && pid > 0) {
+      try {
+        process.kill(pid, 0)
+        alive = true
+      } catch (error) {
+        if (error?.code === "EPERM") alive = true
+      }
+    }
+    if (!alive) rmSync(dir, { recursive: true, force: true })
+  }
+  mkdirSync(dir)
+  writeFileSync(join(dir, "pid"), String(process.pid))
+}
+acquireLock(lock)
+const releaseLock = () => rmSync(lock, { recursive: true, force: true })
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    releaseLock()
+    process.exit(130)
+  })
+}
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"))
 const env = { ...process.env, CI: "true", HUSKY: "0" }
 function checkout(name) {
@@ -73,6 +100,22 @@ function checkout(name) {
   if (!existsSync(dir)) git("worktree", "add", "--detach", dir, commit)
   assert.equal(git("-C", dir, "rev-parse", "HEAD"), commit)
   return dir
+}
+function cleanupWorktrees() {
+  for (const name of ["src", "sim-src"]) {
+    const dir = join(releaseRoot, name)
+    if (!existsSync(dir)) continue
+    try {
+      git("worktree", "remove", "--force", dir)
+    } catch {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  try {
+    git("worktree", "prune")
+  } catch {
+    // Best-effort cleanup; keep release logs and assets intact.
+  }
 }
 function run(label, cmd, args, cwd) {
   const log = join(releaseRoot, label + ".log")
@@ -144,6 +187,7 @@ async function advise(src) {
       `Local E2E for \`${commit}\`\n\n${result.at(-1)}\n\nLogs: release Mac, \`pr-${number}-${commit}/\`.\n`,
     )
   }
+  writeFileSync(e2eDone, `${commit}\n`)
 }
 async function refreshQA() {
   // Only retry the single gate that ran before the Mac finished uploading.
@@ -194,6 +238,13 @@ async function main() {
   const vars = api("actions/variables").variables
   const sentry = vars.find((v) => v.name === "EXPO_PUBLIC_SENTRY_DSN")
   if (sentry) env.EXPO_PUBLIC_SENTRY_DSN = sentry.value
+  const install = (dir) =>
+    run(
+      dir === source ? "dependencies" : "sim-dependencies",
+      "pnpm",
+      ["install", "--frozen-lockfile", "--prefer-offline"],
+      dir,
+    )
   const previous = api(`commits/${commit}/status`).statuses.find(
     (s) => s.context === statusContext,
   )
@@ -203,28 +254,30 @@ async function main() {
       previous.description,
       `sha256:${digest(join(assets, evidenceFile))}`,
     )
-    await refreshQA()
+    if (!existsSync(e2eDone)) {
+      await install(source)
+      await Promise.all([refreshQA(), advise(source)])
+    } else {
+      await refreshQA()
+    }
+    cleanupWorktrees()
     return
   }
   setStatus(identity, "pending", "Building release candidate")
   let ready = false
   try {
-    const install = (dir) =>
-      run(
-        dir === source ? "dependencies" : "sim-dependencies",
-        "pnpm",
-        ["install", "--frozen-lockfile", "--prefer-offline"],
-        dir,
-      )
     const sharedInstall = install(source)
     const windows = join(releaseRoot, "windows")
     rmSync(windows, { recursive: true, force: true })
     mkdirSync(windows, { recursive: true })
+    const mobileBuilds = sharedInstall.then(async () => [
+      await build("android", source),
+      await build("ios", source),
+    ])
     const pending = [
       windowsDownload(identity, windows),
       sharedInstall.then(() => build("macos", source)),
-      sharedInstall.then(() => build("android", source)),
-      sharedInstall.then(() => build("ios", source)),
+      mobileBuilds,
       install(simulator).then(() => build("simulator", simulator)),
     ]
     const results = await Promise.allSettled(pending)
@@ -236,7 +289,10 @@ async function main() {
       commit,
     )
     const [windowsResult, ...localResults] = results
-    for (const dir of [windows, ...localResults.map((r) => r.value)]) {
+    const localDirs = localResults.flatMap((r) =>
+      Array.isArray(r.value) ? r.value : [r.value],
+    )
+    for (const dir of [windows, ...localDirs]) {
       for (const file of readdirSync(dir))
         if (file !== "commit.txt")
           copyFileSync(join(dir, file), join(assets, file))
@@ -296,6 +352,7 @@ async function main() {
       `Candidate for **v${version}** at \`${commit}\` uploaded. All five installers, the APK checksum, IPA and simulator archive match their server-side SHA-256. [Windows build](https://github.com/${repository}/actions/runs/${manifest.windowsRun}). Local E2E reports follow as advisory comments.\n`,
     )
     await Promise.all([refreshQA(), advise(source)])
+    cleanupWorktrees()
   } catch (error) {
     if (!ready)
       setStatus(
@@ -309,5 +366,5 @@ async function main() {
 try {
   await main()
 } finally {
-  rmSync(lock, { recursive: true })
+  releaseLock()
 }

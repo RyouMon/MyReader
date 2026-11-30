@@ -10,6 +10,9 @@ const testDir = defineBddConfig({
   ],
 })
 
+const port = Number(process.env.PLAYWRIGHT_PORT || 1420)
+const baseURL = `http://localhost:${port}`
+
 const projects = [
   { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ...(process.platform === "darwin"
@@ -31,14 +34,14 @@ export default defineConfig({
     locale: "zh-CN",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    baseURL: "http://localhost:1420",
+    baseURL,
   },
   projects,
   webServer: {
     command: process.env.E2E_PREVIEW
-      ? "pnpm run preview --host 127.0.0.1 --port 1420 --strictPort"
-      : "pnpm run dev",
-    url: "http://localhost:1420",
+      ? `pnpm run preview --host 127.0.0.1 --port ${port} --strictPort`
+      : `pnpm run dev --port ${port} --strictPort`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     cwd: "..",
   },

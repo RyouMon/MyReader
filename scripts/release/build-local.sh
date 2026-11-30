@@ -23,12 +23,26 @@ case "$platform" in
       binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
       lipo "$app/Contents/MacOS/$binary" -verify_arch "$2"
     )
+    package_dmg() (
+      app="$1"
+      disk="$2"
+      stage=$(mktemp -d "$cache/macos-dmg-stage.XXXXXX")
+      trap 'rm -rf "$stage"' EXIT
+      ditto "$app" "$stage/MyReader.app"
+      ln -s /Applications "$stage/Applications"
+      mkdir -p "$(dirname "$disk")"
+      rm -f "$disk"
+      diskutil image create from "$stage" --volumeName MyReader --format UDZO "$disk"
+      codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$disk"
+      codesign --verify --deep --strict "$disk"
+    )
     for target in aarch64-apple-darwin x86_64-apple-darwin; do
-      pnpm --filter my-reader tauri build --target "$target" --bundles dmg -- --locked
+      pnpm --filter my-reader tauri build --target "$target" --bundles app -- --locked
       arch=aarch64
       if [[ "$target" == x86_64-* ]]; then arch=x64; fi
       bundle="$CARGO_TARGET_DIR/$target/release/bundle"
       disk="$bundle/dmg/MyReader_${version}_${arch}.dmg"
+      package_dmg "$bundle/macos/MyReader.app" "$disk"
       cpu=x86_64
       if [[ "$arch" == aarch64 ]]; then cpu=arm64; fi
       verify_dmg "$disk" "$cpu"
