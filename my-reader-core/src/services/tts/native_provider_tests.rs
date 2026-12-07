@@ -748,3 +748,37 @@ async fn synthesis_cache_key_ignores_unsupported_provider_parameters() {
     assert_eq!(el_first.path, el_second.path);
     assert_eq!(el_server.await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn openai_compatible_voice_discovery_falls_back_to_voice_profiles_when_audio_voices_empty() {
+    let (endpoint, server) = mock_server(vec![
+        http_ok("application/json", br#"{"data":[]}"#),
+        http_status("404 Not Found", "application/json", b"{}"),
+        http_ok(
+            "application/json",
+            br#"{"data":[{"id":"uuid-1","name":"Gentle Narrator","voice":"localai://voice-profiles/uuid-1","language":"zh-CN","gender":"female"}]}"#,
+        ),
+    ])
+    .await;
+    let profile = make_profile(
+        TtsProviderKind::OpenAiCompatible,
+        format!("{endpoint}/v1"),
+        "qwen-tts",
+        TtsAudioFormat::Wav,
+        "",
+    );
+
+    let voices = TtsService::discover_voices(&profile, Some("local-key"))
+        .await
+        .unwrap();
+    assert_eq!(voices.len(), 1);
+    assert_eq!(voices[0].id, "localai://voice-profiles/uuid-1");
+    assert_eq!(voices[0].name.as_deref(), Some("Gentle Narrator"));
+    assert_eq!(voices[0].language, "zh-CN");
+    assert_eq!(voices[0].gender.as_deref(), Some("female"));
+
+    let requests = server.await.unwrap();
+    assert!(split_request(&requests[2])
+        .0
+        .starts_with("GET /api/voice-profiles "));
+}
