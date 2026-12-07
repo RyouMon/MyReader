@@ -483,3 +483,110 @@ fn adjacent_delivery_runs_merge_without_crossing_characters_or_instructions() {
         source.text
     );
 }
+
+#[test]
+fn compact_output_matches_anchor_in_remaining_suffix_after_prior_boundary() {
+    let mut settings = BookNarrationSettings::new(42);
+    settings.characters.push(BookCharacter {
+        id: "char-chen".into(),
+        name: "陈默".into(),
+        nicknames: vec![],
+        description: "Teacher".into(),
+        voice: None,
+        instructions: String::new(),
+        source: None,
+    });
+    let mut source = request(1);
+    source.text = "“你好，”他说，“你好！”".into();
+    let value = json!({"segments":[
+        {"from":"u0","through":"u0","characterId":"narrator","delivery":"","parts":[
+            {"start":"","characterId":"char-chen","delivery":"calm"},
+            {"start":"他说，","characterId":"narrator","delivery":""},
+            {"start":"“你好","characterId":"char-chen","delivery":"warm"}
+        ]}
+    ]});
+    let plans = compact::decode(&[source.clone()], &value, &settings).unwrap();
+    assert_eq!(plans[0].segments.len(), 3);
+    let utf16: Vec<u16> = source.text.encode_utf16().collect();
+    let parts: Vec<String> = plans[0]
+        .segments
+        .iter()
+        .map(|s| String::from_utf16(&utf16[s.start_utf16 as usize..s.end_utf16 as usize]).unwrap())
+        .collect();
+    assert_eq!(parts, vec!["“你好，”", "他说，", "“你好！”"]);
+}
+
+#[tokio::test]
+async fn batch_analysis_skips_cached_interior_units_and_passes_neighbor_context() {
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join("config.json");
+    let server = fixture().await;
+    setup(root.path()).await;
+    LlmService::upsert_profile(&config, profile(server.endpoint.clone())).unwrap();
+
+    // Pre-cache unit 2.
+    let mut u1 = request(1);
+    u1.before = "前文铺垫".into();
+    let u2 = request(2);
+    let mut u3 = request(3);
+    u3.after = "后文揭晓".into();
+    NarrationService::analyze_batch(root.path(), &config, vec![u2.clone()], None)
+        .await
+        .unwrap();
+    assert_eq!(server.requests.lock().unwrap().len(), 1);
+
+    // Analyzing [u1, u2, u3] should skip u2 and only send u1 and u3 in separate uncached spans.
+    NarrationService::analyze_batch(root.path(), &config, vec![u1, u2, u3], None)
+        .await
+        .unwrap();
+    let requests = server.requests.lock().unwrap();
+    assert_eq!(requests.len(), 3);
+    let req_u1: Value = serde_json::from_str(
+        requests[1]["messages"].as_array().unwrap().last().unwrap()["content"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(req_u1["units"].as_array().unwrap().len(), 1);
+    assert_eq!(req_u1["contextBefore"], "前文铺垫");
+    let req_u3: Value = serde_json::from_str(
+        requests[2]["messages"].as_array().unwrap().last().unwrap()["content"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(req_u3["units"].as_array().unwrap().len(), 1);
+    assert_eq!(req_u3["contextAfter"], "后文揭晓");
+}
+
+#[tokio::test]
+async fn batch_analysis_halves_batch_on_output_limit_and_recovers() {
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join("config.json");
+    let server = fixture().await;
+    setup(root.path()).await;
+    let mut model = profile(server.endpoint.clone());
+    model.model = "split-on-large-batch".into();
+    LlmService::upsert_profile(&config, model).unwrap();
+
+    let batch = vec![request(1), request(2), request(3), request(4)];
+    NarrationService::analyze_batch(root.path(), &config, batch, None)
+        .await
+        .unwrap();
+
+    let entries = NarrationService::reading_plan(
+        root.path(),
+        &config,
+        42,
+        "sha256:fixture",
+        TtsVoiceRef::System {
+            voice_id: "system".into(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(entries.len(), 4);
+    let requests = server.requests.lock().unwrap();
+    // 1st attempt with 4 units hits LLM_OUTPUT_LIMIT, then splits into 2+2 and succeeds.
+    assert!(requests.len() >= 3);
+}

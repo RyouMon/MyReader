@@ -604,6 +604,21 @@ fn synthesis_cache_key(
     profile: &TtsProviderProfile,
     request: &TtsSynthesisRequest,
 ) -> Result<String, CoreError> {
+    let capabilities = tts::capabilities(profile);
+    let instructions = tts::supports_instructions(profile)
+        .then(|| {
+            request
+                .instructions
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .flatten();
+    let speed = tts::synthesis_rate_range(profile)
+        .map(|(min, max)| request.speed.unwrap_or(1.0).clamp(min, max));
+    let pitch = capabilities
+        .synthesis_pitch
+        .then(|| request.pitch.unwrap_or(1.0));
     let value = serde_json::json!({
         "version": CACHE_FORMAT_VERSION,
         "providerKind": profile.kind,
@@ -615,9 +630,9 @@ fn synthesis_cache_key(
         "text": request.text,
         "language": request.language,
         "voiceId": request.voice_id,
-        "instructions": request.instructions,
-        "speed": request.speed.unwrap_or(1.0),
-        "pitch": request.pitch.unwrap_or(1.0),
+        "instructions": instructions,
+        "speed": speed,
+        "pitch": pitch,
     });
     Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(&value)?)))
 }

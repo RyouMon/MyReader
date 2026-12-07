@@ -39,6 +39,10 @@ pub(crate) fn synthesis_rate_range(profile: &TtsProviderProfile) -> Option<(f64,
     providers::synthesis_rate_range(profile)
 }
 
+pub(crate) fn supports_instructions(profile: &TtsProviderProfile) -> bool {
+    providers::supports_instructions(profile)
+}
+
 pub(crate) fn validate_profile(profile: &TtsProviderProfile) -> Result<(), CoreError> {
     providers::validate_profile(profile)
 }

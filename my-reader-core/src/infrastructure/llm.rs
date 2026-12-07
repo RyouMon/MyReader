@@ -125,7 +125,21 @@ pub(crate) async fn complete_with_output_limit(
             progress(LlmStreamEvent::Text(text.clone()));
         }
     }
-    serde_json::from_str(&text).map_err(|_| error("INVALID_RESPONSE"))
+    serde_json::from_str(strip_json_fence(&text)).map_err(|_| error("INVALID_RESPONSE"))
+}
+
+fn strip_json_fence(text: &str) -> &str {
+    let trimmed = text.trim();
+    if let Some(rest) = trimmed.strip_prefix("```") {
+        let body = rest
+            .strip_prefix("json")
+            .or_else(|| rest.strip_prefix("JSON"))
+            .unwrap_or(rest);
+        if let Some(stripped) = body.trim_start_matches(['\r', '\n']).strip_suffix("```") {
+            return stripped.trim();
+        }
+    }
+    trimmed
 }
 
 async fn send_completion(

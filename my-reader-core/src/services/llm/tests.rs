@@ -463,3 +463,72 @@ async fn schema_fallback_does_not_retry_other_errors_or_hide_retry_failures() {
         assert_eq!(server.await.unwrap().len(), expected_requests);
     }
 }
+
+#[tokio::test]
+async fn list_models_works_with_empty_name_and_model_and_complete_strips_json_fences() {
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        // 1. GET /models
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut buf = [0u8; 4096];
+        let _ = stream.read(&mut buf).await.unwrap();
+        let models_body = r#"{"data":[{"id":"gpt-4o-mini"},{"id":"deepseek-chat"}]}"#;
+        stream
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{models_body}",
+                    models_body.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+        // 2. POST /chat/completions returning fenced JSON
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut bytes = Vec::new();
+        loop {
+            let mut chunk = [0u8; 4096];
+            let count = stream.read(&mut chunk).await.unwrap();
+            assert!(count > 0);
+            bytes.extend_from_slice(&chunk[..count]);
+            if bytes.windows(4).any(|w| w == b"\r\n\r\n") {
+                break;
+            }
+        }
+        let fenced = serde_json::json!({
+            "choices":[{"finish_reason":"stop","message":{"content":"```json\n{\"ok\":true}\n```"}}]
+        })
+        .to_string();
+        stream
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{fenced}",
+                    fenced.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    });
+
+    let mut draft = profile();
+    draft.id = String::new();
+    draft.name = String::new();
+    draft.model = String::new();
+    draft.endpoint = endpoint.clone();
+    let models = LlmService::list_models(&draft, Some("secret"))
+        .await
+        .unwrap();
+    assert_eq!(models, vec!["deepseek-chat", "gpt-4o-mini"]);
+
+    draft.id = "fixture".into();
+    draft.name = "Fixture".into();
+    draft.model = "deepseek-chat".into();
+    LlmService::probe(&draft, Some("secret")).await.unwrap();
+    server.await.unwrap();
+}

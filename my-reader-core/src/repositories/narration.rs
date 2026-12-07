@@ -104,8 +104,8 @@ impl<'a> NarrationRepository<'a> {
         settings: &BookNarrationSettings,
     ) -> Result<Vec<HistoryEntry>, CoreError> {
         self.db.query_all_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
-            "SELECT seq, cache_key, position, request_json, plan_json FROM narration_entries WHERE session_id = ? AND identity_revision = ? AND scope_id = ? ORDER BY position, seq",
-            vec![session.id.clone().into(), settings.identity_revision.into(), settings.scope_id.clone().into()])).await?
+            "SELECT seq, cache_key, position, request_json, plan_json FROM narration_entries WHERE session_id = ? AND scope_id = ? ORDER BY position, seq",
+            vec![session.id.clone().into(), settings.scope_id.clone().into()])).await?
             .into_iter().map(|row| Ok(HistoryEntry {
                 seq: row.try_get("", "seq")?, cache_key: row.try_get("", "cache_key")?, position: row.try_get("", "position")?,
                 request: serde_json::from_str(&row.try_get::<String>("", "request_json")?)?,
@@ -195,12 +195,11 @@ impl<'a> NarrationRepository<'a> {
         &self,
         session: &Session,
         position: f64,
-        identity_revision: u32,
         scope_id: &str,
     ) -> Result<Checkpoint, CoreError> {
         let row = self.db.query_one_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
-            "SELECT through_seq, position, summary FROM narration_checkpoints WHERE session_id = ? AND position < ? AND identity_revision = ? AND scope_id = ? ORDER BY position DESC, through_seq DESC LIMIT 1",
-            vec![session.id.clone().into(), position.into(), identity_revision.into(), scope_id.into()])).await?;
+            "SELECT through_seq, position, summary FROM narration_checkpoints WHERE session_id = ? AND position < ? AND scope_id = ? ORDER BY position DESC, through_seq DESC LIMIT 1",
+            vec![session.id.clone().into(), position.into(), scope_id.into()])).await?;
         match row {
             Some(row) => Ok(Checkpoint {
                 through_seq: row.try_get("", "through_seq")?,
@@ -221,12 +220,11 @@ impl<'a> NarrationRepository<'a> {
         position: f64,
         after: i64,
         after_position: f64,
-        identity_revision: u32,
         scope_id: &str,
     ) -> Result<Vec<HistoryEntry>, CoreError> {
         let rows = self.db.query_all_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
-            "SELECT seq, cache_key, position, request_json, plan_json FROM narration_entries WHERE session_id = ? AND (seq > ? OR position > ?) AND position < ? AND identity_revision = ? AND scope_id = ? ORDER BY position DESC, seq DESC LIMIT 64",
-            vec![session.id.clone().into(), after.into(), after_position.into(), position.into(), identity_revision.into(), scope_id.into()])).await?;
+            "SELECT seq, cache_key, position, request_json, plan_json FROM narration_entries WHERE session_id = ? AND (seq > ? OR position > ?) AND position < ? AND scope_id = ? ORDER BY position DESC, seq DESC LIMIT 64",
+            vec![session.id.clone().into(), after.into(), after_position.into(), position.into(), scope_id.into()])).await?;
         let mut entries: Vec<HistoryEntry> = rows
             .into_iter()
             .map(|row| {
@@ -253,6 +251,17 @@ impl<'a> NarrationRepository<'a> {
         plan: &NarrationPlan,
         checkpoint: Option<(i64, f64, String)>,
     ) -> Result<(), CoreError> {
+        self.commit_batch(session, settings, &[(key, request, plan)], checkpoint)
+            .await
+    }
+
+    pub(crate) async fn commit_batch(
+        &self,
+        session: &Session,
+        settings: &BookNarrationSettings,
+        entries: &[(&str, &NarrationRequest, &NarrationPlan)],
+        checkpoint: Option<(i64, f64, String)>,
+    ) -> Result<(), CoreError> {
         // Reserve the writer before reading the guard; a deferred read-to-write
         // upgrade fails immediately when reading-progress persistence is active.
         let transaction = self
@@ -274,9 +283,11 @@ impl<'a> NarrationRepository<'a> {
         {
             return Err(stale());
         }
-        transaction.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
-            "INSERT INTO narration_entries(session_id, seq, cache_key, identity_revision, position, source_key, request_json, plan_json, scope_id) SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM narration_entries WHERE session_id = ? ON CONFLICT(session_id, cache_key) DO UPDATE SET plan_json = excluded.plan_json",
-            vec![session.id.clone().into(), key.into(), settings.identity_revision.into(), request.position.into(), request.source_key.clone().into(), serde_json::to_string(request)?.into(), serde_json::to_string(plan)?.into(), settings.scope_id.clone().into(), session.id.clone().into()])).await?;
+        for &(key, request, plan) in entries {
+            transaction.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
+                "INSERT INTO narration_entries(session_id, seq, cache_key, identity_revision, position, source_key, request_json, plan_json, scope_id) SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM narration_entries WHERE session_id = ? ON CONFLICT(session_id, cache_key) DO UPDATE SET plan_json = excluded.plan_json",
+                vec![session.id.clone().into(), key.into(), settings.identity_revision.into(), request.position.into(), request.source_key.clone().into(), serde_json::to_string(request)?.into(), serde_json::to_string(plan)?.into(), settings.scope_id.clone().into(), session.id.clone().into()])).await?;
+        }
         if let Some((seq, position, summary)) = checkpoint {
             transaction.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
                 "INSERT OR REPLACE INTO narration_checkpoints(session_id, through_seq, position, identity_revision, summary, scope_id) VALUES (?, ?, ?, ?, ?, ?)",

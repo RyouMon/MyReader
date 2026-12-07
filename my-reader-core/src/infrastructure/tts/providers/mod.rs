@@ -137,6 +137,19 @@ pub(crate) fn synthesis_rate_range(profile: &TtsProviderProfile) -> Option<(f64,
     }
 }
 
+pub(crate) fn supports_instructions(profile: &TtsProviderProfile) -> bool {
+    let model = profile.model.as_deref().unwrap_or_default();
+    match profile.kind {
+        TtsProviderKind::OpenAiCompatible | TtsProviderKind::Gemini => true,
+        TtsProviderKind::Volcengine => !volcengine::is_v1_endpoint(&profile.endpoint),
+        TtsProviderKind::Qwen => super::qwen::model(model, &profile.endpoint)
+            .is_ok_and(|item| item.supports_instructions),
+        TtsProviderKind::MiniMax | TtsProviderKind::ElevenLabs | TtsProviderKind::FishAudio => {
+            false
+        }
+    }
+}
+
 pub(crate) fn supported_formats(profile: &TtsProviderProfile) -> Vec<TtsAudioFormat> {
     let model = profile.model.as_deref().unwrap_or_default();
     match profile.kind {

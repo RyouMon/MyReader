@@ -670,3 +670,81 @@ async fn gemini_frames_pcm_to_wav_passes_instructions_and_discovers_models_and_v
         "Kore"
     );
 }
+
+#[tokio::test]
+async fn synthesis_cache_key_ignores_unsupported_provider_parameters() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.json");
+
+    // 1. Gemini does not support synthesis speed or pitch; changing them must reuse the cached WAV.
+    let gemini_body = serde_json::to_vec(&json!({
+        "candidates": [{
+            "content": { "parts": [{ "inlineData": { "mimeType": "audio/L16;codec=pcm;rate=24000", "data": "AQIDBA==" } }] }
+        }]
+    }))
+    .unwrap();
+    let (gemini_endpoint, gemini_server) =
+        mock_server(vec![http_ok("application/json", &gemini_body)]).await;
+    let gemini_profile = make_profile(
+        TtsProviderKind::Gemini,
+        gemini_endpoint,
+        "gemini-2.5-flash-preview-tts",
+        TtsAudioFormat::Wav,
+        "Kore",
+    );
+    TtsService::upsert_profile(&config, gemini_profile.clone()).unwrap();
+
+    let mut req1 = make_request(&gemini_profile.id, "Kore", "audio/wav");
+    req1.cache_policy = TtsCachePolicy::Use;
+    req1.instructions = Some("Speak warmly".into());
+    req1.speed = Some(1.0);
+    let first = TtsService::synthesize(&config, dir.path(), req1, Some("gem-key"))
+        .await
+        .unwrap();
+
+    let mut req2 = make_request(&gemini_profile.id, "Kore", "audio/wav");
+    req2.cache_policy = TtsCachePolicy::Use;
+    req2.instructions = Some("Speak warmly".into());
+    req2.speed = Some(1.6);
+    let second = TtsService::synthesize(&config, dir.path(), req2, Some("gem-key"))
+        .await
+        .unwrap();
+
+    assert_eq!(first.cache_key, second.cache_key);
+    assert_eq!(first.path, second.path);
+    assert_eq!(second.playback_rate, Some(1.6));
+    assert_eq!(gemini_server.await.unwrap().len(), 1);
+
+    // 2. ElevenLabs ignores instructions and clamps speed to 1.2; varying delivery instructions
+    //    or speeds above the clamp must reuse the cached MP3.
+    let (el_endpoint, el_server) =
+        mock_server(vec![http_ok("audio/mpeg", b"ID3\x04\x00\x00el")]).await;
+    let el_profile = make_profile(
+        TtsProviderKind::ElevenLabs,
+        el_endpoint,
+        "eleven_multilingual_v2",
+        TtsAudioFormat::Mp3,
+        "voice-el-1",
+    );
+    TtsService::upsert_profile(&config, el_profile.clone()).unwrap();
+
+    let mut el_req1 = make_request(&el_profile.id, "voice-el-1", "audio/mpeg");
+    el_req1.cache_policy = TtsCachePolicy::Use;
+    el_req1.instructions = Some("calm".into());
+    el_req1.speed = Some(1.2);
+    let el_first = TtsService::synthesize(&config, dir.path(), el_req1, Some("el-key"))
+        .await
+        .unwrap();
+
+    let mut el_req2 = make_request(&el_profile.id, "voice-el-1", "audio/mpeg");
+    el_req2.cache_policy = TtsCachePolicy::Use;
+    el_req2.instructions = Some("excited and fast".into());
+    el_req2.speed = Some(1.5);
+    let el_second = TtsService::synthesize(&config, dir.path(), el_req2, Some("el-key"))
+        .await
+        .unwrap();
+
+    assert_eq!(el_first.cache_key, el_second.cache_key);
+    assert_eq!(el_first.path, el_second.path);
+    assert_eq!(el_server.await.unwrap().len(), 1);
+}

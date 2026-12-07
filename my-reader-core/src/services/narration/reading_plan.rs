@@ -75,36 +75,27 @@ impl NarrationService {
                 return Err(error("STALE_REQUEST"));
             }
             let request = &requests[index];
-            let key = cache_key(
-                request,
-                &profile,
-                settings.identity_revision,
-                &settings.scope_id,
-            )?;
+            let key = cache_key(request, &profile, &settings.scope_id)?;
             if repository.cached(&session, &key).await?.is_some() {
                 index += 1;
                 continue;
             }
-            let mut end = index;
-            let mut bytes = 0;
-            while end < requests.len() && end - index < unit_limit {
-                let size = serde_json::to_string(&requests[end].text)?.len() + 48;
-                if bytes + size > input_budget {
-                    break;
-                }
-                bytes += size;
-                end += 1;
-            }
-            if end == index {
+            let mut keys = select_batch(
+                &repository,
+                &session,
+                &profile,
+                &settings.scope_id,
+                &requests[index..],
+                key,
+                unit_limit,
+                input_budget,
+            )
+            .await?;
+            if keys.is_empty() {
                 return Err(error("CONTEXT_LIMIT"));
             }
             let checkpoint = repository
-                .checkpoint(
-                    &session,
-                    request.position,
-                    settings.identity_revision,
-                    &settings.scope_id,
-                )
+                .checkpoint(&session, request.position, &settings.scope_id)
                 .await?;
             let history = repository
                 .history(
@@ -112,41 +103,33 @@ impl NarrationService {
                     request.position,
                     checkpoint.through_seq,
                     checkpoint.position,
-                    settings.identity_revision,
                     &settings.scope_id,
                 )
                 .await?;
-            let (plans, checkpoint) = analyze(
+            let (count, plans, checkpoint) = analyze_with_split(
                 &profile,
                 credential,
                 &settings,
-                &requests[index..end],
-                checkpoint.summary,
+                &requests[index..index + keys.len()],
+                &checkpoint.summary,
                 &history,
                 progress,
             )
             .await?;
+            keys.truncate(count);
+            let end = index + count;
             if LlmService::selected_profile(config_path)? != profile {
                 return Err(error("STALE_REQUEST"));
             }
-            for (request, plan) in requests[index..end].iter().zip(plans) {
-                let key = cache_key(
-                    request,
-                    &profile,
-                    settings.identity_revision,
-                    &settings.scope_id,
-                )?;
-                repository
-                    .commit(
-                        &session,
-                        &settings,
-                        &key,
-                        request,
-                        &plan,
-                        checkpoint.clone(),
-                    )
-                    .await?;
-            }
+            let batch: Vec<_> = keys
+                .iter()
+                .zip(requests[index..end].iter())
+                .zip(plans.iter())
+                .map(|((k, req), plan)| (k.as_str(), req, plan))
+                .collect();
+            repository
+                .commit_batch(&session, &settings, &batch, checkpoint)
+                .await?;
             index = end;
         }
         Ok(())
@@ -167,14 +150,7 @@ impl NarrationService {
         let mut result = Vec::new();
         let profiles = super::super::tts::TtsService::get_config(config_path)?.profiles();
         for entry in repository.entries(&session, &settings).await? {
-            if entry.cache_key
-                != cache_key(
-                    &entry.request,
-                    &profile,
-                    settings.identity_revision,
-                    &settings.scope_id,
-                )?
-            {
+            if entry.cache_key != cache_key(&entry.request, &profile, &settings.scope_id)? {
                 continue;
             }
             result.extend(resolve(
@@ -218,6 +194,89 @@ impl NarrationService {
             })
             .collect::<Result<Vec<_>, CoreError>>()?;
         repository.clear(&session, &ranges).await
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn select_batch(
+    repository: &NarrationRepository<'_>,
+    session: &crate::repositories::narration::Session,
+    profile: &crate::models::LlmProviderProfile,
+    scope_id: &str,
+    remaining: &[NarrationRequest],
+    first_key: String,
+    unit_limit: usize,
+    input_budget: usize,
+) -> Result<Vec<String>, CoreError> {
+    let mut keys = Vec::new();
+    let mut bytes = 0;
+    for (offset, candidate) in remaining.iter().take(unit_limit).enumerate() {
+        let candidate_key = if offset == 0 {
+            first_key.clone()
+        } else {
+            let next_key = cache_key(candidate, profile, scope_id)?;
+            if repository.cached(session, &next_key).await?.is_some() {
+                break;
+            }
+            next_key
+        };
+        let size = serde_json::to_string(&candidate.text)?.len() + 48;
+        let neighbor_overhead = if offset == 0 {
+            remaining[0].before.len() + 32
+        } else {
+            0
+        } + candidate.after.len()
+            + 32;
+        if bytes + size + neighbor_overhead > input_budget {
+            break;
+        }
+        bytes += size;
+        keys.push(candidate_key);
+    }
+    Ok(keys)
+}
+
+fn is_splittable_error(err: &CoreError) -> bool {
+    matches!(
+        err,
+        CoreError::Config(code)
+            if matches!(
+                code.as_str(),
+                "LLM_OUTPUT_LIMIT" | "LLM_INVALID_RESPONSE" | "NARRATION_PLAN_INVALID"
+            )
+    )
+}
+
+type SplitAnalysis = (usize, Vec<NarrationPlan>, Option<(i64, f64, String)>);
+
+async fn analyze_with_split(
+    profile: &crate::models::LlmProviderProfile,
+    credential: Option<&str>,
+    settings: &BookNarrationSettings,
+    requests: &[NarrationRequest],
+    checkpoint: &str,
+    history: &[crate::repositories::narration::HistoryEntry],
+    progress: Option<crate::models::LlmProgress<'_>>,
+) -> Result<SplitAnalysis, CoreError> {
+    let mut count = requests.len();
+    loop {
+        match analyze(
+            profile,
+            credential,
+            settings,
+            &requests[..count],
+            checkpoint.to_owned(),
+            history,
+            progress,
+        )
+        .await
+        {
+            Ok((plans, next_checkpoint)) => return Ok((count, plans, next_checkpoint)),
+            Err(err) if count > 1 && is_splittable_error(&err) => {
+                count /= 2;
+            }
+            Err(err) => return Err(err),
+        }
     }
 }
 
