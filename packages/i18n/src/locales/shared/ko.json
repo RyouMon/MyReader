@@ -68,7 +68,8 @@
       "analyzing": "분석 중…",
       "empty": "낭독 계획이 없습니다",
       "select": "문단 선택",
-      "clearSelected": "선택 항목 지우기"
+      "clearSelected": "선택 항목 지우기",
+      "changeSpeaker": "화자 변경"
     },
     "select": "선택",
     "deselect": "선택 해제",
@@ -125,7 +126,11 @@
     "characterSummary": "인물 {{count}}명",
     "characterSummaryUnvoiced": "인물 {{count}}명 · {{unvoiced}}명 음성 미지정",
     "mergeDescription": "이 시리즈의 여러 책에 개별 인물 설정이 있습니다. 편집하거나 읽기 전에 병합하세요.",
-    "reviseImport": "다시 선택"
+    "reviseImport": "다시 선택",
+    "extractFromStory": "본문에서 추출",
+    "noStoryPassages": "이 책에서 읽을 수 있는 본문 챕터를 찾을 수 없습니다.",
+    "autoAssignVoices": "음성 자동 배정",
+    "instructionsUnsupported": "선택한 엔진 또는 모델은 낭독 지침을 지원하지 않습니다."
   },
   "appUpdates": {
     "title": "앱 업데이트",

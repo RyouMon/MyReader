@@ -78,3 +78,56 @@ it("plays on tap and exposes a separate native long-press jump action", () => {
   expect(plan.jump).toHaveBeenCalledWith("entry")
   expect(plan.play).toHaveBeenCalledTimes(1)
 })
+
+it("exposes a native change-speaker submenu when book characters are provided", () => {
+  const reassign = jest.fn().mockResolvedValue(undefined)
+  const plan = {
+    entries: [
+      {
+        id: "k:0:4",
+        characterId: "narrator",
+        speech: { text: "你好。", instructions: "" },
+      },
+    ],
+    currentIndex: -1,
+    play: jest.fn(),
+    jump: jest.fn(),
+    reassign,
+  } as unknown as ReadingPlanController
+  render(
+    <NarrationReadingPlan
+      plan={plan}
+      characters={[
+        {
+          id: "narrator",
+          name: "Narrator",
+          nicknames: [],
+          description: "",
+          instructions: "",
+        },
+        {
+          id: "c1",
+          name: "林岚",
+          nicknames: [],
+          description: "",
+          instructions: "",
+        },
+      ]}
+      palette={readerChromePalette("#2C2420", "#F5EFE9")}
+    />,
+  )
+  const menu = jest.mocked(MenuView).mock.calls.at(-1)![0]
+  expect(menu.actions).toEqual([
+    { id: "jump", title: "narration.plan.jump" },
+    {
+      id: "speaker",
+      title: "narration.plan.changeSpeaker",
+      subactions: [
+        { id: "speaker:narrator", title: "narration.narrator" },
+        { id: "speaker:c1", title: "林岚" },
+      ],
+    },
+  ])
+  act(() => menu.onPressAction!({ nativeEvent: { event: "speaker:c1" } }))
+  expect(reassign).toHaveBeenCalledWith("k:0:4", "c1")
+})

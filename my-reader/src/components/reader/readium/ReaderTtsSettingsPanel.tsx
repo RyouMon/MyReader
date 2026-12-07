@@ -40,6 +40,7 @@ type ReaderTtsSettingsPanelProps = {
   theme?: string
   book?: NarrationBook
   findIntroductions?: () => Promise<CharacterIntroduction[]>
+  findStoryPassages?: () => Promise<CharacterIntroduction[]>
 }
 
 const SETTINGS_EVENT_SOURCE = "reader-tts-settings"
@@ -58,6 +59,7 @@ export function ReaderTtsSettingsPanel({
   theme,
   book,
   findIntroductions,
+  findStoryPassages,
 }: ReaderTtsSettingsPanelProps) {
   const { t, i18n } = useTranslation()
   const interfaceLanguage = i18n?.resolvedLanguage || i18n?.language || "en"
@@ -308,6 +310,7 @@ export function ReaderTtsSettingsPanel({
             }
             themeStyle={themeStyle}
             findIntroductions={findIntroductions}
+            findStoryPassages={findStoryPassages}
             onConfigureLlm={() =>
               void openTtsProviderSettings().catch((err: unknown) =>
                 setError(errorMessage(err)),

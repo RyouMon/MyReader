@@ -1,5 +1,8 @@
 import { publication, search, type Locator } from "@my-reader/readium"
-import { findCharacterIntroductions } from "./character-introductions"
+import {
+  extractStoryPassages,
+  findCharacterIntroductions,
+} from "./character-introductions"
 
 jest.mock("@my-reader/readium", () => ({
   publication: { getSnapshot: jest.fn(), getContent: jest.fn() },
@@ -106,4 +109,41 @@ it("cancels an active native search when the page is left", async () => {
   ).rejects.toMatchObject({ name: "AbortError" })
   expect(search.cancel).toHaveBeenCalledWith("search")
   expect(publication.getContent).not.toHaveBeenCalled()
+})
+
+it("extracts up to three substantial story chapters prioritizing currentHref", async () => {
+  const longText = (prefix: string) =>
+    `${prefix}。${"陈默推开教室门，向林岚点了点头。".repeat(12)}`
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "ch1.xhtml", title: "第一章 初遇" },
+      { href: "ch3.xhtml", title: "第三章 重逢" },
+    ],
+    readingOrder: [
+      { href: "cover.xhtml", type: "application/xhtml+xml" },
+      { href: "ch1.xhtml", type: "application/xhtml+xml" },
+      { href: "ch2.xhtml", type: "application/xhtml+xml" },
+      { href: "ch3.xhtml", type: "application/xhtml+xml" },
+      { href: "ch4.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances:
+          loc?.href === "cover.xhtml"
+            ? [passage("cover.xhtml", "封面")]
+            : [passage(loc!.href, longText(loc!.href))],
+      }) as never,
+  )
+
+  const passages = await extractStoryPassages(
+    "book",
+    new AbortController().signal,
+    "ch3.xhtml",
+  )
+  expect(passages).toHaveLength(3)
+  expect(passages[0]).toMatchObject({ id: "ch3.xhtml", title: "第三章 重逢" })
+  expect(passages[1]).toMatchObject({ id: "ch1.xhtml", title: "第一章 初遇" })
+  expect(passages[2]).toMatchObject({ id: "ch2.xhtml" })
 })

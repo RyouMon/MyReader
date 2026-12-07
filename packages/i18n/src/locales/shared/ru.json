@@ -68,7 +68,8 @@
       "analyzing": "Анализ…",
       "empty": "План озвучивания пока пуст",
       "select": "Выбрать фрагменты",
-      "clearSelected": "Очистить выбранное"
+      "clearSelected": "Очистить выбранное",
+      "changeSpeaker": "Изменить говорящего"
     },
     "select": "Выбрать",
     "deselect": "Снять выделение",
@@ -125,7 +126,11 @@
     "characterSummary": "Персонажей: {{count}}",
     "characterSummaryUnvoiced": "Персонажей: {{count}} · без голоса: {{unvoiced}}",
     "mergeDescription": "У нескольких книг этой серии отдельные профили персонажей. Объедините их перед редактированием или чтением.",
-    "reviseImport": "Выбрать снова"
+    "reviseImport": "Выбрать снова",
+    "extractFromStory": "Извлечь из глав",
+    "noStoryPassages": "В этой книге не найден читаемый текст глав.",
+    "autoAssignVoices": "Назначить голоса автоматически",
+    "instructionsUnsupported": "Выбранный движок или модель не поддерживает инструкции для озвучивания."
   },
   "appUpdates": {
     "title": "Обновления приложения",

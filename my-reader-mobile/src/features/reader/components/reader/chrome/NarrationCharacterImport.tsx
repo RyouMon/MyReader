@@ -19,6 +19,7 @@ import type {
 } from "@/src/services/core/narration"
 import { errorMessage } from "@/src/i18n/error-message"
 import {
+  extractStoryPassages,
   findCharacterIntroductions,
   type CharacterIntroduction,
 } from "@/src/features/reader/lib/character-introductions"
@@ -29,24 +30,28 @@ import { ReaderSelectAllButton } from "./ReaderListSelectionControls"
 import { ReaderSheetFooter, ReaderSheetPage } from "./ReaderSheetPage"
 import { ProviderTextField } from "./ReaderTtsSettingsFields"
 
-export type CharacterImportMode = "book" | "encyclopedia" | "prompt"
+export type CharacterImportMode = "book" | "story" | "encyclopedia" | "prompt"
 
 export function NarrationCharacterImport({
   book,
+  currentHref,
   mode,
   palette,
   saving,
   error,
   onCancel,
+  onSwitchMode,
   onImport,
   onHeaderActionChange,
 }: {
   book: NarrationBook
+  currentHref?: string
   mode: CharacterImportMode
   palette: ReaderChromePalette
   saving: boolean
   error?: string
   onCancel: () => void
+  onSwitchMode?: (mode: CharacterImportMode) => void
   onImport: (characters: BookCharacter[]) => void
   onHeaderActionChange?: (action: ReactNode) => void
 }) {
@@ -69,21 +74,30 @@ export function NarrationCharacterImport({
   useEffect(() => {
     if (mode === "encyclopedia") search(book.title)
   }, [mode, book.title, search])
+  const isPassageMode = mode === "book" || mode === "story"
   const introductions = useQuery({
-    queryKey: ["character-introductions", book.publicationId],
+    queryKey: [
+      mode === "story" ? "character-story-passages" : "character-introductions",
+      book.publicationId,
+      mode === "story" ? (currentHref ?? "") : "",
+    ],
     queryFn: ({ signal }) =>
-      findCharacterIntroductions(book.publicationId!, signal),
-    enabled: mode === "book" && Boolean(book.publicationId),
+      mode === "story"
+        ? extractStoryPassages(book.publicationId!, signal, currentHref)
+        : findCharacterIntroductions(book.publicationId!, signal),
+    enabled: isPassageMode && Boolean(book.publicationId),
     retry: false,
   })
   useEffect(() => {
-    if (mode === "book" && introductions.data?.length) {
+    if (isPassageMode && introductions.data?.length) {
       setPassages(new Set(introductions.data.map((_, index) => index)))
+    } else if (isPassageMode) {
+      setPassages(new Set())
     }
-  }, [introductions.data, mode])
+  }, [introductions.data, isPassageMode])
   const organizing = draftCharacters.isPending
   const searching =
-    searchSources.isPending || (mode === "book" && introductions.isFetching)
+    searchSources.isPending || (isPassageMode && introductions.isFetching)
   const busy = organizing || searching || saving
   useEffect(() => {
     onHeaderActionChange?.(
@@ -189,6 +203,11 @@ export function NarrationCharacterImport({
           setSourceIndex={setSourceIndex}
           introductions={introductions.data}
           showMissingIntroduction={!searching && !introductions.error}
+          onFallbackStory={
+            mode === "book" && book.publicationId && onSwitchMode
+              ? () => onSwitchMode("story")
+              : undefined
+          }
           passages={passages}
           togglePassage={(index) =>
             setPassages((current) => toggle(current, index))
@@ -292,6 +311,7 @@ type ImportFieldsProps = {
   setSourceIndex: (index: number | null) => void
   introductions?: CharacterIntroduction[]
   showMissingIntroduction: boolean
+  onFallbackStory?: () => void
   passages: Set<number>
   togglePassage: (index: number) => void
 }
@@ -306,6 +326,7 @@ function ImportFields(props: ImportFieldsProps) {
     setPrompt,
     introductions,
     showMissingIntroduction,
+    onFallbackStory,
     passages,
     togglePassage,
   } = props
@@ -324,7 +345,7 @@ function ImportFields(props: ImportFieldsProps) {
     )
   if (mode === "encyclopedia") return <EncyclopediaFields {...props} />
   return (
-    <View>
+    <View className="gap-3">
       {introductions?.length ? (
         introductions.map((value, index) => (
           <ReaderChoiceRow
@@ -338,9 +359,27 @@ function ImportFields(props: ImportFieldsProps) {
           />
         ))
       ) : showMissingIntroduction ? (
-        <Text style={{ color: palette.textMuted }}>
-          {t("narration.noBookIntroduction")}
-        </Text>
+        <>
+          <Text style={{ color: palette.textMuted }}>
+            {t(
+              mode === "story"
+                ? "narration.noStoryPassages"
+                : "narration.noBookIntroduction",
+            )}
+          </Text>
+          {onFallbackStory ? (
+            <Button
+              title={t("narration.extractFromStory")}
+              variant="ghost"
+              disabled={busy}
+              colors={{
+                textColor: palette.accentText,
+                underlayColor: palette.segmentActive,
+              }}
+              onPress={onFallbackStory}
+            />
+          ) : null}
+        </>
       ) : null}
     </View>
   )

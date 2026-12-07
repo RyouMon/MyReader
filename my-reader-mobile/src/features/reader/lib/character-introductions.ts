@@ -121,3 +121,78 @@ async function searchIntroductionLocators(
     }
   return matches
 }
+
+const MIN_STORY_PASSAGE_CHARS = 120
+const MAX_STORY_PASSAGE_CHARS = 12_000
+const MAX_STORY_PASSAGES = 3
+const MAX_STORY_SCAN_ITEMS = 8
+
+function orderStoryLinks(links: Link[], currentHref?: string | null): Link[] {
+  if (!currentHref) return links
+  return [
+    ...links.filter((link) => hrefRoughlyMatches(link.href, currentHref)),
+    ...links.filter((link) => !hrefRoughlyMatches(link.href, currentHref)),
+  ]
+}
+
+/**
+ * Extract up to three substantial story chapter passages for character extraction,
+ * prioritizing the chapter currently being read followed by opening narrative chapters.
+ */
+export async function extractStoryPassages(
+  publicationId: string,
+  signal: AbortSignal,
+  currentHref?: string | null,
+): Promise<CharacterIntroduction[]> {
+  const active = () => {
+    if (signal.aborted)
+      throw Object.assign(new Error("Aborted"), { name: "AbortError" })
+  }
+  const snapshot = await publication.getSnapshot(publicationId)
+  active()
+  const tocLinks = flatten(snapshot.tableOfContents ?? [])
+  const ordered = orderStoryLinks(snapshot.readingOrder ?? [], currentHref)
+  const passages: CharacterIntroduction[] = []
+  const visited = new Set<string>()
+  let scanned = 0
+  for (const link of ordered) {
+    active()
+    const id = link.href.split("#")[0] ?? link.href
+    if (!id || visited.has(id)) continue
+    visited.add(id)
+    scanned += 1
+    const locator: Locator = {
+      href: link.href,
+      type: "application/xhtml+xml",
+      title: link.title,
+      locations: {},
+    }
+    const result = (await publication.getContent(
+      publicationId,
+      locator,
+    )) as ContentResult & { content?: ContentResult["utterances"] }
+    active()
+    const items = (result.utterances ?? result.content ?? []).filter((item) =>
+      hrefRoughlyMatches(item.locator.href, link.href),
+    )
+    const text = items
+      .map((item) => item.text)
+      .join("\n")
+      .slice(0, MAX_STORY_PASSAGE_CHARS)
+      .trim()
+    if (text.length >= MIN_STORY_PASSAGE_CHARS) {
+      const tocMatch = tocLinks.find((entry) =>
+        hrefRoughlyMatches(entry.href, link.href),
+      )
+      const title =
+        tocMatch?.title?.trim() ||
+        link.title?.trim() ||
+        items[0]?.text.trim().slice(0, 60) ||
+        id
+      passages.push({ id, title, text })
+      if (passages.length >= MAX_STORY_PASSAGES) break
+    }
+    if (scanned >= MAX_STORY_SCAN_ITEMS) break
+  }
+  return passages
+}

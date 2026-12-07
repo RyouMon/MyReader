@@ -22,6 +22,7 @@ jest.mock("@/src/services/core/narration", () => ({
 }))
 jest.mock("@/src/features/reader/lib/character-introductions", () => ({
   findCharacterIntroductions: jest.fn(),
+  extractStoryPassages: jest.fn(),
 }))
 jest.mock("react-i18next", () => ({
   ...jest.requireActual("react-i18next"),
@@ -206,7 +207,7 @@ it("auto-selects discovered book introductions and allows revising from candidat
     "@/src/features/reader/lib/character-introductions",
   ) as { findCharacterIntroductions: jest.Mock }
   findCharacterIntroductions.mockResolvedValue([
-    { title: "人物表", text: "林岚，主角。" },
+    { id: "cast.xhtml", title: "人物表", text: "林岚，主角。" },
   ])
   const client = new QueryClient({
     defaultOptions: {
@@ -242,4 +243,60 @@ it("auto-selects discovered book introductions and allows revising from candidat
   })
   fireEvent.press(revise)
   expect(screen.getByRole("checkbox", { name: "人物表" })).toBeTruthy()
+})
+
+it("offers fallback to story chapter extraction when no book introduction exists", async () => {
+  const { findCharacterIntroductions, extractStoryPassages } = jest.requireMock(
+    "@/src/features/reader/lib/character-introductions",
+  ) as {
+    findCharacterIntroductions: jest.Mock
+    extractStoryPassages: jest.Mock
+  }
+  findCharacterIntroductions.mockResolvedValue([])
+  extractStoryPassages.mockResolvedValue([
+    { id: "ch1.xhtml", title: "第一章", text: "林岚推门而入。" },
+  ])
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
+  })
+  function Wrapper() {
+    const [mode, setMode] = useState<"book" | "story">("book")
+    return (
+      <NarrationCharacterImport
+        book={{
+          library: { id: "library" } as Library,
+          bookId: 1,
+          title: "Book",
+          authors: [],
+          language: "zh",
+          publicationId: "pub-1",
+        }}
+        currentHref="ch1.xhtml"
+        mode={mode}
+        palette={palette}
+        saving={false}
+        onCancel={jest.fn()}
+        onSwitchMode={(next) => setMode(next as "book" | "story")}
+        onImport={jest.fn()}
+      />
+    )
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <Wrapper />
+    </QueryClientProvider>,
+  )
+  const fallback = await screen.findByRole("button", {
+    name: "narration.extractFromStory",
+  })
+  fireEvent.press(fallback)
+  expect(await screen.findByRole("checkbox", { name: "第一章" })).toBeChecked()
+  expect(extractStoryPassages).toHaveBeenCalledWith(
+    "pub-1",
+    expect.anything(),
+    "ch1.xhtml",
+  )
 })

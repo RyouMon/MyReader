@@ -1,4 +1,5 @@
 import { useSystemTtsVoices } from "@/hooks/useSystemTtsVoices"
+import { ttsSupportsInstructions } from "@my-reader/tools/tts-providers"
 import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useQuery } from "@tanstack/react-query"
 import { type CSSProperties, useState } from "react"
@@ -23,6 +24,30 @@ import type {
   TtsConfigDto,
   TtsVoiceRefDto,
 } from "@/lib/tauri-specta"
+
+function voiceSupportsInstructions(
+  voice: TtsVoiceRefDto,
+  config: TtsConfigDto,
+): boolean {
+  if (voice.engine !== "provider") return false
+  const profile = config.profiles.find((item) => item.id === voice.profileId)
+  return ttsSupportsInstructions(profile)
+}
+
+function nextVoiceSelection(value: string): TtsVoiceRefDto | null {
+  if (value === "default") return null
+  if (value === "system") return { engine: "system", voiceId: "" }
+  return { engine: "provider", profileId: value, voiceId: "" }
+}
+
+function isPreviewDisabled(
+  saving: boolean,
+  voiceSelected: boolean,
+  effectiveVoice: TtsVoiceRefDto,
+): boolean {
+  if (saving || !voiceSelected) return true
+  return effectiveVoice.engine === "provider" && !effectiveVoice.voiceId.trim()
+}
 
 export function CharacterEditor({
   character,
@@ -64,6 +89,7 @@ export function CharacterEditor({
     })
   const provider =
     draft.voice?.engine === "provider" ? draft.voice.profileId : null
+  const supportsInstructions = voiceSupportsInstructions(effectiveVoice, config)
   const voices = useQuery({
     queryKey: ["tts-voices", provider],
     queryFn: () => api.listTtsVoices(provider!),
@@ -125,19 +151,7 @@ export function CharacterEditor({
                 themeStyle={themeStyle}
                 value={provider ?? (draft.voice ? "system" : "default")}
                 onValueChange={(value) =>
-                  setDraft({
-                    ...draft,
-                    voice:
-                      value === "default"
-                        ? null
-                        : value === "system"
-                          ? { engine: "system", voiceId: "" }
-                          : {
-                              engine: "provider",
-                              profileId: value,
-                              voiceId: "",
-                            },
-                  })
+                  setDraft({ ...draft, voice: nextVoiceSelection(value) })
                 }
                 id="character-provider"
                 label={t("narration.provider")}
@@ -215,6 +229,11 @@ export function CharacterEditor({
               }
               label={t("narration.instructions")}
             />
+            {!supportsInstructions ? (
+              <p className="text-xs text-reader-chrome-muted">
+                {t("narration.instructionsUnsupported")}
+              </p>
+            ) : null}
           </FieldGroup>
           {draft.source ? (
             <a
@@ -232,12 +251,7 @@ export function CharacterEditor({
       <ReaderSidePanelFooter>
         <TtsPreviewButton
           previewing={previewing}
-          disabled={
-            saving ||
-            !voiceSelected ||
-            (effectiveVoice.engine === "provider" &&
-              !effectiveVoice.voiceId.trim())
-          }
+          disabled={isPreviewDisabled(saving, voiceSelected, effectiveVoice)}
           onClick={() => (previewing ? stopPreview() : void preview())}
         />
         <div className="ml-auto flex items-center gap-2">

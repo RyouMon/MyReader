@@ -1683,6 +1683,7 @@ export default function ReaderScreen() {
               palette={chromePalette}
               onConfigChange={handleTtsConfigChange}
               book={narrationBook}
+              currentHref={currentLocator?.href}
               readingPlan={readingPlan}
               onNarrationChange={stopTts}
             />

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  autoAssignCharacterVoices,
   narrationPlanLocator,
   narrationPlanIndex,
   narrationSpeechForText,
@@ -299,5 +300,133 @@ describe("planNarrationWindows", () => {
     const units = [{ id: "only", text: "hi" }]
     expect(planNarrationWindows(units, -3)).toEqual([units])
     expect(planNarrationWindows(units, 99)).toEqual([units])
+  })
+})
+
+describe("autoAssignCharacterVoices", () => {
+  type Voice = { engine: "provider"; profileId: string; voiceId: string }
+  const makeVoice = (voiceId: string): Voice => ({
+    engine: "provider",
+    profileId: "p1",
+    voiceId,
+  })
+  const voiceKey = (voice: Voice) => `${voice.profileId}:${voice.voiceId}`
+
+  it("assigns distinct voices to unvoiced roles while preserving narrator and existing voices", () => {
+    const characters = [
+      {
+        id: "narrator",
+        name: "旁白",
+        description: "",
+        voice: null as Voice | null,
+      },
+      {
+        id: "c1",
+        name: "林黛玉",
+        description: "少女，体弱多病",
+        voice: null as Voice | null,
+      },
+      {
+        id: "c2",
+        name: "贾宝玉",
+        description: "少年，温润",
+        voice: null as Voice | null,
+      },
+      {
+        id: "c3",
+        name: "王熙凤",
+        description: "泼辣少妇",
+        voice: makeVoice("v-existing"),
+      },
+    ]
+    const candidates = [
+      {
+        key: "p1:v-narrator",
+        voice: makeVoice("v-narrator"),
+        name: "旁白音色",
+      },
+      {
+        key: "p1:v-male",
+        voice: makeVoice("v-male"),
+        name: "青年男声",
+        gender: "male",
+      },
+      {
+        key: "p1:v-female",
+        voice: makeVoice("v-female"),
+        name: "温柔女声",
+        gender: "female",
+      },
+      {
+        key: "p1:v-existing",
+        voice: makeVoice("v-existing"),
+        name: "御姐女声",
+        gender: "female",
+      },
+    ]
+
+    const result = autoAssignCharacterVoices(characters, candidates, {
+      narratorVoiceKey: "p1:v-narrator",
+      getVoiceKey: (voice) => (voice ? voiceKey(voice) : null),
+    })
+
+    expect(result.assignedCount).toBe(2)
+    expect(result.characters[0]!.voice).toBeNull()
+    expect(result.characters[1]!.voice).toEqual(makeVoice("v-female"))
+    expect(result.characters[2]!.voice).toEqual(makeVoice("v-male"))
+    expect(result.characters[3]!.voice).toEqual(makeVoice("v-existing"))
+  })
+
+  it("distributes voices round-robin when gender hints are absent and falls back to narrator voice only when no other exists", () => {
+    const characters = [
+      {
+        id: "c1",
+        name: "甲",
+        description: "旅人",
+        voice: undefined as Voice | undefined,
+      },
+      {
+        id: "c2",
+        name: "乙",
+        description: "商人",
+        voice: undefined as Voice | undefined,
+      },
+      {
+        id: "c3",
+        name: "丙",
+        description: "守卫",
+        voice: undefined as Voice | undefined,
+      },
+    ]
+    const twoVoices = [
+      { key: "p1:narrator", voice: makeVoice("narrator") },
+      { key: "p1:a", voice: makeVoice("a") },
+      { key: "p1:b", voice: makeVoice("b") },
+    ]
+    const spread = autoAssignCharacterVoices(characters, twoVoices, {
+      narratorVoiceKey: "p1:narrator",
+      getVoiceKey: (voice) => (voice ? voiceKey(voice) : null),
+    })
+    expect(spread.assignedCount).toBe(3)
+    expect(spread.characters.map((c) => c.voice?.voiceId)).toEqual([
+      "a",
+      "b",
+      "a",
+    ])
+
+    const singleOnly = autoAssignCharacterVoices(
+      [{ id: "c1", name: "甲", description: "", voice: null as Voice | null }],
+      [{ key: "p1:narrator", voice: makeVoice("narrator") }],
+      { narratorVoiceKey: "p1:narrator" },
+    )
+    expect(singleOnly.assignedCount).toBe(1)
+    expect(singleOnly.characters[0]!.voice).toEqual(makeVoice("narrator"))
+  })
+
+  it("returns unchanged roster when no candidate voices are available", () => {
+    const characters = [{ id: "c1", name: "甲", description: "", voice: null }]
+    const result = autoAssignCharacterVoices(characters, [])
+    expect(result.assignedCount).toBe(0)
+    expect(result.characters).toEqual(characters)
   })
 })

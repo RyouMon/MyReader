@@ -7,6 +7,7 @@ import {
   narrationAnalyzeBatch,
   narrationReadingPlan,
   narrationClearReadingPlan,
+  narrationReassignReadingPlanEntry,
   narrationPreviewMerge,
   narrationMergeSettings,
   narrationSearchSources,
@@ -140,6 +141,23 @@ export function clearBookReadingPlan(
   ids: string[],
 ) {
   return narrationClearReadingPlan(root(library), bookId, contentVersion, ids)
+}
+
+export async function reassignBookReadingPlanEntry(
+  library: Library,
+  bookId: number,
+  contentVersion: string,
+  entryId: string,
+  characterId: string,
+) {
+  await getBookNarration(library, bookId)
+  return narrationReassignReadingPlanEntry(
+    root(library),
+    bookId,
+    contentVersion,
+    entryId,
+    characterId,
+  )
 }
 
 export type CharacterDraftInput =

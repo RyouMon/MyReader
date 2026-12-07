@@ -40,9 +40,8 @@ use streamer::StreamerState;
 const LOG_LINE_TIMESTAMP: &[time::format_description::FormatItem<'static>] =
     format_description!("[year]-[month]-[day] [hour]:[minute]:[second].[subsecond digits:3]");
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() -> Result<(), tauri::Error> {
-    let specta_builder = tauri_specta::Builder::<tauri::Wry>::new()
+fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
         .dangerously_cast_bigints_to_number()
         .commands(tauri_specta::collect_commands![
             commands::app_update::get_app_update::<tauri::Wry>,
@@ -141,6 +140,7 @@ pub fn run() -> Result<(), tauri::Error> {
             commands::narration::analyze_book_narration::<tauri::Wry>,
             commands::narration::get_book_reading_plan::<tauri::Wry>,
             commands::narration::clear_book_reading_plan::<tauri::Wry>,
+            commands::narration::reassign_book_reading_plan_entry::<tauri::Wry>,
             commands::narration::preview_book_narration_merge::<tauri::Wry>,
             commands::narration::merge_book_narration::<tauri::Wry>,
             commands::tts::list_qwen_tts_models::<tauri::Wry>,
@@ -166,7 +166,12 @@ pub fn run() -> Result<(), tauri::Error> {
             commands::download::download_book_file::<tauri::Wry>,
             commands::download::delete_local_book_file::<tauri::Wry>,
             commands::download::cancel_book_download::<tauri::Wry>,
-        ]);
+        ])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() -> Result<(), tauri::Error> {
+    let specta_builder = specta_builder();
 
     #[cfg(debug_assertions)]
     if let Err(e) = specta_builder.export(

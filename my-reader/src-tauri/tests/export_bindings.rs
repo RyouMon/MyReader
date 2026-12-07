@@ -104,6 +104,7 @@ fn export_tauri_specta_typescript_bindings() {
             my_reader_lib::commands::narration::analyze_book_narration::<tauri::Wry>,
             my_reader_lib::commands::narration::get_book_reading_plan::<tauri::Wry>,
             my_reader_lib::commands::narration::clear_book_reading_plan::<tauri::Wry>,
+            my_reader_lib::commands::narration::reassign_book_reading_plan_entry::<tauri::Wry>,
             my_reader_lib::commands::narration::preview_book_narration_merge::<tauri::Wry>,
             my_reader_lib::commands::narration::merge_book_narration::<tauri::Wry>,
             my_reader_lib::commands::tts::list_qwen_tts_models::<tauri::Wry>,

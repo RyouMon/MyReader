@@ -213,11 +213,13 @@ export function BookNarrationSettings({
   onSubviewChange,
   onConfigureLlm,
   findIntroductions,
+  findStoryPassages,
   children,
   readingPlan,
 }: {
   book: NarrationBook
   findIntroductions?: () => Promise<CharacterIntroduction[]>
+  findStoryPassages?: () => Promise<CharacterIntroduction[]>
   config: TtsConfigDto
   readingVoice: TtsVoiceRefDto
   themeStyle?: CSSProperties
@@ -274,6 +276,7 @@ export function BookNarrationSettings({
     return (
       <NarrationReadingPlan
         plan={readingPlan}
+        characters={settings?.characters}
         themeStyle={themeStyle}
         onClose={closePlan}
         onSubviewChange={onSubviewChange}
@@ -289,6 +292,7 @@ export function BookNarrationSettings({
         settings={settings}
         save={save}
         findIntroductions={findIntroductions}
+        findStoryPassages={findStoryPassages}
         previewMerge={previewMerge}
         merge={merge}
         error={error ? errorMessage(error) : undefined}

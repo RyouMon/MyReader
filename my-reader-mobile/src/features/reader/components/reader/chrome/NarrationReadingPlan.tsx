@@ -13,15 +13,22 @@ import {
 } from "@/src/design/reader-chrome-palette"
 import { Text, View } from "@/tw"
 import type { ReadingPlanController } from "@/src/features/reader/tts/use-reading-plan"
-import type { NarrationPlanEntry } from "@/src/services/core/narration"
+import type {
+  BookCharacter,
+  NarrationPlanEntry,
+} from "@/src/services/core/narration"
 import { ReaderChoiceRow } from "./ReaderChoiceRow"
 import { ReaderListManagementBar } from "./ReaderListSelectionControls"
 
+const SPEAKER_ACTION_PREFIX = "speaker:"
+
 export function NarrationReadingPlan({
   plan,
+  characters,
   palette,
 }: {
   plan: ReadingPlanController
+  characters?: BookCharacter[]
   palette: ReaderChromePalette
 }) {
   const { t } = useTranslation()
@@ -43,11 +50,28 @@ export function NarrationReadingPlan({
     plan.entries.length,
   )
   const activeId = plan.entries[plan.currentIndex]?.id
-  const { play, jump } = plan
-  const menuActions = useMemo(
-    () => [{ id: "jump", title: t("narration.plan.jump") }],
-    [t],
-  )
+  const { play, jump, reassign } = plan
+  const menuActions = useMemo(() => {
+    const base: {
+      id: string
+      title: string
+      subactions?: { id: string; title: string }[]
+    }[] = [{ id: "jump", title: t("narration.plan.jump") }]
+    if (characters?.length && typeof reassign === "function") {
+      base.push({
+        id: "speaker",
+        title: t("narration.plan.changeSpeaker"),
+        subactions: characters.map((character) => ({
+          id: `${SPEAKER_ACTION_PREFIX}${character.id}`,
+          title:
+            character.id === "narrator"
+              ? t("narration.narrator")
+              : character.name,
+        })),
+      })
+    }
+    return base
+  }, [characters, reassign, t])
   const renderItem = useCallback(
     ({ item }: { item: NarrationPlanEntry }) => (
       <ReaderChoiceRow
@@ -74,12 +98,28 @@ export function NarrationReadingPlan({
         showChevron={false}
         menuActions={managing ? undefined : menuActions}
         onMenuAction={(action) => {
-          if (action === "jump") jump(item.id)
+          if (action === "jump") {
+            jump(item.id)
+          } else if (action.startsWith(SPEAKER_ACTION_PREFIX)) {
+            const characterId = action.slice(SPEAKER_ACTION_PREFIX.length)
+            void reassign?.(item.id, characterId).catch(() => undefined)
+          }
         }}
         onPress={() => (managing ? toggle(item.id) : play(item.id))}
       />
     ),
-    [managing, palette, play, jump, menuActions, selected, t, toggle, activeId],
+    [
+      managing,
+      palette,
+      play,
+      jump,
+      reassign,
+      menuActions,
+      selected,
+      t,
+      toggle,
+      activeId,
+    ],
   )
   return (
     <View className="flex-1">

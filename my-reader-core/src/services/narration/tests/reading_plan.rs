@@ -590,3 +590,87 @@ async fn batch_analysis_halves_batch_on_output_limit_and_recovers() {
     // 1st attempt with 4 units hits LLM_OUTPUT_LIMIT, then splits into 2+2 and succeeds.
     assert!(requests.len() >= 3);
 }
+
+#[tokio::test]
+async fn reassign_reading_plan_entry_updates_speaker_without_reanalyzing() {
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join("config.json");
+    let server = fixture().await;
+    setup(root.path()).await;
+    LlmService::upsert_profile(&config, profile(server.endpoint.clone())).unwrap();
+
+    let unit = request(1);
+    NarrationService::analyze_batch(root.path(), &config, vec![unit.clone()], None)
+        .await
+        .unwrap();
+    let default_voice = TtsVoiceRef::System {
+        voice_id: "system".into(),
+    };
+    let entries = NarrationService::reading_plan(
+        root.path(),
+        &config,
+        42,
+        "sha256:fixture",
+        default_voice.clone(),
+    )
+    .await
+    .unwrap();
+    assert!(!entries.is_empty());
+    let target = entries
+        .iter()
+        .find(|entry| entry.character_id != NARRATOR_ID)
+        .unwrap_or(&entries[0]);
+    let new_character_id = if target.character_id == NARRATOR_ID {
+        "char-chen"
+    } else {
+        NARRATOR_ID
+    };
+
+    let requests_before = server.requests.lock().unwrap().len();
+    NarrationService::reassign_reading_plan_entry(
+        root.path(),
+        42,
+        "sha256:fixture",
+        &target.id,
+        new_character_id,
+    )
+    .await
+    .unwrap();
+
+    let updated = NarrationService::reading_plan(
+        root.path(),
+        &config,
+        42,
+        "sha256:fixture",
+        default_voice.clone(),
+    )
+    .await
+    .unwrap();
+    let changed = updated
+        .iter()
+        .find(|entry| {
+            entry.speech.start_utf16 <= target.speech.start_utf16
+                && entry.speech.end_utf16 >= target.speech.end_utf16
+        })
+        .expect("reassigned entry still covers original span");
+    assert_eq!(changed.character_id, new_character_id);
+
+    // Playback preparation uses the cached updated plan without calling the LLM again.
+    let prepared = NarrationService::prepare(root.path(), &config, unit, default_voice, None)
+        .await
+        .unwrap();
+    assert!(!prepared.is_empty());
+    assert_eq!(server.requests.lock().unwrap().len(), requests_before);
+
+    // Reject unknown characters.
+    let err = NarrationService::reassign_reading_plan_entry(
+        root.path(),
+        42,
+        "sha256:fixture",
+        &target.id,
+        "missing-character",
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("REQUEST_INVALID"));
+}

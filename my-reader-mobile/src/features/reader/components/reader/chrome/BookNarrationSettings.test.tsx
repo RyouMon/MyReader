@@ -356,3 +356,49 @@ it("previews the inherited reader voice with draft instructions and cancels with
   expect(mockSave).not.toHaveBeenCalled()
   expect(screen.getByRole("button", { name: "Alice" })).toBeTruthy()
 })
+
+it("auto-assigns voices for unvoiced roles and shows an unsupported-instructions hint for non-instruct models", async () => {
+  mockAliceVoice = undefined
+  mockListVoices.mockResolvedValue([
+    { id: "A", language: "zh" },
+    { id: "B", language: "zh" },
+  ])
+  mount({
+    ...config,
+    profiles: [
+      {
+        ...config.profiles[0]!,
+        id: "one",
+        voices: ["A", "B"],
+      },
+      {
+        ...config.profiles[1]!,
+        id: "mm",
+        name: "MiniMax",
+        kind: "miniMax",
+        model: "speech-2.8-turbo",
+        voices: ["M"],
+      },
+    ],
+  })
+  fireEvent.press(screen.getByRole("button", { name: "narration.edit" }))
+  fireEvent.press(
+    await screen.findByRole("button", { name: "narration.autoAssignVoices" }),
+  )
+  await waitFor(() => expect(mockSave).toHaveBeenCalled())
+  const saved = mockSave.mock.calls[0]![0] as {
+    characters: BookCharacter[]
+  }
+  expect(saved.characters[1]!.voice).toEqual({
+    engine: "provider",
+    profileId: "one",
+    voiceId: "B",
+  })
+
+  // Open Alice and switch provider to MiniMax: shows unsupported instructions hint
+  fireEvent.press(screen.getByRole("button", { name: "Alice" }))
+  fireEvent.press(screen.getByTestId("narration.provider-mm"))
+  expect(
+    await screen.findByText("narration.instructionsUnsupported"),
+  ).toBeTruthy()
+})

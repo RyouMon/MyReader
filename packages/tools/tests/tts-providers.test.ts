@@ -10,6 +10,7 @@ import {
   ttsEndpointSuggestions,
   ttsMaximumPlaybackSpeedForProfile,
   ttsProviderMeta,
+  ttsSupportsInstructions,
   ttsUsesModelScopedVoices,
 } from "../src/tts-providers"
 
@@ -225,4 +226,56 @@ it("distinguishes missing TTS credentials from invalid credentials or unrelated 
       "Storage",
     ),
   ).toBe(false)
+})
+
+it("reports whether a TTS provider profile supports delivery instructions", () => {
+  expect(ttsSupportsInstructions(undefined)).toBe(false)
+  expect(
+    ttsSupportsInstructions({
+      kind: "openAiCompatible",
+      model: "gpt-4o-mini-tts",
+    }),
+  ).toBe(true)
+  expect(
+    ttsSupportsInstructions({
+      kind: "gemini",
+      model: "gemini-2.5-flash-preview-tts",
+    }),
+  ).toBe(true)
+  expect(
+    ttsSupportsInstructions({
+      kind: "volcengine",
+      endpoint: "https://openspeech.bytedance.com/api/v3/tts/unidirectional",
+    }),
+  ).toBe(true)
+  expect(
+    ttsSupportsInstructions({
+      kind: "volcengine",
+      endpoint: "https://openspeech.bytedance.com/api/v1/tts",
+    }),
+  ).toBe(false)
+  expect(
+    ttsSupportsInstructions({
+      kind: "qwen",
+      model: "qwen3-tts-instruct-flash",
+      endpoint: "https://dashscope.aliyuncs.com/api/v1",
+    }),
+  ).toBe(true)
+  expect(
+    ttsSupportsInstructions({
+      kind: "qwen",
+      model: "qwen3-tts-flash",
+      endpoint: "https://dashscope.aliyuncs.com/api/v1",
+    }),
+  ).toBe(false)
+  expect(
+    ttsSupportsInstructions({
+      kind: "qwen",
+      model: "qwen-audio-turbo-tts-2025",
+      endpoint: "https://dashscope.aliyuncs.com/api/v1",
+    }),
+  ).toBe(true)
+  expect(ttsSupportsInstructions({ kind: "miniMax" })).toBe(false)
+  expect(ttsSupportsInstructions({ kind: "elevenLabs" })).toBe(false)
+  expect(ttsSupportsInstructions({ kind: "fishAudio" })).toBe(false)
 })

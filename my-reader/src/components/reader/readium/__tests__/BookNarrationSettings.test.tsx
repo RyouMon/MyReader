@@ -979,3 +979,138 @@ it("offers a direct configure-LLM action when no default LLM is configured, skip
   await user.click(revise)
   expect(screen.getByLabelText("narration.searchQuery")).toBeVisible()
 })
+
+it("auto-assigns distinct voices to unvoiced characters, extracts from story chapters, and hints unsupported instructions", async () => {
+  const user = userEvent.setup()
+  const unvoicedSettings: BookNarrationSettingsDto = {
+    ...settings,
+    enabled: true,
+    characters: [
+      settings.characters[0]!,
+      {
+        ...settings.characters[1]!,
+        id: "c1",
+        name: "林岚",
+        description: "年轻女旅人",
+        voice: null,
+      },
+      {
+        ...settings.characters[1]!,
+        id: "c2",
+        name: "陈默",
+        description: "中年男老师",
+        voice: null,
+      },
+    ],
+  }
+  const multiVoiceConfig: TtsConfigDto = {
+    ...config,
+    defaultEngine: { kind: "provider", profileId: "one" },
+    profiles: [
+      {
+        ...config.profiles[0]!,
+        id: "one",
+        kind: "openAiCompatible",
+        options: {
+          kind: "openAiCompatible",
+          responseFormat: "mp3",
+          voices: ["narrator-v", "female-v", "male-v"],
+        },
+      },
+      {
+        ...config.profiles[1]!,
+        id: "minimax",
+        name: "MiniMax",
+        kind: "miniMax",
+        model: "speech-2.8-turbo",
+        options: {
+          kind: "miniMax",
+          responseFormat: "mp3",
+          voices: ["mm-v"],
+        },
+      },
+    ],
+  }
+  mocks.getBookNarration.mockResolvedValue(unvoicedSettings)
+  mocks.listTtsVoices.mockImplementation(async (profileId: string) =>
+    profileId === "one"
+      ? [
+          { id: "narrator-v", name: "旁白", language: "zh", gender: null },
+          { id: "female-v", name: "女声", language: "zh", gender: "female" },
+          { id: "male-v", name: "男声", language: "zh", gender: "male" },
+        ]
+      : [{ id: "mm-v", name: "MM", language: "zh", gender: null }],
+  )
+  mocks.saveBookNarration.mockImplementation(async (_lib, next) => next)
+
+  const findStoryPassages = vi.fn().mockResolvedValue([
+    {
+      id: "story:ch1.xhtml",
+      title: "第一章",
+      text: "第一章正文，林岚与陈默在车站相遇。",
+      locator: { href: "ch1.xhtml", type: "application/xhtml+xml" },
+    },
+  ])
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={multiVoiceConfig}
+        readingVoice={{
+          engine: "provider",
+          profileId: "one",
+          voiceId: "narrator-v",
+        }}
+        findIntroductions={async () => []}
+        findStoryPassages={findStoryPassages}
+      />
+    </QueryClientProvider>,
+  )
+
+  await openCharacters()
+
+  // 1. Auto-assign voices assigns distinct non-narrator voices
+  await user.click(
+    await screen.findByRole("button", { name: "narration.autoAssignVoices" }),
+  )
+  await waitFor(() => expect(mocks.saveBookNarration).toHaveBeenCalled())
+  const saved = mocks.saveBookNarration.mock
+    .calls[0]![1] as BookNarrationSettingsDto
+  expect(saved.characters[1]!.voice).toEqual({
+    engine: "provider",
+    profileId: "one",
+    voiceId: "female-v",
+  })
+  expect(saved.characters[2]!.voice).toEqual({
+    engine: "provider",
+    profileId: "one",
+    voiceId: "male-v",
+  })
+
+  // 2. Fallback from book introduction search directly to story extraction
+  mocks.draftBookCharacters.mockResolvedValue([])
+  await user.click(screen.getByRole("button", { name: "narration.add" }))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "narration.fromBook" }),
+  )
+  await user.click(
+    await screen.findByRole("button", { name: "narration.extractFromStory" }),
+  )
+  await waitFor(() => expect(findStoryPassages).toHaveBeenCalled())
+  await screen.findByText("第一章")
+
+  // 3. Unsupported instructions hint when editing a character using MiniMax
+  await user.click(screen.getByRole("button", { name: "common.back" }))
+  await user.click(screen.getByRole("button", { name: /^林岚/ }))
+  await user.click(screen.getByRole("combobox", { name: "narration.provider" }))
+  await user.click(
+    await screen.findByRole("option", { name: "MiniMax/speech-2.8-turbo" }),
+  )
+  expect(
+    await screen.findByText("narration.instructionsUnsupported"),
+  ).toBeVisible()
+})

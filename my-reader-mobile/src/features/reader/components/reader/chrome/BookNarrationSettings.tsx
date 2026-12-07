@@ -40,6 +40,7 @@ export type NarrationBook = {
 type Props = {
   readingPlan?: ReadingPlanController
   book?: NarrationBook
+  currentHref?: string
   config: MobileTtsConfig
   readingVoice?: NarrationVoice
   palette: ReaderChromePalette
@@ -70,6 +71,7 @@ export function BookNarrationSettings({ book, ...props }: Props) {
 
 function BookNarrationContent({
   book,
+  currentHref,
   config,
   readingVoice = { engine: "system", voiceId: "" },
   palette,
@@ -128,7 +130,13 @@ function BookNarrationContent({
   const busy = save.isPending || previewMerge.isPending || merge.isPending
 
   if (view.kind === "plan" && readingPlan)
-    return <NarrationReadingPlan plan={readingPlan} palette={palette} />
+    return (
+      <NarrationReadingPlan
+        plan={readingPlan}
+        characters={settings.characters}
+        palette={palette}
+      />
+    )
   if (view.kind === "settings")
     return (
       <NarrationSettingsEntry
@@ -178,11 +186,13 @@ function BookNarrationContent({
     return (
       <NarrationCharacterImport
         book={book}
+        currentHref={currentHref}
         mode={view.mode}
         palette={palette}
         saving={save.isPending}
         error={error}
         onCancel={goBack}
+        onSwitchMode={(mode) => setView({ kind: "import", mode })}
         onHeaderActionChange={onHeaderActionChange}
         onImport={(characters) =>
           commit([
@@ -261,6 +271,7 @@ function BookNarrationContent({
   return (
     <NarrationCharacterList
       config={config}
+      readingVoice={readingVoice}
       characters={settings.characters}
       palette={palette}
       busy={busy}
@@ -269,6 +280,7 @@ function BookNarrationContent({
       onEdit={(character) => setView({ kind: "edit", character })}
       onImport={(mode) => setView({ kind: "import", mode })}
       onDelete={commit}
+      onAutoAssign={commit}
     />
   )
 }
@@ -282,6 +294,7 @@ function viewTitle(view: CharacterView, t: TFunction) {
   if (view.kind === "import") {
     const keys = {
       book: "narration.fromBook",
+      story: "narration.extractFromStory",
       encyclopedia: "narration.import",
       prompt: "narration.organize",
     } as const

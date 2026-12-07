@@ -68,7 +68,8 @@
       "analyzing": "Analisi in corso…",
       "empty": "Nessun piano di lettura",
       "select": "Seleziona brani",
-      "clearSelected": "Cancella selezionati"
+      "clearSelected": "Cancella selezionati",
+      "changeSpeaker": "Cambia personaggio"
     },
     "select": "Seleziona",
     "deselect": "Deseleziona",
@@ -125,7 +126,11 @@
     "characterSummary": "{{count}} personaggi",
     "characterSummaryUnvoiced": "{{count}} personaggi · {{unvoiced}} senza voce",
     "mergeDescription": "Più libri di questa serie hanno profili personaggio separati. Uniscili prima di modificare o leggere.",
-    "reviseImport": "Scegli di nuovo"
+    "reviseImport": "Scegli di nuovo",
+    "extractFromStory": "Estrai dai capitoli",
+    "noStoryPassages": "Nessun testo di capitolo leggibile trovato in questo libro.",
+    "autoAssignVoices": "Assegna voci automaticamente",
+    "instructionsUnsupported": "Il motore o modello selezionato non supporta le istruzioni di lettura."
   },
   "appUpdates": {
     "title": "Aggiornamenti dell’app",

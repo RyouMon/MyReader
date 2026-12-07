@@ -176,25 +176,51 @@ impl NarrationService {
         let session = repository.session(book_id, content_version).await?;
         let ranges = ids
             .iter()
-            .map(|id| {
-                let parts = id.split(':').collect::<Vec<_>>();
-                if parts.len() != 3 {
-                    return Err(error("REQUEST_INVALID"));
-                }
-                let start = parts[1]
-                    .parse::<u32>()
-                    .map_err(|_| error("REQUEST_INVALID"))?;
-                let end = parts[2]
-                    .parse::<u32>()
-                    .map_err(|_| error("REQUEST_INVALID"))?;
-                if start >= end {
-                    return Err(error("REQUEST_INVALID"));
-                }
-                Ok((parts[0].to_owned(), start, end))
-            })
+            .map(|id| parse_entry_id(id))
             .collect::<Result<Vec<_>, CoreError>>()?;
         repository.clear(&session, &ranges).await
     }
+
+    pub async fn reassign_reading_plan_entry(
+        root: &Path,
+        book_id: i64,
+        content_version: &str,
+        entry_id: &str,
+        character_id: &str,
+    ) -> Result<(), CoreError> {
+        let (key, start, end) = parse_entry_id(entry_id)?;
+        let context = LibraryContext::open(root).await?;
+        let repository = NarrationRepository::new(context.database());
+        let settings = repository.settings(book_id).await?;
+        if !settings
+            .characters
+            .iter()
+            .any(|character| character.id == character_id)
+        {
+            return Err(error("REQUEST_INVALID"));
+        }
+        let session = repository.session(book_id, content_version).await?;
+        repository
+            .reassign(&session, &key, start, end, character_id)
+            .await
+    }
+}
+
+fn parse_entry_id(id: &str) -> Result<(String, u32, u32), CoreError> {
+    let parts = id.split(':').collect::<Vec<_>>();
+    if parts.len() != 3 {
+        return Err(error("REQUEST_INVALID"));
+    }
+    let start = parts[1]
+        .parse::<u32>()
+        .map_err(|_| error("REQUEST_INVALID"))?;
+    let end = parts[2]
+        .parse::<u32>()
+        .map_err(|_| error("REQUEST_INVALID"))?;
+    if start >= end {
+        return Err(error("REQUEST_INVALID"));
+    }
+    Ok((parts[0].to_owned(), start, end))
 }
 
 #[allow(clippy::too_many_arguments)]

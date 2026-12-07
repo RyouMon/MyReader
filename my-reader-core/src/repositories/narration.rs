@@ -191,6 +191,62 @@ impl<'a> NarrationRepository<'a> {
         Ok(())
     }
 
+    pub(crate) async fn reassign(
+        &self,
+        session: &Session,
+        key: &str,
+        start: u32,
+        end: u32,
+        character_id: &str,
+    ) -> Result<(), CoreError> {
+        let tx = self.db.begin().await?;
+        let row = tx
+            .query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT position, request_json, plan_json FROM narration_entries WHERE session_id = ? AND cache_key = ?",
+                vec![session.id.clone().into(), key.into()],
+            ))
+            .await?
+            .ok_or_else(|| CoreError::Config("NARRATION_REQUEST_INVALID".into()))?;
+        let position: f64 = row.try_get("", "position")?;
+        let request: NarrationRequest =
+            serde_json::from_str(&row.try_get::<String>("", "request_json")?)?;
+        let source: Vec<u16> = request.text.encode_utf16().collect();
+        let valid = source
+            .get(start as usize..end as usize)
+            .is_some_and(|range| String::from_utf16(range).is_ok());
+        if !valid {
+            return Err(CoreError::Config("NARRATION_REQUEST_INVALID".into()));
+        }
+        let mut plan: NarrationPlan =
+            serde_json::from_str(&row.try_get::<String>("", "plan_json")?)?;
+        plan.segments = reassign_segments(plan.segments, start, end, character_id);
+        tx.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE narration_sessions SET epoch = epoch + 1 WHERE id = ?",
+            [session.id.clone().into()],
+        ))
+        .await?;
+        tx.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "DELETE FROM narration_checkpoints WHERE session_id = ? AND position >= ?",
+            vec![session.id.clone().into(), position.into()],
+        ))
+        .await?;
+        tx.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE narration_entries SET plan_json = ? WHERE session_id = ? AND cache_key = ?",
+            vec![
+                serde_json::to_string(&plan)?.into(),
+                session.id.clone().into(),
+                key.into(),
+            ],
+        ))
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     pub(crate) async fn checkpoint(
         &self,
         session: &Session,
@@ -300,4 +356,51 @@ impl<'a> NarrationRepository<'a> {
 
 fn stale() -> CoreError {
     CoreError::Config("NARRATION_STALE_REQUEST".into())
+}
+
+fn reassign_segments(
+    segments: Vec<crate::models::NarrationSegment>,
+    start: u32,
+    end: u32,
+    character_id: &str,
+) -> Vec<crate::models::NarrationSegment> {
+    let mut split = Vec::new();
+    for segment in segments {
+        if segment.end_utf16 <= start || segment.start_utf16 >= end {
+            split.push(segment);
+            continue;
+        }
+        if segment.start_utf16 < start {
+            split.push(crate::models::NarrationSegment {
+                end_utf16: start,
+                ..segment.clone()
+            });
+        }
+        split.push(crate::models::NarrationSegment {
+            start_utf16: segment.start_utf16.max(start),
+            end_utf16: segment.end_utf16.min(end),
+            character_id: character_id.to_owned(),
+            delivery: segment.delivery.clone(),
+        });
+        if segment.end_utf16 > end {
+            split.push(crate::models::NarrationSegment {
+                start_utf16: end,
+                ..segment
+            });
+        }
+    }
+    let mut merged: Vec<crate::models::NarrationSegment> = Vec::new();
+    for segment in split {
+        if let Some(last) = merged.last_mut() {
+            if last.end_utf16 == segment.start_utf16
+                && last.character_id == segment.character_id
+                && last.delivery == segment.delivery
+            {
+                last.end_utf16 = segment.end_utf16;
+                continue;
+            }
+        }
+        merged.push(segment);
+    }
+    merged
 }

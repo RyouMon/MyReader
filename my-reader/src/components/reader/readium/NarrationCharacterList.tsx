@@ -1,3 +1,8 @@
+import {
+  autoAssignCharacterVoices,
+  narrationCharacterColor,
+  type AutoCastVoiceCandidate,
+} from "@my-reader/tools/narration-plan"
 import { characterVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useSystemTtsVoices } from "@/hooks/useSystemTtsVoices"
 import { useQueries } from "@tanstack/react-query"
@@ -5,7 +10,15 @@ import { api } from "@/lib/tauri-api"
 import { useEffect, useState, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
-import { BookOpen, Globe, PenLine, Plus, Sparkles } from "lucide-react"
+import {
+  BookOpen,
+  FileText,
+  Globe,
+  PenLine,
+  Plus,
+  Sparkles,
+  Wand2,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import {
@@ -56,10 +69,64 @@ function characterViewTitle(view: CharacterView, t: TFunction): string {
     case "import":
       return {
         book: t("narration.fromBook"),
+        story: t("narration.extractFromStory"),
         encyclopedia: t("narration.import"),
         prompt: t("narration.organize"),
       }[view.mode]
   }
+}
+
+function voiceRefKey(voice: TtsVoiceRefDto | null | undefined): string | null {
+  if (!voice) return null
+  return voice.engine === "provider"
+    ? `provider:${voice.profileId}:${voice.voiceId}`
+    : `system:${voice.voiceId}`
+}
+
+async function loadAutoCastCandidates(
+  config: TtsConfigDto,
+  readingVoice: TtsVoiceRefDto,
+  systemVoices: readonly SpeechSynthesisVoice[],
+): Promise<AutoCastVoiceCandidate<TtsVoiceRefDto>[]> {
+  const preferredId =
+    readingVoice.engine === "provider"
+      ? readingVoice.profileId
+      : config.defaultEngine.kind === "provider"
+        ? config.defaultEngine.profileId
+        : null
+  const orderedProfiles = preferredId
+    ? [
+        ...config.profiles.filter((profile) => profile.id === preferredId),
+        ...config.profiles.filter((profile) => profile.id !== preferredId),
+      ]
+    : config.profiles
+
+  const lists = await Promise.all(
+    orderedProfiles.map(async (profile) => {
+      try {
+        const listed = await api.listTtsVoices(profile.id)
+        return listed.map((voice) => ({
+          key: `provider:${profile.id}:${voice.id}`,
+          voice: {
+            engine: "provider" as const,
+            profileId: profile.id,
+            voiceId: voice.id,
+          },
+          name: profile.voiceNames?.[voice.id] ?? voice.name ?? voice.id,
+          gender: voice.gender,
+        }))
+      } catch {
+        return []
+      }
+    }),
+  )
+  const providerCandidates = lists.flat()
+  if (providerCandidates.length > 0) return providerCandidates
+  return systemVoices.map((voice) => ({
+    key: `system:${voice.voiceURI}`,
+    voice: { engine: "system" as const, voiceId: voice.voiceURI },
+    name: voice.name,
+  }))
 }
 
 export function NarrationCharacterList({
@@ -75,6 +142,7 @@ export function NarrationCharacterList({
   onSubviewChange,
   onClose,
   findIntroductions,
+  findStoryPassages,
 }: {
   book: NarrationBook
   config: TtsConfigDto
@@ -88,6 +156,7 @@ export function NarrationCharacterList({
   onSubviewChange?: (view: NarrationSubview | null) => void
   onClose: () => void
   findIntroductions?: () => Promise<CharacterIntroduction[]>
+  findStoryPassages?: () => Promise<CharacterIntroduction[]>
 }) {
   const { t, i18n } = useTranslation()
   const systemVoices = useSystemTtsVoices()
@@ -108,6 +177,7 @@ export function NarrationCharacterList({
     profileIds.map((id, index) => [id, voiceQueries[index]?.data ?? []]),
   )
   const [view, setView] = useState<CharacterView>({ kind: "list" })
+  const [autoCasting, setAutoCasting] = useState(false)
   const title = characterViewTitle(view, t)
   const isList = view.kind === "list"
   useEffect(() => {
@@ -124,70 +194,123 @@ export function NarrationCharacterList({
       { onSuccess: () => setView({ kind: "list" }) },
     )
 
+  const hasUnvoicedCharacters = settings.characters.some(
+    (character) => character.id !== "narrator" && !character.voice,
+  )
+  const canAutoCast =
+    hasUnvoicedCharacters &&
+    (config.profiles.length > 0 || systemVoices.length > 0)
+  const handleAutoCast = async () => {
+    setAutoCasting(true)
+    try {
+      const candidates = await loadAutoCastCandidates(
+        config,
+        readingVoice,
+        systemVoices,
+      )
+      const narrator = settings.characters.find((c) => c.id === "narrator")
+      const { characters, assignedCount } = autoAssignCharacterVoices(
+        settings.characters,
+        candidates,
+        {
+          narratorVoiceKey: voiceRefKey(narrator?.voice ?? readingVoice),
+          getVoiceKey: voiceRefKey,
+        },
+      )
+      if (assignedCount > 0) commit(characters)
+    } finally {
+      setAutoCasting(false)
+    }
+  }
+
   if (view.kind === "list") {
     const needsMerge = settings.mergeSources.length > 0
+    const listBusy =
+      save.isPending || previewMerge.isPending || autoCasting || needsMerge
     return (
       <ReaderItemList
         themeStyle={themeStyle}
         footerActions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          <div className="flex items-center gap-1">
+            {canAutoCast && !needsMerge ? (
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={
-                  save.isPending || previewMerge.isPending || needsMerge
-                }
+                disabled={listBusy}
+                onClick={() => void handleAutoCast()}
               >
-                <Plus />
-                {t("narration.add")}
+                <Wand2 />
+                {t("narration.autoAssignVoices")}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end" style={themeStyle}>
-              <DropdownMenuItem
-                onSelect={() =>
-                  setView({
-                    kind: "edit",
-                    character: {
-                      id: "",
-                      name: "",
-                      nicknames: [],
-                      description: "",
-                      voice: null,
-                      instructions: "",
-                      source: null,
-                    },
-                  })
-                }
-              >
-                <PenLine />
-                {t("narration.manualAdd")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => setView({ kind: "import", mode: "book" })}
-              >
-                <BookOpen />
-                {t("narration.fromBook")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  setView({ kind: "import", mode: "encyclopedia" })
-                }
-              >
-                <Globe />
-                {t("narration.import")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => setView({ kind: "import", mode: "prompt" })}
-              >
-                <Sparkles />
-                {t("narration.organize")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" disabled={listBusy}>
+                  <Plus />
+                  {t("narration.add")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="end" style={themeStyle}>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    setView({
+                      kind: "edit",
+                      character: {
+                        id: "",
+                        name: "",
+                        nicknames: [],
+                        description: "",
+                        voice: null,
+                        instructions: "",
+                        source: null,
+                      },
+                    })
+                  }
+                >
+                  <PenLine />
+                  {t("narration.manualAdd")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => setView({ kind: "import", mode: "book" })}
+                >
+                  <BookOpen />
+                  {t("narration.fromBook")}
+                </DropdownMenuItem>
+                {findStoryPassages ? (
+                  <DropdownMenuItem
+                    onSelect={() => setView({ kind: "import", mode: "story" })}
+                  >
+                    <FileText />
+                    {t("narration.extractFromStory")}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  onSelect={() =>
+                    setView({ kind: "import", mode: "encyclopedia" })
+                  }
+                >
+                  <Globe />
+                  {t("narration.import")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => setView({ kind: "import", mode: "prompt" })}
+                >
+                  <Sparkles />
+                  {t("narration.organize")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         }
         rows={settings.characters.map((character) => ({
           id: character.id,
+          leading: (
+            <span
+              aria-hidden="true"
+              className="block size-2 rounded-full"
+              style={{ backgroundColor: narrationCharacterColor(character.id) }}
+            />
+          ),
           title:
             character.id === "narrator"
               ? t("narration.narrator")
@@ -211,7 +334,7 @@ export function NarrationCharacterList({
           ),
           selectable: character.id !== "narrator",
         }))}
-        mutating={save.isPending || previewMerge.isPending || needsMerge}
+        mutating={listBusy}
         labels={{
           select: t("narration.select"),
           deselect: t("narration.deselect"),
@@ -311,6 +434,8 @@ export function NarrationCharacterList({
             book={book}
             mode={view.mode}
             findIntroductions={findIntroductions}
+            findStoryPassages={findStoryPassages}
+            onSwitchMode={(mode) => setView({ kind: "import", mode })}
             saving={save.isPending}
             onImport={(characters) =>
               commit([

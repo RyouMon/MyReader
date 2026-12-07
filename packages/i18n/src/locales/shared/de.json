@@ -68,7 +68,8 @@
       "analyzing": "Analyse läuft…",
       "empty": "Noch kein Vorleseplan",
       "select": "Abschnitte auswählen",
-      "clearSelected": "Auswahl löschen"
+      "clearSelected": "Auswahl löschen",
+      "changeSpeaker": "Sprecher ändern"
     },
     "select": "Auswählen",
     "deselect": "Auswahl aufheben",
@@ -125,7 +126,11 @@
     "characterSummary": "{{count}} Figuren",
     "characterSummaryUnvoiced": "{{count}} Figuren · {{unvoiced}} ohne Stimme",
     "mergeDescription": "Mehrere Bücher dieser Reihe haben eigene Figurenprofile. Bitte vor dem Bearbeiten oder Vorlesen zusammenführen.",
-    "reviseImport": "Neu auswählen"
+    "reviseImport": "Neu auswählen",
+    "extractFromStory": "Aus Kapiteln extrahieren",
+    "noStoryPassages": "Kein lesbarer Kapiteltext in diesem Buch gefunden.",
+    "autoAssignVoices": "Stimmen automatisch zuweisen",
+    "instructionsUnsupported": "Die gewählte Engine oder das Modell unterstützt keine Leseanweisungen."
   },
   "appUpdates": {
     "title": "App-Updates",

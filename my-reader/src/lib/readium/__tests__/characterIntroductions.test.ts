@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest"
 import { EpubSearchService } from "../epubSearch"
-import { findCharacterIntroductions } from "../characterIntroductions"
+import {
+  extractStoryPassages,
+  findCharacterIntroductions,
+} from "../characterIntroductions"
 
 describe("character introductions", () => {
   it("uses reader search locators and limits context to the introduction section", async () => {
@@ -131,5 +134,51 @@ describe("character introductions", () => {
       "read failure",
     )
     expect(service.close).toHaveBeenCalledWith("one")
+  })
+})
+
+describe("extractStoryPassages", () => {
+  it("prioritizes the current chapter and collects up to three substantial story chapters", () => {
+    const longText = (prefix: string) =>
+      `${prefix}。${"林岚看着窗外的雨，轻声叹了口气。".repeat(12)}`
+    const resources = [
+      {
+        href: "cover.xhtml",
+        type: "application/xhtml+xml",
+        html: "<p>封面</p>",
+      },
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章</h1><p>${longText("第一章")}</p>`,
+      },
+      {
+        href: "ch2.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第二章</h1><p>${longText("第二章")}</p>`,
+      },
+      {
+        href: "ch3.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第三章</h1><p>${longText("第三章")}</p>`,
+      },
+      {
+        href: "ch4.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第四章</h1><p>${longText("第四章")}</p>`,
+      },
+    ]
+    const toc = [
+      { id: "c1", label: "第一章 初遇", href: "ch1.xhtml", pageIndex: 1 },
+      { id: "c3", label: "第三章 重逢", href: "ch3.xhtml", pageIndex: 3 },
+    ]
+
+    const passages = extractStoryPassages(resources, toc, "ch3.xhtml")
+    expect(passages).toHaveLength(3)
+    expect(passages[0]!.locator.href).toBe("ch3.xhtml")
+    expect(passages[0]!.title).toBe("第三章 重逢")
+    expect(passages[1]!.locator.href).toBe("ch1.xhtml")
+    expect(passages[1]!.title).toBe("第一章 初遇")
+    expect(passages[2]!.locator.href).toBe("ch2.xhtml")
   })
 })

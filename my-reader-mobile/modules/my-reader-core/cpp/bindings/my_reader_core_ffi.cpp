@@ -401,6 +401,10 @@ uniffi_my_reader_core_ffi_fn_func_narration_get_settings(RustBuffer root,
     RustBuffer root, RustBuffer config_path, double book_id,
     RustBuffer content_version, RustBuffer default_voice);
 /*handle*/ uint64_t
+uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_plan_entry(
+    RustBuffer root, double book_id, RustBuffer content_version,
+    RustBuffer entry_id, RustBuffer character_id);
+/*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_narration_resolve_settings(
     RustBuffer root, RustBuffer content_root, RustBuffer library_type,
     double book_id, RustBuffer config_path);
@@ -828,6 +832,8 @@ uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_merge_settings();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_prepare();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_preview_merge();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan();
+uint16_t
+uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_resolve_settings();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_save_settings();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_draft_characters();
@@ -3931,6 +3937,20 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                 ->cpp_uniffi_my_reader_core_ffi_fn_func_narration_reading_plan(
                     rt, thisVal, args, count);
           });
+  props["ubrn_uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_"
+        "plan_entry"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt,
+                                    "ubrn_uniffi_my_reader_core_ffi_fn_func_"
+                                    "narration_reassign_reading_plan_entry"),
+          5,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_plan_entry(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_narration_resolve_settings"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -6540,6 +6560,20 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                 ->cpp_uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan(
                     rt, thisVal, args, count);
           });
+  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_reassign_"
+        "reading_plan_entry"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_my_reader_core_ffi_checksum_func_"
+                  "narration_reassign_reading_plan_entry"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_resolve_"
         "settings"] =
       jsi::Function::createFromHostFunction(
@@ -9076,6 +9110,25 @@ jsi::Value NativeMyReaderCoreFfi::
                                                          value);
 }
 jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_plan_entry(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value =
+      uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_plan_entry(
+          uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(
+              rt, callInvoker, args[0]),
+          uniffi_jsi::Bridging<double>::fromJs(rt, callInvoker, args[1]),
+          uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(
+              rt, callInvoker, args[2]),
+          uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(
+              rt, callInvoker, args[3]),
+          uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(
+              rt, callInvoker, args[4]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
+jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_fn_func_narration_resolve_settings(
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
@@ -11548,6 +11601,15 @@ jsi::Value NativeMyReaderCoreFfi::
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
   auto value = uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value =
+      uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry();
 
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }

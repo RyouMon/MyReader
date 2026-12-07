@@ -55,6 +55,7 @@ import {
 type ReaderTtsSettingsSheetProps = {
   readingPlan?: import("@/src/features/reader/tts/use-reading-plan").ReadingPlanController
   book?: NarrationBook
+  currentHref?: string
   onNarrationChange?: () => void
   language: string
   palette: ReaderChromePalette
@@ -128,6 +129,7 @@ const ReaderTtsSettingsSheet = forwardRef<
     onDismiss = NOOP,
     onConfigChange,
     book,
+    currentHref,
     onNarrationChange,
     readingPlan,
   },
@@ -435,6 +437,7 @@ const ReaderTtsSettingsSheet = forwardRef<
               <BookNarrationSettings
                 readingPlan={readingPlan}
                 book={book}
+                currentHref={currentHref}
                 config={config}
                 palette={palette}
                 onChange={onNarrationChange}

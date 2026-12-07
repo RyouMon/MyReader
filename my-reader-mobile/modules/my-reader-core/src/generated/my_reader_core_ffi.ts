@@ -4716,6 +4716,56 @@ export async function narrationReadingPlan(
   }
 }
 
+export async function narrationReassignReadingPlanEntry(
+  root: string,
+  bookId: number,
+  contentVersion: string,
+  entryId: string,
+  characterId: string,
+  asyncOpts_?: { signal: AbortSignal },
+): Promise<void> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_plan_entry(
+          FfiConverterString.lower(root, nativeModule().rustbuffer_alloc),
+          FfiConverterFloat64.lower(bookId, nativeModule().rustbuffer_alloc),
+          FfiConverterString.lower(
+            contentVersion,
+            nativeModule().rustbuffer_alloc,
+          ),
+          FfiConverterString.lower(entryId, nativeModule().rustbuffer_alloc),
+          FfiConverterString.lower(
+            characterId,
+            nativeModule().rustbuffer_alloc,
+          ),
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_poll_void,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_cancel_void,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_complete_void,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_free_void,
+      /*liftFunc:*/ (_v) => {},
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
+        FfiConverterTypeCoreFfiError,
+      ),
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
 export async function narrationResolveSettings(
   root: string,
   contentRoot: string,
@@ -15365,6 +15415,14 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan",
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry() !==
+    4317
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      "uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry",
     );
   }
   if (

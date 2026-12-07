@@ -61,6 +61,7 @@ export const api = {
   getBookNarration: wrap(commands.getBookNarration),
   getBookReadingPlan: wrap(commands.getBookReadingPlan),
   clearBookReadingPlan: wrap(commands.clearBookReadingPlan),
+  reassignBookReadingPlanEntry: wrap(commands.reassignBookReadingPlanEntry),
   analyzeBookNarration: async (
     libraryId: string,
     requests: NarrationRequestDto[],

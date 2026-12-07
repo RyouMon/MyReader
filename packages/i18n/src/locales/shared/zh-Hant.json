@@ -68,7 +68,8 @@
       "analyzing": "正在分析…",
       "empty": "暫無朗讀計畫",
       "select": "選擇段落",
-      "clearSelected": "清除所選"
+      "clearSelected": "清除所選",
+      "changeSpeaker": "更改說話角色"
     },
     "select": "選取",
     "deselect": "取消選取",
@@ -125,7 +126,11 @@
     "characterSummary": "{{count}} 位人物",
     "characterSummaryUnvoiced": "{{count}} 位人物 · {{unvoiced}} 位未配音",
     "mergeDescription": "此叢書中的多本書已有獨立人物設定，請先合併後再編輯或朗讀。",
-    "reviseImport": "重新選擇"
+    "reviseImport": "重新選擇",
+    "extractFromStory": "從正文提取",
+    "noStoryPassages": "未在本書中找到可讀取的正文章節。",
+    "autoAssignVoices": "智慧分配音色",
+    "instructionsUnsupported": "目前引擎或模型不支援朗讀指令，已填寫內容不會生效。"
   },
   "appUpdates": {
     "title": "應用程式更新",

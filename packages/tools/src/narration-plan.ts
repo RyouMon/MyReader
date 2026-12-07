@@ -268,3 +268,120 @@ export function planNarrationWindows<T extends NarrationWindowUnit>(
   }
   return windows
 }
+
+export type AutoCastVoiceCandidate<V> = {
+  key: string
+  voice: V
+  name?: string | null
+  gender?: string | null
+}
+
+type VoiceGender = "female" | "male"
+
+const FEMALE_HINT =
+  /(?:女|她|少女|女性|女士|女孩|母亲|妈妈|姐姐|妹妹|妻子|公主|皇后|夫人|阿姨|奶奶|少妇|御姐|萝莉|\b(?:female|woman|girl|mother|sister|wife|princess|queen|lady|she|her)\b)/iu
+const MALE_HINT =
+  /(?:男|他|少年|男性|男士|男孩|父亲|爸爸|哥哥|弟弟|丈夫|王子|国王|先生|大叔|爷爷|老头|壮汉|\b(?:male|man|boy|father|brother|husband|prince|king|gentleman|he|him)\b)/iu
+
+function normalizeGender(value?: string | null): VoiceGender | null {
+  const lower = value?.trim().toLowerCase() ?? ""
+  if (!lower) return null
+  if (lower === "female" || lower === "f" || lower === "woman") return "female"
+  if (lower === "male" || lower === "m" || lower === "man") return "male"
+  return null
+}
+
+function inferGenderHint(text?: string | null): VoiceGender | null {
+  const value = text?.trim()
+  if (!value) return null
+  const female = FEMALE_HINT.test(value)
+  const male = MALE_HINT.test(value)
+  if (female === male) return null
+  return female ? "female" : "male"
+}
+
+function candidateGender<V>(
+  candidate: AutoCastVoiceCandidate<V>,
+): VoiceGender | null {
+  return (
+    normalizeGender(candidate.gender) ?? inferGenderHint(candidate.name ?? "")
+  )
+}
+
+function pickBestCandidate<V>(
+  pool: readonly AutoCastVoiceCandidate<V>[],
+  usage: Map<string, number>,
+  desiredGender: VoiceGender | null,
+): AutoCastVoiceCandidate<V> {
+  const genderMatches = desiredGender
+    ? pool.filter((item) => candidateGender(item) === desiredGender)
+    : []
+  const candidates = genderMatches.length > 0 ? genderMatches : pool
+  let best = candidates[0]!
+  let bestUsage = usage.get(best.key) ?? 0
+  for (const item of candidates.slice(1)) {
+    const count = usage.get(item.key) ?? 0
+    if (count < bestUsage) {
+      best = item
+      bestUsage = count
+    }
+  }
+  return best
+}
+
+/**
+ * Assign distinct voices to unvoiced non-narrator characters.
+ * Preserves existing voice assignments and avoids reusing the narrator voice
+ * whenever other candidate voices exist.
+ */
+export function autoAssignCharacterVoices<
+  V,
+  T extends {
+    id: string
+    name: string
+    description?: string
+    voice?: V | null
+  },
+>(
+  characters: readonly T[],
+  candidates: readonly AutoCastVoiceCandidate<V>[],
+  options: {
+    narratorVoiceKey?: string | null
+    getVoiceKey?: (voice: V | null | undefined) => string | null | undefined
+  } = {},
+): { characters: T[]; assignedCount: number } {
+  const unique: AutoCastVoiceCandidate<V>[] = []
+  const seen = new Set<string>()
+  for (const item of candidates) {
+    if (!item.key || seen.has(item.key)) continue
+    seen.add(item.key)
+    unique.push(item)
+  }
+  if (unique.length === 0) {
+    return { characters: [...characters], assignedCount: 0 }
+  }
+
+  const nonNarrator = options.narratorVoiceKey
+    ? unique.filter((item) => item.key !== options.narratorVoiceKey)
+    : unique
+  const pool = nonNarrator.length > 0 ? nonNarrator : unique
+
+  const usage = new Map<string, number>()
+  for (const character of characters) {
+    const existingKey = options.getVoiceKey?.(character.voice)
+    if (existingKey) usage.set(existingKey, (usage.get(existingKey) ?? 0) + 1)
+  }
+
+  let assignedCount = 0
+  const updated = characters.map((character) => {
+    if (character.id === "narrator" || character.voice != null) {
+      return character
+    }
+    const desired = inferGenderHint(character.description)
+    const chosen = pickBestCandidate(pool, usage, desired)
+    usage.set(chosen.key, (usage.get(chosen.key) ?? 0) + 1)
+    assignedCount += 1
+    return { ...character, voice: chosen.voice }
+  })
+  return { characters: updated, assignedCount }
+}

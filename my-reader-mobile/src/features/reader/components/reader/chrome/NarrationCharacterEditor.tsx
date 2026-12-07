@@ -1,3 +1,4 @@
+import { ttsSupportsInstructions } from "@my-reader/tools/tts-providers"
 import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { tts as readiumTts } from "@my-reader/readium"
 import { useQuery } from "@tanstack/react-query"
@@ -49,6 +50,15 @@ export function NarrationCharacterEditor({
   const [nicknames, setNicknames] = useState(character.nicknames.join(", "))
   const [previewError, setPreviewError] = useState<unknown>(null)
   const effectiveVoice = draft.voice ?? readingVoice
+  const activeProfile =
+    effectiveVoice.engine === "provider"
+      ? config.profiles.find(
+          (profile) => profile.id === effectiveVoice.profileId,
+        )
+      : undefined
+  const supportsInstructions =
+    effectiveVoice.engine === "provider" &&
+    ttsSupportsInstructions(activeProfile)
   const previewConfig = useMemo(
     () => ({
       ...config,
@@ -178,15 +188,28 @@ export function NarrationCharacterEditor({
         palette={palette}
       />
       {draft.voice?.engine !== "system" ? (
-        <ProviderTextField
-          testID="narration-instructions"
-          multiline
-          label={t("narration.instructions")}
-          palette={palette}
-          value={draft.instructions}
-          onChangeText={(instructions) => setDraft({ ...draft, instructions })}
-        />
-      ) : null}
+        <>
+          <ProviderTextField
+            testID="narration-instructions"
+            multiline
+            label={t("narration.instructions")}
+            palette={palette}
+            value={draft.instructions}
+            onChangeText={(instructions) =>
+              setDraft({ ...draft, instructions })
+            }
+          />
+          {!supportsInstructions ? (
+            <Text className="text-xs" style={{ color: palette.textMuted }}>
+              {t("narration.instructionsUnsupported")}
+            </Text>
+          ) : null}
+        </>
+      ) : (
+        <Text className="text-xs" style={{ color: palette.textMuted }}>
+          {t("narration.instructionsUnsupported")}
+        </Text>
+      )}
       {draft.source ? (
         <Text
           accessibilityRole="link"

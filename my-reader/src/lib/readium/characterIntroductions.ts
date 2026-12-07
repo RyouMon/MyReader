@@ -173,3 +173,78 @@ function introductionText(
     })
   return content.textContent?.trim() ?? ""
 }
+
+const MIN_STORY_PASSAGE_CHARS = 120
+const MAX_STORY_PASSAGE_CHARS = 12_000
+const MAX_STORY_PASSAGES = 3
+
+function resourcePlainText(html: string): { heading: string; text: string } {
+  const doc = new DOMParser().parseFromString(html, "text/html")
+  doc
+    .querySelectorAll("script, style, nav, [epub\\:type='toc']")
+    .forEach((node) => node.remove())
+  const heading = doc.querySelector("h1,h2,h3")?.textContent?.trim() ?? ""
+  const root = doc.body ?? doc.documentElement
+  if (!root) return { heading, text: "" }
+  const clone = root.cloneNode(true) as Element
+  clone
+    .querySelectorAll("p,div,li,dt,dd,tr,h1,h2,h3,h4,h5,h6,br")
+    .forEach((node) => {
+      node.after(doc.createTextNode("\n"))
+    })
+  const text = (clone.textContent ?? "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, MAX_STORY_PASSAGE_CHARS)
+  return { heading, text }
+}
+
+/**
+ * Extract up to three substantial story chapter passages for character extraction,
+ * prioritizing the chapter currently being read followed by opening narrative chapters.
+ */
+export function extractStoryPassages(
+  resources: EpubTextResource[],
+  toc: ReaderTocItem[],
+  currentHref?: string | null,
+): CharacterIntroduction[] {
+  const ordered = currentHref
+    ? [
+        ...resources.filter((item) =>
+          hrefRoughlyMatches(item.href, currentHref),
+        ),
+        ...resources.filter(
+          (item) => !hrefRoughlyMatches(item.href, currentHref),
+        ),
+      ]
+    : resources
+
+  const passages: CharacterIntroduction[] = []
+  const seen = new Set<string>()
+  for (const resource of ordered) {
+    if (seen.has(resource.href)) continue
+    seen.add(resource.href)
+    const { heading, text } = resourcePlainText(resource.html)
+    if (text.length < MIN_STORY_PASSAGE_CHARS) continue
+    const tocMatch = toc.find(
+      (item) => item.href && hrefRoughlyMatches(resource.href, item.href),
+    )
+    const title =
+      tocMatch?.label?.trim() ||
+      resource.title?.trim() ||
+      heading ||
+      resource.href
+    passages.push({
+      id: `story:${resource.href}`,
+      title,
+      text,
+      locator: {
+        href: resource.href,
+        type: resource.type || "application/xhtml+xml",
+        title,
+      },
+    })
+    if (passages.length >= MAX_STORY_PASSAGES) break
+  }
+  return passages
+}

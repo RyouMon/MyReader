@@ -368,6 +368,23 @@ export function useReadingPlan({
         throw error
       }
     },
+    reassign: async (entryId: string, characterId: string) => {
+      if (!libraryId || bookId === undefined || !version) return
+      setFailure(null)
+      try {
+        await api.reassignBookReadingPlanEntry(
+          libraryId,
+          bookId,
+          version,
+          entryId,
+          characterId,
+        )
+        await query.refetch()
+      } catch (error) {
+        setFailure(error)
+        throw error
+      }
+    },
     play: (id: string) => {
       const entry = query.data?.find((item) => item.id === id)
       const locator = entry && narrationPlanLocator(entry)

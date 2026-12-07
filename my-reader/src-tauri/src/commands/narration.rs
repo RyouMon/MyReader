@@ -107,6 +107,29 @@ pub async fn clear_book_reading_plan<R: tauri::Runtime>(
     Ok(NarrationService::clear_reading_plan(&root, book_id, &content_version, ids).await?)
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn reassign_book_reading_plan_entry<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    library_id: String,
+    book_id: i64,
+    content_version: String,
+    entry_id: String,
+    character_id: String,
+) -> Result<(), AppError> {
+    let (root, _) = paths(&app, &state, &library_id)?;
+    resolve_settings(&app, &state, &library_id, book_id).await?;
+    Ok(NarrationService::reassign_reading_plan_entry(
+        &root,
+        book_id,
+        &content_version,
+        &entry_id,
+        &character_id,
+    )
+    .await?)
+}
+
 fn paths<R: tauri::Runtime>(
     app: &AppHandle<R>,
     state: &State<'_, AppState>,

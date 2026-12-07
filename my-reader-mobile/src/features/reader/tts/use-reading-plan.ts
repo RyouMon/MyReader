@@ -10,6 +10,7 @@ import {
 import {
   getBookReadingPlan,
   clearBookReadingPlan,
+  reassignBookReadingPlanEntry,
   type NarrationVoice,
   type NarrationPlanEntry,
 } from "@/src/services/core/narration"
@@ -187,6 +188,23 @@ export function useReadingPlan(
           book.bookId,
           book.contentVersion,
           ids,
+        )
+        await query.refetch()
+      } catch (error) {
+        setFailure(error)
+        throw error
+      }
+    },
+    reassign: async (entryId: string, characterId: string) => {
+      if (!book) return
+      setFailure(null)
+      try {
+        await reassignBookReadingPlanEntry(
+          book.library,
+          book.bookId,
+          book.contentVersion,
+          entryId,
+          characterId,
         )
         await query.refetch()
       } catch (error) {

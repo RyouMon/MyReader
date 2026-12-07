@@ -679,6 +679,13 @@ interface NativeModuleInterface {
     contentVersion: Uint8Array,
     defaultVoice: Uint8Array,
   ): bigint;
+  ubrn_uniffi_my_reader_core_ffi_fn_func_narration_reassign_reading_plan_entry(
+    root: Uint8Array,
+    bookId: number,
+    contentVersion: Uint8Array,
+    entryId: Uint8Array,
+    characterId: Uint8Array,
+  ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_narration_resolve_settings(
     root: Uint8Array,
     contentRoot: Uint8Array,
@@ -1131,6 +1138,7 @@ interface NativeModuleInterface {
   ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_prepare(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_preview_merge(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan(): number;
+  ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_resolve_settings(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_save_settings(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_search_sources(): number;
