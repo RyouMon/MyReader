@@ -674,3 +674,217 @@ async fn reassign_reading_plan_entry_updates_speaker_without_reanalyzing() {
     .unwrap_err();
     assert!(err.to_string().contains("REQUEST_INVALID"));
 }
+
+fn slice_segments(text: &str, plan: &NarrationPlan) -> Vec<(String, String, String)> {
+    let utf16: Vec<u16> = text.encode_utf16().collect();
+    plan.segments
+        .iter()
+        .map(|s| {
+            (
+                s.character_id.clone(),
+                String::from_utf16(&utf16[s.start_utf16 as usize..s.end_utf16 as usize]).unwrap(),
+                s.delivery.clone(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn compact_output_separates_narration_outside_dialogue_quotes_from_character_speech() {
+    let mut settings = BookNarrationSettings::new(42);
+    settings.characters.push(BookCharacter {
+        id: "char-lin".into(),
+        name: "林岚".into(),
+        nicknames: vec![],
+        description: "Architect".into(),
+        voice: None,
+        instructions: String::new(),
+        source: None,
+    });
+    settings.characters.push(BookCharacter {
+        id: "char-chen".into(),
+        name: "陈默".into(),
+        nicknames: vec![],
+        description: "Photographer".into(),
+        voice: None,
+        instructions: String::new(),
+        source: None,
+    });
+
+    type ExpectedSegment<'a> = (&'a str, &'a str, &'a str);
+    let cases: Vec<(&str, &str, &str, Vec<ExpectedSegment<'_>>)> = vec![
+        (
+            "林岚是一位年轻干练的建筑设计师，她收起黑伞，轻声说道：“陈默，你比约定的时间晚了十分钟。”",
+            "char-lin",
+            "gentle",
+            vec![
+                (
+                    NARRATOR_ID,
+                    "林岚是一位年轻干练的建筑设计师，她收起黑伞，轻声说道：",
+                    "",
+                ),
+                ("char-lin", "“陈默，你比约定的时间晚了十分钟。”", "gentle"),
+            ],
+        ),
+        (
+            "“算你还有点良心。”她收起保温杯，“我们去站台边走走吧。”",
+            "char-lin",
+            "warm",
+            vec![
+                ("char-lin", "“算你还有点良心。”", "warm"),
+                (NARRATOR_ID, "她收起保温杯，", ""),
+                ("char-lin", "“我们去站台边走走吧。”", "warm"),
+            ],
+        ),
+        (
+            "“走吧。”陈默低声说。",
+            "char-chen",
+            "soft",
+            vec![
+                ("char-chen", "“走吧。”", "soft"),
+                (NARRATOR_ID, "陈默低声说。", ""),
+            ],
+        ),
+        (
+            "He whispered, \"Wait for me\".",
+            "char-chen",
+            "quiet",
+            vec![
+                (NARRATOR_ID, "He whispered, ", ""),
+                ("char-chen", "\"Wait for me\".", "quiet"),
+            ],
+        ),
+        (
+            "林岚说：“他刚才叫我‘老同学’，我差点没认出来。”",
+            "char-lin",
+            "amused",
+            vec![
+                (NARRATOR_ID, "林岚说：", ""),
+                (
+                    "char-lin",
+                    "“他刚才叫我‘老同学’，我差点没认出来。”",
+                    "amused",
+                ),
+            ],
+        ),
+        (
+            "他笑著說：「我們走吧。」",
+            "char-chen",
+            "warm",
+            vec![
+                (NARRATOR_ID, "他笑著說：", ""),
+                ("char-chen", "「我們走吧。」", "warm"),
+            ],
+        ),
+        (
+            "林岚叹了口气，说道：“这件事说来话长，那年冬天我在站台等了整整两个小时。",
+            "char-lin",
+            "sigh",
+            vec![
+                (NARRATOR_ID, "林岚叹了口气，说道：", ""),
+                (
+                    "char-lin",
+                    "“这件事说来话长，那年冬天我在站台等了整整两个小时。",
+                    "sigh",
+                ),
+            ],
+        ),
+    ];
+
+    for (text, character_id, delivery, expected) in cases {
+        let mut source = request(1);
+        source.text = text.into();
+        let value = json!({"segments":[
+            {"from":"u0","through":"u0","characterId":character_id,"delivery":delivery,"parts":[]}
+        ]});
+        let plans = compact::decode(&[source], &value, &settings).unwrap();
+        let actual = slice_segments(text, &plans[0]);
+        let expected_owned: Vec<(String, String, String)> = expected
+            .into_iter()
+            .map(|(id, slice, d)| (id.to_owned(), slice.to_owned(), d.to_owned()))
+            .collect();
+        assert_eq!(actual, expected_owned, "failed for text: {text}");
+    }
+}
+
+#[test]
+fn compact_output_preserves_pure_dialogue_monologue_and_narrator_scare_quotes() {
+    let mut settings = BookNarrationSettings::new(42);
+    settings.characters.push(BookCharacter {
+        id: "char-lin".into(),
+        name: "林岚".into(),
+        nicknames: vec![],
+        description: "Architect".into(),
+        voice: None,
+        instructions: String::new(),
+        source: None,
+    });
+
+    for (text, character_id, delivery) in [
+        ("“你来了？”", "char-lin", "curious"),
+        (
+            "他果然还是老样子，一点都没变。",
+            "char-lin",
+            "inner monologue",
+        ),
+        ("这可真是个“好消息”。", "char-lin", "inner monologue"),
+        (
+            "这是一次所谓的“技术升级”，没人知道后果。",
+            NARRATOR_ID,
+            "calm",
+        ),
+    ] {
+        let mut source = request(1);
+        source.text = text.into();
+        let value = json!({"segments":[
+            {"from":"u0","through":"u0","characterId":character_id,"delivery":delivery,"parts":[]}
+        ]});
+        let plans = compact::decode(&[source], &value, &settings).unwrap();
+        assert_eq!(
+            slice_segments(text, &plans[0]),
+            vec![(
+                character_id.to_owned(),
+                text.to_owned(),
+                delivery.to_owned()
+            )],
+            "should preserve single segment for: {text}"
+        );
+    }
+
+    // Explicit LLM split of third-person framing + unquoted inner monologue stays intact.
+    let monologue_text = "林岚心想：他果然还是老样子，一点都没变。";
+    let mut source = request(1);
+    source.text = monologue_text.into();
+    let value = json!({"segments":[
+        {"from":"u0","through":"u0","characterId":NARRATOR_ID,"delivery":"","parts":[
+            {"start":"","characterId":NARRATOR_ID,"delivery":""},
+            {"start":"他果然还是","characterId":"char-lin","delivery":"inner monologue, soft"}
+        ]}
+    ]});
+    let plans = compact::decode(&[source], &value, &settings).unwrap();
+    assert_eq!(
+        slice_segments(monologue_text, &plans[0]),
+        vec![
+            (
+                NARRATOR_ID.to_owned(),
+                "林岚心想：".to_owned(),
+                String::new()
+            ),
+            (
+                "char-lin".to_owned(),
+                "他果然还是老样子，一点都没变。".to_owned(),
+                "inner monologue, soft".to_owned(),
+            ),
+        ]
+    );
+}
+
+#[test]
+fn narration_prompt_explicitly_separates_narration_dialogue_and_monologue() {
+    let settings = BookNarrationSettings::new(42);
+    let system = prompt(&settings, "").content;
+    assert!(system.starts_with("You assign"));
+    assert!(system.contains("quotation"));
+    assert!(system.contains("inner monologue"));
+    assert!(system.contains("narrator"));
+}
