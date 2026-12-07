@@ -60,11 +60,17 @@ describe("ListRow", () => {
     render(
       <ListMenuRow
         title="Model"
+        detail="Provider/model"
         actions={actions}
         onPressAction={onPressAction}
       />,
     )
-    expect(screen.getByRole("button", { name: "Model" })).toBeTruthy()
+    expect(
+      screen.getByRole("button", {
+        name: "Model",
+        value: { text: "Provider/model" },
+      }),
+    ).toBeTruthy()
     const { IosSelectMenu } = jest.requireMock("./ios-select-menu")
     const props = IosSelectMenu.mock.calls[0][0]
     expect(props.actions).toEqual(actions)

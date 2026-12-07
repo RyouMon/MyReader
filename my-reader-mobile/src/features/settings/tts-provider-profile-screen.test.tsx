@@ -21,6 +21,8 @@ import {
 
 const mockTranslate = (key: string) => key
 const mockRouter = { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() }
+const mockParentNav = { canGoBack: jest.fn(() => false), goBack: jest.fn() }
+const mockNavigation = { getParent: () => mockParentNav }
 const mockHeader = jest.fn((options: unknown) => ({ options, toolbar: null }))
 let mockParams: { kind?: string; providerId?: string } = {}
 let mockRegion = {
@@ -66,6 +68,7 @@ jest.mock("expo-router", () => ({
     dismissTo: (href: unknown) => mockRouter.dismissTo(href),
   },
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => mockNavigation,
 }))
 jest.mock("@expo/vector-icons/MaterialIcons", () => "Icon")
 jest.mock("expo-crypto", () => {
@@ -223,6 +226,7 @@ function addVoice(id: string) {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockParentNav.canGoBack.mockReturnValue(false)
   closeModelDiscovery()
   jest.spyOn(View.prototype, "measureInWindow").mockImplementation(function (
     this: View,
@@ -290,7 +294,9 @@ it("persists model and voice IDs, keeps a failed draft open, and exposes only pe
   )
   save()
   await waitFor(() =>
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/tts-providers"),
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(
+      "/settings/tts-providers",
+    ),
   )
   expect(tts.saveTtsProvider).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -552,6 +558,11 @@ it("requires confirmation and successful persistence before leaving a deleted pr
   mount({ providerId: "p" } as never)
   await screen.findByLabelText("settings.tts.previewAction v")
   await screen.findByTestId("tts-provider-name")
+  expect(mockHeader.mock.calls.at(-1)?.[0]).toEqual(
+    expect.objectContaining({
+      close: { target: "/settings/tts-providers" },
+    }),
+  )
   act(() =>
     (
       mockHeader.mock.calls.at(-1)![0] as { right: { onPress: () => void }[] }
@@ -570,7 +581,9 @@ it("requires confirmation and successful persistence before leaving a deleted pr
   jest.mocked(tts.removeTtsProfile).mockResolvedValue({} as never)
   await act(async () => remove.onPress?.())
   await waitFor(() =>
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/tts-providers"),
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(
+      "/settings/tts-providers",
+    ),
   )
 })
 
@@ -788,12 +801,17 @@ it("virtualizes large shared and model-scoped voice catalogs on initial mount wi
 
 it("renders provider type options with monogram icons and navigates to the chosen form", () => {
   mount({})
+  expect(mockHeader.mock.calls.at(-1)?.[0]).toEqual(
+    expect.objectContaining({
+      close: { target: "/settings/tts-providers" },
+    }),
+  )
   for (const monogram of ["OA", "QW", "MM", "VE", "EL", "FA", "GM"]) {
     expect(screen.getByText(monogram)).toBeTruthy()
   }
   fireEvent.press(screen.getByText("MiniMax"))
   expect(mockRouter.push).toHaveBeenCalledWith({
-    pathname: "/tts-providers/form",
+    pathname: "/settings/tts-provider-type/[kind]",
     params: { kind: "miniMax" },
   })
 })

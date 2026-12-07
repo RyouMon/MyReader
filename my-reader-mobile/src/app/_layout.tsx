@@ -103,24 +103,8 @@ function RootNavigator() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
-            name="llm-providers"
-            options={{
-              presentation: "formSheet",
-              headerShown: false,
-              sheetAllowedDetents: [1],
-              sheetGrabberVisible: true,
-              contentStyle: { backgroundColor: palette.background },
-            }}
-          />
-          <Stack.Screen
             name="tts-providers"
-            options={{
-              presentation: "formSheet",
-              headerShown: false,
-              sheetAllowedDetents: [1],
-              sheetGrabberVisible: true,
-              contentStyle: { backgroundColor: palette.background },
-            }}
+            options={{ headerShown: false, presentation: "modal" }}
           />
           <Stack.Screen
             name="model-discovery"
@@ -141,6 +125,18 @@ function RootNavigator() {
           />
           <Stack.Screen
             name="settings/source-type"
+            options={{ headerShown: false, presentation: "modal" }}
+          />
+          <Stack.Screen
+            name="settings/tts-provider-type"
+            options={{ headerShown: false, presentation: "modal" }}
+          />
+          <Stack.Screen
+            name="settings/tts-provider"
+            options={{ headerShown: false, presentation: "modal" }}
+          />
+          <Stack.Screen
+            name="settings/llm-provider"
             options={{ headerShown: false, presentation: "modal" }}
           />
           <Stack.Screen

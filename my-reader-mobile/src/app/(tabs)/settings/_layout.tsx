@@ -34,6 +34,11 @@ export default function SettingsStackLayout() {
         name="(sources)/data-sources"
         options={{ title: t("settings.resources.dataSources") }}
       />
+      <Stack.Screen
+        name="tts-providers"
+        options={{ title: t("ttsSettings.providers") }}
+      />
+      <Stack.Screen name="llm-providers" options={{ title: t("llm.title") }} />
     </Stack>
   )
 }

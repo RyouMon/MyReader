@@ -262,6 +262,7 @@ function ListRowPressable({
   isLast,
   omitSeparator,
   accessibilityLabel,
+  accessibilityValue,
   testID,
   contentStyle,
   backgroundColor,
@@ -271,6 +272,7 @@ function ListRowPressable({
   isLast?: boolean
   omitSeparator?: boolean
   accessibilityLabel?: string
+  accessibilityValue?: { text?: string }
   testID?: string
   contentStyle?: StyleProp<ViewStyle>
   backgroundColor?: string
@@ -306,6 +308,7 @@ function ListRowPressable({
         testID={testID}
         accessibilityLabel={accessibilityLabel}
         accessibilityRole="button"
+        accessibilityValue={accessibilityValue}
         background={androidPressBackground}
         onPress={onPress}
       >
@@ -328,6 +331,7 @@ function ListRowPressable({
       testID={testID}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
+      accessibilityValue={accessibilityValue}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pressableRow,
@@ -385,6 +389,9 @@ export function ListMenuRow({
       {(open) => (
         <ListRowPressable
           accessibilityLabel={label ?? title}
+          accessibilityValue={
+            value ? { text: value } : detail ? { text: detail } : undefined
+          }
           testID={testID}
           isLast={isLast}
           onPress={open}

@@ -173,6 +173,10 @@
     "homeCardStyle": "主頁卡片風格",
     "homeCardStyle.adaptive": "自適應",
     "homeCardStyle.coverBlur": "模糊封面",
+    "llm": {
+      "noProviders": "尚未新增 LLM 供應商",
+      "noProvidersDetail": "新增 LLM 供應商即可使用自然語言分析能力。"
+    },
     "tts": {
       "sectionTitle": "朗讀",
       "title": "朗讀與語音",
@@ -200,6 +204,8 @@
       },
       "addOpenAi": "新增 OpenAI 相容服務",
       "openAiProviderTypeDetail": "相容 OpenAI /v1/audio/speech 介面",
+      "noProviders": "尚未新增 TTS 供應商",
+      "noProvidersDetail": "新增 TTS 供應商即可使用更多朗讀語音。",
       "addProvider": "新增TTS 供應商",
       "editProvider": "編輯TTS 供應商",
       "profileName": "名稱",

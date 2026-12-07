@@ -37,4 +37,4 @@ name: Configure a streaming LLM fixture through provider settings
 - extendedWaitUntil:
     visible: "E2E LLM/fixture-llm"
     timeout: 10000
-- tapOn: "关闭|Close"
+- runFlow: tap_header_back.yaml

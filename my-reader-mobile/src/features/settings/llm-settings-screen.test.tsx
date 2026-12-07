@@ -114,10 +114,11 @@ jest.mock("@/src/components", () => {
       React.createElement(Button, { title: title ?? label, onPress }),
       children,
     )
-  const Menu = ({ title, actions, onPressAction }: any) =>
+  const Menu = ({ title, detail, actions, onPressAction }: any) =>
     React.createElement(
       View,
       { testID: title },
+      detail ? React.createElement(Text, null, detail) : null,
       actions.map((action: any) =>
         React.createElement(Button, {
           key: action.id,
@@ -131,6 +132,15 @@ jest.mock("@/src/components", () => {
     ...jest.requireActual("@/src/components/ui/form-input-row"),
     ...jest.requireActual("@/src/components/ui/form-switch"),
     Button,
+    EmptyState: ({ title, detail, action }: any) =>
+      React.createElement(
+        View,
+        null,
+        React.createElement(Text, null, title),
+        React.createElement(Text, null, detail),
+        action,
+      ),
+    PrimaryButton: Button,
     Screen: View,
     SectionCard: View,
     SectionLabel: Text,
@@ -481,32 +491,66 @@ it("loads the saved key, discovers models, and clears the key by saving an empty
       expect.anything(),
     ),
   )
-  expect(mockRouter.dismissTo).toHaveBeenCalledWith("/llm-providers")
+  expect(mockRouter.dismissTo).toHaveBeenCalledWith("/settings/llm-providers")
 })
 
-it("opens provider forms in the sheet stack and keeps selection on its list page", async () => {
+it("opens provider forms as modals from the stack list and exposes add in the top-right toolbar", async () => {
   mount()
   fireEvent.press(await screen.findByText("Provider"))
   expect(mockRouter.push).toHaveBeenLastCalledWith({
-    pathname: "/llm-providers/form",
+    pathname: "/settings/llm-provider",
     params: { providerId: "p" },
   })
   expect(screen.queryByLabelText("llm.key")).toBeNull()
-  expect(mockHeader).toHaveBeenLastCalledWith(
-    expect.objectContaining({ close: { variant: "layout" }, back: "hidden" }),
-  )
-  fireEvent.press(screen.getByText("llm.add"))
-  expect(mockRouter.push).toHaveBeenLastCalledWith("/llm-providers/form")
+  expect(screen.queryByText("llm.add")).toBeNull()
+  expect(mockHeader.mock.calls.at(-1)?.[0]).not.toHaveProperty("close")
+  expect(mockHeader.mock.calls.at(-1)?.[0]).not.toHaveProperty("back")
+  headerAction("llm.add")
+  expect(mockRouter.push).toHaveBeenLastCalledWith("/settings/llm-provider")
+  expect(screen.getByText("Provider/model")).toBeTruthy()
   fireEvent.press(screen.getByText("llm.default:none"))
-  await waitFor(() => expect(llm.selectLlmProfile).toHaveBeenCalled())
+  await waitFor(() =>
+    expect(llm.selectLlmProfile).toHaveBeenLastCalledWith(
+      undefined,
+      expect.anything(),
+    ),
+  )
+  fireEvent.press(screen.getByText("llm.default:p"))
+  await waitFor(() =>
+    expect(llm.selectLlmProfile).toHaveBeenLastCalledWith(
+      "p",
+      expect.anything(),
+    ),
+  )
 })
 
-it("uses a back button and confirms deletion before removing the provider", async () => {
+it("shows an empty state with an add button and hides the toolbar add action when no LLM providers exist", async () => {
+  jest.mocked(llm.getLlmConfig).mockResolvedValueOnce({
+    profiles: [],
+    providers: [],
+    defaultProfileId: undefined,
+  })
+  mount()
+  expect(await screen.findByText("settings.llm.noProviders")).toBeTruthy()
+  expect(screen.getByText("settings.llm.noProvidersDetail")).toBeTruthy()
+  expect(screen.queryByText("llm.default:none")).toBeNull()
+  expect(
+    (mockHeader.mock.calls.at(-1)?.[0] as { right?: unknown[] }).right,
+  ).toEqual([])
+  fireEvent.press(screen.getByText("llm.add"))
+  expect(mockRouter.push).toHaveBeenLastCalledWith("/settings/llm-provider")
+})
+
+it("shows a modal close action and confirms deletion before removing the provider", async () => {
   mockParams = { providerId: "p" }
   mount("form")
   await screen.findByLabelText("llm.key")
   expect(screen.queryByText("llm.cancel")).toBeNull()
-  expect(mockHeader.mock.calls.at(-1)?.[0]).not.toHaveProperty("close")
+  expect(mockHeader.mock.calls.at(-1)?.[0]).toEqual(
+    expect.objectContaining({
+      close: { target: "/settings/llm-providers", dismissTo: true },
+    }),
+  )
   const right = (
     mockHeader.mock.calls.at(-1)![0] as { right: { label: string }[] }
   ).right
@@ -533,7 +577,9 @@ it("uses a back button and confirms deletion before removing the provider", asyn
       .onPress?.(),
   )
   await waitFor(() =>
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/llm-providers"),
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith(
+      "/settings/llm-providers",
+    ),
   )
 })
 it("shows role controls only after enabling a book with a configured LLM and acceptance", async () => {

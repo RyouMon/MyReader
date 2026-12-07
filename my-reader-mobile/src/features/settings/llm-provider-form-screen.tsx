@@ -94,13 +94,13 @@ export default function LlmProviderFormScreen() {
     onDelete: () => {
       if (!draft?.id || busy) return
       remove.mutate(draft.id, {
-        onSuccess: () => router.dismissTo("/llm-providers"),
+        onSuccess: () => router.dismissTo("/settings/llm-providers"),
       })
     },
   })
   const { options, toolbar } = useScreenHeader({
     title: t(providerId ? "llm.edit" : "llm.add"),
-    backTitle: t("back"),
+    close: { target: "/settings/llm-providers", dismissTo: true },
     right: draft
       ? [
           ...(draft.id ? [deleteAction] : []),
@@ -114,7 +114,7 @@ export default function LlmProviderFormScreen() {
               save.mutate(
                 { provider: draft, credential, clearCredential },
                 {
-                  onSuccess: () => router.dismissTo("/llm-providers"),
+                  onSuccess: () => router.dismissTo("/settings/llm-providers"),
                 },
               )
             },

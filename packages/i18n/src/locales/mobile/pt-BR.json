@@ -185,6 +185,10 @@
     "homeCardStyle": "Estilo de cartão inicial",
     "homeCardStyle.adaptive": "Adaptativo",
     "homeCardStyle.coverBlur": "Capa borrada",
+    "llm": {
+      "noProviders": "Nenhum provedor LLM",
+      "noProvidersDetail": "Adicione um provedor LLM para ativar a análise de linguagem natural."
+    },
     "tts": {
       "sectionTitle": "Ler em voz alta",
       "title": "Ler em voz alta e vozes",
@@ -212,6 +216,8 @@
       },
       "addOpenAi": "Adicionar serviço compatível com OpenAI",
       "openAiProviderTypeDetail": "Compatível com OpenAI /v1/audio/speech",
+      "noProviders": "Nenhum provedor TTS",
+      "noProvidersDetail": "Adicione um provedor TTS para usar mais vozes de narração.",
       "addProvider": "Adicionar provedor TTS",
       "editProvider": "Editar provedor TTS",
       "profileName": "Nome",

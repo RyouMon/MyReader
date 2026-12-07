@@ -189,6 +189,10 @@
     "homeCardStyle": "Стиль домашней карточки",
     "homeCardStyle.adaptive": "Адаптивный",
     "homeCardStyle.coverBlur": "Размытая обложка",
+    "llm": {
+      "noProviders": "Провайдеров LLM пока нет",
+      "noProvidersDetail": "Добавьте провайдера LLM, чтобы использовать анализ естественного языка."
+    },
     "tts": {
       "sectionTitle": "Читать вслух",
       "title": "Чтение вслух и голоса",
@@ -216,6 +220,8 @@
       },
       "addOpenAi": "Добавить OpenAI-совместимую службу",
       "openAiProviderTypeDetail": "Совместимость с OpenAI /v1/audio/speech",
+      "noProviders": "Провайдеров TTS пока нет",
+      "noProvidersDetail": "Добавьте провайдера TTS, чтобы использовать дополнительные голоса озвучки.",
       "addProvider": "Добавить провайдера TTS",
       "editProvider": "Изменить поставщика TTS",
       "profileName": "Имя",

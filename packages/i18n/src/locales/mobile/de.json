@@ -181,6 +181,10 @@
     "homeCardStyle": "Heimkartenstil",
     "homeCardStyle.adaptive": "Adaptiv",
     "homeCardStyle.coverBlur": "Verschwommenes Cover",
+    "llm": {
+      "noProviders": "Noch keine LLM-Anbieter",
+      "noProvidersDetail": "Füge einen LLM-Anbieter hinzu, um die Analyse natürlicher Sprache zu nutzen."
+    },
     "tts": {
       "sectionTitle": "Vorlesen",
       "title": "Vorlesen und Stimmen",
@@ -208,6 +212,8 @@
       },
       "addOpenAi": "OpenAI-kompatiblen Dienst hinzufügen",
       "openAiProviderTypeDetail": "Kompatibel mit OpenAI /v1/audio/speech",
+      "noProviders": "Noch keine TTS-Anbieter",
+      "noProvidersDetail": "Füge einen TTS-Anbieter hinzu, um weitere Vorlesestimmen zu nutzen.",
       "addProvider": "TTS-Anbieter hinzufügen",
       "editProvider": "TTS-Anbieter bearbeiten",
       "profileName": "Name",

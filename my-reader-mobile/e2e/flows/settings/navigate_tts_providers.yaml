@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: Provider form returns through the native sheet stack
+name: TTS providers use stack navigation and open add forms in a modal
 ---
 - runFlow: ../../common/launch_and_prepare.yaml
 - runFlow: ../../common/open_settings.yaml
@@ -10,15 +10,13 @@ name: Provider form returns through the native sheet stack
 - tapOn:
     id: settings-tts-providers-row
 - assertVisible: "TTS 供应商|TTS providers"
-- assertVisible: "关闭|Close"
-- scrollUntilVisible:
-    element: "添加 TTS 供应商|Add TTS provider"
-    direction: DOWN
+- assertNotVisible: "^(关闭|Close)$"
 - tapOn: "添加 TTS 供应商|Add TTS provider"
-- assertNotVisible: "关闭|Close"
+- assertVisible: "^(关闭|Close)$"
 - tapOn: ".*OpenAI 兼容.*|.*OpenAI-compatible.*"
 - assertVisible:
     id: tts-provider-name
+- assertNotVisible: "^(关闭|Close)$"
 - runFlow:
     when:
       platform: iOS
@@ -36,19 +34,12 @@ name: Provider form returns through the native sheet stack
     commands:
       - back
 - assertVisible: ".*OpenAI 兼容.*|.*OpenAI-compatible.*"
+- assertVisible: "^(关闭|Close)$"
 - assertNotVisible:
     id: tts-provider-name
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: "返回|Back"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - back
+- tapOn: "^(关闭|Close)$"
 - assertVisible: "添加 TTS 供应商|Add TTS provider"
-- tapOn: "关闭|Close"
+- assertNotVisible: "^(关闭|Close)$"
+- runFlow: ../../common/tap_header_back.yaml
 - assertVisible:
     id: settings-tts-providers-row

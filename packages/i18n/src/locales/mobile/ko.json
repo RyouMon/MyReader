@@ -177,6 +177,10 @@
     "homeCardStyle": "홈 카드 스타일",
     "homeCardStyle.adaptive": "적응형",
     "homeCardStyle.coverBlur": "흐릿한 표지",
+    "llm": {
+      "noProviders": "LLM 제공업체가 없습니다",
+      "noProvidersDetail": "LLM 제공업체를 추가하여 자연어 분석 기능을 사용하세요."
+    },
     "tts": {
       "sectionTitle": "소리 내어 읽기",
       "title": "소리내어 읽기 및 음성",
@@ -204,6 +208,8 @@
       },
       "addOpenAi": "OpenAI 호환 서비스 추가",
       "openAiProviderTypeDetail": "OpenAI /v1/audio/speech과 호환 가능",
+      "noProviders": "TTS 제공자가 없습니다",
+      "noProvidersDetail": "TTS 제공자를 추가하여 더 많은 낭독 음성을 사용하세요.",
       "addProvider": "TTS 제공자 추가",
       "editProvider": "TTS 제공자 편집",
       "profileName": "이름",
