@@ -76,6 +76,11 @@ export function NarrationCharacterImport({
     enabled: mode === "book" && Boolean(book.publicationId),
     retry: false,
   })
+  useEffect(() => {
+    if (mode === "book" && introductions.data?.length) {
+      setPassages(new Set(introductions.data.map((_, index) => index)))
+    }
+  }, [introductions.data, mode])
   const organizing = draftCharacters.isPending
   const searching =
     searchSources.isPending || (mode === "book" && introductions.isFetching)
@@ -146,6 +151,7 @@ export function NarrationCharacterImport({
           setSelected={setSelected}
           canOrganize={Boolean(input)}
           onCancel={organizing ? cancelDraft : onCancel}
+          onRevise={() => setCandidates(null)}
           onImport={onImport}
           organize={organize}
         />
@@ -411,6 +417,7 @@ function CharacterImportFooter({
   setSelected,
   canOrganize,
   onCancel,
+  onRevise,
   onImport,
   organize,
 }: {
@@ -424,6 +431,7 @@ function CharacterImportFooter({
   setSelected: (selected: Set<number>) => void
   canOrganize: boolean
   onCancel: () => void
+  onRevise: () => void
   onImport: (characters: BookCharacter[]) => void
   organize: () => void
 }) {
@@ -462,14 +470,14 @@ function CharacterImportFooter({
       ) : null}
       <View className="flex-1" />
       <Button
-        title={t("llm.cancel")}
+        title={t(candidates ? "narration.reviseImport" : "llm.cancel")}
         variant="ghost"
         colors={{
           textColor: palette.accentText,
           underlayColor: palette.segmentActive,
         }}
         disabled={saving}
-        onPress={onCancel}
+        onPress={candidates ? onRevise : onCancel}
       />
       <Button
         title={t(

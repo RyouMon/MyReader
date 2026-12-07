@@ -56,7 +56,8 @@
     "save": "Сохранить",
     "cancel": "Отмена",
     "delete": "Удалить",
-    "advanced": "Дополнительно"
+    "advanced": "Дополнительно",
+    "testModel": "Тестовая модель"
   },
   "narration": {
     "plan": {
@@ -117,7 +118,14 @@
     "noBookIntroduction": "В этой книге не найдены доступные для чтения описания персонажей.",
     "alreadyExists": "Уже существует",
     "willReplace": "Будет заменён",
-    "replaceCharacter": "Заменить {{name}}"
+    "replaceCharacter": "Заменить {{name}}",
+    "enableNoticeWithModel": "Ближайший текст книги будет отправлен в {{model}}.",
+    "configureLlm": "Настроить провайдер LLM",
+    "noCharactersSummary": "Персонажи не добавлены",
+    "characterSummary": "Персонажей: {{count}}",
+    "characterSummaryUnvoiced": "Персонажей: {{count}} · без голоса: {{unvoiced}}",
+    "mergeDescription": "У нескольких книг этой серии отдельные профили персонажей. Объедините их перед редактированием или чтением.",
+    "reviseImport": "Выбрать снова"
   },
   "appUpdates": {
     "title": "Обновления приложения",

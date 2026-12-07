@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, List, ListChecks, Loader2, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -53,6 +53,7 @@ export function CharacterImportPanel({
         <CharacterCandidates
           candidates={candidates}
           saving={saving}
+          onRevise={() => setCandidates(null)}
           onImport={onImport}
         />
       ) : (
@@ -105,10 +106,12 @@ export function CharacterImportPanel({
 function CharacterCandidates({
   candidates,
   saving,
+  onRevise,
   onImport,
 }: {
   candidates: BookCharacterDto[]
   saving: boolean
+  onRevise: () => void
   onImport: (characters: BookCharacterDto[]) => void
 }) {
   const { t } = useTranslation()
@@ -189,15 +192,26 @@ function CharacterCandidates({
           </span>
         </label>
       ))}
-      <Button
-        disabled={!selected.size || saving}
-        onClick={() =>
-          onImport(candidates.filter((_, index) => selected.has(index)))
-        }
-      >
-        {saving ? <Loader2 className="animate-spin" /> : <Check />}
-        {t("narration.importSelected")}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={saving}
+          onClick={onRevise}
+        >
+          {t("narration.reviseImport")}
+        </Button>
+        <Button
+          className="flex-1"
+          disabled={!selected.size || saving}
+          onClick={() =>
+            onImport(candidates.filter((_, index) => selected.has(index)))
+          }
+        >
+          {saving ? <Loader2 className="animate-spin" /> : <Check />}
+          {t("narration.importSelected")}
+        </Button>
+      </div>
     </>
   )
 }
@@ -216,6 +230,16 @@ function EncyclopediaPicker({
   const [query, setQuery] = useState(book.title)
   const [sources, setSources] = useState<CharacterSourceDto[] | null>(null)
   const [selected, setSelected] = useState<CharacterSourceDto | null>(null)
+  const autoSearchedRef = useRef(false)
+  const searchMutate = searchSources.mutate
+  useEffect(() => {
+    if (autoSearchedRef.current || !book.title.trim()) return
+    autoSearchedRef.current = true
+    searchMutate(
+      { ...book, title: book.title.trim() },
+      { onSuccess: setSources },
+    )
+  }, [book, searchMutate])
   const disabled = busy || searchSources.isPending
   return (
     <>

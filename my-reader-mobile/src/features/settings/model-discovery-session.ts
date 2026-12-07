@@ -2,7 +2,8 @@ import { type Href, router } from "expo-router"
 import { create } from "zustand"
 
 export type ModelDiscoverySessionInput = {
-  models: { id: string }[]
+  title?: string
+  models: { id: string; label?: string }[]
   existing: string[]
   onAdd: (ids: string[]) => boolean | void | Promise<boolean | void>
   onClose?: () => void

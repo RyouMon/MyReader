@@ -56,7 +56,8 @@
     "save": "저장",
     "cancel": "취소",
     "delete": "삭제",
-    "advanced": "고급"
+    "advanced": "고급",
+    "testModel": "테스트 모델"
   },
   "narration": {
     "plan": {
@@ -117,7 +118,14 @@
     "noBookIntroduction": "이 책에서 읽을 수 있는 등장인물 소개를 찾을 수 없습니다.",
     "alreadyExists": "이미 있음",
     "willReplace": "덮어쓰기 예정",
-    "replaceCharacter": "{{name}} 덮어쓰기"
+    "replaceCharacter": "{{name}} 덮어쓰기",
+    "enableNoticeWithModel": "현재 본문과 주변 문맥이 {{model}}에 전송됩니다.",
+    "configureLlm": "LLM 공급자 설정",
+    "noCharactersSummary": "등록된 인물 없음",
+    "characterSummary": "인물 {{count}}명",
+    "characterSummaryUnvoiced": "인물 {{count}}명 · {{unvoiced}}명 음성 미지정",
+    "mergeDescription": "이 시리즈의 여러 책에 개별 인물 설정이 있습니다. 편집하거나 읽기 전에 병합하세요.",
+    "reviseImport": "다시 선택"
   },
   "appUpdates": {
     "title": "앱 업데이트",

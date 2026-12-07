@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 
 const SEARCH_THRESHOLD = 8
 
-type ModelItem = { id: string }
+type ModelItem = { id: string; label?: string }
 
 function ModelDiscoveryList({
   available,
@@ -73,7 +73,7 @@ function ModelDiscoveryList({
                   onCheckedChange={(next) => onToggle(model.id, Boolean(next))}
                 />
                 <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">
-                  {model.id}
+                  {model.label ?? model.id}
                 </span>
               </label>
             )
@@ -91,7 +91,7 @@ function ModelDiscoveryList({
               className="flex items-center justify-between gap-3 rounded-md px-3 py-2.5 opacity-65"
             >
               <span className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">
-                {model.id}
+                {model.label ?? model.id}
               </span>
               <Badge variant="secondary" className="px-2.5 py-0.5 text-sm">
                 {t("providerEditor.modelAdded")}
@@ -108,6 +108,7 @@ export function ModelDiscovery({
   models,
   existing,
   busy,
+  title,
   themeStyle,
   onAdd,
   onClose,
@@ -115,6 +116,7 @@ export function ModelDiscovery({
   models: ModelItem[]
   existing: string[]
   busy?: boolean
+  title?: string
   themeStyle?: CSSProperties
   onAdd: (ids: string[]) => void
   onClose: () => void
@@ -139,14 +141,13 @@ export function ModelDiscovery({
   }, [existing, models])
 
   const normalizedQuery = query.trim().toLowerCase()
+  const matchesItem = (model: ModelItem) =>
+    model.id.toLowerCase().includes(normalizedQuery) ||
+    Boolean(model.label?.toLowerCase().includes(normalizedQuery))
   const filteredAvailable = normalizedQuery
-    ? available.filter((model) =>
-        model.id.toLowerCase().includes(normalizedQuery),
-      )
+    ? available.filter(matchesItem)
     : available
-  const filteredAdded = normalizedQuery
-    ? added.filter((model) => model.id.toLowerCase().includes(normalizedQuery))
-    : added
+  const filteredAdded = normalizedQuery ? added.filter(matchesItem) : added
 
   const selectedSet = useMemo(() => new Set(selected), [selected])
   const allVisibleSelected =
@@ -191,7 +192,7 @@ export function ModelDiscovery({
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-6 py-4">
           <DialogTitle className="text-base font-semibold">
-            {t("providerEditor.selectModels")}
+            {title ?? t("providerEditor.selectModels")}
           </DialogTitle>
           <Button
             type="button"

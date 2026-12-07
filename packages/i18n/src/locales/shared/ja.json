@@ -56,7 +56,8 @@
     "save": "保存",
     "cancel": "キャンセル",
     "delete": "削除",
-    "advanced": "詳細設定"
+    "advanced": "詳細設定",
+    "testModel": "テストモデル"
   },
   "narration": {
     "plan": {
@@ -117,7 +118,14 @@
     "noBookIntroduction": "この本に読み取り可能な登場人物の紹介が見つかりません。",
     "alreadyExists": "登録済み",
     "willReplace": "上書き予定",
-    "replaceCharacter": "{{name}}を上書き"
+    "replaceCharacter": "{{name}}を上書き",
+    "enableNoticeWithModel": "現在の本文と前後の文脈が {{model}} に送信されます。",
+    "configureLlm": "LLM プロバイダーを設定",
+    "noCharactersSummary": "登場人物は未登録",
+    "characterSummary": "{{count}} 人の登場人物",
+    "characterSummaryUnvoiced": "{{count}} 人 · {{unvoiced}} 人未割り当て",
+    "mergeDescription": "このシリーズ内の複数の本に個別の人物設定があります。編集や朗読の前に統合してください。",
+    "reviseImport": "選び直す"
   },
   "appUpdates": {
     "title": "アプリの更新",

@@ -386,3 +386,29 @@ it("keeps provider rows inert and deletes the provider only after confirmation",
     expect(screen.queryByText("Provider")).not.toBeInTheDocument(),
   )
 })
+
+it("allows fetching models with an empty name and infers name from endpoint", async () => {
+  mocks.listLlmModels.mockResolvedValue(["deepseek-chat", "deepseek-reasoner"])
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <LlmSection />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole("button", { name: "llm.add" }))
+  fireEvent.change(screen.getByLabelText(/llm\.endpoint\s*\*?$/), {
+    target: { value: "https://api.deepseek.com/v1" },
+  })
+  const fetchButton = screen.getByRole("button", {
+    name: "providerEditor.fetchModels",
+  })
+  expect(fetchButton).toBeEnabled()
+  fireEvent.click(fetchButton)
+  await waitFor(() => expect(mocks.listLlmModels).toHaveBeenCalledTimes(1))
+  await waitFor(() =>
+    expect(screen.getByLabelText(/llm\.name\s*\*?$/)).toHaveValue("DeepSeek"),
+  )
+})

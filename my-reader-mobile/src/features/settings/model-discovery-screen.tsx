@@ -41,11 +41,12 @@ function useOptionalSafeAreaBottom(): number {
 
 type DiscoveryRow = {
   id: string
+  label?: string
   added: boolean
 }
 
 function buildDiscoveryRows(
-  models: { id: string }[] | undefined,
+  models: { id: string; label?: string }[] | undefined,
   existing: string[] | undefined,
   query: string,
 ) {
@@ -60,17 +61,16 @@ function buildDiscoveryRows(
   )
   const available = unique
     .filter((model) => !existingSet.has(model.id))
-    .map((model) => ({ id: model.id, added: false }))
+    .map((model) => ({ id: model.id, label: model.label, added: false }))
   const added = unique
     .filter((model) => existingSet.has(model.id))
-    .map((model) => ({ id: model.id, added: true }))
+    .map((model) => ({ id: model.id, label: model.label, added: true }))
   const normalized = query.trim().toLowerCase()
-  const visibleAvailable = normalized
-    ? available.filter((row) => row.id.toLowerCase().includes(normalized))
-    : available
-  const visibleAdded = normalized
-    ? added.filter((row) => row.id.toLowerCase().includes(normalized))
-    : added
+  const matches = (row: DiscoveryRow) =>
+    row.id.toLowerCase().includes(normalized) ||
+    Boolean(row.label?.toLowerCase().includes(normalized))
+  const visibleAvailable = normalized ? available.filter(matches) : available
+  const visibleAdded = normalized ? added.filter(matches) : added
   return {
     totalCount: unique.length,
     availableCount: available.length,
@@ -80,11 +80,13 @@ function buildDiscoveryRows(
 }
 
 function ModelDiscoveryIosToolbar({
+  title,
   busy,
   canConfirm,
   onClose,
   onConfirm,
 }: {
+  title?: string
   busy: boolean
   canConfirm: boolean
   onClose: () => void
@@ -95,7 +97,12 @@ function ModelDiscoveryIosToolbar({
   if (Platform.OS !== "ios") return null
   return (
     <>
-      <Stack.Screen options={{ gestureEnabled: !busy }} />
+      <Stack.Screen
+        options={{
+          gestureEnabled: !busy,
+          title: title ?? t("providerEditor.selectModels"),
+        }}
+      />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button
           accessibilityLabel={t("common.close")}
@@ -121,11 +128,13 @@ function ModelDiscoveryIosToolbar({
 }
 
 function ModelDiscoveryAndroidHeader({
+  title,
   busy,
   canConfirm,
   onClose,
   onConfirm,
 }: {
+  title?: string
   busy: boolean
   canConfirm: boolean
   onClose: () => void
@@ -149,7 +158,7 @@ function ModelDiscoveryAndroidHeader({
         />
       </AndroidHeaderActions>
       <AndroidHeaderTitle color={palette.text}>
-        {t("providerEditor.selectModels")}
+        {title ?? t("providerEditor.selectModels")}
       </AndroidHeaderTitle>
       <AndroidHeaderActions>
         <AndroidHeaderIconButton
@@ -283,7 +292,7 @@ function ModelDiscoveryRow({
           className="flex-1 text-base"
           style={{ color: palette.textMuted }}
         >
-          {item.id}
+          {item.label ?? item.id}
         </Text>
         <View
           className="rounded-lg px-2.5 py-1"
@@ -300,7 +309,7 @@ function ModelDiscoveryRow({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityLabel={item.id}
+      accessibilityLabel={item.label ?? item.id}
       accessibilityState={{ checked, disabled: busy }}
       disabled={busy}
       onPress={() => onToggle(item.id)}
@@ -327,7 +336,7 @@ function ModelDiscoveryRow({
           className="flex-1 text-base"
           style={{ color: palette.text }}
         >
-          {item.id}
+          {item.label ?? item.id}
         </Text>
       </View>
     </Pressable>
@@ -494,6 +503,7 @@ export default function ModelDiscoveryScreen() {
   return (
     <>
       <ModelDiscoveryIosToolbar
+        title={session.title}
         busy={submitting}
         canConfirm={selected.length > 0}
         onClose={handleClose}
@@ -505,6 +515,7 @@ export default function ModelDiscoveryScreen() {
         style={{ flex: 1, backgroundColor: palette.background }}
       >
         <ModelDiscoveryAndroidHeader
+          title={session.title}
           busy={submitting}
           canConfirm={selected.length > 0}
           onClose={handleClose}

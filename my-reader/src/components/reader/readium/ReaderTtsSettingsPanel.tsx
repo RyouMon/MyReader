@@ -308,6 +308,11 @@ export function ReaderTtsSettingsPanel({
             }
             themeStyle={themeStyle}
             findIntroductions={findIntroductions}
+            onConfigureLlm={() =>
+              void openTtsProviderSettings().catch((err: unknown) =>
+                setError(errorMessage(err)),
+              )
+            }
             onSubviewChange={setNarrationView}
           >
             {controls}

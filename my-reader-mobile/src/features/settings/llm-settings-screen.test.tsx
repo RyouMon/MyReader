@@ -1,3 +1,4 @@
+import { Text } from "react-native"
 import {
   act,
   fireEvent,
@@ -131,6 +132,7 @@ jest.mock("@/src/components", () => {
     ...jest.requireActual("@/test/fixtures/form-controls"),
     ...jest.requireActual("@/src/components/ui/form-input-row"),
     ...jest.requireActual("@/src/components/ui/form-switch"),
+    AnchoredSuggestions: () => null,
     Button,
     EmptyState: ({ title, detail, action }: any) =>
       React.createElement(
@@ -952,4 +954,70 @@ it("explicitly replaces a normalized duplicate while retaining its voice and rea
       }),
     ),
   )
+})
+
+it("allows fetching LLM models with an empty name and infers name from endpoint", async () => {
+  jest
+    .mocked(llm.listLlmModels)
+    .mockResolvedValue(["deepseek-chat", "deepseek-reasoner"])
+  mount("form")
+  fireEvent.changeText(
+    screen.getByLabelText("llm.endpoint"),
+    "https://api.deepseek.com/v1",
+  )
+  fireEvent.press(screen.getByText("providerEditor.fetchModels"))
+  await waitFor(() => expect(llm.listLlmModels).toHaveBeenCalledTimes(1))
+  expect(screen.getByLabelText("llm.name")).toHaveProp("value", "DeepSeek")
+})
+
+it("offers configure-LLM CTA when missing and renders children while narration settings are loading", async () => {
+  const onConfigureLlm = jest.fn()
+  jest
+    .mocked(narration.getBookNarration)
+    .mockReturnValueOnce(new Promise(() => {}))
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <BookNarrationSettings
+        book={book}
+        config={tts}
+        palette={{} as ReaderChromePalette}
+        onConfigureLlm={onConfigureLlm}
+      >
+        <Text>ordinary-tts-child</Text>
+      </BookNarrationSettings>
+    </QueryClientProvider>,
+  )
+  expect(screen.getByText("ordinary-tts-child")).toBeTruthy()
+  view.unmount()
+
+  jest
+    .mocked(narration.getBookNarration)
+    .mockResolvedValue({ ...settings, enabled: false })
+  jest
+    .mocked(llm.getLlmConfig)
+    .mockResolvedValueOnce({ ...config, defaultProfileId: undefined })
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+        })
+      }
+    >
+      <BookNarrationSettings
+        book={book}
+        config={tts}
+        palette={{} as ReaderChromePalette}
+        onConfigureLlm={onConfigureLlm}
+      />
+    </QueryClientProvider>,
+  )
+  const toggle = await screen.findByLabelText("narration.enabled")
+  fireEvent(toggle, "valueChange", true)
+  const cta = await screen.findByText("narration.configureLlm")
+  fireEvent.press(cta)
+  expect(onConfigureLlm).toHaveBeenCalledTimes(1)
 })

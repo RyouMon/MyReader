@@ -1,3 +1,7 @@
+import {
+  inferLlmProviderName,
+  LLM_ENDPOINT_PRESETS,
+} from "@my-reader/tools/llm-providers"
 import { ProviderModels } from "./provider-models"
 import { useEffect, useRef, useState } from "react"
 import { router, Stack, useLocalSearchParams } from "expo-router"
@@ -64,7 +68,14 @@ export default function LlmProviderFormScreen() {
   const clearCredential = !credential.trim()
   const [credentialError, setCredentialError] = useState<unknown>(null)
   const [testedInput, setTestedInput] = useState<string | null>(null)
-  const inputIdentity = JSON.stringify([draft, credential, clearCredential])
+  const [testModelId, setTestModelId] = useState<string | null>(null)
+  const selectedTestModel = resolveTestModel(draft, testModelId)
+  const inputIdentity = JSON.stringify([
+    draft,
+    selectedTestModel?.id,
+    credential,
+    clearCredential,
+  ])
   const provider = query.data?.providers.find((item) => item.id === providerId)
   useEffect(() => {
     if (!provider || draft) return
@@ -84,7 +95,12 @@ export default function LlmProviderFormScreen() {
   }, [provider, draft])
   const missing = providerId && query.isSuccess && !provider
   const loadError = providerLoadError(error, credentialError, Boolean(missing))
-  const input = currentProfileInput(draft, credential, clearCredential)
+  const input = currentProfileInput(
+    draft,
+    credential,
+    clearCredential,
+    selectedTestModel,
+  )
   const errors = draft ? llmFormErrors(draft, t) : {}
   const validation = useFormValidation(errors)
   const busy = save.isPending || remove.isPending
@@ -154,6 +170,12 @@ export default function LlmProviderFormScreen() {
             <ProviderConnectionFields
               kind="llm"
               value={{ ...draft, credential }}
+              endpointSuggestions={LLM_ENDPOINT_PRESETS.map((preset) => ({
+                label: preset.label,
+                value: preset.url,
+              }))}
+              endpointSuggestionsLabel={t("llm.endpoint")}
+              alwaysShowSuggestions
               validation={validation}
               onChange={(connection) => {
                 setDraft({
@@ -171,37 +193,80 @@ export default function LlmProviderFormScreen() {
               input={input}
               validation={validation}
             />
-            <View
-              className="border-t pt-3"
-              style={{ borderColor: palette.border }}
-            >
-              <Button
-                title={t("llm.test")}
-                variant="ghost"
-                className="self-start"
-                icon={{ ios: "network", android: "network-check" }}
-                loading={probe.isPending}
-                disabled={busy || probe.isPending}
-                onPress={() => {
-                  if (!validation.validate()) return
-                  probe.mutate(input, {
-                    onSuccess: () => setTestedInput(inputIdentity),
-                  })
-                }}
-              />
-            </View>
-            {probe.isSuccess && testedInput === inputIdentity ? (
-              <Text
-                accessibilityRole="text"
-                className="px-4 text-sm"
-                style={{ color: palette.textMuted }}
-              >
-                {t("llm.testPassed")}
-              </Text>
-            ) : null}
+            <LlmConnectionTest
+              models={draft.models}
+              selectedModel={selectedTestModel}
+              onSelectModel={setTestModelId}
+              busy={busy}
+              probe={probe}
+              tested={probe.isSuccess && testedInput === inputIdentity}
+              onTest={() => {
+                if (!validation.validate()) return
+                probe.mutate(input, {
+                  onSuccess: () => setTestedInput(inputIdentity),
+                })
+              }}
+            />
           </View>
         ) : null}
       </Screen>
+    </>
+  )
+}
+
+function LlmConnectionTest({
+  models,
+  selectedModel,
+  onSelectModel,
+  busy,
+  probe,
+  tested,
+  onTest,
+}: {
+  models: LlmProviderSettings["models"]
+  selectedModel?: LlmProviderSettings["models"][number]
+  onSelectModel: (id: string) => void
+  busy: boolean
+  probe: ReturnType<typeof useLlmSettings>["probe"]
+  tested: boolean
+  onTest: () => void
+}) {
+  const { t } = useTranslation()
+  const palette = useThemePalette()
+  return (
+    <>
+      {models.length > 1 ? (
+        <FormSelect
+          label={t("llm.testModel")}
+          value={selectedModel?.model || t("aiProviders.newModel")}
+          actions={models.map((item) => ({
+            id: item.id,
+            title: item.model || t("aiProviders.newModel"),
+            state: item.id === selectedModel?.id ? "on" : "off",
+          }))}
+          onSelect={onSelectModel}
+        />
+      ) : null}
+      <View className="border-t pt-3" style={{ borderColor: palette.border }}>
+        <Button
+          title={t("llm.test")}
+          variant="ghost"
+          className="self-start"
+          icon={{ ios: "network", android: "network-check" }}
+          loading={probe.isPending}
+          disabled={busy || probe.isPending}
+          onPress={onTest}
+        />
+      </View>
+      {tested ? (
+        <Text
+          accessibilityRole="text"
+          className="px-4 text-sm"
+          style={{ color: palette.textMuted }}
+        >
+          {t("llm.testPassed")}
+        </Text>
+      ) : null}
     </>
   )
 }
@@ -302,14 +367,16 @@ function LlmModelList({
             title={t("providerEditor.fetchModels")}
             icon={{ ios: "arrow.clockwise", android: "refresh" }}
             loading={models.isPending}
-            disabled={
-              !draft.endpoint.trim() || !draft.name.trim() || models.isPending
-            }
+            disabled={!draft.endpoint.trim() || models.isPending}
             onPress={() =>
               models.mutate(input, {
                 onSuccess: (ids) => {
                   if (source !== currentSource.current) return
                   const latest = currentDraft.current
+                  const inferredName = inferLlmProviderName(latest.endpoint)
+                  if (!latest.name.trim() && inferredName) {
+                    onChange({ ...latest, name: inferredName })
+                  }
                   const sessionId = openModelDiscovery({
                     models: ids.map((id) => ({ id })),
                     existing: latest.models.map((model) => model.model),
@@ -385,6 +452,13 @@ function LlmModelList({
   )
 }
 
+function resolveTestModel(
+  draft: LlmProviderSettings | null,
+  testModelId: string | null,
+) {
+  return draft?.models.find((m) => m.id === testModelId) ?? draft?.models[0]
+}
+
 function updateModel(
   provider: LlmProviderSettings | null,
   selected: number,
@@ -403,9 +477,10 @@ function currentProfileInput(
   draft: LlmProviderSettings | null,
   credential: string,
   clearCredential: boolean,
+  selectedModel?: LlmProviderSettings["models"][number],
 ): LlmProfileInput | null {
   if (!draft) return null
-  const model = draft.models[0]
+  const model = selectedModel ?? draft.models[0]
   return {
     profile: {
       ...draft,

@@ -20,6 +20,7 @@ type FormSuggestionFieldProps = Omit<TextFieldProps, "value" | "onChange"> & {
   onValueChange: (value: string) => void
   suggestions: readonly FormSuggestionOption[]
   suggestionsLabel?: string
+  alwaysShowSuggestions?: boolean
   themeStyle?: CSSProperties
 }
 
@@ -31,12 +32,14 @@ export function FormSuggestionField({
   onValueChange,
   suggestions,
   suggestionsLabel,
+  alwaysShowSuggestions = false,
   themeStyle,
   ...textFieldProps
 }: FormSuggestionFieldProps) {
   const root = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
-  const popupOpen = open && !value.trim() && suggestions.length > 0
+  const canOpen = alwaysShowSuggestions || !value.trim()
+  const popupOpen = open && canOpen && suggestions.length > 0
 
   useEffect(() => {
     if (!popupOpen) return
@@ -81,7 +84,7 @@ export function FormSuggestionField({
         option.value === (typeof current === "string" ? current : current.value)
       }
       onOpen={() => {
-        if (!value.trim()) setOpen(true)
+        if (canOpen) setOpen(true)
       }}
       onClose={() => setOpen(false)}
       onChange={(_event, selected) => {
@@ -93,7 +96,7 @@ export function FormSuggestionField({
       onInputChange={(_event, next, reason) => {
         if (reason === "input" || reason === "clear") {
           onValueChange(next)
-          setOpen(!next.trim())
+          setOpen(alwaysShowSuggestions ? false : !next.trim())
         }
       }}
       sx={{
@@ -145,11 +148,11 @@ export function FormSuggestionField({
               ...params.slotProps.htmlInput,
               onFocus: (event: FocusEvent<HTMLInputElement>) => {
                 params.slotProps.htmlInput.onFocus?.(event)
-                if (!value.trim()) setOpen(true)
+                if (canOpen) setOpen(true)
               },
               onClick: (event: MouseEvent<HTMLInputElement>) => {
                 params.slotProps.htmlInput.onClick?.(event)
-                if (!value.trim()) setOpen(true)
+                if (canOpen) setOpen(true)
               },
             },
           }}

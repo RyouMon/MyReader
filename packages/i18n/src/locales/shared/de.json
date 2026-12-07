@@ -56,7 +56,8 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "advanced": "Erweitert"
+    "advanced": "Erweitert",
+    "testModel": "Testmodell"
   },
   "narration": {
     "plan": {
@@ -117,7 +118,14 @@
     "noBookIntroduction": "In diesem Buch wurden keine lesbaren Figurenbeschreibungen gefunden.",
     "alreadyExists": "Bereits vorhanden",
     "willReplace": "Wird ersetzt",
-    "replaceCharacter": "{{name}} ersetzen"
+    "replaceCharacter": "{{name}} ersetzen",
+    "enableNoticeWithModel": "Umliegender Buchtext wird an {{model}} gesendet.",
+    "configureLlm": "LLM-Anbieter konfigurieren",
+    "noCharactersSummary": "Noch keine Figuren",
+    "characterSummary": "{{count}} Figuren",
+    "characterSummaryUnvoiced": "{{count}} Figuren · {{unvoiced}} ohne Stimme",
+    "mergeDescription": "Mehrere Bücher dieser Reihe haben eigene Figurenprofile. Bitte vor dem Bearbeiten oder Vorlesen zusammenführen.",
+    "reviseImport": "Neu auswählen"
   },
   "appUpdates": {
     "title": "App-Updates",

@@ -200,3 +200,46 @@ it("uses the header search action to refresh the edited query and clears the sou
     screen.getByRole("button", { name: "narration.organize" }),
   ).toBeDisabled()
 })
+
+it("auto-selects discovered book introductions and allows revising from candidates", async () => {
+  const { findCharacterIntroductions } = jest.requireMock(
+    "@/src/features/reader/lib/character-introductions",
+  ) as { findCharacterIntroductions: jest.Mock }
+  findCharacterIntroductions.mockResolvedValue([
+    { title: "人物表", text: "林岚，主角。" },
+  ])
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <NarrationCharacterImport
+        book={{
+          library: { id: "library" } as Library,
+          bookId: 1,
+          title: "Book",
+          authors: [],
+          language: "zh",
+          publicationId: "pub-1",
+        }}
+        mode="book"
+        palette={palette}
+        saving={false}
+        onCancel={jest.fn()}
+        onImport={jest.fn()}
+      />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByRole("checkbox", { name: "人物表" })).toBeChecked()
+  await act(async () =>
+    fireEvent.press(screen.getByRole("button", { name: "narration.organize" })),
+  )
+  const revise = await screen.findByRole("button", {
+    name: "narration.reviseImport",
+  })
+  fireEvent.press(revise)
+  expect(screen.getByRole("checkbox", { name: "人物表" })).toBeTruthy()
+})

@@ -193,6 +193,7 @@ beforeEach(() => {
   HTMLElement.prototype.releasePointerCapture = () => undefined
   HTMLElement.prototype.scrollIntoView = () => undefined
 
+  localStorage.clear()
   vi.clearAllMocks()
   mocks.getBookNarration.mockResolvedValue(settings)
   mocks.saveBookNarration.mockImplementation(async (_library, value) => ({
@@ -892,4 +893,89 @@ it("hides adding while selecting and restores it after leaving selection", async
   fireEvent.click(character)
   expect(screen.getByLabelText(/narration.name/)).toHaveValue("陈默")
   expect(mocks.saveBookNarration).not.toHaveBeenCalled()
+})
+
+it("offers a direct configure-LLM action when no default LLM is configured, skips repeat consent for the same LLM, and auto-searches encyclopedia with revise option", async () => {
+  localStorage.clear()
+  const onConfigureLlm = vi.fn()
+  mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: false })
+  mocks.getLlmConfig.mockResolvedValueOnce({
+    defaultProfileId: null,
+    profiles: [],
+  })
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={config}
+        readingVoice={{ engine: "provider", profileId: "two", voiceId: "A" }}
+        onConfigureLlm={onConfigureLlm}
+      />
+    </QueryClientProvider>,
+  )
+  const toggle = await screen.findByRole("switch", {
+    name: "narration.enabled",
+  })
+  fireEvent.click(toggle)
+  const configureButton = await screen.findByRole("button", {
+    name: "narration.configureLlm",
+  })
+  fireEvent.click(configureButton)
+  expect(onConfigureLlm).toHaveBeenCalledOnce()
+
+  // Now LLM is configured: first enable shows consent dialog, second enable for same LLM skips dialog.
+  mocks.getLlmConfig.mockResolvedValue({
+    defaultProfileId: "llm-1",
+    profiles: [{ id: "llm-1", name: "DeepSeek", model: "deepseek-chat" }],
+  })
+  fireEvent.click(toggle)
+  fireEvent.click(
+    await screen.findByRole("button", { name: "narration.enableConfirm" }),
+  )
+  await screen.findByRole("button", { name: "narration.edit" })
+  expect(mocks.saveBookNarration).toHaveBeenCalledTimes(1)
+
+  // Disable then re-enable: same LLM should enable immediately without re-prompting.
+  fireEvent.click(toggle)
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "narration.edit" }),
+    ).not.toBeInTheDocument(),
+  )
+  fireEvent.click(toggle)
+  await screen.findByRole("button", { name: "narration.edit" })
+  expect(mocks.saveBookNarration).toHaveBeenCalledTimes(3)
+  expect(
+    screen.queryByRole("button", { name: "narration.enableConfirm" }),
+  ).not.toBeInTheDocument()
+
+  // Auto-search encyclopedia on open & allow returning from candidate list via reviseImport.
+  mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: true })
+  const source = {
+    title: "Book",
+    url: "https://zh.wikipedia.org/w/index.php?curid=1",
+  }
+  mocks.searchBookCharacterSources.mockResolvedValue([source])
+  mocks.draftBookCharacters.mockResolvedValue([
+    { ...settings.characters[1]!, id: "" },
+  ])
+  const user = userEvent.setup()
+  await openCharacters()
+  await user.click(await screen.findByRole("button", { name: "narration.add" }))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "narration.import" }),
+  )
+  await screen.findByRole("button", { name: "Book" })
+  expect(mocks.searchBookCharacterSources).toHaveBeenCalled()
+  await user.click(screen.getByRole("button", { name: "Book" }))
+  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  const revise = await screen.findByRole("button", {
+    name: "narration.reviseImport",
+  })
+  await user.click(revise)
+  expect(screen.getByLabelText("narration.searchQuery")).toBeVisible()
 })

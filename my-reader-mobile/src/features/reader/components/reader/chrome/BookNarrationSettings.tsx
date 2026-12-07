@@ -44,6 +44,7 @@ type Props = {
   readingVoice?: NarrationVoice
   palette: ReaderChromePalette
   onChange?: () => void
+  onConfigureLlm?: () => void
   onSubviewChange?: (view: NarrationSubview | null) => void
   onHeaderActionChange?: (action: ReactNode) => void
   children?: ReactNode
@@ -73,6 +74,7 @@ function BookNarrationContent({
   readingVoice = { engine: "system", voiceId: "" },
   palette,
   onChange,
+  onConfigureLlm,
   onSubviewChange,
   onHeaderActionChange,
   children,
@@ -106,7 +108,13 @@ function BookNarrationContent({
       {error}
     </Text>
   ) : null
-  if (!settings) return <ReaderSheetPage>{errorNode}</ReaderSheetPage>
+  if (!settings)
+    return (
+      <ReaderSheetPage>
+        {errorNode}
+        {children}
+      </ReaderSheetPage>
+    )
   const commit = (characters: BookCharacter[]) =>
     save.mutate(
       { ...settings, characters },
@@ -128,6 +136,7 @@ function BookNarrationContent({
         palette={palette}
         save={save}
         onChange={onChange}
+        onConfigureLlm={onConfigureLlm}
         onEdit={() => setView({ kind: "list" })}
         errorNode={errorNode}
       >
@@ -224,6 +233,9 @@ function BookNarrationContent({
     return (
       <ReaderSheetPage>
         {errorNode}
+        <Text style={{ color: palette.textMuted }}>
+          {t("narration.mergeDescription")}
+        </Text>
         <Button
           title={t("narration.autoMerge")}
           disabled={busy}

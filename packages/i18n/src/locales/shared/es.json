@@ -56,7 +56,8 @@
     "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
-    "advanced": "Avanzado"
+    "advanced": "Avanzado",
+    "testModel": "Modelo de prueba"
   },
   "narration": {
     "plan": {
@@ -117,7 +118,14 @@
     "noBookIntroduction": "No se encontraron presentaciones de personajes legibles en este libro.",
     "alreadyExists": "Ya existe",
     "willReplace": "Se reemplazará",
-    "replaceCharacter": "Reemplazar a {{name}}"
+    "replaceCharacter": "Reemplazar a {{name}}",
+    "enableNoticeWithModel": "El texto cercano del libro se enviará a {{model}}.",
+    "configureLlm": "Configurar proveedor de LLM",
+    "noCharactersSummary": "Aún no hay personajes",
+    "characterSummary": "{{count}} personajes",
+    "characterSummaryUnvoiced": "{{count}} personajes · {{unvoiced}} sin voz",
+    "mergeDescription": "Varios libros de esta serie tienen perfiles de personajes separados. Combínalos antes de editar o leer.",
+    "reviseImport": "Elegir de nuevo"
   },
   "appUpdates": {
     "title": "Actualizaciones de la aplicación",

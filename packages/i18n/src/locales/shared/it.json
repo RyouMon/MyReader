@@ -56,7 +56,8 @@
     "save": "Salva",
     "cancel": "Annulla",
     "delete": "Elimina",
-    "advanced": "Avanzate"
+    "advanced": "Avanzate",
+    "testModel": "Modello di test"
   },
   "narration": {
     "plan": {
@@ -117,7 +118,14 @@
     "noBookIntroduction": "Nessuna presentazione leggibile dei personaggi trovata in questo libro.",
     "alreadyExists": "Già presente",
     "willReplace": "Verrà sostituito",
-    "replaceCharacter": "Sostituisci {{name}}"
+    "replaceCharacter": "Sostituisci {{name}}",
+    "enableNoticeWithModel": "Il testo vicino del libro verrà inviato a {{model}}.",
+    "configureLlm": "Configura provider LLM",
+    "noCharactersSummary": "Nessun personaggio",
+    "characterSummary": "{{count}} personaggi",
+    "characterSummaryUnvoiced": "{{count}} personaggi · {{unvoiced}} senza voce",
+    "mergeDescription": "Più libri di questa serie hanno profili personaggio separati. Uniscili prima di modificare o leggere.",
+    "reviseImport": "Scegli di nuovo"
   },
   "appUpdates": {
     "title": "Aggiornamenti dell’app",

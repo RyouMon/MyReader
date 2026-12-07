@@ -82,6 +82,7 @@ export const sharedEn = {
     model: "Model",
     models: "Load models",
     test: "Test connection",
+    testModel: "Test model",
     testPassed: "Connection verified",
     context: "Context window",
     default: "Default model",
@@ -150,8 +151,17 @@ export const sharedEn = {
     source: "Source",
     enableNotice:
       "Nearby book text will be sent to your selected LLM provider.",
+    enableNoticeWithModel: "Nearby book text will be sent to {{model}}.",
     enableConfirm: "Enable",
     llmRequired: "Configure an LLM provider in Settings first.",
+    configureLlm: "Configure LLM provider",
+    noCharactersSummary: "No characters yet",
+    characterSummary: "{{count}} characters",
+    characterSummaryUnvoiced:
+      "{{count}} characters · {{unvoiced}} without voice",
+    mergeDescription:
+      "Multiple books in this series have separate character profiles. Merge them before editing or reading.",
+    reviseImport: "Choose again",
     noCandidates: "No reliable characters found.",
     delete: "Delete character",
   },
