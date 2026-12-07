@@ -532,3 +532,40 @@ async fn list_models_works_with_empty_name_and_model_and_complete_strips_json_fe
     LlmService::probe(&draft, Some("secret")).await.unwrap();
     server.await.unwrap();
 }
+
+#[tokio::test]
+async fn falls_back_past_response_format_when_adapter_rejects_grammar_with_500() {
+    use serde_json::json;
+    let grammar_err = json!({
+        "error": {
+            "code": 500,
+            "message": "rpc error: code = InvalidArgument desc = arbitrary GBNF / response_format grammar is not supported by this adapter"
+        }
+    });
+    let success = json!({
+        "choices": [{
+            "finish_reason": "stop",
+            "message": {"content": "<think>checking</think>\n```json\n{\"ok\":true}\n```"}
+        }]
+    });
+    let (model, server) = inference_server(vec![
+        (500, grammar_err.clone()),
+        (500, grammar_err),
+        (200, success),
+    ])
+    .await;
+    let messages = [crate::models::LlmMessage {
+        role: "user".into(),
+        content: "Return ok=true.".into(),
+    }];
+    let schema = json!({"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false});
+    let result = llm::complete(&model, Some("test-key"), &messages, schema)
+        .await
+        .unwrap();
+    assert_eq!(result, json!({"ok":true}));
+    let requests = server.await.unwrap();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[0]["response_format"]["type"], "json_schema");
+    assert_eq!(requests[1]["response_format"]["type"], "json_object");
+    assert!(requests[2].get("response_format").is_none());
+}

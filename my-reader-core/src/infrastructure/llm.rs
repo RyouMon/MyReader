@@ -76,28 +76,16 @@ pub(crate) async fn complete_with_output_limit(
     };
     let client = client_builder().build().map_err(|_| error("CLIENT"))?;
     let url = endpoint(profile, suffix);
-    let (response, deadline) = send_completion(&client, &url, credential, &body).await?;
-    let (response, deadline) = if profile.protocol == LlmProtocol::ChatCompletions
-        && response.status() == reqwest::StatusCode::BAD_REQUEST
-    {
-        let bytes = timeout_at(deadline, read_bytes(response))
-            .await
-            .map_err(|_| error("TIMEOUT"))??;
-        let failure: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        if !unsupported_schema(&failure) {
-            return Err(error("HTTP_400"));
-        }
-        body["response_format"] = json!({"type":"json_object"});
-        let mut json_messages = vec![json!({
-            "role":"system",
-            "content":format!("Return only a JSON object matching this JSON schema: {}", format["schema"])
-        })];
-        json_messages.extend(messages.iter().map(|message| json!(message)));
-        body["messages"] = json!(json_messages);
-        send_completion(&client, &url, credential, &body).await?
-    } else {
-        (response, deadline)
-    };
+    let (response, deadline) = send_with_schema_fallback(
+        &client,
+        &url,
+        profile.protocol,
+        credential,
+        &mut body,
+        messages,
+        &format["schema"],
+    )
+    .await?;
     if !response.status().is_success() {
         return Err(error(&format!("HTTP_{}", response.status().as_u16())));
     }
@@ -128,8 +116,68 @@ pub(crate) async fn complete_with_output_limit(
     serde_json::from_str(strip_json_fence(&text)).map_err(|_| error("INVALID_RESPONSE"))
 }
 
+fn is_schema_fallback_status(status: reqwest::StatusCode) -> bool {
+    matches!(
+        status,
+        reqwest::StatusCode::BAD_REQUEST
+            | reqwest::StatusCode::UNPROCESSABLE_ENTITY
+            | reqwest::StatusCode::INTERNAL_SERVER_ERROR
+    )
+}
+
+async fn send_with_schema_fallback(
+    client: &Client,
+    url: &str,
+    protocol: LlmProtocol,
+    credential: Option<&str>,
+    body: &mut Value,
+    messages: &[LlmMessage],
+    schema: &Value,
+) -> Result<(Response, Instant), CoreError> {
+    let (response, deadline) = send_completion(client, url, credential, body).await?;
+    if protocol != LlmProtocol::ChatCompletions || !is_schema_fallback_status(response.status()) {
+        return Ok((response, deadline));
+    }
+    let status = response.status();
+    let bytes = timeout_at(deadline, read_bytes(response))
+        .await
+        .map_err(|_| error("TIMEOUT"))??;
+    let failure: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if !unsupported_schema(&failure) {
+        return Err(error(&format!("HTTP_{}", status.as_u16())));
+    }
+    body["response_format"] = json!({"type":"json_object"});
+    let mut json_messages = vec![json!({
+        "role":"system",
+        "content":format!("Return only a JSON object matching this JSON schema: {schema}")
+    })];
+    json_messages.extend(messages.iter().map(|message| json!(message)));
+    body["messages"] = json!(json_messages);
+    let (response, deadline) = send_completion(client, url, credential, body).await?;
+    if !is_schema_fallback_status(response.status()) {
+        return Ok((response, deadline));
+    }
+    let status = response.status();
+    let bytes = timeout_at(deadline, read_bytes(response))
+        .await
+        .map_err(|_| error("TIMEOUT"))??;
+    let failure: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if !unsupported_response_format(&failure) {
+        return Err(error(&format!("HTTP_{}", status.as_u16())));
+    }
+    if let Some(obj) = body.as_object_mut() {
+        obj.remove("response_format");
+    }
+    send_completion(client, url, credential, body).await
+}
+
 fn strip_json_fence(text: &str) -> &str {
-    let trimmed = text.trim();
+    let mut trimmed = text.trim();
+    if let Some(rest) = trimmed.strip_prefix("<think>") {
+        if let Some((_, after)) = rest.split_once("</think>") {
+            trimmed = after.trim();
+        }
+    }
     if let Some(rest) = trimmed.strip_prefix("```") {
         let body = rest
             .strip_prefix("json")
@@ -159,20 +207,32 @@ async fn send_completion(
     Ok((response, deadline))
 }
 
+fn unsupported_reason(message: &str) -> bool {
+    [
+        "unsupported",
+        "not supported",
+        "unavailable",
+        "not available",
+    ]
+    .iter()
+    .any(|reason| message.contains(reason))
+}
+
 fn unsupported_schema(response: &Value) -> bool {
     let message = response["error"]["message"]
         .as_str()
         .unwrap_or_default()
         .to_ascii_lowercase();
     (message.contains("response_format") || message.contains("json_schema"))
-        && [
-            "unsupported",
-            "not supported",
-            "unavailable",
-            "not available",
-        ]
-        .iter()
-        .any(|reason| message.contains(reason))
+        && unsupported_reason(&message)
+}
+
+fn unsupported_response_format(response: &Value) -> bool {
+    let message = response["error"]["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    message.contains("response_format") && unsupported_reason(&message)
 }
 
 fn response_text(protocol: LlmProtocol, response: &Value) -> Result<String, CoreError> {
