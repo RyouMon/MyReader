@@ -19,6 +19,13 @@ const SEARCH_THRESHOLD = 8
 
 type ModelItem = { id: string; label?: string }
 
+export type ModelDiscoveryLabels = {
+  searchPlaceholder?: string
+  confirmLabel?: string
+  emptyLabel?: string
+  noMatchesLabel?: string
+}
+
 function ModelDiscoveryList({
   available,
   added,
@@ -26,6 +33,7 @@ function ModelDiscoveryList({
   query,
   selected,
   busy,
+  labels,
   onToggle,
 }: {
   available: readonly ModelItem[]
@@ -34,6 +42,7 @@ function ModelDiscoveryList({
   query: string
   selected: readonly string[]
   busy?: boolean
+  labels?: ModelDiscoveryLabels
   onToggle: (id: string, checked: boolean) => void
 }) {
   const { t } = useTranslation()
@@ -44,12 +53,12 @@ function ModelDiscoveryList({
     <FormScrollArea className="min-h-0 flex-1 px-4 py-3">
       {!hasAvailableTotal ? (
         <p className="px-2 py-2 text-sm text-muted-foreground">
-          {t("providerEditor.noNewModels")}
+          {labels?.emptyLabel ?? t("providerEditor.noNewModels")}
         </p>
       ) : null}
       {noMatches ? (
         <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-          {t("providerEditor.noMatchingModels")}
+          {labels?.noMatchesLabel ?? t("providerEditor.noMatchingModels")}
         </p>
       ) : null}
       {available.length > 0 ? (
@@ -109,6 +118,7 @@ export function ModelDiscovery({
   existing,
   busy,
   title,
+  labels,
   themeStyle,
   onAdd,
   onClose,
@@ -117,6 +127,7 @@ export function ModelDiscovery({
   existing: string[]
   busy?: boolean
   title?: string
+  labels?: ModelDiscoveryLabels
   themeStyle?: CSSProperties
   onAdd: (ids: string[]) => void
   onClose: () => void
@@ -214,8 +225,12 @@ export function ModelDiscovery({
               <Input
                 value={query}
                 disabled={busy}
-                aria-label={t("providerEditor.searchModels")}
-                placeholder={t("providerEditor.searchModels")}
+                aria-label={
+                  labels?.searchPlaceholder ?? t("providerEditor.searchModels")
+                }
+                placeholder={
+                  labels?.searchPlaceholder ?? t("providerEditor.searchModels")
+                }
                 className="ps-9"
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -230,6 +245,7 @@ export function ModelDiscovery({
           query={query}
           selected={selected}
           busy={busy}
+          labels={labels}
           onToggle={toggle}
         />
 
@@ -269,7 +285,7 @@ export function ModelDiscovery({
               onClick={() => onAdd(selected)}
             >
               {busy ? <Loader2 className="animate-spin" /> : null}
-              {t("providerEditor.addSelected")}
+              {labels?.confirmLabel ?? t("providerEditor.addSelected")}
             </Button>
           </div>
         </DialogFooter>

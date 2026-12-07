@@ -722,6 +722,12 @@ export function TtsProviderModels({
       const existingVoices = scopedModel ? scopedModel.voices : latest.voices
       openModelDiscovery({
         title: t("providerEditor.voices"),
+        labels: {
+          searchPlaceholder: t("providerEditor.searchVoices"),
+          confirmLabel: t("providerEditor.addSelectedVoices"),
+          emptyLabel: t("providerEditor.noNewVoices"),
+          noMatchesLabel: t("providerEditor.noMatchingVoices"),
+        },
         models: discovered.map((voice) => ({
           id: voice.id,
           label: voice.name ? `${voice.name} (${voice.id})` : voice.id,

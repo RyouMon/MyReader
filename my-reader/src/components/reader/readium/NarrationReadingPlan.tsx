@@ -27,10 +27,15 @@ function SpeakerBadge({
   const color = narrationCharacterColor(characterId)
   return (
     <span
-      className="rounded px-1.5 py-0.5 text-xs"
-      style={{ color, background: `${color}20` }}
+      className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs text-reader-chrome-fg"
+      style={{ background: `${color}1f`, borderColor: `${color}55` }}
     >
-      {label}
+      <span
+        aria-hidden
+        className="size-2 shrink-0 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+      <span>{label}</span>
     </span>
   )
 }
@@ -61,10 +66,15 @@ function SpeakerPickerAction({
           type="button"
           aria-label={t("narration.plan.changeSpeaker")}
           disabled={disabled}
-          className="cursor-pointer rounded px-1.5 py-0.5 text-xs transition-opacity hover:opacity-80 disabled:opacity-50"
-          style={{ color, background: `${color}20` }}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded border px-1.5 py-0.5 text-xs text-reader-chrome-fg transition-opacity hover:opacity-80 disabled:opacity-50"
+          style={{ background: `${color}1f`, borderColor: `${color}55` }}
         >
-          {label}
+          <span
+            aria-hidden
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          <span>{label}</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" style={themeStyle}>

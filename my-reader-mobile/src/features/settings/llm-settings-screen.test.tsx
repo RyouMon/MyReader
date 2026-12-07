@@ -26,6 +26,10 @@ import {
 import { BookNarrationSettings } from "../reader/components/reader/chrome/BookNarrationSettings"
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() }
+const mockParentNavigation = {
+  canGoBack: jest.fn(() => false),
+  goBack: jest.fn(),
+}
 const mockHeader = jest.fn((_options: unknown) => ({
   options: {},
   toolbar: null,
@@ -39,6 +43,7 @@ jest.mock("expo-router", () => ({
   },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => ({ getParent: () => mockParentNavigation }),
 }))
 jest.mock("@/src/navigation/hooks/use-screen-header", () => ({
   useScreenHeader: (options: unknown) => mockHeader(options),
@@ -146,6 +151,7 @@ jest.mock("@/src/components", () => {
     Screen: View,
     SectionCard: View,
     SectionLabel: Text,
+    SuggestionsOverlayHost: View,
     IconButton: ({ label, onPress, disabled, ...props }: any) =>
       React.createElement(Button, {
         ...props,
@@ -295,6 +301,7 @@ function reader() {
 }
 beforeEach(() => {
   jest.clearAllMocks()
+  mockParentNavigation.canGoBack.mockReturnValue(false)
   mockParams = {}
   jest.mocked(llm.getLlmConfig).mockResolvedValue(config)
   jest.mocked(llm.saveLlmProvider).mockResolvedValue(config)
@@ -550,7 +557,7 @@ it("shows a modal close action and confirms deletion before removing the provide
   expect(screen.queryByText("llm.cancel")).toBeNull()
   expect(mockHeader.mock.calls.at(-1)?.[0]).toEqual(
     expect.objectContaining({
-      close: { target: "/settings/llm-providers", dismissTo: true },
+      close: { target: "/settings/llm-providers" },
     }),
   )
   const right = (
@@ -1020,4 +1027,19 @@ it("offers configure-LLM CTA when missing and renders children while narration s
   const cta = await screen.findByText("narration.configureLlm")
   fireEvent.press(cta)
   expect(onConfigureLlm).toHaveBeenCalledTimes(1)
+})
+
+it("mounts a suggestions overlay host and dismisses back to the modal presenter on save", async () => {
+  mockParentNavigation.canGoBack.mockReturnValue(true)
+  mount("form")
+  expect(screen.getByTestId("llm-suggestions-host")).toBeTruthy()
+  fireEvent.changeText(screen.getByLabelText("llm.name"), "Local")
+  fireEvent.changeText(
+    screen.getByLabelText("providerEditor.modelId"),
+    "qwen-test",
+  )
+  headerAction("llm.save")
+  await waitFor(() => expect(llm.saveLlmProvider).toHaveBeenCalledTimes(1))
+  expect(mockParentNavigation.goBack).toHaveBeenCalledTimes(1)
+  expect(mockRouter.dismissTo).not.toHaveBeenCalled()
 })

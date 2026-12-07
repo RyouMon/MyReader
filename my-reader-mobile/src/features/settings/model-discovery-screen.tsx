@@ -25,6 +25,7 @@ import { errorMessage } from "@/src/i18n/error-message"
 import { Text, View } from "@/tw"
 import {
   closeModelDiscovery,
+  type ModelDiscoveryLabels,
   type ModelDiscoverySession,
   useModelDiscoveryStore,
 } from "./model-discovery-session"
@@ -81,12 +82,14 @@ function buildDiscoveryRows(
 
 function ModelDiscoveryIosToolbar({
   title,
+  confirmLabel,
   busy,
   canConfirm,
   onClose,
   onConfirm,
 }: {
   title?: string
+  confirmLabel?: string
   busy: boolean
   canConfirm: boolean
   onClose: () => void
@@ -113,7 +116,7 @@ function ModelDiscoveryIosToolbar({
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          accessibilityLabel={t("providerEditor.addSelected")}
+          accessibilityLabel={confirmLabel ?? t("providerEditor.addSelected")}
           disabled={!canConfirm || busy}
           onPress={onConfirm}
           separateBackground
@@ -129,12 +132,14 @@ function ModelDiscoveryIosToolbar({
 
 function ModelDiscoveryAndroidHeader({
   title,
+  confirmLabel,
   busy,
   canConfirm,
   onClose,
   onConfirm,
 }: {
   title?: string
+  confirmLabel?: string
   busy: boolean
   canConfirm: boolean
   onClose: () => void
@@ -162,7 +167,7 @@ function ModelDiscoveryAndroidHeader({
       </AndroidHeaderTitle>
       <AndroidHeaderActions>
         <AndroidHeaderIconButton
-          accessibilityLabel={t("providerEditor.addSelected")}
+          accessibilityLabel={confirmLabel ?? t("providerEditor.addSelected")}
           color={palette.primary}
           disabled={!canConfirm || busy}
           icon={CheckIcon}
@@ -179,6 +184,7 @@ function ModelDiscoveryListHeader({
   submitError,
   showSearch,
   query,
+  labels,
   availableCount,
   filteredAvailableCount,
   selectedCount,
@@ -190,6 +196,7 @@ function ModelDiscoveryListHeader({
   submitError: string | null
   showSearch: boolean
   query: string
+  labels?: ModelDiscoveryLabels
   availableCount: number
   filteredAvailableCount: number
   selectedCount: number
@@ -215,6 +222,7 @@ function ModelDiscoveryListHeader({
       {showSearch ? (
         <ModelSearchInput
           value={query}
+          placeholder={labels?.searchPlaceholder}
           disabled={busy}
           onChangeText={onQueryChange}
         />
@@ -224,7 +232,7 @@ function ModelDiscoveryListHeader({
           className="px-1 pb-3 text-base"
           style={{ color: palette.textMuted }}
         >
-          {t("providerEditor.noNewModels")}
+          {labels?.emptyLabel ?? t("providerEditor.noNewModels")}
         </Text>
       ) : filteredAvailableCount > 0 || selectedCount > 0 ? (
         <View className="flex-row items-center justify-between px-1 pb-2">
@@ -345,15 +353,18 @@ function ModelDiscoveryRow({
 
 function ModelSearchInput({
   value,
+  placeholder,
   disabled,
   onChangeText,
 }: {
   value: string
+  placeholder?: string
   disabled: boolean
   onChangeText: (text: string) => void
 }) {
   const { t } = useTranslation()
   const palette = useThemePalette()
+  const searchLabel = placeholder ?? t("providerEditor.searchModels")
   return (
     <View className="pb-3">
       <View
@@ -374,8 +385,8 @@ function ModelSearchInput({
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
-          accessibilityLabel={t("providerEditor.searchModels")}
-          placeholder={t("providerEditor.searchModels")}
+          accessibilityLabel={searchLabel}
+          placeholder={searchLabel}
           placeholderTextColor={palette.textMuted}
           onChangeText={onChangeText}
           style={{
@@ -504,6 +515,7 @@ export default function ModelDiscoveryScreen() {
     <>
       <ModelDiscoveryIosToolbar
         title={session.title}
+        confirmLabel={session.labels?.confirmLabel}
         busy={submitting}
         canConfirm={selected.length > 0}
         onClose={handleClose}
@@ -516,6 +528,7 @@ export default function ModelDiscoveryScreen() {
       >
         <ModelDiscoveryAndroidHeader
           title={session.title}
+          confirmLabel={session.labels?.confirmLabel}
           busy={submitting}
           canConfirm={selected.length > 0}
           onClose={handleClose}
@@ -540,6 +553,7 @@ export default function ModelDiscoveryScreen() {
               submitError={submitError}
               showSearch={totalCount >= SEARCH_THRESHOLD}
               query={query}
+              labels={session.labels}
               availableCount={availableCount}
               filteredAvailableCount={filteredAvailableIds.length}
               selectedCount={selected.length}
@@ -555,7 +569,8 @@ export default function ModelDiscoveryScreen() {
                 className="py-8 text-center text-base"
                 style={{ color: palette.textMuted }}
               >
-                {t("providerEditor.noMatchingModels")}
+                {session.labels?.noMatchesLabel ??
+                  t("providerEditor.noMatchingModels")}
               </Text>
             ) : null
           }

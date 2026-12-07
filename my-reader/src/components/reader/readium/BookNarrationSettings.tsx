@@ -1,6 +1,7 @@
 import { narrationCharacterSummary } from "@my-reader/tools/llm-providers"
 import {
   useCallback,
+  useEffect,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -243,6 +244,25 @@ export function BookNarrationSettings({
   const [planOpen, setPlanOpen] = useState(false)
   const closePlan = useCallback(() => setPlanOpen(false), [])
   const closeCharacters = useCallback(() => setCharactersOpen(false), [])
+  useEffect(() => {
+    if (!llmMissing) return
+    let active = true
+    const refresh = () => {
+      void api
+        .getLlmConfig()
+        .then((llmConfig) => {
+          if (!active || !llmConfig.defaultProfileId) return
+          setLlmMissing(false)
+          setEnableError(null)
+        })
+        .catch(() => undefined)
+    }
+    window.addEventListener("focus", refresh)
+    return () => {
+      active = false
+      window.removeEventListener("focus", refresh)
+    }
+  }, [llmMissing])
   const settings = query.data
   const planVisible = !!settings?.enabled && planOpen && !!readingPlan
   const error = [save.error, previewMerge.error, merge.error, query.error].find(

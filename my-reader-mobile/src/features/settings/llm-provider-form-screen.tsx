@@ -4,7 +4,7 @@ import {
 } from "@my-reader/tools/llm-providers"
 import { ProviderModels } from "./provider-models"
 import { useEffect, useRef, useState } from "react"
-import { router, Stack, useLocalSearchParams } from "expo-router"
+import { Stack, useLocalSearchParams } from "expo-router"
 import { useScreenHeader } from "@/src/navigation/hooks/use-screen-header"
 import { randomUUID } from "expo-crypto"
 import {
@@ -14,7 +14,13 @@ import {
 import { ProviderTextField } from "./provider-text-field"
 import { useTranslation } from "react-i18next"
 import { ActivityIndicator } from "react-native"
-import { Button, FormSelect, Screen } from "@/src/components"
+import {
+  Button,
+  FormSelect,
+  Screen,
+  SuggestionsOverlayHost,
+} from "@/src/components"
+import { useDismissModal } from "@/src/navigation/hooks/use-dismiss-modal"
 import { useThemePalette } from "@/src/design/tokens"
 import { useLlmSettings } from "@/src/domain/llm/use-llm-settings"
 import { getLlmCredential } from "@/src/services/core/llm"
@@ -103,6 +109,7 @@ export default function LlmProviderFormScreen() {
   )
   const errors = draft ? llmFormErrors(draft, t) : {}
   const validation = useFormValidation(errors)
+  const dismissModal = useDismissModal("/settings/llm-providers")
   const busy = save.isPending || remove.isPending
   const deleteAction = useDeleteAction({
     name: draft?.name ?? "",
@@ -110,13 +117,13 @@ export default function LlmProviderFormScreen() {
     onDelete: () => {
       if (!draft?.id || busy) return
       remove.mutate(draft.id, {
-        onSuccess: () => router.dismissTo("/settings/llm-providers"),
+        onSuccess: dismissModal,
       })
     },
   })
   const { options, toolbar } = useScreenHeader({
     title: t(providerId ? "llm.edit" : "llm.add"),
-    close: { target: "/settings/llm-providers", dismissTo: true },
+    close: { target: "/settings/llm-providers" },
     right: draft
       ? [
           ...(draft.id ? [deleteAction] : []),
@@ -130,7 +137,7 @@ export default function LlmProviderFormScreen() {
               save.mutate(
                 { provider: draft, credential, clearCredential },
                 {
-                  onSuccess: () => router.dismissTo("/settings/llm-providers"),
+                  onSuccess: dismissModal,
                 },
               )
             },
@@ -142,74 +149,76 @@ export default function LlmProviderFormScreen() {
     <>
       <Stack.Screen options={options} />
       {toolbar}
-      <Screen>
-        {providerId && !draft && !loadError ? (
-          <ActivityIndicator color={palette.primary} />
-        ) : null}
-        {loadError ? (
-          <Text
-            selectable
-            accessibilityRole="alert"
-            className="px-4 text-sm"
-            style={{ color: palette.danger }}
-          >
-            {errorMessage(loadError)}
-          </Text>
-        ) : null}
-        {draft && input ? (
-          <View className="gap-3">
-            <FormSelect
-              label={t("llm.protocol")}
-              value={protocolTitles[draft.protocol] ?? draft.protocol}
-              actions={protocolActions.map((action) => ({
-                ...action,
-                state: action.id === draft.protocol ? "on" : "off",
-              }))}
-              onSelect={(protocol) => setDraft({ ...draft, protocol })}
-            />
-            <ProviderConnectionFields
-              kind="llm"
-              value={{ ...draft, credential }}
-              endpointSuggestions={LLM_ENDPOINT_PRESETS.map((preset) => ({
-                label: preset.label,
-                value: preset.url,
-              }))}
-              endpointSuggestionsLabel={t("llm.endpoint")}
-              alwaysShowSuggestions
-              validation={validation}
-              onChange={(connection) => {
-                setDraft({
-                  ...draft,
-                  name: connection.name,
-                  endpoint: connection.endpoint,
-                })
-                setCredential(connection.credential)
-              }}
-            />
-            <LlmModelList
-              draft={draft}
-              onChange={setDraft}
-              models={models}
-              input={input}
-              validation={validation}
-            />
-            <LlmConnectionTest
-              models={draft.models}
-              selectedModel={selectedTestModel}
-              onSelectModel={setTestModelId}
-              busy={busy}
-              probe={probe}
-              tested={probe.isSuccess && testedInput === inputIdentity}
-              onTest={() => {
-                if (!validation.validate()) return
-                probe.mutate(input, {
-                  onSuccess: () => setTestedInput(inputIdentity),
-                })
-              }}
-            />
-          </View>
-        ) : null}
-      </Screen>
+      <SuggestionsOverlayHost testID="llm-suggestions-host">
+        <Screen>
+          {providerId && !draft && !loadError ? (
+            <ActivityIndicator color={palette.primary} />
+          ) : null}
+          {loadError ? (
+            <Text
+              selectable
+              accessibilityRole="alert"
+              className="px-4 text-sm"
+              style={{ color: palette.danger }}
+            >
+              {errorMessage(loadError)}
+            </Text>
+          ) : null}
+          {draft && input ? (
+            <View className="gap-3">
+              <FormSelect
+                label={t("llm.protocol")}
+                value={protocolTitles[draft.protocol] ?? draft.protocol}
+                actions={protocolActions.map((action) => ({
+                  ...action,
+                  state: action.id === draft.protocol ? "on" : "off",
+                }))}
+                onSelect={(protocol) => setDraft({ ...draft, protocol })}
+              />
+              <ProviderConnectionFields
+                kind="llm"
+                value={{ ...draft, credential }}
+                endpointSuggestions={LLM_ENDPOINT_PRESETS.map((preset) => ({
+                  label: preset.label,
+                  value: preset.url,
+                }))}
+                endpointSuggestionsLabel={t("llm.endpoint")}
+                alwaysShowSuggestions
+                validation={validation}
+                onChange={(connection) => {
+                  setDraft({
+                    ...draft,
+                    name: connection.name,
+                    endpoint: connection.endpoint,
+                  })
+                  setCredential(connection.credential)
+                }}
+              />
+              <LlmModelList
+                draft={draft}
+                onChange={setDraft}
+                models={models}
+                input={input}
+                validation={validation}
+              />
+              <LlmConnectionTest
+                models={draft.models}
+                selectedModel={selectedTestModel}
+                onSelectModel={setTestModelId}
+                busy={busy}
+                probe={probe}
+                tested={probe.isSuccess && testedInput === inputIdentity}
+                onTest={() => {
+                  if (!validation.validate()) return
+                  probe.mutate(input, {
+                    onSuccess: () => setTestedInput(inputIdentity),
+                  })
+                }}
+              />
+            </View>
+          ) : null}
+        </Screen>
+      </SuggestionsOverlayHost>
     </>
   )
 }

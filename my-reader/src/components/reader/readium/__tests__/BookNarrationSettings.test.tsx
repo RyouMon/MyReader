@@ -1114,3 +1114,48 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
     await screen.findByText("narration.instructionsUnsupported"),
   ).toBeVisible()
 })
+
+it("clears the missing-LLM notice when returning to the reader after configuring an LLM", async () => {
+  const user = userEvent.setup()
+  mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: false })
+  mocks.getLlmConfig.mockResolvedValueOnce({
+    profiles: [],
+    defaultProfileId: null,
+  })
+  const onConfigureLlm = vi.fn()
+
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={config}
+        readingVoice={{ engine: "system", voiceId: "sys" }}
+        onConfigureLlm={onConfigureLlm}
+      />
+    </QueryClientProvider>,
+  )
+
+  await user.click(
+    await screen.findByRole("switch", { name: "narration.enabled" }),
+  )
+  expect(await screen.findByText("narration.llmRequired")).toBeVisible()
+  expect(
+    screen.getByRole("button", { name: "narration.configureLlm" }),
+  ).toBeVisible()
+
+  mocks.getLlmConfig.mockResolvedValueOnce({
+    profiles: [],
+    defaultProfileId: "llm-1",
+  })
+  window.dispatchEvent(new Event("focus"))
+  await waitFor(() =>
+    expect(screen.queryByText("narration.llmRequired")).not.toBeInTheDocument(),
+  )
+  expect(
+    screen.queryByRole("button", { name: "narration.configureLlm" }),
+  ).not.toBeInTheDocument()
+})

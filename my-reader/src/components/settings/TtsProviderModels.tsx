@@ -75,6 +75,12 @@ function VoicePickerDialog({
   return (
     <ModelDiscovery
       title={t("providerEditor.voices")}
+      labels={{
+        searchPlaceholder: t("providerEditor.searchVoices"),
+        confirmLabel: t("providerEditor.addSelectedVoices"),
+        emptyLabel: t("providerEditor.noNewVoices"),
+        noMatchesLabel: t("providerEditor.noMatchingVoices"),
+      }}
       models={voicePicker.voices.map((voice) => ({
         id: voice.id,
         label: voice.name ? `${voice.name} (${voice.id})` : voice.id,
