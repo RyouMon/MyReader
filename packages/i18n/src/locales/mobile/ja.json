@@ -177,6 +177,10 @@
     "homeCardStyle": "ホームカードスタイル",
     "homeCardStyle.adaptive": "アダプティブ",
     "homeCardStyle.coverBlur": "ぼやけた表紙",
+    "llm": {
+      "noProviders": "LLM プロバイダーはまだありません",
+      "noProvidersDetail": "LLM プロバイダーを追加して自然言語の分析機能を利用できます。"
+    },
     "tts": {
       "sectionTitle": "読み上げ",
       "title": "の読み上げと音声",
@@ -204,6 +208,8 @@
       },
       "addOpenAi": "OpenAI 互換サービスを追加",
       "openAiProviderTypeDetail": "OpenAI /v1/audio/speech と互換性あり",
+      "noProviders": "TTS プロバイダーはまだありません",
+      "noProvidersDetail": "TTS プロバイダーを追加すると、さらに多くの朗読音声を利用できます。",
       "addProvider": "TTS プロバイダーを追加",
       "editProvider": "TTS プロバイダーを編集します",
       "profileName": "名前",

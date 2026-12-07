@@ -30,6 +30,7 @@ import {
 } from "@/src/domain/tts/use-tts-removal-confirmation"
 import { errorMessage } from "@/src/i18n/error-message"
 import { useDeleteAction } from "@/src/navigation/hooks/use-delete-action"
+import { useDismissModal } from "@/src/navigation/hooks/use-dismiss-modal"
 import { useScreenHeader } from "@/src/navigation/hooks/use-screen-header"
 import { createSaveAction } from "@/src/navigation/toolbar-action-helpers"
 import {
@@ -144,7 +145,7 @@ function ProviderTypeList() {
               isLast={index === TTS_PROVIDER_KINDS.length - 1}
               onPress={() =>
                 router.push({
-                  pathname: "/tts-providers/form",
+                  pathname: "/settings/tts-provider-type/[kind]",
                   params: { kind },
                 })
               }
@@ -174,6 +175,7 @@ export default function TtsProviderProfileScreen() {
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
   const confirmRemoval = useTtsRemovalConfirmation()
+  const dismissModal = useDismissModal("/settings/tts-providers")
   const formErrors = useMemo(
     () => (draft ? ttsFormErrors(draft, t) : EMPTY_ERRORS),
     [draft, t],
@@ -201,7 +203,7 @@ export default function TtsProviderProfileScreen() {
       .catch((error) => {
         if (active)
           showErrorAlert(t("settings.tts.loadFailed"), errorMessage(error), [
-            { text: t("common.confirm"), onPress: () => router.back() },
+            { text: t("common.confirm"), onPress: dismissModal },
           ])
       })
       .finally(() => {
@@ -210,7 +212,7 @@ export default function TtsProviderProfileScreen() {
     return () => {
       active = false
     }
-  }, [providerId, t])
+  }, [dismissModal, providerId, t])
   const save = useCallback(async () => {
     if (!draft || saving || removing || !validation.validate()) return
     setSaving(true)
@@ -222,13 +224,13 @@ export default function TtsProviderProfileScreen() {
         credential: credential.trim() || undefined,
         clearCredential,
       })
-      router.dismissTo("/tts-providers")
+      dismissModal()
     } catch (error) {
       showErrorAlert(t("settings.tts.saveFailed"), errorMessage(error))
     } finally {
       setSaving(false)
     }
-  }, [draft, saving, removing, t, validation, confirmRemoval])
+  }, [confirmRemoval, dismissModal, draft, removing, saving, t, validation])
   const deleteAction = useDeleteAction({
     name: draft?.name ?? "",
     disabled: saving || removing,
@@ -238,7 +240,7 @@ export default function TtsProviderProfileScreen() {
       if (!draft?.id || saving || removing) return
       setRemoving(true)
       void removeTtsProfile(draft.id)
-        .then(() => router.dismissTo("/tts-providers"))
+        .then(dismissModal)
         .catch((error) =>
           showErrorAlert(t("settings.tts.removeFailed"), errorMessage(error)),
         )
@@ -250,6 +252,9 @@ export default function TtsProviderProfileScreen() {
   const { options, toolbar } = useScreenHeader({
     backTitle: t("back"),
     title,
+    ...(choosingType || providerId
+      ? { close: { target: "/settings/tts-providers" } }
+      : {}),
     right: draft
       ? [
           ...(draft.id ? [deleteAction] : []),

@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: LLM provider forms navigate inside their sheet
+name: LLM providers use stack navigation and open add forms in a modal
 ---
 - runFlow: ../../common/launch_and_prepare.yaml
 - runFlow: ../../common/open_settings.yaml
@@ -9,13 +9,15 @@ name: LLM provider forms navigate inside their sheet
     direction: DOWN
 - tapOn:
     id: settings-llm-providers-row
-- assertVisible: "关闭|Close"
+- assertVisible: "LLM 供应商|LLM providers"
+- assertNotVisible: "^(关闭|Close)$"
 - tapOn: "添加供应商|Add provider"
 - assertVisible:
     id: llm-provider-endpoint
-- assertNotVisible: "关闭|Close"
-- tapOn: "返回|Back"
+- assertVisible: "^(关闭|Close)$"
+- tapOn: "^(关闭|Close)$"
 - assertVisible: "添加供应商|Add provider"
-- tapOn: "关闭|Close"
+- assertNotVisible: "^(关闭|Close)$"
+- runFlow: ../../common/tap_header_back.yaml
 - assertVisible:
     id: settings-llm-providers-row

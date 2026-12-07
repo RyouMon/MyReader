@@ -234,14 +234,14 @@ export default function SettingsScreen() {
               title={t("ttsSettings.providers")}
               detail={t("aiProviders.ttsDescription")}
               icon={SETTINGS_ROW_ICONS.tts}
-              onPress={() => navigateTo("/tts-providers")}
+              onPress={() => navigateTo("/settings/tts-providers")}
             />
             <ListRow
               testID="settings-llm-providers-row"
               title={t("llm.title")}
               detail={t("aiProviders.llmDescription")}
               icon={SETTINGS_ROW_ICONS.llm}
-              onPress={() => navigateTo("/llm-providers")}
+              onPress={() => navigateTo("/settings/llm-providers")}
               isLast
             />
           </SectionCard>

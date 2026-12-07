@@ -224,6 +224,26 @@ describe("RootLayout status bar ownership", () => {
           }),
         }),
       )
+      for (const modalRoute of [
+        "tts-providers",
+        "settings/source-type",
+        "settings/tts-provider-type",
+        "settings/tts-provider",
+        "settings/llm-provider",
+      ]) {
+        expect(mockScreenProps).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: modalRoute,
+            options: expect.objectContaining({
+              presentation: "modal",
+              headerShown: false,
+            }),
+          }),
+        )
+      }
+      expect(mockScreenProps).not.toHaveBeenCalledWith(
+        expect.objectContaining({ name: "llm-providers" }),
+      )
       expect(mockScreenProps).toHaveBeenCalledWith(
         expect.objectContaining({
           name: "reader",

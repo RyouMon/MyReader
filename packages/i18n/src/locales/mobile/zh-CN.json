@@ -173,6 +173,10 @@
     "homeCardStyle": "主页卡片风格",
     "homeCardStyle.adaptive": "自适应",
     "homeCardStyle.coverBlur": "模糊封面",
+    "llm": {
+      "noProviders": "尚未添加 LLM 供应商",
+      "noProvidersDetail": "添加 LLM 供应商以使用自然语言分析能力。"
+    },
     "tts": {
       "sectionTitle": "朗读",
       "title": "朗读与语音",
@@ -200,6 +204,8 @@
       },
       "addOpenAi": "添加 OpenAI 兼容服务",
       "openAiProviderTypeDetail": "兼容 OpenAI /v1/audio/speech 接口",
+      "noProviders": "尚未添加 TTS 供应商",
+      "noProvidersDetail": "添加 TTS 供应商以使用更多朗读语音。",
       "addProvider": "添加 TTS 供应商",
       "editProvider": "编辑 TTS 供应商",
       "profileName": "名称",

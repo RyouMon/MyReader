@@ -173,6 +173,10 @@
     "homeCardStyle": "Home Card Style",
     "homeCardStyle.adaptive": "Adaptive",
     "homeCardStyle.coverBlur": "Blurred Cover",
+    "llm": {
+      "noProviders": "No LLM providers yet",
+      "noProvidersDetail": "Add an LLM provider to enable natural-language analysis."
+    },
     "tts": {
       "sectionTitle": "Read aloud",
       "title": "Read aloud and voices",
@@ -200,6 +204,8 @@
       },
       "addOpenAi": "Add OpenAI-compatible service",
       "openAiProviderTypeDetail": "Compatible with OpenAI /v1/audio/speech",
+      "noProviders": "No TTS providers yet",
+      "noProvidersDetail": "Add a TTS provider to use additional narration voices.",
       "addProvider": "Add TTS provider",
       "editProvider": "Edit TTS provider",
       "profileName": "Name",

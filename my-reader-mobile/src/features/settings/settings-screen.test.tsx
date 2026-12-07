@@ -307,9 +307,9 @@ describe("SettingsScreen library navigation", () => {
     expect(router.push).toHaveBeenCalledWith("/settings/tts")
     expect(screen.getByText("aiProviders.title")).toBeTruthy()
     fireEvent.press(screen.getByTestId("settings-tts-providers-row"))
-    expect(router.push).toHaveBeenLastCalledWith("/tts-providers")
+    expect(router.push).toHaveBeenLastCalledWith("/settings/tts-providers")
     fireEvent.press(screen.getByTestId("settings-llm-providers-row"))
-    expect(router.push).toHaveBeenLastCalledWith("/llm-providers")
+    expect(router.push).toHaveBeenLastCalledWith("/settings/llm-providers")
   })
 
   it("should show semantic icons for every settings row", () => {
