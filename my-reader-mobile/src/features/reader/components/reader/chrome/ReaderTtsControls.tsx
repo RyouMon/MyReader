@@ -1,6 +1,12 @@
 import type { TtsPlaybackState } from "@my-reader/readium"
 import { useTranslation } from "react-i18next"
-import { StyleSheet, useWindowDimensions, View } from "react-native"
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native"
 
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
 import type { ReaderTtsViewportRelation } from "@/src/features/reader/tts/reader-tts"
@@ -12,6 +18,13 @@ import {
   readerTtsControlLayout,
 } from "./readerChromeConstants"
 
+export type ReaderNarrationStatus = {
+  analyzing: boolean
+  speakerId?: string
+  speakerName?: string
+  speakerColor?: string
+}
+
 type Props = {
   bottomInset: number
   visible: boolean
@@ -20,6 +33,7 @@ type Props = {
   remote: boolean
   viewportRelation: ReaderTtsViewportRelation
   palette: ReaderChromePalette
+  narrationStatus?: ReaderNarrationStatus
   onExpand: () => void
   onPlay: () => void
   onPause: () => void
@@ -38,6 +52,7 @@ export function ReaderTtsControls({
   remote,
   viewportRelation,
   palette,
+  narrationStatus,
   onExpand,
   onPlay,
   onPause,
@@ -75,6 +90,13 @@ export function ReaderTtsControls({
       pointerEvents="box-none"
       style={[styles.controls, { bottom: bottomInset }]}
     >
+      <NarrationStatusPill
+        status={narrationStatus}
+        active={playing || state?.state === "paused"}
+        expanded={expanded}
+        visible={visible}
+        palette={palette}
+      />
       <ReaderFloatingIconButton
         accessibilityLabel={t(
           expanded ? "reader.tts.stop" : "reader.tts.openControls",
@@ -146,7 +168,83 @@ const styles = StyleSheet.create({
     right: 0,
     height: READER_FLOATING_BUTTON_SIZE,
   },
+  statusPill: {
+    position: "absolute",
+    left: READER_FLOATING_BUTTON_LEFT,
+    bottom: READER_FLOATING_BUTTON_SIZE + 8,
+    maxWidth: 200,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  speakerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
 })
+
+function NarrationStatusPill({
+  status,
+  active,
+  expanded,
+  visible,
+  palette,
+}: {
+  status?: ReaderNarrationStatus
+  active: boolean
+  expanded: boolean
+  visible: boolean
+  palette: ReaderChromePalette
+}) {
+  const { t } = useTranslation()
+  if (!visible || !status) return null
+  const speakerLabel =
+    status.speakerId === "narrator"
+      ? t("narration.narrator")
+      : status.speakerName
+  const label = status.analyzing
+    ? t("narration.plan.analyzing")
+    : active
+      ? speakerLabel
+      : undefined
+  if (!label || (!expanded && !status.analyzing)) return null
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      pointerEvents="none"
+      style={[
+        styles.statusPill,
+        {
+          backgroundColor: palette.bg,
+          borderColor: palette.border,
+        },
+      ]}
+    >
+      {status.analyzing ? (
+        <ActivityIndicator size="small" color={palette.accent} />
+      ) : status.speakerColor ? (
+        <View
+          style={[styles.speakerDot, { backgroundColor: status.speakerColor }]}
+        />
+      ) : null}
+      <Text
+        numberOfLines={1}
+        style={[styles.statusText, { color: palette.text }]}
+      >
+        {label}
+      </Text>
+    </View>
+  )
+}
 
 function navigationActions({
   viewportRelation,

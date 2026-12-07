@@ -116,3 +116,46 @@ it("does not submit chapter analysis after cancellation", async () => {
   ).rejects.toMatchObject({ name: "AbortError" })
   expect(analyzeBookNarration).not.toHaveBeenCalled()
 })
+
+it("resolves after the initial startup window while continuing remaining chapter windows in background", async () => {
+  const utterances = Array.from({ length: 14 }, (_, index) => ({
+    locator: {
+      href: "one.xhtml",
+      type: "application/xhtml+xml",
+      locations: { cssSelector: `#p${index}`, progression: index / 14 },
+      text: { highlight: `第${index + 1}段。` },
+    },
+    text: `第${index + 1}段。`,
+  }))
+  jest.mocked(publication.getTtsContent).mockResolvedValue({ utterances })
+  const resolvers: (() => void)[] = []
+  jest.mocked(analyzeBookNarration).mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        resolvers.push(resolve)
+      }),
+  )
+  const cached = {
+    ...book,
+    chapters: new Map(),
+    analysis: new Map(),
+  }
+  const startup = analyzeNarrationChapter(
+    cached,
+    utterances[2]!.locator,
+    new AbortController().signal,
+    { text: utterances[2]!.text },
+  )
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(resolvers).toHaveLength(1)
+  expect(jest.mocked(analyzeBookNarration).mock.calls[0]?.[1]).toHaveLength(10)
+
+  // Resolving Window 0 unblocks playback immediately and queues Window 1 (2 remaining units).
+  resolvers[0]!()
+  const chapter = await startup
+  expect(chapter).toHaveLength(14)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(resolvers).toHaveLength(2)
+  expect(jest.mocked(analyzeBookNarration).mock.calls[1]?.[1]).toHaveLength(2)
+  resolvers[1]!()
+})

@@ -6,6 +6,7 @@ import {
   narrationSpeechForEntry,
   narrationSourceKey,
   narrationCharacterColor,
+  planNarrationWindows,
   type ReadingPlanEntry,
 } from "../src/narration-plan"
 
@@ -254,4 +255,49 @@ it("reuses paragraph annotations at a mid-paragraph start without repeating or d
   expect(() => narrationSpeechForText(speech, "missing")).toThrow(
     "NARRATION_PLAN_INVALID",
   )
+})
+
+describe("planNarrationWindows", () => {
+  it("prioritizes an immediate startup window at startIndex followed by forward background windows", () => {
+    const units = Array.from({ length: 12 }, (_, index) => ({
+      id: `u${index}`,
+      text: "x".repeat(100),
+    }))
+    const windows = planNarrationWindows(units, 4, {
+      initialUnits: 3,
+      initialChars: 250,
+      backgroundUnits: 4,
+      backgroundChars: 350,
+    })
+    // Initial window stops at 2 units (200 chars; 3rd would exceed 250)
+    expect(windows.map((group) => group.map((u) => u.id))).toEqual([
+      ["u4", "u5"],
+      ["u6", "u7", "u8"],
+      ["u9", "u10", "u11"],
+    ])
+  })
+
+  it("always includes at least one unit even if a single unit exceeds the char budget", () => {
+    const units = [
+      { id: "huge", text: "a".repeat(4000) },
+      { id: "next", text: "b".repeat(50) },
+    ]
+    const windows = planNarrationWindows(units, 0, {
+      initialUnits: 5,
+      initialChars: 500,
+      backgroundUnits: 5,
+      backgroundChars: 500,
+    })
+    expect(windows.map((group) => group.map((u) => u.id))).toEqual([
+      ["huge"],
+      ["next"],
+    ])
+  })
+
+  it("handles empty inputs and clamps out-of-range start indexes", () => {
+    expect(planNarrationWindows([], 0)).toEqual([])
+    const units = [{ id: "only", text: "hi" }]
+    expect(planNarrationWindows(units, -3)).toEqual([units])
+    expect(planNarrationWindows(units, 99)).toEqual([units])
+  })
 })

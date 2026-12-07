@@ -16,6 +16,7 @@ import {
 import { getTtsConfig } from "@/src/services/core/tts"
 import { useBookNarration } from "@/src/domain/llm/use-book-narration"
 import { errorMessage } from "@/src/i18n/error-message"
+import { useAppStore } from "@/src/store/app-store"
 import { resolveReaderTtsSelection } from "./reader-tts"
 import type { NarrationBookContext } from "./narration-playback"
 import {
@@ -39,7 +40,17 @@ export function useReadingPlan(
     book?.bookId ?? 0,
     !!book,
   )
-  const [shown, setShown] = useState(false)
+  const shown = useAppStore((s) => s.settings.narrationShowMarks === true)
+  const setShown = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const store = useAppStore.getState()
+      const current = store.settings.narrationShowMarks === true
+      store.setNarrationShowMarks(
+        typeof next === "function" ? next(current) : next,
+      )
+    },
+    [],
+  )
   const [analyzing, setAnalyzing] = useState(false)
   const progress = useNarrationAnalysisProgress(book)
   const resetProgress = progress.reset
@@ -85,7 +96,6 @@ export function useReadingPlan(
   }, [resetProgress])
   useEffect(() => {
     cancel()
-    setShown(false)
     return cancel
   }, [libraryId, book?.bookId, book?.contentVersion, cancel])
   useEffect(
@@ -151,7 +161,9 @@ export function useReadingPlan(
       setAnalyzing(true)
       setFailure(null)
       try {
-        await analyzeNarrationChapter(book, locator, abort.signal)
+        await analyzeNarrationChapter(book, locator, abort.signal, {
+          fullChapter: true,
+        })
       } catch (error) {
         if (!abort.signal.aborted) setFailure(error)
       } finally {

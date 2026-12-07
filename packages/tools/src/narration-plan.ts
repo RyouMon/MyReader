@@ -203,3 +203,68 @@ export function narrationSpeechForText<
       endUtf16: part.endUtf16 - offset,
     }))
 }
+
+export type NarrationWindowOptions = {
+  initialUnits?: number
+  initialChars?: number
+  backgroundUnits?: number
+  backgroundChars?: number
+}
+
+type NarrationWindowUnit = {
+  text?: string
+  plain?: string
+}
+
+function unitTextLength(unit: NarrationWindowUnit): number {
+  return (unit.text ?? unit.plain ?? "").length
+}
+
+function nextWindowEnd<T extends NarrationWindowUnit>(
+  units: readonly T[],
+  start: number,
+  maxUnits: number,
+  maxChars: number,
+): number {
+  let end = start
+  let chars = 0
+  while (end < units.length && end - start < maxUnits) {
+    const length = unitTextLength(units[end]!)
+    if (end > start && chars + length > maxChars) break
+    chars += length
+    end++
+  }
+  return end
+}
+
+/**
+ * Partition chapter units into a small startup window starting at `startIndex`
+ * for fast time-to-first-audio, followed by forward background windows.
+ */
+export function planNarrationWindows<T extends NarrationWindowUnit>(
+  units: readonly T[],
+  startIndex: number,
+  options: NarrationWindowOptions = {},
+): T[][] {
+  if (units.length === 0) return []
+  const start = Math.max(0, Math.min(startIndex, units.length - 1))
+  const initialUnits = Math.max(1, options.initialUnits ?? 10)
+  const initialChars = Math.max(1, options.initialChars ?? 2500)
+  const backgroundUnits = Math.max(1, options.backgroundUnits ?? 24)
+  const backgroundChars = Math.max(1, options.backgroundChars ?? 6000)
+
+  const windows: T[][] = []
+  let cursor = start
+  while (cursor < units.length) {
+    const isInitial = windows.length === 0
+    const end = nextWindowEnd(
+      units,
+      cursor,
+      isInitial ? initialUnits : backgroundUnits,
+      isInitial ? initialChars : backgroundChars,
+    )
+    windows.push(units.slice(cursor, end))
+    cursor = end
+  }
+  return windows
+}

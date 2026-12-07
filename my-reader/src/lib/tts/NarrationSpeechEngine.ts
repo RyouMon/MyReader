@@ -9,6 +9,7 @@ import {
 import { CoreSpeechEngine, ACCEPTED_MIME_TYPES } from "./CoreSpeechEngine"
 import { runTtsRequest } from "@my-reader/tools/tts-request"
 import { TtsBuffer } from "@my-reader/tools/tts-buffer"
+import type { TtsPerformanceRegistry } from "@my-reader/tools/tts-performance"
 import { api } from "@/lib/tauri-api"
 import type {
   NarrationSpeechDto,
@@ -55,6 +56,7 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
   >()
   private generation = 0
   private paused = false
+  private currentSegment: NarrationSpeechDto | null = null
   private buffer: TtsBuffer<NarrationSpeechDto, TtsAudioArtifactDto> | null =
     null
 
@@ -105,6 +107,10 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
       }
     },
     private readonly configurationKey = (profileId: string) => profileId,
+    private readonly onSegmentChange?: (
+      segment: NarrationSpeechDto | null,
+    ) => void,
+    private readonly performance?: TtsPerformanceRegistry,
   ) {}
 
   async initialize() {
@@ -231,6 +237,7 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
     this.buffer ??= new TtsBuffer({
       count: this.prefetch ? this.utterances.length : this.index + 1,
       rate: () => this.getRate(),
+      performance: this.performance,
       load: async (index, signal) =>
         (await this.prepare(this.utterances[index], defaultVoice, signal)).map(
           (segment) => ({
@@ -238,11 +245,9 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
             startUtf16: segment.startUtf16,
             context: segment,
             key: JSON.stringify([
-              segment.voice,
               segment.voice.engine === "provider"
                 ? this.configurationKey(segment.voice.profileId)
                 : "system",
-              segment.instructions,
               this.utterances[index].language,
             ]),
             system: segment.voice.engine === "system",
@@ -268,6 +273,7 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
         startUtf16: chunk.startUtf16,
         endUtf16: chunk.endUtf16,
       }
+      this.setCurrentSegment(segment)
       const engine = this.createEngine(segment, chunk.audio)
       this.active = engine
       try {
@@ -339,6 +345,7 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
     }
     if (this.isCurrent(generation, signal)) {
       buffer.setPlaying(false)
+      this.setCurrentSegment(null)
       this.state = "ready"
       this.emit({ type: "end" })
     }
@@ -373,6 +380,7 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
   }
   private cancel() {
     this.buffer?.setPlaying(false)
+    this.setCurrentSegment(null)
     this.generation++
     this.controller?.abort()
     this.controller = null
@@ -390,6 +398,11 @@ export class NarrationSpeechEngine implements ReadiumSpeechPlaybackEngine {
     return () => {
       listeners.delete(callback)
     }
+  }
+  private setCurrentSegment(segment: NarrationSpeechDto | null) {
+    if (this.currentSegment === segment) return
+    this.currentSegment = segment
+    this.onSegmentChange?.(segment)
   }
   private emit(event: ReadiumSpeechPlaybackEvent) {
     this.listeners.get(event.type)?.forEach((listener) => listener(event))

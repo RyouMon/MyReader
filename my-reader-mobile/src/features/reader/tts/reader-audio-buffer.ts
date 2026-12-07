@@ -1,5 +1,6 @@
 import { narrationSourceKey } from "@my-reader/tools/narration-plan"
 import { TtsBuffer } from "@my-reader/tools/tts-buffer"
+import type { TtsPerformanceRegistry } from "@my-reader/tools/tts-performance"
 import type {
   TtsPlaybackSegment,
   TtsSynthesisRequestEvent,
@@ -37,6 +38,7 @@ export class ReaderAudioBuffer {
     private readonly book?: NarrationBookContext,
     private readonly narration?: Narration | null,
     private readonly profiles: { id: string; revision: number }[] = [],
+    private readonly performance?: TtsPerformanceRegistry,
   ) {}
 
   setPlaying(playing: boolean) {
@@ -153,6 +155,7 @@ export class ReaderAudioBuffer {
     this.buffer = new TtsBuffer({
       count: this.texts.length,
       rate: () => request.speed,
+      performance: this.performance,
       load: async (index, signal) => {
         const unit = following[index - 1]
         const jobs =
@@ -171,13 +174,10 @@ export class ReaderAudioBuffer {
           startUtf16: job.startUtf16,
           context: job,
           key: JSON.stringify([
-            job.voice,
-            this.profiles.find((profile) => profile.id === job.voice.profileId)
-              ?.revision,
-            job.instructions,
+            job.voice.engine === "provider"
+              ? `${job.voice.profileId}:${this.profiles.find((profile) => profile.id === job.voice.profileId)?.revision}`
+              : "system",
             request.language,
-            request.speed,
-            request.pitch,
           ]),
           language: request.language,
           system: job.voice.engine === "system",

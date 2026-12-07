@@ -242,9 +242,13 @@ export class TtsBuffer<C, A extends TtsMeasuredAudio> {
       audio.durationMs &&
       audio.durationMs > 0
     ) {
+      const wallMs = this.now() - started
       policy.record({
         chars,
-        milliseconds: Math.max(audio.synthesisMs, this.now() - started),
+        milliseconds:
+          Number.isFinite(wallMs) && wallMs > 0
+            ? Math.max(audio.synthesisMs, wallMs)
+            : audio.synthesisMs,
         audioSeconds: audio.durationMs / 1000,
         playbackSeconds: seconds,
       })

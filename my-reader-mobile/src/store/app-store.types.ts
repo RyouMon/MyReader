@@ -49,6 +49,7 @@ export type ReaderSettings = {
   coverLoadingSkeletonPulseEnabled: boolean
   coverThumbnailGenerationConcurrency: number
   libraryPerformanceProfilerEnabled: boolean
+  narrationShowMarks?: boolean
   reflowable: ReflowableReaderSettings
   fixed: FixedReaderSettings
 }
