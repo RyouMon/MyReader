@@ -385,3 +385,98 @@ export function autoAssignCharacterVoices<
   })
   return { characters: updated, assignedCount }
 }
+
+const FRONT_MATTER_CJK_TERMS = [
+  "制作信息",
+  "制作者",
+  "制作说明",
+  "版权",
+  "版權",
+  "目录",
+  "目錄",
+  "封面",
+  "扉页",
+  "扉頁",
+  "书名页",
+  "書名頁",
+  "简介",
+  "簡介",
+  "内容简介",
+  "內容簡介",
+  "内容提要",
+  "作者介绍",
+  "作者介紹",
+  "作者简介",
+  "作者簡介",
+  "出版信息",
+  "出版说明",
+  "角色介绍",
+  "角色介紹",
+  "人物介绍",
+  "人物介紹",
+  "人物简介",
+  "人物簡介",
+  "登场人物",
+  "登場人物",
+  "人物紹介",
+  "奥付",
+  "目次",
+  "著者紹介",
+]
+
+const FRONT_MATTER_LATIN_PATTERN =
+  /^(?:cover|title\s*page|copyright|colophon|table\s+of\s+contents|contents|about\s+the\s+author|acknowledg(?:e)?ments|dedication|dramatis\s+personae|characters|cast|credits|imprint)$/i
+
+const FRONT_MATTER_BASENAMES = new Set([
+  "cover",
+  "title",
+  "titlepage",
+  "copyright",
+  "colophon",
+  "contents",
+  "toc",
+  "nav",
+  "message",
+  "logo",
+  "credits",
+  "imprint",
+  "about",
+  "author",
+  "cast",
+  "characters",
+])
+
+function isFrontMatterLabel(label: string | null | undefined): boolean {
+  const trimmed = label?.trim()
+  if (!trimmed || trimmed.length > 40) return false
+  if (FRONT_MATTER_LATIN_PATTERN.test(trimmed)) return true
+  const compact = trimmed.replace(/\s+/g, "")
+  return FRONT_MATTER_CJK_TERMS.some(
+    (term) => compact === term || compact.startsWith(term),
+  )
+}
+
+function isFrontMatterHref(href: string | null | undefined): boolean {
+  if (!href) return false
+  const path = href.split("#")[0]?.split("?")[0] ?? ""
+  const base = path.split("/").pop() ?? ""
+  const stem = base.replace(/\.[^.]+$/, "").toLowerCase()
+  return FRONT_MATTER_BASENAMES.has(stem)
+}
+
+/**
+ * Identify non-story front-matter sections (cover, colophon, TOC, synopsis,
+ * author bio, character directory) so story-chapter extraction skips them
+ * in favor of actual narrative prose.
+ */
+export function isStoryFrontMatter(section: {
+  title?: string | null
+  href?: string | null
+  heading?: string | null
+}): boolean {
+  return (
+    isFrontMatterHref(section.href) ||
+    isFrontMatterLabel(section.title) ||
+    isFrontMatterLabel(section.heading)
+  )
+}

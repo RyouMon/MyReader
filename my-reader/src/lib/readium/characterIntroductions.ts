@@ -1,3 +1,4 @@
+import { isStoryFrontMatter } from "@my-reader/tools/narration-plan"
 import {
   hrefRoughlyMatches,
   type ReaderLocator,
@@ -220,6 +221,7 @@ export function extractStoryPassages(
     : resources
 
   const passages: CharacterIntroduction[] = []
+  const fallback: CharacterIntroduction[] = []
   const seen = new Set<string>()
   for (const resource of ordered) {
     if (seen.has(resource.href)) continue
@@ -234,7 +236,7 @@ export function extractStoryPassages(
       resource.title?.trim() ||
       heading ||
       resource.href
-    passages.push({
+    const entry: CharacterIntroduction = {
       id: `story:${resource.href}`,
       title,
       text,
@@ -243,8 +245,13 @@ export function extractStoryPassages(
         type: resource.type || "application/xhtml+xml",
         title,
       },
-    })
+    }
+    if (isStoryFrontMatter({ href: resource.href, title, heading })) {
+      if (fallback.length < MAX_STORY_PASSAGES) fallback.push(entry)
+      continue
+    }
+    passages.push(entry)
     if (passages.length >= MAX_STORY_PASSAGES) break
   }
-  return passages
+  return passages.length > 0 ? passages : fallback
 }

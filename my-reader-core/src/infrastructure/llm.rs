@@ -113,7 +113,7 @@ pub(crate) async fn complete_with_output_limit(
             progress(LlmStreamEvent::Text(text.clone()));
         }
     }
-    serde_json::from_str(strip_json_fence(&text)).map_err(|_| error("INVALID_RESPONSE"))
+    parse_json_response(&text)
 }
 
 fn is_schema_fallback_status(status: reqwest::StatusCode) -> bool {
@@ -188,6 +188,132 @@ fn strip_json_fence(text: &str) -> &str {
         }
     }
     trimmed
+}
+
+fn parse_json_response(text: &str) -> Result<Value, CoreError> {
+    let stripped = strip_json_fence(text);
+    if let Ok(value) = serde_json::from_str(stripped) {
+        return Ok(value);
+    }
+    let candidate = extract_json_object(stripped).unwrap_or(stripped);
+    if candidate != stripped {
+        if let Ok(value) = serde_json::from_str(candidate) {
+            return Ok(value);
+        }
+    }
+    let repaired = repair_json_strings(candidate);
+    serde_json::from_str(&repaired).map_err(|_| error("INVALID_RESPONSE"))
+}
+
+fn extract_json_object(text: &str) -> Option<&str> {
+    let start = text.find('{')?;
+    let end = text.rfind('}')?;
+    (end >= start).then_some(&text[start..=end])
+}
+
+fn is_valid_json_value_start(rest: &str) -> bool {
+    let trimmed = rest.trim_start();
+    let Some(first) = trimmed.chars().next() else {
+        return false;
+    };
+    if matches!(first, '"' | '{' | '[' | ']' | '}' | '-' | '0'..='9') {
+        return true;
+    }
+    for keyword in ["true", "false", "null"] {
+        if let Some(after) = trimmed.strip_prefix(keyword) {
+            if after
+                .chars()
+                .next()
+                .is_none_or(|ch| ch.is_ascii_whitespace() || matches!(ch, ',' | '}' | ']'))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn is_string_closing_quote(after_quote: &str, is_key: bool, container: Option<char>) -> bool {
+    let trimmed = after_quote.trim_start();
+    let Some(next) = trimmed.chars().next() else {
+        return !is_key;
+    };
+    if is_key {
+        return next == ':';
+    }
+    match next {
+        '}' => container == Some('{'),
+        ']' => container == Some('['),
+        ',' => match container {
+            Some('{') => trimmed[1..]
+                .trim_start()
+                .chars()
+                .next()
+                .is_some_and(|ch| ch == '"' || ch == '}'),
+            _ => is_valid_json_value_start(&trimmed[1..]),
+        },
+        _ => false,
+    }
+}
+
+fn repair_json_strings(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() + 16);
+    let mut stack: Vec<char> = Vec::new();
+    let mut prev_structural = '\0';
+    let mut in_string = false;
+    let mut string_is_key = false;
+    let mut escaped = false;
+    for (idx, ch) in input.char_indices() {
+        if !in_string {
+            match ch {
+                '"' => {
+                    in_string = true;
+                    string_is_key =
+                        stack.last() == Some(&'{') && matches!(prev_structural, '{' | ',');
+                }
+                '{' | '[' => {
+                    stack.push(ch);
+                    prev_structural = ch;
+                }
+                '}' | ']' => {
+                    stack.pop();
+                    prev_structural = ch;
+                }
+                ',' | ':' => {
+                    prev_structural = ch;
+                }
+                _ => {}
+            }
+            out.push(ch);
+            continue;
+        }
+        if escaped {
+            out.push(ch);
+            escaped = false;
+            continue;
+        }
+        match ch {
+            '\\' => {
+                out.push(ch);
+                escaped = true;
+            }
+            '"' => {
+                let after = &input[idx + 1..];
+                if is_string_closing_quote(after, string_is_key, stack.last().copied()) {
+                    in_string = false;
+                    prev_structural = '"';
+                    out.push('"');
+                } else {
+                    out.push_str("\\\"");
+                }
+            }
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(ch),
+        }
+    }
+    out
 }
 
 async fn send_completion(
@@ -402,5 +528,30 @@ mod tests {
             &json!({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]})
         )
         .unwrap_err().to_string().contains("LLM_OUTPUT_LIMIT"));
+    }
+
+    #[test]
+    fn repairs_unescaped_quotes_and_prose_wrappers_while_rejecting_truncated_json() {
+        let with_interior_quotes = "```json\n{\"characters\":[{\"name\":\"杨威利\",\"nicknames\":[\"杨提督\"],\"description\":\"被称为\"宇宙第一的魔术师\"，曾说\"关键点\": 18岁参军。\",\"sourceUrl\":\"book:0\"}]}\n```";
+        let parsed = parse_json_response(with_interior_quotes).unwrap();
+        assert_eq!(parsed["characters"][0]["name"], "杨威利");
+        assert_eq!(
+            parsed["characters"][0]["description"],
+            "被称为\"宇宙第一的魔术师\"，曾说\"关键点\": 18岁参军。"
+        );
+
+        let wrapped = "Here is the JSON:\n{\"characters\":[{\"name\":\"林岚\",\"description\":\"line1\nline2\"}]}\nDone.";
+        let parsed_wrapped = parse_json_response(wrapped).unwrap();
+        assert_eq!(parsed_wrapped["characters"][0]["name"], "林岚");
+        assert_eq!(
+            parsed_wrapped["characters"][0]["description"],
+            "line1\nline2"
+        );
+
+        let truncated = "{\"characters\":[{\"name\":\"杨威利\"";
+        assert!(parse_json_response(truncated)
+            .unwrap_err()
+            .to_string()
+            .contains("LLM_INVALID_RESPONSE"));
     }
 }

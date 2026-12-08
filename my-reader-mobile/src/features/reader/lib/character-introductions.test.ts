@@ -147,3 +147,68 @@ it("extracts up to three substantial story chapters prioritizing currentHref", a
   expect(passages[1]).toMatchObject({ id: "ch1.xhtml", title: "第一章 初遇" })
   expect(passages[2]).toMatchObject({ id: "ch2.xhtml" })
 })
+
+it("skips front matter, colophon, synopsis, author bio and cast directory to reach opening story chapters", async () => {
+  const prose = (label: string) =>
+    `${label}：${"尤里安坐在长板凳上回想着杨威利曾说的话，轻声叹气。".repeat(8)}`
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "Section001.xhtml", title: "简介" },
+      { href: "Section002.xhtml", title: "作者介绍" },
+      { href: "Section005.xhtml", title: "角色介绍" },
+      { href: "Section007.xhtml", title: "第一章 在边境上" },
+      { href: "Section010.xhtml", title: "第二章 夏末的蔷薇" },
+    ],
+    readingOrder: [
+      { href: "cover.xhtml", type: "application/xhtml+xml" },
+      { href: "title.xhtml", type: "application/xhtml+xml" },
+      { href: "message.xhtml", type: "application/xhtml+xml" },
+      { href: "logo.xhtml", type: "application/xhtml+xml" },
+      { href: "contents.xhtml", type: "application/xhtml+xml" },
+      { href: "Section001.xhtml", type: "application/xhtml+xml" },
+      { href: "Section002.xhtml", type: "application/xhtml+xml" },
+      { href: "Section003.xhtml", type: "application/xhtml+xml" },
+      { href: "Section004.xhtml", type: "application/xhtml+xml" },
+      { href: "Section005.xhtml", type: "application/xhtml+xml" },
+      { href: "Section006.xhtml", type: "application/xhtml+xml" },
+      { href: "Section007.xhtml", type: "application/xhtml+xml" },
+      { href: "Section008.xhtml", type: "application/xhtml+xml" },
+      { href: "Section010.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  const contentByHref: Record<string, string> = {
+    "cover.xhtml": "封面",
+    "title.xhtml": "银河英雄传说",
+    "message.xhtml": prose("制作信息"),
+    "logo.xhtml": "制作者",
+    "contents.xhtml": "目录",
+    "Section001.xhtml": prose("简 介"),
+    "Section002.xhtml": prose("作者介绍"),
+    "Section003.xhtml": "",
+    "Section004.xhtml": "我的征途是星辰大海",
+    "Section005.xhtml": prose("角色介绍"),
+    "Section006.xhtml": "第一章 在边境上",
+    "Section007.xhtml": prose("第一章 Ⅰ"),
+    "Section008.xhtml": prose("第一章 Ⅱ"),
+    "Section010.xhtml": prose("第二章 Ⅰ"),
+  }
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances: contentByHref[loc!.href]
+          ? [passage(loc!.href, contentByHref[loc!.href]!)]
+          : [],
+      }) as never,
+  )
+
+  const passages = await extractStoryPassages(
+    "book",
+    new AbortController().signal,
+    "Section005.xhtml",
+  )
+  expect(passages.map((item) => item.id)).toEqual([
+    "Section007.xhtml",
+    "Section008.xhtml",
+    "Section010.xhtml",
+  ])
+})

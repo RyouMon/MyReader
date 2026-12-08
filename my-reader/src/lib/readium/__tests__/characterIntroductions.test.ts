@@ -181,4 +181,84 @@ describe("extractStoryPassages", () => {
     expect(passages[1]!.title).toBe("第一章 初遇")
     expect(passages[2]!.locator.href).toBe("ch2.xhtml")
   })
+
+  it("skips front matter, colophon, synopsis, author bio and cast directory to reach real story chapters", () => {
+    const prose = (label: string) =>
+      `${label}：${"尤里安坐在长板凳上回想着杨威利曾说的话，轻声叹气。".repeat(8)}`
+    const resources = [
+      {
+        href: "Text/message.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>制作信息</h1><p>${prose("轻之国度ePub工作组")}</p>`,
+      },
+      {
+        href: "Text/Section001.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>简 介</h1><p>${prose("内容简介")}</p>`,
+      },
+      {
+        href: "Text/Section002.xhtml",
+        type: "application/xhtml+xml",
+        html: `<p>${prose("作者介绍")}</p>`,
+      },
+      {
+        href: "Text/Section005.xhtml",
+        type: "application/xhtml+xml",
+        html: `<p>${prose("角色介绍")}</p>`,
+      },
+      {
+        href: "Text/Section007.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章 在边境上</h1><p>${prose("第一章")}</p>`,
+      },
+      {
+        href: "Text/Section008.xhtml",
+        type: "application/xhtml+xml",
+        html: `<p>${prose("这是在宇宙历八〇〇年八月")}</p>`,
+      },
+      {
+        href: "Text/Section010.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第二章 夏末的蔷薇</h1><p>${prose("第二章")}</p>`,
+      },
+    ]
+    const toc = [
+      { id: "t1", label: "简介", href: "Text/Section001.xhtml", pageIndex: 1 },
+      {
+        id: "t2",
+        label: "作者介绍",
+        href: "Text/Section002.xhtml",
+        pageIndex: 2,
+      },
+      {
+        id: "t3",
+        label: "角色介绍",
+        href: "Text/Section005.xhtml",
+        pageIndex: 3,
+      },
+      {
+        id: "t4",
+        label: "第一章 在边境上",
+        href: "Text/Section007.xhtml",
+        pageIndex: 4,
+      },
+      {
+        id: "t5",
+        label: "第二章 夏末的蔷薇",
+        href: "Text/Section010.xhtml",
+        pageIndex: 6,
+      },
+    ]
+
+    const passages = extractStoryPassages(
+      resources,
+      toc,
+      "Text/Section005.xhtml",
+    )
+    expect(passages.map((item) => item.locator.href)).toEqual([
+      "Text/Section007.xhtml",
+      "Text/Section008.xhtml",
+      "Text/Section010.xhtml",
+    ])
+  })
 })

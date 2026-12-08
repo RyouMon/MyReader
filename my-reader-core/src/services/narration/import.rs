@@ -137,22 +137,21 @@ async fn extract(
     let mut candidates = Vec::new();
     for item in result["characters"]
         .as_array()
-        .filter(|items| items.len() <= 80)
+        .filter(|items| items.len() <= 300)
         .ok_or_else(|| error("PLAN_INVALID"))?
     {
         let name = item["name"]
             .as_str()
             .filter(|name| !name.trim().is_empty() && name.len() <= 200)
             .ok_or_else(|| error("PLAN_INVALID"))?;
-        let description = item["description"]
-            .as_str()
-            .filter(|value| value.len() <= 4000)
-            .ok_or_else(|| error("PLAN_INVALID"))?;
-        let nicknames: Vec<String> =
-            serde_json::from_value(item["nicknames"].clone()).map_err(|_| error("PLAN_INVALID"))?;
-        if nicknames.len() > 30 || nicknames.iter().any(|nickname| nickname.len() > 200) {
-            return Err(error("PLAN_INVALID"));
-        }
+        let description = match item.get("description") {
+            None | Some(Value::Null) => "",
+            Some(value) => value
+                .as_str()
+                .filter(|value| value.len() <= 4000)
+                .ok_or_else(|| error("PLAN_INVALID"))?,
+        };
+        let nicknames = parse_nicknames(item.get("nicknames"))?;
         let source = sources
             .iter()
             .find(|source| source["url"] == item["sourceUrl"])
@@ -168,6 +167,30 @@ async fn extract(
         });
     }
     Ok(candidates)
+}
+
+fn parse_nicknames(value: Option<&Value>) -> Result<Vec<String>, CoreError> {
+    let raw = match value {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::String(text)) => vec![text.as_str()],
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|entry| entry.as_str().ok_or_else(|| error("PLAN_INVALID")))
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => return Err(error("PLAN_INVALID")),
+    };
+    let mut nicknames = Vec::new();
+    for entry in raw {
+        let trimmed = entry.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.len() > 200 || nicknames.len() >= 30 {
+            return Err(error("PLAN_INVALID"));
+        }
+        nicknames.push(trimmed.to_owned());
+    }
+    Ok(nicknames)
 }
 
 #[cfg(test)]

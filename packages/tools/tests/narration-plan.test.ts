@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   autoAssignCharacterVoices,
+  isStoryFrontMatter,
   narrationPlanLocator,
   narrationPlanIndex,
   narrationSpeechForText,
@@ -428,5 +429,45 @@ describe("autoAssignCharacterVoices", () => {
     const result = autoAssignCharacterVoices(characters, [])
     expect(result.assignedCount).toBe(0)
     expect(result.characters).toEqual(characters)
+  })
+})
+
+describe("isStoryFrontMatter", () => {
+  it("recognizes metadata, synopsis, author bio, colophon and cast directory sections", () => {
+    expect(isStoryFrontMatter({ href: "Text/message.xhtml" })).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section001.xhtml", title: "简介" }),
+    ).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section001.xhtml", heading: "简 介" }),
+    ).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section002.xhtml", title: "作者介绍" }),
+    ).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section005.xhtml", title: "角色介绍" }),
+    ).toBe(true)
+    expect(isStoryFrontMatter({ title: "Table of Contents" })).toBe(true)
+  })
+
+  it("does not misclassify narrative story chapters", () => {
+    expect(
+      isStoryFrontMatter({
+        href: "Text/Section007.xhtml",
+        title: "第一章 在边境上",
+      }),
+    ).toBe(false)
+    expect(
+      isStoryFrontMatter({
+        href: "Text/Section008.xhtml",
+        heading: "这是在宇宙历八〇〇年八月，伊谢尔伦共和政府成立三天后的事情。",
+      }),
+    ).toBe(false)
+    expect(
+      isStoryFrontMatter({
+        href: "Text/ch01.xhtml",
+        title: "Chapter 1: A Forecast of Rain",
+      }),
+    ).toBe(false)
   })
 })

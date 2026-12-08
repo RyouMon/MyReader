@@ -158,9 +158,61 @@ pub(super) async fn draft(
     .collect())
 }
 
+const MAX_TEXT_CHUNK_CHARS: usize = 4000;
+const DENSE_LIST_CHUNK_LINES: usize = 45;
+const DENSE_LIST_MIN_CHARS: usize = 1200;
+
 fn text_sources(title: &str, reference: &str, text: &str) -> Vec<Value> {
-    let chars: Vec<_> = text.chars().collect();
-    chars.chunks(4000).filter(|chunk| chunk.iter().any(|c| !c.is_whitespace())).map(|chunk| {
-        json!({"title":title,"url":reference,"content":chunk.iter().collect::<String>()})
-    }).collect()
+    let mut chunks = Vec::new();
+    let mut current = String::new();
+    let mut current_chars = 0usize;
+    let mut current_lines = 0usize;
+    let push_chunk = |chunks: &mut Vec<Value>, chunk: &mut String| {
+        if chunk.chars().any(|c| !c.is_whitespace()) {
+            chunks
+                .push(json!({"title": title, "url": reference, "content": std::mem::take(chunk)}));
+        } else {
+            chunk.clear();
+        }
+    };
+    for line in text.lines() {
+        let line_chars = line.chars().count();
+        if line_chars > MAX_TEXT_CHUNK_CHARS {
+            if !current.is_empty() {
+                push_chunk(&mut chunks, &mut current);
+                current_chars = 0;
+                current_lines = 0;
+            }
+            let chars: Vec<_> = line.chars().collect();
+            for part in chars.chunks(MAX_TEXT_CHUNK_CHARS) {
+                let mut slice: String = part.iter().collect();
+                push_chunk(&mut chunks, &mut slice);
+            }
+            continue;
+        }
+        let added_chars = line_chars + usize::from(!current.is_empty());
+        let non_empty = line.chars().any(|c| !c.is_whitespace());
+        let dense_full = non_empty
+            && current_lines >= DENSE_LIST_CHUNK_LINES
+            && current_chars >= DENSE_LIST_MIN_CHARS;
+        if !current.is_empty() && (current_chars + added_chars > MAX_TEXT_CHUNK_CHARS || dense_full)
+        {
+            push_chunk(&mut chunks, &mut current);
+            current_chars = 0;
+            current_lines = 0;
+        }
+        if !current.is_empty() {
+            current.push('\n');
+            current_chars += 1;
+        }
+        current.push_str(line);
+        current_chars += line_chars;
+        if non_empty {
+            current_lines += 1;
+        }
+    }
+    if !current.is_empty() {
+        push_chunk(&mut chunks, &mut current);
+    }
+    chunks
 }

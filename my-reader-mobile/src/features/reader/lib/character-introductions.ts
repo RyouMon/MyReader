@@ -5,6 +5,7 @@ import {
   type Link,
   type Locator,
 } from "@my-reader/readium"
+import { isStoryFrontMatter } from "@my-reader/tools/narration-plan"
 import { hrefRoughlyMatches } from "@my-reader/tools/reader-toc"
 
 const TERMS = [
@@ -125,7 +126,7 @@ async function searchIntroductionLocators(
 const MIN_STORY_PASSAGE_CHARS = 120
 const MAX_STORY_PASSAGE_CHARS = 12_000
 const MAX_STORY_PASSAGES = 3
-const MAX_STORY_SCAN_ITEMS = 8
+const MAX_STORY_SCAN_ITEMS = 24
 
 function orderStoryLinks(links: Link[], currentHref?: string | null): Link[] {
   if (!currentHref) return links
@@ -133,6 +134,55 @@ function orderStoryLinks(links: Link[], currentHref?: string | null): Link[] {
     ...links.filter((link) => hrefRoughlyMatches(link.href, currentHref)),
     ...links.filter((link) => !hrefRoughlyMatches(link.href, currentHref)),
   ]
+}
+
+async function readStoryCandidate(
+  publicationId: string,
+  link: Link,
+  id: string,
+  tocLinks: Link[],
+  active: () => void,
+): Promise<{ entry: CharacterIntroduction; frontMatter: boolean } | null> {
+  const tocMatch = tocLinks.find((entry) =>
+    hrefRoughlyMatches(entry.href, link.href),
+  )
+  const locator: Locator = {
+    href: link.href,
+    type: "application/xhtml+xml",
+    title: link.title,
+    locations: {},
+  }
+  const result = (await publication.getContent(
+    publicationId,
+    locator,
+  )) as ContentResult & { content?: ContentResult["utterances"] }
+  active()
+  const items = (result.utterances ?? result.content ?? []).filter((item) =>
+    hrefRoughlyMatches(item.locator.href, link.href),
+  )
+  const text = items
+    .map((item) => item.text)
+    .join("\n")
+    .slice(0, MAX_STORY_PASSAGE_CHARS)
+    .trim()
+  if (text.length < MIN_STORY_PASSAGE_CHARS) return null
+  const heading = items[0]?.text.trim().slice(0, 60)
+  const title = tocMatch?.title?.trim() || link.title?.trim() || heading || id
+  const frontMatter = isStoryFrontMatter({ href: link.href, title, heading })
+  return { entry: { id, title, text }, frontMatter }
+}
+
+function uniqueStoryLinks(links: Link[]): { id: string; link: Link }[] {
+  const visited = new Set<string>()
+  const unique: { id: string; link: Link }[] = []
+  for (const link of links) {
+    const id = link.href.split("#")[0] ?? link.href
+    if (!id || visited.has(id)) continue
+    visited.add(id)
+    unique.push({ id, link })
+    if (unique.length >= MAX_STORY_SCAN_ITEMS) break
+  }
+  return unique
 }
 
 /**
@@ -151,48 +201,24 @@ export async function extractStoryPassages(
   const snapshot = await publication.getSnapshot(publicationId)
   active()
   const tocLinks = flatten(snapshot.tableOfContents ?? [])
-  const ordered = orderStoryLinks(snapshot.readingOrder ?? [], currentHref)
+  const ordered = uniqueStoryLinks(
+    orderStoryLinks(snapshot.readingOrder ?? [], currentHref),
+  )
   const passages: CharacterIntroduction[] = []
-  const visited = new Set<string>()
-  let scanned = 0
-  for (const link of ordered) {
+  const fallback: CharacterIntroduction[] = []
+  for (const { id, link } of ordered) {
     active()
-    const id = link.href.split("#")[0] ?? link.href
-    if (!id || visited.has(id)) continue
-    visited.add(id)
-    scanned += 1
-    const locator: Locator = {
-      href: link.href,
-      type: "application/xhtml+xml",
-      title: link.title,
-      locations: {},
-    }
-    const result = (await publication.getContent(
+    const candidate = await readStoryCandidate(
       publicationId,
-      locator,
-    )) as ContentResult & { content?: ContentResult["utterances"] }
-    active()
-    const items = (result.utterances ?? result.content ?? []).filter((item) =>
-      hrefRoughlyMatches(item.locator.href, link.href),
+      link,
+      id,
+      tocLinks,
+      active,
     )
-    const text = items
-      .map((item) => item.text)
-      .join("\n")
-      .slice(0, MAX_STORY_PASSAGE_CHARS)
-      .trim()
-    if (text.length >= MIN_STORY_PASSAGE_CHARS) {
-      const tocMatch = tocLinks.find((entry) =>
-        hrefRoughlyMatches(entry.href, link.href),
-      )
-      const title =
-        tocMatch?.title?.trim() ||
-        link.title?.trim() ||
-        items[0]?.text.trim().slice(0, 60) ||
-        id
-      passages.push({ id, title, text })
-      if (passages.length >= MAX_STORY_PASSAGES) break
-    }
-    if (scanned >= MAX_STORY_SCAN_ITEMS) break
+    if (!candidate) continue
+    const target = candidate.frontMatter ? fallback : passages
+    if (target.length < MAX_STORY_PASSAGES) target.push(candidate.entry)
+    if (passages.length >= MAX_STORY_PASSAGES) break
   }
-  return passages
+  return passages.length > 0 ? passages : fallback
 }
