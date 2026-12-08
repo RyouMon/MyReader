@@ -61,6 +61,30 @@ impl From<BookCharacterDto> for core::BookCharacter {
         }
     }
 }
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportingVoicesDto {
+    #[serde(default)]
+    pub male: Option<TtsVoiceRefDto>,
+    #[serde(default)]
+    pub female: Option<TtsVoiceRefDto>,
+}
+impl From<core::SupportingVoices> for SupportingVoicesDto {
+    fn from(value: core::SupportingVoices) -> Self {
+        Self {
+            male: value.male.map(Into::into),
+            female: value.female.map(Into::into),
+        }
+    }
+}
+impl From<SupportingVoicesDto> for core::SupportingVoices {
+    fn from(value: SupportingVoicesDto) -> Self {
+        Self {
+            male: value.male.map(Into::into),
+            female: value.female.map(Into::into),
+        }
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BookNarrationSettingsDto {
@@ -72,6 +96,9 @@ pub struct BookNarrationSettingsDto {
     pub revision: u32,
     pub identity_revision: u32,
     pub characters: Vec<BookCharacterDto>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub supporting_voices: Option<SupportingVoicesDto>,
 }
 impl From<core::BookNarrationSettings> for BookNarrationSettingsDto {
     fn from(value: core::BookNarrationSettings) -> Self {
@@ -84,6 +111,7 @@ impl From<core::BookNarrationSettings> for BookNarrationSettingsDto {
             revision: value.revision,
             identity_revision: value.identity_revision,
             characters: value.characters.into_iter().map(Into::into).collect(),
+            supporting_voices: Some(value.supporting_voices.into()),
         }
     }
 }
@@ -98,6 +126,7 @@ impl From<BookNarrationSettingsDto> for core::BookNarrationSettings {
             revision: value.revision,
             identity_revision: value.identity_revision,
             characters: value.characters.into_iter().map(Into::into).collect(),
+            supporting_voices: value.supporting_voices.map(Into::into).unwrap_or_default(),
         }
     }
 }

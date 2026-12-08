@@ -130,7 +130,15 @@
     "autoAssignVoices": "Назначить голоса автоматически",
     "instructionsUnsupported": "Выбранный движок или модель не поддерживает инструкции для озвучивания.",
     "extract": "Извлечь персонажей",
-    "extracting": "Извлечение…"
+    "extracting": "Извлечение…",
+    "supportingVoices": "Голоса второстепенных ролей",
+    "supportingMale": "Общий мужской (второстеп.)",
+    "supportingFemale": "Общий женский (второстеп.)",
+    "supportingPool": "Общий голос второстеп.",
+    "minorCharacters": "Эпизодические роли ({{count}})",
+    "absentCharacters": "Нет в этой книге ({{count}})",
+    "mentionsCount": "Упоминаний в книге: {{count}}",
+    "notInBook": "Нет в этой книге"
   },
   "appUpdates": {
     "title": "Обновления приложения",

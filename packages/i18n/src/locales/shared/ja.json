@@ -130,7 +130,15 @@
     "autoAssignVoices": "音声を自動割り当て",
     "instructionsUnsupported": "選択中のエンジンまたはモデルは朗読指示に対応していません。",
     "extract": "人物を抽出",
-    "extracting": "抽出中…"
+    "extracting": "抽出中…",
+    "supportingVoices": "脇役用の共通音声",
+    "supportingMale": "共通男性（脇役）",
+    "supportingFemale": "共通女性（脇役）",
+    "supportingPool": "脇役用共通音声",
+    "minorCharacters": "少し登場（{{count}}）",
+    "absentCharacters": "本書に未登場（{{count}}）",
+    "mentionsCount": "本書に {{count}} 回登場",
+    "notInBook": "本書に未登場"
   },
   "appUpdates": {
     "title": "アプリの更新",

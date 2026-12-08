@@ -29,6 +29,15 @@ pub struct BookCharacter {
     pub source: Option<CharacterSource>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportingVoices {
+    #[serde(default)]
+    pub male: Option<TtsVoiceRef>,
+    #[serde(default)]
+    pub female: Option<TtsVoiceRef>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookNarrationSettings {
@@ -41,6 +50,8 @@ pub struct BookNarrationSettings {
     pub revision: u32,
     pub identity_revision: u32,
     pub characters: Vec<BookCharacter>,
+    #[serde(default)]
+    pub supporting_voices: SupportingVoices,
     #[serde(default)]
     pub merge_sources: Vec<NarrationMergeSource>,
 }
@@ -63,6 +74,7 @@ impl BookNarrationSettings {
                 instructions: String::new(),
                 source: None,
             }],
+            supporting_voices: SupportingVoices::default(),
             merge_sources: Vec::new(),
         }
     }

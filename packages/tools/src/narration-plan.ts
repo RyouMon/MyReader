@@ -348,6 +348,7 @@ export function autoAssignCharacterVoices<
   options: {
     narratorVoiceKey?: string | null
     getVoiceKey?: (voice: V | null | undefined) => string | null | undefined
+    eligibleIds?: ReadonlySet<string>
   } = {},
 ): { characters: T[]; assignedCount: number } {
   const unique: AutoCastVoiceCandidate<V>[] = []
@@ -374,7 +375,11 @@ export function autoAssignCharacterVoices<
 
   let assignedCount = 0
   const updated = characters.map((character) => {
-    if (character.id === "narrator" || character.voice != null) {
+    if (
+      character.id === "narrator" ||
+      character.voice != null ||
+      (options.eligibleIds && !options.eligibleIds.has(character.id))
+    ) {
       return character
     }
     const desired = inferGenderHint(character.description)
@@ -384,6 +389,200 @@ export function autoAssignCharacterVoices<
     return { ...character, voice: chosen.voice }
   })
   return { characters: updated, assignedCount }
+}
+
+/**
+ * Pick fallback supporting voices (male & female) for minor/unvoiced roles.
+ * Preserves existing bindings and prefers voices distinct from narrator and main cast.
+ */
+export function pickSupportingVoices<V>(
+  candidates: readonly AutoCastVoiceCandidate<V>[],
+  options: {
+    narratorVoiceKey?: string | null
+    usedVoiceKeys?: ReadonlySet<string>
+    existing?: { male?: V | null; female?: V | null } | null
+  } = {},
+): { male: V | null; female: V | null; changed: boolean } {
+  const existingMale: V | null = options.existing?.male ?? null
+  const existingFemale: V | null = options.existing?.female ?? null
+  if (existingMale != null && existingFemale != null) {
+    return { male: existingMale, female: existingFemale, changed: false }
+  }
+  const unique: AutoCastVoiceCandidate<V>[] = []
+  const seen = new Set<string>()
+  for (const item of candidates) {
+    if (!item.key || seen.has(item.key)) continue
+    seen.add(item.key)
+    unique.push(item)
+  }
+  if (unique.length === 0) {
+    return { male: existingMale, female: existingFemale, changed: false }
+  }
+  const nonNarrator = options.narratorVoiceKey
+    ? unique.filter((item) => item.key !== options.narratorVoiceKey)
+    : unique
+  const pool = nonNarrator.length > 0 ? nonNarrator : unique
+  const usage = new Map<string, number>()
+  for (const key of options.usedVoiceKeys ?? []) {
+    usage.set(key, (usage.get(key) ?? 0) + 1)
+  }
+  let male = existingMale
+  let female = existingFemale
+  let changed = false
+  if (male == null) {
+    const chosen = pickBestCandidate(pool, usage, "male")
+    male = chosen.voice
+    usage.set(chosen.key, (usage.get(chosen.key) ?? 0) + 2)
+    changed = true
+  }
+  if (female == null) {
+    const chosen = pickBestCandidate(pool, usage, "female")
+    female = chosen.voice
+    changed = true
+  }
+  return { male, female, changed }
+}
+
+export const MAIN_CHARACTER_MIN_MENTIONS = 5
+
+const NAME_SEGMENT_SPLIT = /[·‧・]/
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+function characterSearchTerms(character: {
+  name: string
+  nicknames?: readonly string[]
+}): string[] {
+  const terms = new Set<string>()
+  const fullName = character.name.trim()
+  if (fullName.length >= 2) terms.add(fullName)
+  else if (fullName.length === 1) terms.add(fullName)
+  const firstSegment = fullName.split(NAME_SEGMENT_SPLIT)[0]?.trim()
+  if (firstSegment && firstSegment.length >= 2 && firstSegment !== fullName) {
+    terms.add(firstSegment)
+  }
+  for (const nickname of character.nicknames ?? []) {
+    const trimmed = nickname.trim()
+    if (trimmed.length >= 2) terms.add(trimmed)
+  }
+  return [...terms].sort((a, b) => b.length - a.length)
+}
+
+/** Count non-overlapping appearances of a character's names/nicknames in book prose. */
+export function countCharacterMentions(
+  character: { name: string; nicknames?: readonly string[] },
+  storyText: string,
+): number {
+  if (!storyText) return 0
+  const terms = characterSearchTerms(character)
+  if (terms.length === 0) return 0
+  const pattern = terms
+    .map((term) =>
+      /^[A-Za-z0-9\s'-]+$/.test(term)
+        ? `\\b${escapeRegex(term)}\\b`
+        : escapeRegex(term),
+    )
+    .join("|")
+  const regex = new RegExp(pattern, "giu")
+  let count = 0
+  while (regex.exec(storyText) !== null) count += 1
+  return count
+}
+
+export function countBookCharacterMentions<
+  T extends { id?: string; name: string; nicknames?: readonly string[] },
+>(characters: readonly T[], storyText: string): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const character of characters) {
+    const key = character.id || character.name
+    if (key === "narrator") continue
+    counts.set(key, countCharacterMentions(character, storyText))
+  }
+  return counts
+}
+
+export function countCharacterListMentions(
+  characters: readonly { name: string; nicknames?: readonly string[] }[],
+  storyText: string,
+): number[] {
+  return characters.map((character) =>
+    countCharacterMentions(character, storyText),
+  )
+}
+
+/**
+ * Default-select newly discovered candidates that actually appear in the current
+ * book's prose when mention counts are available (falling back to all new
+ * candidates when none match). Existing characters (`id` truthy) stay unchecked.
+ */
+export function defaultCandidateSelection(
+  candidates: readonly { id?: string | null }[],
+  mentionCounts?: readonly number[] | null,
+): Set<number> {
+  const newIndices = candidates.flatMap((candidate, index) =>
+    candidate.id ? [] : [index],
+  )
+  if (!mentionCounts) return new Set(newIndices)
+  const presentIndices = newIndices.filter(
+    (index) => (mentionCounts[index] ?? 0) > 0,
+  )
+  return new Set(presentIndices.length > 0 ? presentIndices : newIndices)
+}
+
+export type ClassifiedBookCharacters<T> = {
+  narrator: T | null
+  main: T[]
+  minor: T[]
+  absent: T[]
+}
+
+/**
+ * Partition a book/series roster into narrator, active main cast, minor cameos,
+ * and characters absent from the current book. Characters with explicit voices
+ * always stay in `main` so manual assignments remain directly visible.
+ */
+export function classifyBookCharacters<
+  T extends {
+    id: string
+    name: string
+    voice?: unknown
+  },
+>(
+  characters: readonly T[],
+  mentions: ReadonlyMap<string, number> | null,
+  minMainMentions = MAIN_CHARACTER_MIN_MENTIONS,
+): ClassifiedBookCharacters<T> {
+  let narrator: T | null = null
+  const main: T[] = []
+  const minor: T[] = []
+  const absent: T[] = []
+  for (const character of characters) {
+    if (character.id === "narrator") {
+      narrator = character
+      continue
+    }
+    if (!mentions) {
+      main.push(character)
+      continue
+    }
+    const count = mentions.get(character.id) ?? 0
+    if (character.voice != null || count >= minMainMentions) {
+      main.push(character)
+    } else if (count > 0) {
+      minor.push(character)
+    } else {
+      absent.push(character)
+    }
+  }
+  if (mentions) {
+    const byMentionsDesc = (a: T, b: T) =>
+      (mentions.get(b.id) ?? 0) - (mentions.get(a.id) ?? 0)
+    main.sort(byMentionsDesc)
+    minor.sort(byMentionsDesc)
+  }
+  return { narrator, main, minor, absent }
 }
 
 const FRONT_MATTER_CJK_TERMS = [

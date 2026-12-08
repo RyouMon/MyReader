@@ -85,6 +85,7 @@ export type {
   BookNarrationSettings,
   BookCharacter,
   NarrationVoice,
+  SupportingVoices,
   NarrationMergePlan,
   CharacterSource,
   CharacterPassage,

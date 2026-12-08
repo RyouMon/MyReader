@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import {
   autoAssignCharacterVoices,
+  classifyBookCharacters,
+  countBookCharacterMentions,
+  countCharacterListMentions,
+  countCharacterMentions,
+  defaultCandidateSelection,
   isStoryFrontMatter,
   narrationPlanLocator,
   narrationPlanIndex,
@@ -8,6 +13,7 @@ import {
   narrationSpeechForEntry,
   narrationSourceKey,
   narrationCharacterColor,
+  pickSupportingVoices,
   planNarrationWindows,
   type ReadingPlanEntry,
 } from "../src/narration-plan"
@@ -469,5 +475,116 @@ describe("isStoryFrontMatter", () => {
         title: "Chapter 1: A Forecast of Rain",
       }),
     ).toBe(false)
+  })
+})
+
+describe("book character presence, tiering, and supporting voice pool", () => {
+  it("counts full names, given-name segments, and nicknames without double counting", () => {
+    const text =
+      "莱因哈特·冯·罗严克拉姆望向星海。莱因哈特低声命令，金发小子并未动摇。尤里安·敏兹走进大厅，尤里安敬礼。"
+    expect(
+      countCharacterMentions(
+        { name: "莱因哈特·冯·罗严克拉姆", nicknames: ["金发小子"] },
+        text,
+      ),
+    ).toBe(3)
+    expect(
+      countCharacterMentions({ name: "尤里安·敏兹", nicknames: [] }, text),
+    ).toBe(2)
+    expect(
+      countCharacterMentions(
+        { name: "鲁道夫·冯·高登巴姆", nicknames: [] },
+        text,
+      ),
+    ).toBe(0)
+  })
+
+  it("classifies roster into main, minor, and absent while keeping voiced roles in main", () => {
+    const characters = [
+      { id: "narrator", name: "旁白", voice: null },
+      { id: "c-absent", name: "鲁道夫", voice: null },
+      { id: "c-minor", name: "安斯巴哈", voice: null },
+      { id: "c-main", name: "莱因哈特", voice: null },
+      { id: "c-voiced-absent", name: "杨威利", voice: { voiceId: "v1" } },
+    ]
+    const text = `${"莱因哈特说话。".repeat(6)}安斯巴哈出现一次。`
+    const counts = countBookCharacterMentions(characters, text)
+    const groups = classifyBookCharacters(characters, counts)
+    expect(groups.narrator?.id).toBe("narrator")
+    expect(groups.main.map((c) => c.id)).toEqual(["c-main", "c-voiced-absent"])
+    expect(groups.minor.map((c) => c.id)).toEqual(["c-minor"])
+    expect(groups.absent.map((c) => c.id)).toEqual(["c-absent"])
+  })
+
+  it("assigns voices only to eligible main characters and picks distinct supporting pool voices", () => {
+    type Voice = { voiceId: string }
+    const candidates = [
+      { key: "n", voice: { voiceId: "n" }, name: "旁白" },
+      { key: "m1", voice: { voiceId: "m1" }, name: "男1", gender: "male" },
+      { key: "m2", voice: { voiceId: "m2" }, name: "男2", gender: "male" },
+      { key: "f1", voice: { voiceId: "f1" }, name: "女1", gender: "female" },
+      { key: "f2", voice: { voiceId: "f2" }, name: "女2", gender: "female" },
+    ]
+    const roster = [
+      {
+        id: "narrator",
+        name: "旁白",
+        description: "",
+        voice: null as Voice | null,
+      },
+      {
+        id: "main-m",
+        name: "莱因哈特",
+        description: "男性",
+        voice: null as Voice | null,
+      },
+      {
+        id: "minor-m",
+        name: "士兵",
+        description: "男性",
+        voice: null as Voice | null,
+      },
+      {
+        id: "absent-f",
+        name: "安妮罗洁",
+        description: "女性",
+        voice: null as Voice | null,
+      },
+    ]
+    const assigned = autoAssignCharacterVoices(roster, candidates, {
+      narratorVoiceKey: "n",
+      eligibleIds: new Set(["main-m"]),
+      getVoiceKey: (v) => v?.voiceId ?? null,
+    })
+    expect(assigned.assignedCount).toBe(1)
+    expect(assigned.characters[1]!.voice).toEqual({ voiceId: "m1" })
+    expect(assigned.characters[2]!.voice).toBeNull()
+    expect(assigned.characters[3]!.voice).toBeNull()
+
+    const supporting = pickSupportingVoices(candidates, {
+      narratorVoiceKey: "n",
+      usedVoiceKeys: new Set(["m1"]),
+    })
+    expect(supporting.changed).toBe(true)
+    expect(supporting.male).toEqual({ voiceId: "m2" })
+    expect(supporting.female).toEqual({ voiceId: "f1" })
+  })
+
+  it("pre-selects only newly discovered candidates that appear in the book corpus", () => {
+    const candidates = [
+      { id: "", name: "莱因哈特·冯·罗严克拉姆", nicknames: [] },
+      { id: "", name: "鲁道夫·冯·高登巴姆", nicknames: [] },
+      { id: "existing-1", name: "杨威利", nicknames: [] },
+    ]
+    const counts = countCharacterListMentions(
+      candidates,
+      "莱因哈特与杨威利在星海对峙。",
+    )
+    expect(counts).toEqual([1, 0, 1])
+    expect([...defaultCandidateSelection(candidates, counts)]).toEqual([0])
+    // Falls back to selecting all new candidates when none appear in corpus.
+    expect([...defaultCandidateSelection(candidates, [0, 0, 0])]).toEqual([
+      0, 1,
+    ])
   })
 })

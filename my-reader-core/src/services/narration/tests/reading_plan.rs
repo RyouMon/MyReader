@@ -888,3 +888,225 @@ fn narration_prompt_explicitly_separates_narration_dialogue_and_monologue() {
     assert!(system.contains("inner monologue"));
     assert!(system.contains("narrator"));
 }
+
+#[test]
+fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
+    let mut settings = BookNarrationSettings::new(42);
+    // Add 30 characters: first 3 have voices, char-15 matches by given-name prefix,
+    // char-20 matches by history ID, char-25 matches by nickname in batch text.
+    for idx in 1..=30 {
+        let mut character = BookCharacter {
+            id: format!("char-{idx}"),
+            name: match idx {
+                15 => "莱因哈特·冯·罗严克拉姆".into(),
+                25 => "杨威利".into(),
+                _ => format!("路人角色{idx}"),
+            },
+            nicknames: if idx == 25 {
+                vec!["魔术师杨".into()]
+            } else {
+                Vec::new()
+            },
+            description: String::new(),
+            voice: if idx <= 3 {
+                Some(TtsVoiceRef::System {
+                    voice_id: format!("v-{idx}"),
+                })
+            } else {
+                None
+            },
+            instructions: String::new(),
+            source: None,
+        };
+        if idx == 20 {
+            character.name = "吉尔菲艾斯".into();
+        }
+        settings.characters.push(character);
+    }
+
+    let mut req = request(1);
+    req.text = "莱因哈特看着窗外，提到魔术师杨的战术。".into();
+    let history = vec![HistoryEntry {
+        seq: 1,
+        cache_key: "hist-0".into(),
+        position: 0.01,
+        request: request(0),
+        plan: NarrationPlan {
+            segments: vec![NarrationSegment {
+                start_utf16: 0,
+                end_utf16: 4,
+                character_id: "char-20".into(),
+                delivery: String::new(),
+            }],
+            fallback: false,
+        },
+    }];
+
+    let pruned = prune_roster_for_batch(&settings, &[req], &history, "");
+    let ids: Vec<&str> = pruned.iter().map(|c| c.id.as_str()).collect();
+    assert!(ids.contains(&NARRATOR_ID));
+    assert!(ids.contains(&"char-15"), "prefix match included");
+    assert!(ids.contains(&"char-25"), "nickname match included");
+    assert!(ids.contains(&"char-20"), "history speaker included");
+    assert!(ids.contains(&"char-1"), "voiced cast padded in");
+    assert!(ids.contains(&"char-2"));
+    assert!(ids.contains(&"char-3"));
+    assert!(
+        !ids.contains(&"char-29"),
+        "absent unvoiced character pruned"
+    );
+    assert!(ids.len() < 12);
+
+    // Small rosters (<= 20) are never pruned.
+    settings.characters.truncate(15);
+    let full = prune_roster_for_batch(&settings, &[request(1)], &[], "");
+    assert_eq!(full.len(), 15);
+}
+
+#[test]
+fn resolve_uses_supporting_voices_by_gender_without_overriding_narrator_or_explicit_voices() {
+    use crate::models::SupportingVoices;
+
+    let mut settings = BookNarrationSettings::new(42);
+    let default_voice = TtsVoiceRef::System {
+        voice_id: "default-reader".into(),
+    };
+    let male_pool = TtsVoiceRef::System {
+        voice_id: "pool-male".into(),
+    };
+    let female_pool = TtsVoiceRef::System {
+        voice_id: "pool-female".into(),
+    };
+    let dedicated = TtsVoiceRef::System {
+        voice_id: "lead-voice".into(),
+    };
+    settings.supporting_voices = SupportingVoices {
+        male: Some(male_pool.clone()),
+        female: Some(female_pool.clone()),
+    };
+    settings.characters.extend([
+        BookCharacter {
+            id: "minor-female".into(),
+            name: "希尔德".into(),
+            nicknames: vec![],
+            description: "温柔聪慧的年轻女性幕僚".into(),
+            voice: None,
+            instructions: String::new(),
+            source: None,
+        },
+        BookCharacter {
+            id: "minor-male".into(),
+            name: "先寇布".into(),
+            nicknames: vec![],
+            description: "豪爽的男军官".into(),
+            voice: None,
+            instructions: String::new(),
+            source: None,
+        },
+        BookCharacter {
+            id: "minor-neutral".into(),
+            name: "传令兵".into(),
+            nicknames: vec![],
+            description: "舰桥通信员".into(),
+            voice: None,
+            instructions: String::new(),
+            source: None,
+        },
+        BookCharacter {
+            id: "main-lead".into(),
+            name: "主角".into(),
+            nicknames: vec![],
+            description: "少女".into(),
+            voice: Some(dedicated.clone()),
+            instructions: String::new(),
+            source: None,
+        },
+    ]);
+
+    let make_plan = |id: &str| NarrationPlan {
+        segments: vec![NarrationSegment {
+            start_utf16: 0,
+            end_utf16: 4,
+            character_id: id.into(),
+            delivery: String::new(),
+        }],
+        fallback: false,
+    };
+    let mut source = request(1);
+    source.text = "你好世界".into();
+
+    let resolve_fn = crate::services::narration::reading_plan::resolve;
+    let narrator_res = resolve_fn(
+        &[],
+        &source,
+        &make_plan(NARRATOR_ID),
+        &settings,
+        &default_voice,
+        "k",
+    )
+    .unwrap();
+    assert_eq!(narrator_res[0].speech.voice, default_voice);
+
+    let female_res = resolve_fn(
+        &[],
+        &source,
+        &make_plan("minor-female"),
+        &settings,
+        &default_voice,
+        "k",
+    )
+    .unwrap();
+    assert_eq!(female_res[0].speech.voice, female_pool);
+
+    let male_res = resolve_fn(
+        &[],
+        &source,
+        &make_plan("minor-male"),
+        &settings,
+        &default_voice,
+        "k",
+    )
+    .unwrap();
+    assert_eq!(male_res[0].speech.voice, male_pool);
+
+    let neutral_res = resolve_fn(
+        &[],
+        &source,
+        &make_plan("minor-neutral"),
+        &settings,
+        &default_voice,
+        "k",
+    )
+    .unwrap();
+    assert!(neutral_res[0].speech.voice == male_pool || neutral_res[0].speech.voice == female_pool);
+
+    let lead_res = resolve_fn(
+        &[],
+        &source,
+        &make_plan("main-lead"),
+        &settings,
+        &default_voice,
+        "k",
+    )
+    .unwrap();
+    assert_eq!(lead_res[0].speech.voice, dedicated);
+
+    // Unavailable supporting provider falls back cleanly to default voice.
+    settings.supporting_voices = SupportingVoices {
+        male: Some(TtsVoiceRef::Provider {
+            profile_id: "missing-provider".into(),
+            voice_id: "v1".into(),
+        }),
+        female: None,
+    };
+    let fallback_res = resolve_fn(
+        &[],
+        &source,
+        &make_plan("minor-male"),
+        &settings,
+        &default_voice,
+        "k",
+    )
+    .unwrap();
+    assert_eq!(fallback_res[0].speech.voice, default_voice);
+}

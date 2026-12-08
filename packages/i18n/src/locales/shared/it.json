@@ -130,7 +130,15 @@
     "autoAssignVoices": "Assegna voci automaticamente",
     "instructionsUnsupported": "Il motore o modello selezionato non supporta le istruzioni di lettura.",
     "extract": "Estrai personaggi",
-    "extracting": "Estrazione…"
+    "extracting": "Estrazione…",
+    "supportingVoices": "Voci secondarie",
+    "supportingMale": "Secondario maschile",
+    "supportingFemale": "Secondaria femminile",
+    "supportingPool": "Pool secondario",
+    "minorCharacters": "Ruoli minori ({{count}})",
+    "absentCharacters": "Non in questo libro ({{count}})",
+    "mentionsCount": "{{count}} menzioni in questo libro",
+    "notInBook": "Non in questo libro"
   },
   "appUpdates": {
     "title": "Aggiornamenti dell’app",

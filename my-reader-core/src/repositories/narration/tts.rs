@@ -38,7 +38,9 @@ impl NarrationRepository<'_> {
         for row in rows {
             let mut settings: BookNarrationSettings =
                 serde_json::from_str(&row.try_get::<String>("", "settings_json")?)?;
-            if reset_characters(&mut settings.characters, removed) {
+            let changed = reset_characters(&mut settings.characters, removed)
+                | reset_supporting_voices(&mut settings.supporting_voices, removed);
+            if changed {
                 settings.revision = settings.revision.saturating_add(1);
                 super::scopes::write_scope(&transaction, &settings).await?;
                 transaction.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
@@ -78,6 +80,23 @@ fn reset_characters(
             .is_some_and(|voice| removed.iter().any(|item| item.matches(voice)))
         {
             character.voice = None;
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn reset_supporting_voices(
+    supporting: &mut crate::models::SupportingVoices,
+    removed: &[RemovedTtsSelection],
+) -> bool {
+    let mut changed = false;
+    for slot in [&mut supporting.male, &mut supporting.female] {
+        if slot
+            .as_ref()
+            .is_some_and(|voice| removed.iter().any(|item| item.matches(voice)))
+        {
+            *slot = None;
             changed = true;
         }
     }

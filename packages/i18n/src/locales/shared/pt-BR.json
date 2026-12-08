@@ -130,7 +130,15 @@
     "autoAssignVoices": "Atribuir vozes automaticamente",
     "instructionsUnsupported": "O mecanismo ou modelo selecionado não suporta instruções de leitura.",
     "extract": "Extrair personagens",
-    "extracting": "Extraindo…"
+    "extracting": "Extraindo…",
+    "supportingVoices": "Vozes secundárias",
+    "supportingMale": "Secundário masculino",
+    "supportingFemale": "Secundária feminina",
+    "supportingPool": "Grupo secundário",
+    "minorCharacters": "Papéis menores ({{count}})",
+    "absentCharacters": "Não aparece neste livro ({{count}})",
+    "mentionsCount": "{{count}} menções neste livro",
+    "notInBook": "Não aparece neste livro"
   },
   "appUpdates": {
     "title": "Atualizações do aplicativo",

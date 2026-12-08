@@ -130,7 +130,15 @@
     "autoAssignVoices": "Attribuer les voix automatiquement",
     "instructionsUnsupported": "Le moteur ou modèle sélectionné ne prend pas en charge les instructions de lecture.",
     "extract": "Extraire les personnages",
-    "extracting": "Extraction…"
+    "extracting": "Extraction…",
+    "supportingVoices": "Voix secondaires",
+    "supportingMale": "Rôle secondaire masculin",
+    "supportingFemale": "Rôle secondaire féminin",
+    "supportingPool": "Pool secondaire",
+    "minorCharacters": "Rôles secondaires ({{count}})",
+    "absentCharacters": "Absent de ce livre ({{count}})",
+    "mentionsCount": "{{count}} mentions dans ce livre",
+    "notInBook": "Absent de ce livre"
   },
   "appUpdates": {
     "title": "Mises à jour de l’application",

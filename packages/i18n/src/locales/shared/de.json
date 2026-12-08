@@ -130,7 +130,15 @@
     "autoAssignVoices": "Stimmen automatisch zuweisen",
     "instructionsUnsupported": "Die gewählte Engine oder das Modell unterstützt keine Leseanweisungen.",
     "extract": "Figuren extrahieren",
-    "extracting": "Wird extrahiert…"
+    "extracting": "Wird extrahiert…",
+    "supportingVoices": "Nebenrollen-Stimmen",
+    "supportingMale": "Nebenrolle männlich",
+    "supportingFemale": "Nebenrolle weiblich",
+    "supportingPool": "Nebenrollen-Pool",
+    "minorCharacters": "Nebenrollen ({{count}})",
+    "absentCharacters": "Nicht in diesem Buch ({{count}})",
+    "mentionsCount": "{{count}}× in diesem Buch",
+    "notInBook": "Nicht in diesem Buch"
   },
   "appUpdates": {
     "title": "App-Updates",

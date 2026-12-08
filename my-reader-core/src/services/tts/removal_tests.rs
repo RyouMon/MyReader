@@ -196,3 +196,38 @@ async fn shared_voice_and_provider_deletion_include_every_model() {
         .iter()
         .all(|c| c.voice.is_none()));
 }
+
+#[tokio::test]
+async fn provider_and_model_deletion_reports_and_resets_supporting_voices() {
+    let (directory, path, mut provider) = fixture(TtsProviderKind::OpenAiCompatible).await;
+    let root = directory.path().join("libraries/first");
+    let mut settings = NarrationService::get_settings(&root, 1).await.unwrap();
+    settings.supporting_voices.male = Some(voice("model-a", "voice-a"));
+    settings.supporting_voices.female = Some(voice("model-b", "voice-a"));
+    NarrationService::save_settings(&root, settings)
+        .await
+        .unwrap();
+
+    provider.models.remove(0);
+    let usages = TtsService::change_usage(
+        &path,
+        &provider.id,
+        &usage::model_voices(&provider.profiles()),
+    )
+    .await
+    .unwrap();
+    assert!(usages
+        .iter()
+        .any(|u| u.character_name.as_deref() == Some("supporting:male")));
+    assert!(!usages
+        .iter()
+        .any(|u| u.character_name.as_deref() == Some("supporting:female")));
+
+    TtsService::save_provider(&path, provider).await.unwrap();
+    let after = NarrationService::get_settings(&root, 1).await.unwrap();
+    assert_eq!(after.supporting_voices.male, None);
+    assert_eq!(
+        after.supporting_voices.female,
+        Some(voice("model-b", "voice-a"))
+    );
+}

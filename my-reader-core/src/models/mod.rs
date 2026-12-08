@@ -44,7 +44,8 @@ pub use narration::{
     BookCharacter, BookNarrationSettings, CharacterDraftInput, CharacterDraftRequest,
     CharacterImportCandidate, CharacterImportRequest, CharacterPassage, CharacterSource,
     NarrationMergeChoice, NarrationMergePlan, NarrationMergeSource, NarrationPlan,
-    NarrationPlanEntry, NarrationRequest, NarrationSegment, NarrationSpeech, NARRATOR_ID,
+    NarrationPlanEntry, NarrationRequest, NarrationSegment, NarrationSpeech, SupportingVoices,
+    NARRATOR_ID,
 };
 pub use reading::{
     LegacyFinishedReading, ReaderAnnotation, ReaderBookmark, ReadingPosition,

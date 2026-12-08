@@ -130,7 +130,15 @@
     "autoAssignVoices": "智慧分配音色",
     "instructionsUnsupported": "目前引擎或模型不支援朗讀指令，已填寫內容不會生效。",
     "extract": "提取人物",
-    "extracting": "正在提取…"
+    "extracting": "正在提取…",
+    "supportingVoices": "配角通用音色",
+    "supportingMale": "通用男配",
+    "supportingFemale": "通用女配",
+    "supportingPool": "配角通用音色",
+    "minorCharacters": "本書客串（{{count}}）",
+    "absentCharacters": "本書未出場（{{count}}）",
+    "mentionsCount": "本書出現 {{count}} 次",
+    "notInBook": "本書未出場"
   },
   "appUpdates": {
     "title": "應用程式更新",

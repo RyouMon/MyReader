@@ -35,6 +35,26 @@ impl TtsService {
                 .tts_settings()
                 .await?
             {
+                for (label, voice) in [
+                    ("supporting:male", settings.supporting_voices.male),
+                    ("supporting:female", settings.supporting_voices.female),
+                ] {
+                    if let Some(TtsVoiceRef::Provider {
+                        profile_id,
+                        voice_id,
+                    }) = voice.filter(|v| removed.iter().any(|item| item.matches(v)))
+                    {
+                        usages.push(TtsSelectionUsage {
+                            profile_id,
+                            voice_id: Some(voice_id),
+                            language: None,
+                            library_name: Some(name.clone()),
+                            scope_name: settings.scope_name.clone(),
+                            book_id: Some(settings.book_id),
+                            character_name: Some(label.to_owned()),
+                        });
+                    }
+                }
                 let mut groups = vec![(settings.scope_name.clone(), settings.characters)];
                 groups.extend(
                     settings

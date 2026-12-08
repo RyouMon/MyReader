@@ -130,7 +130,15 @@
     "autoAssignVoices": "음성 자동 배정",
     "instructionsUnsupported": "선택한 엔진 또는 모델은 낭독 지침을 지원하지 않습니다.",
     "extract": "인물 추출",
-    "extracting": "추출 중…"
+    "extracting": "추출 중…",
+    "supportingVoices": "조연 공용 음성",
+    "supportingMale": "공용 남성 조연",
+    "supportingFemale": "공용 여성 조연",
+    "supportingPool": "조연 공용 음성",
+    "minorCharacters": "단역 ({{count}})",
+    "absentCharacters": "이 책에 미등장 ({{count}})",
+    "mentionsCount": "이 책에 {{count}}회 등장",
+    "notInBook": "이 책에 미등장"
   },
   "appUpdates": {
     "title": "앱 업데이트",

@@ -25,6 +25,15 @@ export function ttsModelVoices(provider: TtsVoiceCatalog) {
   }))
 }
 
+function formatUsageCharacterName(
+  name: string,
+  t: (key: string, values?: Record<string, unknown>) => string,
+) {
+  if (name === "supporting:male") return t("narration.supportingMale")
+  if (name === "supporting:female") return t("narration.supportingFemale")
+  return name
+}
+
 export function ttsUsageMessage(
   usages: TtsSelectionUsage[],
   t: (key: string, values?: Record<string, unknown>) => string,
@@ -36,7 +45,7 @@ export function ttsUsageMessage(
         ? [
             usage.libraryName,
             usage.scopeName || t("ttsRemoval.book", { id: usage.bookId }),
-            usage.characterName,
+            formatUsageCharacterName(usage.characterName, t),
           ]
             .filter(Boolean)
             .join(" · ")

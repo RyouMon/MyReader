@@ -9013,6 +9013,51 @@ const FfiConverterTypeNarrationMergeSource = (() => {
   return new FFIConverter();
 })();
 
+export type SupportingVoices = {
+  male?: NarrationVoice;
+  female?: NarrationVoice;
+};
+
+/**
+ * Generated factory for {@link SupportingVoices} record objects.
+ */
+export const SupportingVoices = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<SupportingVoices, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<SupportingVoices>,
+  });
+})();
+
+const FfiConverterTypeSupportingVoices = (() => {
+  type TypeName = SupportingVoices;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        male: FfiConverterOptionalTypeNarrationVoice.read(from),
+        female: FfiConverterOptionalTypeNarrationVoice.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterOptionalTypeNarrationVoice.write(value.male, into);
+      FfiConverterOptionalTypeNarrationVoice.write(value.female, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterOptionalTypeNarrationVoice.allocationSize(value.male) +
+        FfiConverterOptionalTypeNarrationVoice.allocationSize(value.female)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type BookNarrationSettings = {
   bookId: number;
   scopeId: string;
@@ -9022,6 +9067,7 @@ export type BookNarrationSettings = {
   revision: number;
   identityRevision: number;
   characters: Array<BookCharacter>;
+  supportingVoices?: SupportingVoices;
 };
 
 /**
@@ -9055,6 +9101,7 @@ const FfiConverterTypeBookNarrationSettings = (() => {
         revision: FfiConverterUInt32.read(from),
         identityRevision: FfiConverterUInt32.read(from),
         characters: FfiConverterSequenceTypeBookCharacter.read(from),
+        supportingVoices: FfiConverterOptionalTypeSupportingVoices.read(from),
       };
     }
     write(value: TypeName, into: RustBuffer): void {
@@ -9069,6 +9116,10 @@ const FfiConverterTypeBookNarrationSettings = (() => {
       FfiConverterUInt32.write(value.revision, into);
       FfiConverterUInt32.write(value.identityRevision, into);
       FfiConverterSequenceTypeBookCharacter.write(value.characters, into);
+      FfiConverterOptionalTypeSupportingVoices.write(
+        value.supportingVoices,
+        into,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9081,7 +9132,10 @@ const FfiConverterTypeBookNarrationSettings = (() => {
         FfiConverterBool.allocationSize(value.enabled) +
         FfiConverterUInt32.allocationSize(value.revision) +
         FfiConverterUInt32.allocationSize(value.identityRevision) +
-        FfiConverterSequenceTypeBookCharacter.allocationSize(value.characters)
+        FfiConverterSequenceTypeBookCharacter.allocationSize(value.characters) +
+        FfiConverterOptionalTypeSupportingVoices.allocationSize(
+          value.supportingVoices,
+        )
       );
     }
   }
@@ -14318,6 +14372,11 @@ const FfiConverterSequenceTypeNarrationMergeSource = new FfiConverterArray(
   FfiConverterTypeNarrationMergeSource,
 );
 
+// FfiConverter for SupportingVoices | undefined
+const FfiConverterOptionalTypeSupportingVoices = new FfiConverterOptional(
+  FfiConverterTypeSupportingVoices,
+);
+
 // FfiConverter for Array<CatalogCover>
 const FfiConverterSequenceTypeCatalogCover = new FfiConverterArray(
   FfiConverterTypeCatalogCover,
@@ -16005,6 +16064,7 @@ export default Object.freeze({
     FfiConverterTypeSecurityScopedBookmark,
     FfiConverterTypeSidecarSyncMode,
     FfiConverterTypeSidecarSyncReport,
+    FfiConverterTypeSupportingVoices,
     FfiConverterTypeSyncExecution,
     FfiConverterTypeSyncFailureKind,
     FfiConverterTypeSyncTaskProgress,

@@ -218,6 +218,7 @@ export type BookNarrationSettingsDto = {
 	revision: number,
 	identityRevision: number,
 	characters: BookCharacterDto[],
+	supportingVoices?: SupportingVoicesDto | null,
 };
 
 export type CatalogCover = {
@@ -642,6 +643,11 @@ export type SaveTtsProviderInput = {
 	provider: TtsProviderDto,
 	credential: string | null,
 	clearCredential?: boolean,
+};
+
+export type SupportingVoicesDto = {
+	male?: TtsVoiceRefDto | null,
+	female?: TtsVoiceRefDto | null,
 };
 
 export type TestWebdavConnectionInput = {

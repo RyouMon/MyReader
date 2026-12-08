@@ -24,11 +24,39 @@ async fn ffi_preserves_book_identity_and_voice_settings_and_exact_fallback_text(
         }
         .into(),
     );
+    settings.supporting_voices = Some(SupportingVoices {
+        male: Some(NarrationVoice {
+            engine: "provider".into(),
+            profile_id: Some("p".into()),
+            voice_id: "m".into(),
+        }),
+        female: Some(NarrationVoice {
+            engine: "system".into(),
+            profile_id: None,
+            voice_id: "f".into(),
+        }),
+    });
     let saved = narration_save_settings(root.clone(), settings)
         .await
         .unwrap();
     let restored = narration_get_settings(root.clone(), 7.0).await.unwrap();
     assert_eq!(restored.revision, saved.revision);
+    assert_eq!(
+        restored
+            .supporting_voices
+            .as_ref()
+            .and_then(|sv| sv.male.as_ref())
+            .map(|v| v.voice_id.as_str()),
+        Some("m")
+    );
+    assert_eq!(
+        restored
+            .supporting_voices
+            .as_ref()
+            .and_then(|sv| sv.female.as_ref())
+            .map(|v| v.voice_id.as_str()),
+        Some("f")
+    );
     assert_eq!(restored.characters[1].id, "alice");
     assert_eq!(restored.characters[1].nicknames, ["A"]);
     assert_eq!(restored.characters[1].description, "A teacher");

@@ -60,6 +60,28 @@ impl TryFrom<BookCharacter> for core::BookCharacter {
         })
     }
 }
+#[derive(Debug, Clone, Default, uniffi::Record)]
+pub struct SupportingVoices {
+    pub male: Option<NarrationVoice>,
+    pub female: Option<NarrationVoice>,
+}
+impl From<core::SupportingVoices> for SupportingVoices {
+    fn from(value: core::SupportingVoices) -> Self {
+        Self {
+            male: value.male.map(Into::into),
+            female: value.female.map(Into::into),
+        }
+    }
+}
+impl TryFrom<SupportingVoices> for core::SupportingVoices {
+    type Error = CoreFfiError;
+    fn try_from(value: SupportingVoices) -> Result<Self, Self::Error> {
+        Ok(Self {
+            male: value.male.map(TryInto::try_into).transpose()?,
+            female: value.female.map(TryInto::try_into).transpose()?,
+        })
+    }
+}
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct BookNarrationSettings {
     pub book_id: f64,
@@ -70,6 +92,7 @@ pub struct BookNarrationSettings {
     pub revision: u32,
     pub identity_revision: u32,
     pub characters: Vec<BookCharacter>,
+    pub supporting_voices: Option<SupportingVoices>,
 }
 impl From<core::BookNarrationSettings> for BookNarrationSettings {
     fn from(value: core::BookNarrationSettings) -> Self {
@@ -82,6 +105,7 @@ impl From<core::BookNarrationSettings> for BookNarrationSettings {
             revision: value.revision,
             identity_revision: value.identity_revision,
             characters: value.characters.into_iter().map(Into::into).collect(),
+            supporting_voices: Some(value.supporting_voices.into()),
         }
     }
 }
@@ -105,6 +129,11 @@ impl TryFrom<BookNarrationSettings> for core::BookNarrationSettings {
                 .into_iter()
                 .map(TryInto::try_into)
                 .collect::<Result<_, _>>()?,
+            supporting_voices: value
+                .supporting_voices
+                .map(TryInto::try_into)
+                .transpose()?
+                .unwrap_or_default(),
         })
     }
 }
