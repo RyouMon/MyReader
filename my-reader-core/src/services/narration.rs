@@ -335,16 +335,117 @@ fn contains_ascii_word(haystack: &str, needle: &str) -> bool {
     false
 }
 
-fn character_matches_haystack(character: &BookCharacter, haystack: &str) -> bool {
-    let full = character.name.trim();
-    let first_segment = full
+const TRANSLITERATION_GROUPS: &[&str] = &[
+    "利里莉丽理立力黎",
+    "希西席熙昔",
+    "杰洁捷结",
+    "达德塔特",
+    "兹茨斯丝思司",
+    "玛马麻",
+    "弗佛福夫",
+    "维威薇韦伟",
+    "尼妮泥",
+    "莎沙萨",
+    "尔耳而",
+    "克格科",
+    "蒂迪第",
+    "亚雅阿",
+    "鲁卢路陆",
+    "洛罗萝",
+    "贝培佩",
+    "伦仑林",
+    "曼蒙门",
+    "莱赖雷",
+];
+
+fn is_cjk_ideograph(ch: char) -> bool {
+    ('\u{4e00}'..='\u{9fff}').contains(&ch)
+}
+
+fn matches_cjk_transliteration_variant(term: &str, haystack: &str) -> bool {
+    let chars: Vec<char> = term.chars().collect();
+    if chars.len() < 3 || !chars.iter().all(|ch| is_cjk_ideograph(*ch)) {
+        return false;
+    }
+    let mut buf = String::with_capacity(term.len() + 4);
+    for (index, &ch) in chars.iter().enumerate() {
+        for group in TRANSLITERATION_GROUPS {
+            if !group.contains(ch) {
+                continue;
+            }
+            for peer in group.chars() {
+                if peer == ch {
+                    continue;
+                }
+                buf.clear();
+                for &before in &chars[..index] {
+                    buf.push(before);
+                }
+                buf.push(peer);
+                for &after in &chars[index + 1..] {
+                    buf.push(after);
+                }
+                if haystack.contains(&buf) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn derived_name_segments(full: &str) -> Vec<&str> {
+    let parts: Vec<&str> = full
         .split(['·', '‧', '・'])
-        .next()
         .map(str::trim)
-        .filter(|seg| *seg != full && seg.chars().count() >= 2);
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.len() <= 1 {
+        return Vec::new();
+    }
+    let mut segments = Vec::with_capacity(2);
+    let first = parts[0];
+    let last = parts[parts.len() - 1];
+    if first != full && first.chars().count() >= 2 {
+        segments.push(first);
+    }
+    if last != full && last != first && last.chars().count() >= 2 {
+        segments.push(last);
+    }
+    segments
+}
+
+fn shared_roster_segments<'a>(characters: &'a [BookCharacter]) -> HashSet<&'a str> {
+    let mut freq: HashMap<&'a str, usize> = HashMap::new();
+    for character in characters {
+        let unique: HashSet<&str> = character
+            .name
+            .trim()
+            .split(['·', '‧', '・'])
+            .map(str::trim)
+            .filter(|part| part.chars().count() >= 2)
+            .collect();
+        for seg in unique {
+            *freq.entry(seg).or_insert(0) += 1;
+        }
+    }
+    freq.into_iter()
+        .filter_map(|(seg, count)| (count > 1).then_some(seg))
+        .collect()
+}
+
+fn character_matches_haystack(
+    character: &BookCharacter,
+    haystack: &str,
+    shared_segments: &HashSet<&str>,
+) -> bool {
+    let full = character.name.trim();
+    let derived = derived_name_segments(full)
+        .into_iter()
+        .filter(|seg| !shared_segments.contains(seg));
     let terms = std::iter::once(full)
         .filter(|term| !term.is_empty())
-        .chain(first_segment)
+        .chain(derived)
         .chain(
             character
                 .nicknames
@@ -358,7 +459,8 @@ fn character_matches_haystack(character: &BookCharacter, haystack: &str) -> bool
             if contains_ascii_word(haystack, &needle) {
                 return true;
             }
-        } else if haystack.contains(&needle) {
+        } else if haystack.contains(&needle) || matches_cjk_transliteration_variant(term, haystack)
+        {
             return true;
         }
     }
@@ -398,6 +500,7 @@ fn prune_roster_for_batch<'a>(
         .iter()
         .flat_map(|entry| entry.plan.segments.iter().map(|s| s.character_id.as_str()))
         .collect();
+    let shared_segments = shared_roster_segments(&settings.characters);
     let mut included = vec![false; settings.characters.len()];
     let mut non_narrator_count = 0usize;
     for (index, character) in settings.characters.iter().enumerate() {
@@ -406,7 +509,7 @@ fn prune_roster_for_batch<'a>(
             continue;
         }
         if history_ids.contains(character.id.as_str())
-            || character_matches_haystack(character, &haystack)
+            || character_matches_haystack(character, &haystack, &shared_segments)
         {
             included[index] = true;
             non_narrator_count += 1;

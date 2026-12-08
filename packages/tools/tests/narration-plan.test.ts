@@ -587,4 +587,31 @@ describe("book character presence, tiering, and supporting voice pool", () => {
       0, 1,
     ])
   })
+
+  it("matches unique surnames and CJK transliteration variants while excluding shared segments", () => {
+    const roster = [
+      { id: "julian", name: "尤利安·敏兹", nicknames: [] },
+      { id: "lutz", name: "卡内连‧鲁兹", nicknames: [] },
+      { id: "hilde", name: "希尔格尔·冯·玛林道夫", nicknames: ["希尔达"] },
+      { id: "anne", name: "安妮罗洁", nicknames: [] },
+      { id: "boris", name: "波利斯·高尼夫", nicknames: [] },
+      { id: "ivan", name: "伊万·高尼夫", nicknames: [] },
+    ]
+    const prose =
+      "尤里安·敏兹看着星海，尤里安轻声叹气。鲁兹站在舰桥上。希尔德向安妮罗杰致意。波利斯·高尼夫抵达港口。"
+    const counts = countBookCharacterMentions(roster, prose)
+    // 尤里安·敏兹 (1) + 尤里安 (1) = 2 (no double-counting full name + segment)
+    expect(counts.get("julian")).toBe(2)
+    // Unique surname 鲁兹 matched even though given name 卡内连 never appears
+    expect(counts.get("lutz")).toBe(1)
+    // Nickname transliteration 希尔达 -> 希尔德 matched
+    expect(counts.get("hilde")).toBe(1)
+    // Transliteration 安妮罗洁 -> 安妮罗杰 matched
+    expect(counts.get("anne")).toBe(1)
+    // Shared surname 高尼夫 is NOT credited to absent relative 伊万·高尼夫
+    expect(counts.get("boris")).toBe(1)
+    expect(counts.get("ivan")).toBe(0)
+    // Standalone 3-char transliterated name also works without surname
+    expect(countCharacterMentions({ name: "尤利安" }, prose)).toBe(2)
+  })
 })

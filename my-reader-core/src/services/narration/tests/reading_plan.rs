@@ -899,6 +899,8 @@ fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
             id: format!("char-{idx}"),
             name: match idx {
                 15 => "莱因哈特·冯·罗严克拉姆".into(),
+                16 => "尤利安·敏兹".into(),
+                17 => "卡内连‧鲁兹".into(),
                 25 => "杨威利".into(),
                 _ => format!("路人角色{idx}"),
             },
@@ -925,7 +927,7 @@ fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
     }
 
     let mut req = request(1);
-    req.text = "莱因哈特看着窗外，提到魔术师杨的战术。".into();
+    req.text = "莱因哈特看着窗外，尤里安与鲁兹提到魔术师杨的战术。".into();
     let history = vec![HistoryEntry {
         seq: 1,
         cache_key: "hist-0".into(),
@@ -946,6 +948,8 @@ fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
     let ids: Vec<&str> = pruned.iter().map(|c| c.id.as_str()).collect();
     assert!(ids.contains(&NARRATOR_ID));
     assert!(ids.contains(&"char-15"), "prefix match included");
+    assert!(ids.contains(&"char-16"), "transliteration variant included");
+    assert!(ids.contains(&"char-17"), "unique surname match included");
     assert!(ids.contains(&"char-25"), "nickname match included");
     assert!(ids.contains(&"char-20"), "history speaker included");
     assert!(ids.contains(&"char-1"), "voiced cast padded in");

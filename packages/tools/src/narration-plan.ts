@@ -446,22 +446,106 @@ export function pickSupportingVoices<V>(
 export const MAIN_CHARACTER_MIN_MENTIONS = 5
 
 const NAME_SEGMENT_SPLIT = /[·‧・]/
+const PURE_CJK_TRANSLIT_TERM = /^[\u4e00-\u9fff]{3,}$/u
+const TRANSLITERATION_GROUPS = [
+  "利里莉丽理立力黎",
+  "希西席熙昔",
+  "杰洁捷结",
+  "达德塔特",
+  "兹茨斯丝思司",
+  "玛马麻",
+  "弗佛福夫",
+  "维威薇韦伟",
+  "尼妮泥",
+  "莎沙萨",
+  "尔耳而",
+  "克格科",
+  "蒂迪第",
+  "亚雅阿",
+  "鲁卢路陆",
+  "洛罗萝",
+  "贝培佩",
+  "伦仑林",
+  "曼蒙门",
+  "莱赖雷",
+] as const
+
+const TRANSLITERATION_ALTS: ReadonlyMap<string, string> = (() => {
+  const buckets = new Map<string, Set<string>>()
+  for (const group of TRANSLITERATION_GROUPS) {
+    for (const ch of group) {
+      let set = buckets.get(ch)
+      if (!set) {
+        set = new Set()
+        buckets.set(ch, set)
+      }
+      for (const peer of group) {
+        if (peer !== ch) set.add(peer)
+      }
+    }
+  }
+  const map = new Map<string, string>()
+  for (const [ch, set] of buckets) {
+    if (set.size > 0) map.set(ch, [...set].join(""))
+  }
+  return map
+})()
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-function characterSearchTerms(character: {
-  name: string
-  nicknames?: readonly string[]
-}): string[] {
+function splitNameSegments(fullName: string): string[] {
+  return fullName
+    .split(NAME_SEGMENT_SPLIT)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 2)
+}
+
+function derivedNameSegments(fullName: string): string[] {
+  const parts = fullName
+    .split(NAME_SEGMENT_SPLIT)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.length <= 1) return []
+  const result: string[] = []
+  const first = parts[0]!
+  const last = parts[parts.length - 1]!
+  if (first.length >= 2 && first !== fullName) result.push(first)
+  if (last.length >= 2 && last !== fullName && last !== first) result.push(last)
+  return result
+}
+
+function collectSharedSegments(characters: readonly { name: string }[]): {
+  shared: Set<string>
+  ownedTerms: Set<string>
+} {
+  const freq = new Map<string, number>()
+  const ownedTerms = new Set<string>()
+  for (const character of characters) {
+    const full = character.name.trim()
+    if (full) ownedTerms.add(full)
+    for (const seg of new Set(splitNameSegments(full))) {
+      freq.set(seg, (freq.get(seg) ?? 0) + 1)
+      ownedTerms.add(seg)
+    }
+  }
+  const shared = new Set<string>()
+  for (const [seg, count] of freq) {
+    if (count > 1) shared.add(seg)
+  }
+  return { shared, ownedTerms }
+}
+
+function characterSearchTerms(
+  character: { name: string; nicknames?: readonly string[] },
+  sharedSegments?: ReadonlySet<string>,
+): string[] {
   const terms = new Set<string>()
   const fullName = character.name.trim()
-  if (fullName.length >= 2) terms.add(fullName)
-  else if (fullName.length === 1) terms.add(fullName)
-  const firstSegment = fullName.split(NAME_SEGMENT_SPLIT)[0]?.trim()
-  if (firstSegment && firstSegment.length >= 2 && firstSegment !== fullName) {
-    terms.add(firstSegment)
+  if (fullName.length >= 1) terms.add(fullName)
+  for (const segment of derivedNameSegments(fullName)) {
+    if (!sharedSegments?.has(segment)) terms.add(segment)
   }
   for (const nickname of character.nicknames ?? []) {
     const trimmed = nickname.trim()
@@ -470,19 +554,74 @@ function characterSearchTerms(character: {
   return [...terms].sort((a, b) => b.length - a.length)
 }
 
-/** Count non-overlapping appearances of a character's names/nicknames in book prose. */
-export function countCharacterMentions(
+function discoverTransliterationVariant(
+  term: string,
+  storyText: string,
+  ownedTerms?: ReadonlySet<string>,
+): string | null {
+  if (!PURE_CJK_TRANSLIT_TERM.test(term)) return null
+  const patterns: string[] = []
+  for (let i = 0; i < term.length; i += 1) {
+    const alts = TRANSLITERATION_ALTS.get(term[i]!)
+    if (!alts) continue
+    patterns.push(
+      `${escapeRegex(term.slice(0, i))}[${escapeRegex(alts)}]${escapeRegex(term.slice(i + 1))}`,
+    )
+  }
+  if (patterns.length === 0) return null
+  const regex = new RegExp(patterns.join("|"), "gu")
+  const counts = new Map<string, number>()
+  let match = regex.exec(storyText)
+  while (match !== null) {
+    const hit = match[0]
+    if (!ownedTerms?.has(hit)) {
+      counts.set(hit, (counts.get(hit) ?? 0) + 1)
+    }
+    match = regex.exec(storyText)
+  }
+  let best: string | null = null
+  let bestCount = 0
+  for (const [hit, count] of counts) {
+    if (count > bestCount) {
+      best = hit
+      bestCount = count
+    }
+  }
+  return best
+}
+
+function countMentionsWithContext(
   character: { name: string; nicknames?: readonly string[] },
   storyText: string,
+  sharedSegments?: ReadonlySet<string>,
+  ownedTerms?: ReadonlySet<string>,
 ): number {
   if (!storyText) return 0
-  const terms = characterSearchTerms(character)
-  if (terms.length === 0) return 0
-  const pattern = terms
+  const baseTerms = characterSearchTerms(character, sharedSegments)
+  if (baseTerms.length === 0) return 0
+  const terms = new Set(baseTerms)
+  const fullName = character.name.trim()
+  for (const term of baseTerms) {
+    if (term.length >= 3 && !storyText.includes(term)) {
+      const variant = discoverTransliterationVariant(
+        term,
+        storyText,
+        ownedTerms,
+      )
+      if (variant) {
+        terms.add(variant)
+        if (fullName.includes(term) && fullName !== term) {
+          terms.add(fullName.replace(term, variant))
+        }
+      }
+    }
+  }
+  const ordered = [...terms].sort((a, b) => b.length - a.length)
+  const pattern = ordered
     .map((term) =>
       /^[A-Za-z0-9\s'-]+$/.test(term)
         ? `\\b${escapeRegex(term)}\\b`
-        : escapeRegex(term),
+        : escapeRegex(term).replace(/[·‧・]/g, "[·‧・]"),
     )
     .join("|")
   const regex = new RegExp(pattern, "giu")
@@ -491,14 +630,26 @@ export function countCharacterMentions(
   return count
 }
 
+/** Count non-overlapping appearances of a character's names/nicknames in book prose. */
+export function countCharacterMentions(
+  character: { name: string; nicknames?: readonly string[] },
+  storyText: string,
+): number {
+  return countMentionsWithContext(character, storyText)
+}
+
 export function countBookCharacterMentions<
   T extends { id?: string; name: string; nicknames?: readonly string[] },
 >(characters: readonly T[], storyText: string): Map<string, number> {
+  const { shared, ownedTerms } = collectSharedSegments(characters)
   const counts = new Map<string, number>()
   for (const character of characters) {
     const key = character.id || character.name
     if (key === "narrator") continue
-    counts.set(key, countCharacterMentions(character, storyText))
+    counts.set(
+      key,
+      countMentionsWithContext(character, storyText, shared, ownedTerms),
+    )
   }
   return counts
 }
@@ -507,8 +658,9 @@ export function countCharacterListMentions(
   characters: readonly { name: string; nicknames?: readonly string[] }[],
   storyText: string,
 ): number[] {
+  const { shared, ownedTerms } = collectSharedSegments(characters)
   return characters.map((character) =>
-    countCharacterMentions(character, storyText),
+    countMentionsWithContext(character, storyText, shared, ownedTerms),
   )
 }
 
