@@ -87,7 +87,10 @@ import {
   epubPreferencesForSpread,
 } from "@/lib/readium/epubReaderPrefs"
 import { EpubSearchService } from "@/lib/readium/epubSearch"
-import { findBookCharacterPassages } from "@/lib/readium/characterIntroductions"
+import {
+  extractBookStoryCorpus,
+  findBookCharacterPassages,
+} from "@/lib/readium/characterIntroductions"
 import {
   applyEpubSearchHighlight,
   clearEpubSearchHighlight,
@@ -1111,6 +1114,29 @@ function useEpubReaderController({
       ),
     [epubSearchService, epubTextResources, tocItems],
   )
+
+  const storyCorpusCacheRef = useRef<{
+    resources: EpubTextResource[]
+    toc: ReaderTocItem[]
+    corpus: string
+  } | null>(null)
+  const getStoryCorpus = useCallback(() => {
+    const cached = storyCorpusCacheRef.current
+    if (
+      cached &&
+      cached.resources === epubTextResources &&
+      cached.toc === tocItems
+    ) {
+      return cached.corpus
+    }
+    const corpus = extractBookStoryCorpus(epubTextResources, tocItems)
+    storyCorpusCacheRef.current = {
+      resources: epubTextResources,
+      toc: tocItems,
+      corpus,
+    }
+    return corpus
+  }, [epubTextResources, tocItems])
 
   const tocItemByKey = useMemo(() => {
     return new Map(tocItems.map((item) => [item.id, item]))
@@ -2424,6 +2450,7 @@ function useEpubReaderController({
         }
       : undefined,
     findIntroductions,
+    getStoryCorpus,
     getPageImages: async () => {
       const container = containerRef.current
       const nav = navigatorRef.current

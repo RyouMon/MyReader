@@ -1,4 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react"
+import {
+  countCharacterListMentions,
+  defaultCandidateSelection,
+} from "@my-reader/tools/narration-plan"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Linking } from "react-native"
@@ -34,6 +38,7 @@ export type CharacterImportMode = "book" | "encyclopedia"
 export function NarrationCharacterImport({
   book,
   currentHref,
+  storyCorpus,
   mode,
   palette,
   saving,
@@ -44,6 +49,7 @@ export function NarrationCharacterImport({
 }: {
   book: NarrationBook
   currentHref?: string
+  storyCorpus?: string
   mode: CharacterImportMode
   palette: ReaderChromePalette
   saving: boolean
@@ -139,14 +145,22 @@ export function NarrationCharacterImport({
   const failure =
     draftCharacters.error ?? searchSources.error ?? introductions.error
   const message = importError(error, failure)
+  const mentionCounts = useMemo(
+    () =>
+      candidates && storyCorpus
+        ? countCharacterListMentions(candidates, storyCorpus)
+        : null,
+    [candidates, storyCorpus],
+  )
   const extract = () => {
     if (!input) return
     draftCharacters.mutate(input, {
       onSuccess: (values) => {
         setCandidates(values)
-        setSelected(
-          new Set(values.flatMap((value, index) => (value.id ? [] : [index]))),
-        )
+        const counts = storyCorpus
+          ? countCharacterListMentions(values, storyCorpus)
+          : null
+        setSelected(defaultCandidateSelection(values, counts))
       },
     })
   }
@@ -182,6 +196,7 @@ export function NarrationCharacterImport({
       {candidates ? (
         <CharacterCandidates
           candidates={candidates}
+          mentionCounts={mentionCounts}
           selected={selected}
           disabled={saving}
           palette={palette}
@@ -234,18 +249,21 @@ function draftInput(
 
 function CharacterCandidates({
   candidates,
+  mentionCounts,
   selected,
   disabled,
   palette,
   onToggle,
 }: {
   candidates: BookCharacter[]
+  mentionCounts: number[] | null
   selected: Set<number>
   disabled: boolean
   palette: ReaderChromePalette
   onToggle: (index: number) => void
 }) {
   const { t } = useTranslation()
+  const formColors = readerFormColors(palette)
   return (
     <View>
       {candidates.length === 0 ? (
@@ -253,35 +271,55 @@ function CharacterCandidates({
           {t("narration.noCandidates")}
         </Text>
       ) : null}
-      {candidates.map((candidate, index) => (
-        <ReaderChoiceRow
-          key={`${candidate.name}:${index}`}
-          title={candidate.name}
-          label={
-            candidate.id
-              ? t("narration.replaceCharacter", { name: candidate.name })
-              : candidate.name
-          }
-          badge={
-            candidate.id ? (
-              <StatusBadge
-                label={t(
-                  selected.has(index)
-                    ? "narration.willReplace"
-                    : "narration.alreadyExists",
-                )}
-                emphasized={selected.has(index)}
-                colors={readerFormColors(palette)}
-              />
-            ) : null
-          }
-          detail={candidate.description}
-          selected={selected.has(index)}
-          disabled={disabled}
-          palette={palette}
-          onPress={() => onToggle(index)}
-        />
-      ))}
+      {candidates.map((candidate, index) => {
+        const count = mentionCounts?.[index]
+        const presenceBadge =
+          count !== undefined ? (
+            <StatusBadge
+              label={
+                count > 0
+                  ? t("narration.mentionsCount", { count })
+                  : t("narration.notInBook")
+              }
+              emphasized={false}
+              colors={formColors}
+            />
+          ) : null
+        return (
+          <ReaderChoiceRow
+            key={`${candidate.name}:${index}`}
+            title={candidate.name}
+            label={
+              candidate.id
+                ? t("narration.replaceCharacter", { name: candidate.name })
+                : candidate.name
+            }
+            badge={
+              candidate.id || presenceBadge ? (
+                <View className="flex-row flex-wrap items-center gap-1.5">
+                  {candidate.id ? (
+                    <StatusBadge
+                      label={t(
+                        selected.has(index)
+                          ? "narration.willReplace"
+                          : "narration.alreadyExists",
+                      )}
+                      emphasized={selected.has(index)}
+                      colors={formColors}
+                    />
+                  ) : null}
+                  {presenceBadge}
+                </View>
+              ) : null
+            }
+            detail={candidate.description}
+            selected={selected.has(index)}
+            disabled={disabled}
+            palette={palette}
+            onPress={() => onToggle(index)}
+          />
+        )
+      })}
     </View>
   )
 }

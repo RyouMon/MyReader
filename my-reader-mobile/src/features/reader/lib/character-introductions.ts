@@ -132,6 +132,8 @@ const MIN_STORY_PASSAGE_CHARS = 120
 const MAX_STORY_PASSAGE_CHARS = 12_000
 const MAX_STORY_PASSAGES = 3
 const MAX_STORY_SCAN_ITEMS = 24
+const MAX_CORPUS_SCAN_ITEMS = 60
+const MAX_STORY_CORPUS_CHARS = 600_000
 
 function orderStoryLinks(links: Link[], currentHref?: string | null): Link[] {
   if (!currentHref) return links
@@ -251,4 +253,62 @@ export async function findBookCharacterPassages(
     ...introductions.map((item) => ({ ...item, defaultSelected: true })),
     ...extraStory.map((item) => ({ ...item, defaultSelected: false })),
   ]
+}
+
+/**
+ * Concatenate plain text from non-front-matter story sections of the current
+ * publication for fast local character-presence scanning (0 LLM tokens).
+ */
+export async function extractBookStoryCorpus(
+  publicationId: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const active = () => {
+    if (signal.aborted)
+      throw Object.assign(new Error("Aborted"), { name: "AbortError" })
+  }
+  const snapshot = await publication.getSnapshot(publicationId)
+  active()
+  const tocLinks = flatten(snapshot.tableOfContents ?? [])
+  const visited = new Set<string>()
+  const parts: string[] = []
+  let total = 0
+  let scanned = 0
+  for (const link of snapshot.readingOrder ?? []) {
+    active()
+    if (scanned >= MAX_CORPUS_SCAN_ITEMS || total >= MAX_STORY_CORPUS_CHARS) {
+      break
+    }
+    const id = link.href.split("#")[0] ?? link.href
+    if (!id || visited.has(id)) continue
+    visited.add(id)
+    const tocMatch = tocLinks.find((entry) =>
+      hrefRoughlyMatches(entry.href, link.href),
+    )
+    const title = tocMatch?.title?.trim() || link.title?.trim()
+    if (isStoryFrontMatter({ href: link.href, title })) continue
+    scanned += 1
+    const result = (await publication.getContent(publicationId, {
+      href: link.href,
+      type: "application/xhtml+xml",
+      title: link.title,
+      locations: {},
+    })) as ContentResult & { content?: ContentResult["utterances"] }
+    active()
+    const items = (result.utterances ?? result.content ?? []).filter((item) =>
+      hrefRoughlyMatches(item.locator.href, link.href),
+    )
+    const heading = items[0]?.text.trim().slice(0, 60)
+    if (isStoryFrontMatter({ href: link.href, title, heading })) continue
+    const remaining = MAX_STORY_CORPUS_CHARS - total
+    const text = items
+      .map((item) => item.text)
+      .join("\n")
+      .slice(0, remaining)
+      .trim()
+    if (!text) continue
+    parts.push(text)
+    total += text.length
+  }
+  return parts.join("\n\n")
 }

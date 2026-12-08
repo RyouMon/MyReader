@@ -1,13 +1,16 @@
+import { useQuery } from "@tanstack/react-query"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Library } from "@my-reader/tools/types/library"
 import { Button } from "@/src/components"
 import { type ReaderChromePalette } from "@/src/design/reader-chrome-palette"
 import { useBookNarration } from "@/src/domain/llm/use-book-narration"
+import { extractBookStoryCorpus } from "@/src/features/reader/lib/character-introductions"
 import type {
   BookCharacter,
   NarrationMergePlan,
   NarrationVoice,
+  SupportingVoices,
 } from "@/src/services/core/narration"
 import type { MobileTtsConfig } from "@/src/services/core/tts"
 import { errorMessage } from "@/src/i18n/error-message"
@@ -54,6 +57,7 @@ type Props = {
 type CharacterView =
   | { kind: "settings" | "list" | "plan" }
   | { kind: "edit"; character: BookCharacter }
+  | { kind: "supporting"; slot: "male" | "female" }
   | { kind: "import"; mode: CharacterImportMode }
   | { kind: "merge"; plan: NarrationMergePlan }
 
@@ -89,6 +93,15 @@ function BookNarrationContent({
     book.bookId,
   )
   const [view, setView] = useState<CharacterView>({ kind: "settings" })
+  const storyCorpusQuery = useQuery({
+    queryKey: ["book-story-corpus", book.publicationId],
+    queryFn: ({ signal }) =>
+      extractBookStoryCorpus(book.publicationId!, signal),
+    enabled: Boolean(book.publicationId) && view.kind !== "settings",
+    staleTime: Infinity,
+    retry: false,
+  })
+  const storyCorpus = storyCorpusQuery.data
   const goBack = useCallback(() => {
     setView({
       kind: view.kind === "list" || view.kind === "plan" ? "settings" : "list",
@@ -117,9 +130,12 @@ function BookNarrationContent({
         {children}
       </ReaderSheetPage>
     )
-  const commit = (characters: BookCharacter[]) =>
+  const commit = (
+    characters: BookCharacter[],
+    supportingVoices: SupportingVoices | undefined = settings.supportingVoices,
+  ) =>
     save.mutate(
-      { ...settings, characters },
+      { ...settings, characters, supportingVoices },
       {
         onSuccess: () => {
           setView({ kind: "list" })
@@ -159,6 +175,35 @@ function BookNarrationContent({
       </NarrationSettingsEntry>
     )
 
+  if (view.kind === "supporting")
+    return (
+      <NarrationCharacterEditor
+        voiceOnly
+        character={{
+          id: `supporting:${view.slot}`,
+          name: viewTitle(view, t),
+          nicknames: [],
+          description: "",
+          voice: settings.supportingVoices?.[view.slot],
+          instructions: "",
+        }}
+        config={config}
+        readingVoice={readingVoice}
+        language={book.language}
+        palette={palette}
+        saving={save.isPending}
+        error={error}
+        onCancel={goBack}
+        onSave={(value) =>
+          commit(settings.characters, {
+            male: settings.supportingVoices?.male,
+            female: settings.supportingVoices?.female,
+            [view.slot]: value.voice,
+          })
+        }
+      />
+    )
+
   if (view.kind === "edit")
     return (
       <NarrationCharacterEditor
@@ -187,6 +232,7 @@ function BookNarrationContent({
       <NarrationCharacterImport
         book={book}
         currentHref={currentHref}
+        storyCorpus={storyCorpus}
         mode={view.mode}
         palette={palette}
         saving={save.isPending}
@@ -272,11 +318,14 @@ function BookNarrationContent({
       config={config}
       readingVoice={readingVoice}
       characters={settings.characters}
+      supportingVoices={settings.supportingVoices}
+      storyCorpus={storyCorpus}
       palette={palette}
       busy={busy}
       hasPublication={Boolean(book.publicationId)}
       errorNode={errorNode}
       onEdit={(character) => setView({ kind: "edit", character })}
+      onEditSupporting={(slot) => setView({ kind: "supporting", slot })}
       onImport={(mode) => setView({ kind: "import", mode })}
       onDelete={commit}
       onAutoAssign={commit}
@@ -286,6 +335,13 @@ function BookNarrationContent({
 
 function viewTitle(view: CharacterView, t: TFunction) {
   if (view.kind === "plan") return t("narration.plan.title")
+  if (view.kind === "supporting") {
+    return t(
+      view.slot === "male"
+        ? "narration.supportingMale"
+        : "narration.supportingFemale",
+    )
+  }
   if (view.kind === "edit")
     return view.character.id === "narrator"
       ? t("narration.narrator")

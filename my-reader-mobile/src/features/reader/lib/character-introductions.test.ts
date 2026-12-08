@@ -1,5 +1,6 @@
 import { publication, search, type Locator } from "@my-reader/readium"
 import {
+  extractBookStoryCorpus,
   extractStoryPassages,
   findBookCharacterPassages,
   findCharacterIntroductions,
@@ -280,4 +281,39 @@ it("pre-selects story chapters automatically when no character introduction exis
       defaultSelected: true,
     },
   ])
+})
+
+it("concatenates story chapters into a corpus while skipping front-matter and cast directories", async () => {
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "cast.xhtml", title: "角色介绍" },
+      { href: "ch1.xhtml", title: "第一章" },
+      { href: "ch2.xhtml", title: "第二章" },
+    ],
+    readingOrder: [
+      { href: "cover.xhtml", type: "application/xhtml+xml" },
+      { href: "cast.xhtml", type: "application/xhtml+xml" },
+      { href: "ch1.xhtml", type: "application/xhtml+xml" },
+      { href: "ch2.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances:
+          loc?.href === "ch1.xhtml"
+            ? [passage("ch1.xhtml", "莱因哈特下令舰队前进。")]
+            : loc?.href === "ch2.xhtml"
+              ? [passage("ch2.xhtml", "杨威利平静地喝了一口红茶。")]
+              : [passage(loc!.href, "鲁道夫·冯·高登巴姆")],
+      }) as never,
+  )
+
+  const corpus = await extractBookStoryCorpus(
+    "book",
+    new AbortController().signal,
+  )
+  expect(corpus).toContain("莱因哈特下令舰队前进")
+  expect(corpus).toContain("杨威利平静地喝了一口红茶")
+  expect(corpus).not.toContain("鲁道夫")
 })

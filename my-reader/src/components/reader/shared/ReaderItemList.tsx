@@ -49,6 +49,9 @@ export function ReaderItemList({
   mutating = false,
   themeStyle,
   children,
+  afterRows,
+  hasHiddenSelectableRows = false,
+  onSelectionModeChange,
   footerActions,
   footerStatus,
   onOpen,
@@ -65,6 +68,9 @@ export function ReaderItemList({
   mutating?: boolean
   themeStyle?: CSSProperties
   children?: ReactNode
+  afterRows?: ReactNode
+  hasHiddenSelectableRows?: boolean
+  onSelectionModeChange?: (selecting: boolean) => void
   footerActions?: ReactNode
   footerStatus?: ReactNode
   onOpen?: (id: string) => void
@@ -95,6 +101,10 @@ export function ReaderItemList({
   const selectionMode = selecting || selectedRows.length > 0
   const allSelected =
     selectableRows.length > 0 && selectedRows.length === selectableRows.length
+
+  useEffect(() => {
+    onSelectionModeChange?.(selectionMode)
+  }, [onSelectionModeChange, selectionMode])
 
   useEffect(() => {
     if (!selectionMode) return
@@ -179,6 +189,7 @@ export function ReaderItemList({
               )
             })}
           </ul>
+          {!virtualized ? afterRows : null}
         </div>
       </ReaderSidePanelScrollArea>
       {footerStatus ? (
@@ -190,7 +201,10 @@ export function ReaderItemList({
         count={selectedRows.length}
         allSelected={allSelected}
         selectionDisabled={
-          mutating || (!selectionMode && selectableRows.length === 0)
+          mutating ||
+          (!selectionMode &&
+            selectableRows.length === 0 &&
+            !hasHiddenSelectableRows)
         }
         selectAllDisabled={mutating || selectableRows.length === 0}
         deleteDisabled={mutating || !onDelete}

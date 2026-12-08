@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import {
+  countCharacterListMentions,
+  defaultCandidateSelection,
+} from "@my-reader/tools/narration-plan"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, List, ListChecks, Loader2, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -25,12 +29,14 @@ export function CharacterImportPanel({
   book,
   mode,
   findIntroductions,
+  storyCorpus,
   saving,
   onImport,
 }: {
   book: NarrationBook
   mode: CharacterImportMode
   findIntroductions?: () => Promise<CharacterIntroduction[]>
+  storyCorpus?: string
   saving: boolean
   onImport: (characters: BookCharacterDto[]) => void
 }) {
@@ -50,6 +56,7 @@ export function CharacterImportPanel({
       {candidates ? (
         <CharacterCandidates
           candidates={candidates}
+          storyCorpus={storyCorpus}
           saving={saving}
           onRevise={() => setCandidates(null)}
           onImport={onImport}
@@ -119,20 +126,25 @@ function ImportModeBody({
 
 function CharacterCandidates({
   candidates,
+  storyCorpus,
   saving,
   onRevise,
   onImport,
 }: {
   candidates: BookCharacterDto[]
+  storyCorpus?: string
   saving: boolean
   onRevise: () => void
   onImport: (characters: BookCharacterDto[]) => void
 }) {
   const { t } = useTranslation()
-  const [selected, setSelected] = useState(
-    new Set(
-      candidates.flatMap((candidate, index) => (candidate.id ? [] : [index])),
-    ),
+  const mentionCounts = useMemo(
+    () =>
+      storyCorpus ? countCharacterListMentions(candidates, storyCorpus) : null,
+    [candidates, storyCorpus],
+  )
+  const [selected, setSelected] = useState(() =>
+    defaultCandidateSelection(candidates, mentionCounts),
   )
   const allSelected =
     candidates.length > 0 && selected.size === candidates.length
@@ -187,6 +199,15 @@ function CharacterCandidates({
                       ? "narration.willReplace"
                       : "narration.alreadyExists",
                   )}
+                </Badge>
+              ) : null}
+              {mentionCounts !== null ? (
+                <Badge variant="outline">
+                  {mentionCounts[index]! > 0
+                    ? t("narration.mentionsCount", {
+                        count: mentionCounts[index]!,
+                      })
+                    : t("narration.notInBook")}
                 </Badge>
               ) : null}
             </span>

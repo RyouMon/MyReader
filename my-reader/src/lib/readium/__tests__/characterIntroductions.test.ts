@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { EpubSearchService } from "../epubSearch"
 import {
+  extractBookStoryCorpus,
   extractStoryPassages,
   findBookCharacterPassages,
   findCharacterIntroductions,
@@ -321,5 +322,41 @@ describe("findBookCharacterPassages", () => {
       title: "第一章",
       defaultSelected: true,
     })
+  })
+})
+
+describe("extractBookStoryCorpus", () => {
+  it("concatenates story chapters while excluding front-matter and cast directories", () => {
+    const resources = [
+      {
+        href: "cover.xhtml",
+        type: "application/xhtml+xml",
+        html: "<p>鲁道夫封面</p>",
+      },
+      {
+        href: "cast.xhtml",
+        type: "application/xhtml+xml",
+        html: "<h1>角色介绍</h1><p>鲁道夫·冯·高登巴姆：银河帝国初代皇帝。</p>",
+      },
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: "<h1>第一章</h1><p>莱因哈特望向星海。</p>",
+      },
+      {
+        href: "ch2.xhtml",
+        type: "application/xhtml+xml",
+        html: "<h1>第二章</h1><p>杨威利喝了一口红茶。</p>",
+      },
+    ]
+    const toc = [
+      { id: "cast", label: "角色介绍", href: "cast.xhtml", pageIndex: 0 },
+      { id: "c1", label: "第一章", href: "ch1.xhtml", pageIndex: 1 },
+      { id: "c2", label: "第二章", href: "ch2.xhtml", pageIndex: 2 },
+    ]
+    const corpus = extractBookStoryCorpus(resources, toc)
+    expect(corpus).toContain("莱因哈特望向星海")
+    expect(corpus).toContain("杨威利喝了一口红茶")
+    expect(corpus).not.toContain("鲁道夫")
   })
 })

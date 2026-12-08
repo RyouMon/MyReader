@@ -28,6 +28,7 @@ export function NarrationCharacterEditor({
   config,
   palette,
   saving,
+  voiceOnly = false,
   onSave,
   onCancel,
   readingVoice,
@@ -38,6 +39,7 @@ export function NarrationCharacterEditor({
   config: MobileTtsConfig
   palette: ReaderChromePalette
   saving: boolean
+  voiceOnly?: boolean
   onSave: (value: BookCharacter) => void
   onCancel: () => void
   readingVoice: NarrationVoice
@@ -90,7 +92,8 @@ export function NarrationCharacterEditor({
   ])
   const colors = readerFormColors(palette)
   const valid = Boolean(
-    draft.name.trim() && (!draft.voice || draft.voice.voiceId.trim()),
+    (voiceOnly || draft.name.trim()) &&
+      (!draft.voice || draft.voice.voiceId.trim()),
   )
   return (
     <ReaderSheetPage
@@ -153,7 +156,7 @@ export function NarrationCharacterEditor({
           {error}
         </Text>
       ) : null}
-      {draft.id !== "narrator" ? (
+      {!voiceOnly && draft.id !== "narrator" ? (
         <>
           <ProviderTextField
             required
@@ -187,29 +190,31 @@ export function NarrationCharacterEditor({
         config={config}
         palette={palette}
       />
-      {draft.voice?.engine !== "system" ? (
-        <>
-          <ProviderTextField
-            testID="narration-instructions"
-            multiline
-            label={t("narration.instructions")}
-            palette={palette}
-            value={draft.instructions}
-            onChangeText={(instructions) =>
-              setDraft({ ...draft, instructions })
-            }
-          />
-          {!supportsInstructions ? (
-            <Text className="text-xs" style={{ color: palette.textMuted }}>
-              {t("narration.instructionsUnsupported")}
-            </Text>
-          ) : null}
-        </>
-      ) : (
-        <Text className="text-xs" style={{ color: palette.textMuted }}>
-          {t("narration.instructionsUnsupported")}
-        </Text>
-      )}
+      {!voiceOnly ? (
+        draft.voice?.engine !== "system" ? (
+          <>
+            <ProviderTextField
+              testID="narration-instructions"
+              multiline
+              label={t("narration.instructions")}
+              palette={palette}
+              value={draft.instructions}
+              onChangeText={(instructions) =>
+                setDraft({ ...draft, instructions })
+              }
+            />
+            {!supportsInstructions ? (
+              <Text className="text-xs" style={{ color: palette.textMuted }}>
+                {t("narration.instructionsUnsupported")}
+              </Text>
+            ) : null}
+          </>
+        ) : (
+          <Text className="text-xs" style={{ color: palette.textMuted }}>
+            {t("narration.instructionsUnsupported")}
+          </Text>
+        )
+      ) : null}
       {draft.source ? (
         <Text
           accessibilityRole="link"

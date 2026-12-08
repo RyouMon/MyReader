@@ -49,6 +49,77 @@ function isPreviewDisabled(
   return effectiveVoice.engine === "provider" && !effectiveVoice.voiceId.trim()
 }
 
+function CharacterIdentityFields({
+  draft,
+  nicknames,
+  onChangeDraft,
+  onChangeNicknames,
+}: {
+  draft: BookCharacterDto
+  nicknames: string
+  onChangeDraft: (draft: BookCharacterDto) => void
+  onChangeNicknames: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <FormTextField
+        id="character-name"
+        value={draft.name}
+        onChange={(event) =>
+          onChangeDraft({ ...draft, name: event.target.value })
+        }
+        required
+        label={t("narration.name")}
+      />
+      <FormTextField
+        id="character-nicknames"
+        value={nicknames}
+        onChange={(event) => onChangeNicknames(event.target.value)}
+        label={t("narration.nicknames")}
+      />
+      <FormTextField
+        id="character-description"
+        value={draft.description}
+        onChange={(event) =>
+          onChangeDraft({ ...draft, description: event.target.value })
+        }
+        label={t("narration.description")}
+      />
+    </>
+  )
+}
+
+function CharacterInstructionsField({
+  draft,
+  supportsInstructions,
+  onChangeDraft,
+}: {
+  draft: BookCharacterDto
+  supportsInstructions: boolean
+  onChangeDraft: (draft: BookCharacterDto) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <FormTextField
+        id="character-instructions"
+        value={draft.instructions}
+        disabled={draft.voice?.engine === "system"}
+        onChange={(event) =>
+          onChangeDraft({ ...draft, instructions: event.target.value })
+        }
+        label={t("narration.instructions")}
+      />
+      {!supportsInstructions ? (
+        <p className="text-xs text-reader-chrome-muted">
+          {t("narration.instructionsUnsupported")}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 export function CharacterEditor({
   character,
   config,
@@ -56,6 +127,7 @@ export function CharacterEditor({
   themeStyle,
   saving,
   error,
+  voiceOnly = false,
   onSave,
   onCancel,
 }: {
@@ -65,6 +137,7 @@ export function CharacterEditor({
   themeStyle?: CSSProperties
   saving: boolean
   error?: string
+  voiceOnly?: boolean
   onSave: (value: BookCharacterDto) => void
   onCancel: () => void
 }) {
@@ -96,7 +169,7 @@ export function CharacterEditor({
     enabled: Boolean(provider),
   })
   const voiceSelected = !draft.voice || Boolean(draft.voice.voiceId.trim())
-  const valid = Boolean(draft.name.trim() && voiceSelected)
+  const valid = Boolean((voiceOnly || draft.name.trim()) && voiceSelected)
   return (
     <form
       className="flex min-h-0 flex-1 flex-col"
@@ -119,32 +192,13 @@ export function CharacterEditor({
         <div className="flex flex-col gap-3">
           {error ? <FieldError>{error}</FieldError> : null}
           <FieldGroup>
-            {draft.id !== "narrator" ? (
-              <>
-                <FormTextField
-                  id="character-name"
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft({ ...draft, name: event.target.value })
-                  }
-                  required
-                  label={t("narration.name")}
-                />
-                <FormTextField
-                  id="character-nicknames"
-                  value={nicknames}
-                  onChange={(event) => setNicknames(event.target.value)}
-                  label={t("narration.nicknames")}
-                />
-                <FormTextField
-                  id="character-description"
-                  value={draft.description}
-                  onChange={(event) =>
-                    setDraft({ ...draft, description: event.target.value })
-                  }
-                  label={t("narration.description")}
-                />
-              </>
+            {!voiceOnly && draft.id !== "narrator" ? (
+              <CharacterIdentityFields
+                draft={draft}
+                nicknames={nicknames}
+                onChangeDraft={setDraft}
+                onChangeNicknames={setNicknames}
+              />
             ) : null}
             <Field>
               <FormSelect
@@ -220,19 +274,12 @@ export function CharacterEditor({
             {voices.error ? (
               <FieldError>{errorMessage(voices.error)}</FieldError>
             ) : null}
-            <FormTextField
-              id="character-instructions"
-              value={draft.instructions}
-              disabled={draft.voice?.engine === "system"}
-              onChange={(event) =>
-                setDraft({ ...draft, instructions: event.target.value })
-              }
-              label={t("narration.instructions")}
-            />
-            {!supportsInstructions ? (
-              <p className="text-xs text-reader-chrome-muted">
-                {t("narration.instructionsUnsupported")}
-              </p>
+            {!voiceOnly ? (
+              <CharacterInstructionsField
+                draft={draft}
+                supportsInstructions={supportsInstructions}
+                onChangeDraft={setDraft}
+              />
             ) : null}
           </FieldGroup>
           {draft.source ? (

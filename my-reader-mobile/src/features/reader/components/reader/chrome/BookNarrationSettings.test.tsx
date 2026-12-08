@@ -21,6 +21,7 @@ import type { BookCharacter } from "@/src/services/core/narration"
 const mockSave = jest.fn()
 const mockListVoices = jest.fn()
 let mockAliceVoice: BookCharacter["voice"]
+let mockExtraCharacters: BookCharacter[] = []
 jest.mock("@/src/domain/llm/use-book-narration", () => ({
   useBookNarration: () => ({
     query: {
@@ -40,10 +41,11 @@ jest.mock("@/src/domain/llm/use-book-narration", () => ({
             id: "alice",
             name: "Alice",
             nicknames: [],
-            description: "",
+            description: "年轻女性",
             instructions: "Softly",
             voice: mockAliceVoice,
           },
+          ...mockExtraCharacters,
         ],
       },
     },
@@ -58,6 +60,20 @@ jest.mock("@/src/services/core/tts", () => ({
 }))
 jest.mock("@/src/services/core/llm", () => ({ getLlmConfig: jest.fn() }))
 jest.mock("@my-reader/readium", () => ({
+  publication: {
+    getSnapshot: jest.fn().mockResolvedValue({
+      tableOfContents: [{ href: "ch1.xhtml", title: "第一章" }],
+      readingOrder: [{ href: "ch1.xhtml", type: "application/xhtml+xml" }],
+    }),
+    getContent: jest.fn().mockResolvedValue({
+      utterances: [
+        {
+          text: `${"Alice spoke calmly. ".repeat(6)}Bob answered once.`,
+          locator: { href: "ch1.xhtml", type: "application/xhtml+xml" },
+        },
+      ],
+    }),
+  },
   tts: {
     getSystemVoices: () =>
       Promise.resolve([{ id: "system-voice", name: "System Voice" }]),
@@ -165,6 +181,7 @@ const config: MobileTtsConfig = {
 beforeEach(() => {
   jest.clearAllMocks()
   mockAliceVoice = undefined
+  mockExtraCharacters = []
   mockListVoices.mockResolvedValue([{ id: "A", language: "zh" }])
 })
 
@@ -401,4 +418,79 @@ it("auto-assigns voices for unvoiced roles and shows an unsupported-instructions
   expect(
     await screen.findByText("narration.instructionsUnsupported"),
   ).toBeTruthy()
+})
+
+it("groups characters into 3 tiers on mobile and targets auto-cast to main cast plus supporting voice pool", async () => {
+  mockAliceVoice = undefined
+  mockExtraCharacters = [
+    {
+      id: "bob",
+      name: "Bob",
+      nicknames: [],
+      description: "年轻男性",
+      instructions: "",
+    },
+    {
+      id: "ghost",
+      name: "Ghost",
+      nicknames: [],
+      description: "古代人物",
+      instructions: "",
+    },
+  ]
+  mockListVoices.mockResolvedValue([
+    { id: "A", language: "zh" },
+    { id: "F1", language: "zh", gender: "female" },
+    { id: "F2", language: "zh", gender: "female" },
+    { id: "M1", language: "zh", gender: "male" },
+  ])
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+        })
+      }
+    >
+      <BookNarrationSettings
+        book={{
+          library: { id: "library" } as Library,
+          bookId: 1,
+          title: "Book",
+          authors: [],
+          language: "zh",
+          publicationId: "pub-1",
+        }}
+        config={config}
+        readingVoice={{ engine: "provider", profileId: "one", voiceId: "A" }}
+        palette={{} as ReaderChromePalette}
+      />
+    </QueryClientProvider>,
+  )
+
+  fireEvent.press(screen.getByRole("button", { name: "narration.edit" }))
+  expect(await screen.findByText("narration.supportingVoices")).toBeTruthy()
+  expect(screen.getByText("Alice")).toBeTruthy()
+  // Minor (Bob) and absent (Ghost) are collapsed by default.
+  expect(screen.queryByText("Bob")).toBeNull()
+  expect(screen.queryByText("Ghost")).toBeNull()
+
+  fireEvent.press(
+    screen.getByRole("button", { name: "narration.autoAssignVoices" }),
+  )
+  await waitFor(() => expect(mockSave).toHaveBeenCalled())
+  const saved = mockSave.mock.calls[0]![0] as {
+    characters: BookCharacter[]
+    supportingVoices?: {
+      male?: { voiceId: string }
+      female?: { voiceId: string }
+    }
+  }
+  expect(saved.characters.find((c) => c.id === "alice")?.voice?.voiceId).toBe(
+    "F1",
+  )
+  expect(saved.characters.find((c) => c.id === "bob")?.voice).toBeUndefined()
+  expect(saved.characters.find((c) => c.id === "ghost")?.voice).toBeUndefined()
+  expect(saved.supportingVoices?.male?.voiceId).toBe("M1")
+  expect(saved.supportingVoices?.female?.voiceId).toBe("F2")
 })

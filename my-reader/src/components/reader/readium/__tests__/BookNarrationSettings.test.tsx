@@ -1149,3 +1149,104 @@ it("clears the missing-LLM notice when returning to the reader after configuring
     screen.queryByRole("button", { name: "narration.configureLlm" }),
   ).not.toBeInTheDocument()
 })
+
+it("groups characters into 3 tiers, targets auto-cast to main cast plus supporting pool, and edits supporting voices", async () => {
+  const user = userEvent.setup()
+  const multiVoiceConfig: TtsConfigDto = {
+    ...config,
+    profiles: [
+      {
+        ...config.profiles[0]!,
+        id: "one",
+      },
+    ],
+  }
+  const tieredSettings: BookNarrationSettingsDto = {
+    ...settings,
+    enabled: true,
+    supportingVoices: { male: null, female: null },
+    characters: [
+      settings.characters[0]!,
+      {
+        id: "c-main",
+        name: "莱因哈特",
+        nicknames: [],
+        description: "年轻男统帅",
+        voice: null,
+        instructions: "",
+        source: null,
+      },
+      {
+        id: "c-minor",
+        name: "安斯巴哈",
+        nicknames: [],
+        description: "帝国男军官",
+        voice: null,
+        instructions: "",
+        source: null,
+      },
+      {
+        id: "c-absent",
+        name: "鲁道夫",
+        nicknames: [],
+        description: "初代皇帝",
+        voice: null,
+        instructions: "",
+        source: null,
+      },
+    ],
+  }
+  mocks.getBookNarration.mockResolvedValue(tieredSettings)
+  mocks.listTtsVoices.mockResolvedValue([
+    { id: "narrator-v", name: "Narrator", language: "zh-CN", gender: null },
+    { id: "male-1", name: "Male 1", language: "zh-CN", gender: "male" },
+    { id: "male-2", name: "Male 2", language: "zh-CN", gender: "male" },
+    { id: "female-1", name: "Female 1", language: "zh-CN", gender: "female" },
+  ])
+  mocks.saveBookNarration.mockImplementation(async (_lib, next) => next)
+
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={multiVoiceConfig}
+        readingVoice={{
+          engine: "provider",
+          profileId: "one",
+          voiceId: "narrator-v",
+        }}
+        storyCorpus={`${"莱因哈特沉声命令。".repeat(6)}安斯巴哈只出现一次。`}
+      />
+    </QueryClientProvider>,
+  )
+
+  await openCharacters()
+  // Main character is immediately visible; minor and absent are collapsed behind tier sections.
+  expect(await screen.findByText("莱因哈特")).toBeVisible()
+  expect(screen.queryByText("安斯巴哈")).not.toBeInTheDocument()
+  expect(screen.queryByText("鲁道夫")).not.toBeInTheDocument()
+  expect(screen.getByText("narration.supportingVoices")).toBeVisible()
+
+  // Targeted auto-cast assigns ONLY main character and populates supportingVoices pool.
+  await user.click(
+    screen.getByRole("button", { name: "narration.autoAssignVoices" }),
+  )
+  await waitFor(() => expect(mocks.saveBookNarration).toHaveBeenCalled())
+  const saved = mocks.saveBookNarration.mock
+    .calls[0]![1] as BookNarrationSettingsDto
+  expect(saved.characters.find((c) => c.id === "c-main")?.voice).toEqual({
+    engine: "provider",
+    profileId: "one",
+    voiceId: "male-1",
+  })
+  expect(saved.characters.find((c) => c.id === "c-minor")?.voice).toBeNull()
+  expect(saved.characters.find((c) => c.id === "c-absent")?.voice).toBeNull()
+  expect(saved.supportingVoices).toEqual({
+    male: { engine: "provider", profileId: "one", voiceId: "male-2" },
+    female: { engine: "provider", profileId: "one", voiceId: "female-1" },
+  })
+})

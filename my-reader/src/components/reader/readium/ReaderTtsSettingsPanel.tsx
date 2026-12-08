@@ -40,6 +40,7 @@ type ReaderTtsSettingsPanelProps = {
   theme?: string
   book?: NarrationBook
   findIntroductions?: () => Promise<CharacterIntroduction[]>
+  getStoryCorpus?: () => string
 }
 
 const SETTINGS_EVENT_SOURCE = "reader-tts-settings"
@@ -58,6 +59,7 @@ export function ReaderTtsSettingsPanel({
   theme,
   book,
   findIntroductions,
+  getStoryCorpus,
 }: ReaderTtsSettingsPanelProps) {
   const { t, i18n } = useTranslation()
   const interfaceLanguage = i18n?.resolvedLanguage || i18n?.language || "en"
@@ -69,6 +71,10 @@ export function ReaderTtsSettingsPanel({
     null,
   )
   const themeStyle = useMemo(() => readerChromeThemeStyle(theme), [theme])
+  const storyCorpus = useMemo(
+    () => (visible ? getStoryCorpus?.() : undefined),
+    [visible, getStoryCorpus],
+  )
 
   useEffect(() => {
     if (!visible) {
@@ -308,6 +314,7 @@ export function ReaderTtsSettingsPanel({
             }
             themeStyle={themeStyle}
             findIntroductions={findIntroductions}
+            storyCorpus={storyCorpus}
             onConfigureLlm={() =>
               void openTtsProviderSettings().catch((err: unknown) =>
                 setError(errorMessage(err)),
