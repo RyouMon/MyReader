@@ -1,6 +1,7 @@
 import { publication, search, type Locator } from "@my-reader/readium"
 import {
   extractStoryPassages,
+  findBookCharacterPassages,
   findCharacterIntroductions,
 } from "./character-introductions"
 
@@ -210,5 +211,73 @@ it("skips front matter, colophon, synopsis, author bio and cast directory to rea
     "Section007.xhtml",
     "Section008.xhtml",
     "Section010.xhtml",
+  ])
+})
+
+it("unifies book passages by pre-selecting introductions and leaving additional story chapters unchecked", async () => {
+  const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "cast.xhtml", title: "角色介绍" },
+      { href: "ch1.xhtml", title: "第一章" },
+    ],
+    readingOrder: [
+      { href: "cast.xhtml", type: "application/xhtml+xml" },
+      { href: "ch1.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances:
+          loc?.href === "cast.xhtml"
+            ? [passage("cast.xhtml", "林岚：建筑设计师。")]
+            : [passage("ch1.xhtml", story)],
+      }) as never,
+  )
+
+  const passages = await findBookCharacterPassages(
+    "book",
+    new AbortController().signal,
+    "ch1.xhtml",
+  )
+  expect(passages).toEqual([
+    {
+      id: "cast.xhtml",
+      title: "角色介绍",
+      text: "林岚：建筑设计师。",
+      defaultSelected: true,
+    },
+    {
+      id: "ch1.xhtml",
+      title: "第一章",
+      text: story,
+      defaultSelected: false,
+    },
+  ])
+})
+
+it("pre-selects story chapters automatically when no character introduction exists", async () => {
+  const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [{ href: "ch1.xhtml", title: "第一章" }],
+    readingOrder: [{ href: "ch1.xhtml", type: "application/xhtml+xml" }],
+  } as never)
+  jest.mocked(publication.getContent).mockResolvedValue({
+    utterances: [passage("ch1.xhtml", story)],
+  } as never)
+
+  const passages = await findBookCharacterPassages(
+    "book",
+    new AbortController().signal,
+    "ch1.xhtml",
+  )
+  expect(passages).toEqual([
+    {
+      id: "ch1.xhtml",
+      title: "第一章",
+      text: story,
+      defaultSelected: true,
+    },
   ])
 })

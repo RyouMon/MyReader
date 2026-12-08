@@ -483,7 +483,7 @@ it.each([
   )
   await user.click(screen.getByRole("button", { name: "narration.search" }))
   await user.click(await screen.findByRole("button", { name: "Book" }))
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   const duplicate = await screen.findByRole("checkbox", {
     name: "narration.replaceCharacter",
   })
@@ -661,7 +661,7 @@ it("only sends selected book passages and waits for candidate confirmation", asy
   await user.click(screen.getByRole("menuitem", { name: "narration.fromBook" }))
   await user.click(await screen.findByRole("checkbox", { name: "角色介绍" }))
   expect(mocks.draftBookCharacters).not.toHaveBeenCalled()
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   expect(await screen.findByRole("checkbox", { name: /林岚/ })).toBeChecked()
   expect(mocks.draftBookCharacters).toHaveBeenCalledWith(
     "library",
@@ -699,11 +699,11 @@ it("requires a source selection when encyclopedia search returns several works",
   await user.click(screen.getByRole("button", { name: "narration.search" }))
   await screen.findByRole("button", { name: "Novel" })
   expect(
-    screen.getByRole("button", { name: "narration.organize" }),
+    screen.getByRole("button", { name: "narration.extract" }),
   ).toBeDisabled()
   expect(mocks.draftBookCharacters).not.toHaveBeenCalled()
   await user.click(screen.getByRole("button", { name: "Novel" }))
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   await screen.findByRole("button", { name: "narration.importSelected" })
   expect(mocks.draftBookCharacters).toHaveBeenCalledWith(
     "library",
@@ -716,32 +716,15 @@ it("requires a source selection when encyclopedia search returns several works",
   )
 })
 
-it("uses the user's prompt to draft candidates without automatically saving", async () => {
+it("exposes only manual, book, and encyclopedia entries under Add character", async () => {
   mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: true })
-  mocks.draftBookCharacters.mockResolvedValue([
-    { ...settings.characters[1], id: "" },
-  ])
   mount()
   const user = userEvent.setup()
   await openCharacters()
   await user.click(await screen.findByRole("button", { name: "narration.add" }))
-  await user.click(screen.getByRole("menuitem", { name: "narration.organize" }))
-  await user.type(
-    screen.getByLabelText("narration.prompt"),
-    "陈默是老师，请整理人物身份。",
-  )
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
-  await screen.findByRole("button", { name: "narration.importSelected" })
-  expect(mocks.draftBookCharacters).toHaveBeenCalledWith(
-    "library",
-    {
-      book,
-      input: { kind: "prompt", prompt: "陈默是老师，请整理人物身份。" },
-    },
-    expect.any(Function),
-    expect.any(AbortSignal),
-  )
-  expect(mocks.saveBookNarration).not.toHaveBeenCalled()
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent?.trim()),
+  ).toEqual(["narration.manualAdd", "narration.fromBook", "narration.import"])
 })
 
 it("uses bookmark-style multi-selection to delete characters in one save and protects the narrator", async () => {
@@ -972,7 +955,7 @@ it("offers a direct configure-LLM action when no default LLM is configured, skip
   await screen.findByRole("button", { name: "Book" })
   expect(mocks.searchBookCharacterSources).toHaveBeenCalled()
   await user.click(screen.getByRole("button", { name: "Book" }))
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   const revise = await screen.findByRole("button", {
     name: "narration.reviseImport",
   })
@@ -1043,12 +1026,20 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
   )
   mocks.saveBookNarration.mockImplementation(async (_lib, next) => next)
 
-  const findStoryPassages = vi.fn().mockResolvedValue([
+  const findBookPassages = vi.fn().mockResolvedValue([
+    {
+      id: "cast.xhtml",
+      title: "角色介绍",
+      text: "林岚：建筑设计师。",
+      locator: { href: "cast.xhtml", type: "application/xhtml+xml" },
+      defaultSelected: true,
+    },
     {
       id: "story:ch1.xhtml",
       title: "第一章",
       text: "第一章正文，林岚与陈默在车站相遇。",
       locator: { href: "ch1.xhtml", type: "application/xhtml+xml" },
+      defaultSelected: false,
     },
   ])
   render(
@@ -1065,8 +1056,7 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
           profileId: "one",
           voiceId: "narrator-v",
         }}
-        findIntroductions={async () => []}
-        findStoryPassages={findStoryPassages}
+        findIntroductions={findBookPassages}
       />
     </QueryClientProvider>,
   )
@@ -1091,17 +1081,17 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
     voiceId: "male-v",
   })
 
-  // 2. Fallback from book introduction search directly to story extraction
+  // 2. Unified book extraction pre-selects introductions while offering story chapters unchecked
   mocks.draftBookCharacters.mockResolvedValue([])
   await user.click(screen.getByRole("button", { name: "narration.add" }))
   await user.click(
     await screen.findByRole("menuitem", { name: "narration.fromBook" }),
   )
-  await user.click(
-    await screen.findByRole("button", { name: "narration.extractFromStory" }),
-  )
-  await waitFor(() => expect(findStoryPassages).toHaveBeenCalled())
-  await screen.findByText("第一章")
+  await waitFor(() => expect(findBookPassages).toHaveBeenCalled())
+  expect(
+    await screen.findByRole("checkbox", { name: "角色介绍" }),
+  ).toBeChecked()
+  expect(screen.getByRole("checkbox", { name: "第一章" })).not.toBeChecked()
 
   // 3. Unsupported instructions hint when editing a character using MiniMax
   await user.click(screen.getByRole("button", { name: "common.back" }))

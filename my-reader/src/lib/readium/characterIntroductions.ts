@@ -27,6 +27,7 @@ export type CharacterIntroduction = {
   title: string
   text: string
   locator: ReaderLocator
+  defaultSelected?: boolean
 }
 
 const isIntroduction = (text: string) =>
@@ -254,4 +255,34 @@ export function extractStoryPassages(
     if (passages.length >= MAX_STORY_PASSAGES) break
   }
   return passages.length > 0 ? passages : fallback
+}
+
+/**
+ * Unified book passage discovery for adding characters:
+ * finds dedicated character introduction sections first (pre-selected),
+ * and appends non-overlapping story chapters (pre-selected only when no introduction exists).
+ */
+export async function findBookCharacterPassages(
+  service: Pick<EpubSearchService, "start" | "next" | "close"> | null,
+  resources: EpubTextResource[],
+  toc: ReaderTocItem[],
+  currentHref?: string | null,
+): Promise<CharacterIntroduction[]> {
+  const introductions = service
+    ? await findCharacterIntroductions(service, resources, toc)
+    : []
+  const story = extractStoryPassages(resources, toc, currentHref)
+  if (introductions.length === 0) {
+    return story.map((item) => ({ ...item, defaultSelected: true }))
+  }
+  const extraStory = story.filter(
+    (item) =>
+      !introductions.some((intro) =>
+        hrefRoughlyMatches(intro.locator.href, item.locator.href),
+      ),
+  )
+  return [
+    ...introductions.map((item) => ({ ...item, defaultSelected: true })),
+    ...extraStory.map((item) => ({ ...item, defaultSelected: false })),
+  ]
 }

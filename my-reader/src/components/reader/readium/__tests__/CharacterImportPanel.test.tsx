@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-function mount(onImport: (characters: BookCharacterDto[]) => void) {
+async function mount(onImport: (characters: BookCharacterDto[]) => void) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <CharacterImportPanel
@@ -40,16 +40,26 @@ function mount(onImport: (characters: BookCharacterDto[]) => void) {
           authors: [],
           language: "zh",
         }}
-        mode="prompt"
+        mode="book"
+        findIntroductions={async () => [
+          {
+            id: "cast.xhtml",
+            title: "人物介绍",
+            text: "林岚：旅人。",
+            locator: {
+              href: "cast.xhtml",
+              type: "application/xhtml+xml",
+              locations: {},
+            },
+          },
+        ]}
         saving={false}
         onImport={onImport}
       />
     </QueryClientProvider>,
   )
-  fireEvent.change(screen.getByLabelText("narration.prompt"), {
-    target: { value: "林岚：旅人。" },
-  })
-  fireEvent.click(screen.getByRole("button", { name: "narration.organize" }))
+  await screen.findByRole("checkbox", { name: "人物介绍" })
+  fireEvent.click(screen.getByRole("button", { name: "narration.extract" }))
 }
 
 it("replaces the waiting label with live text, then shows only validated candidates", async () => {
@@ -64,8 +74,8 @@ it("replaces the waiting label with live text, then shows only validated candida
     },
   )
   const onImport = vi.fn()
-  mount(onImport)
-  await screen.findByRole("status", { name: "narration.organizing" })
+  await mount(onImport)
+  await screen.findByRole("status", { name: "narration.extracting" })
   act(() => emit({ kind: "reasoning", delta: "核对人物介绍\n正在整理林岚" }))
   expect(screen.getByText("核对人物介绍 正在整理林岚")).toBeVisible()
   expect(
@@ -105,7 +115,7 @@ it("requires an explicit selection when every candidate already exists", async (
   }
   vi.mocked(api.draftBookCharacters).mockResolvedValueOnce([candidate])
   const onImport = vi.fn()
-  mount(onImport)
+  await mount(onImport)
   const importButton = await screen.findByRole("button", {
     name: "narration.importSelected",
   })
@@ -137,7 +147,7 @@ it("selects every candidate including existing names and can clear the selection
   }))
   vi.mocked(api.draftBookCharacters).mockResolvedValueOnce(candidates)
   const onImport = vi.fn()
-  mount(onImport)
+  await mount(onImport)
   fireEvent.click(
     await screen.findByRole("button", { name: "common.selectAll" }),
   )
@@ -159,7 +169,7 @@ it("selects every candidate including existing names and can clear the selection
   expect(onImport).toHaveBeenCalledWith(candidates)
 })
 
-it("cancels organizing without accepting its result and retains the prompt for retry", async () => {
+it("cancels extracting without accepting its result and retains the passage selection for retry", async () => {
   let finish!: (value: BookCharacterDto[]) => void
   let signal!: AbortSignal
   vi.mocked(api.draftBookCharacters).mockImplementationOnce(
@@ -171,12 +181,12 @@ it("cancels organizing without accepting its result and retains the prompt for r
     },
   )
   const onImport = vi.fn()
-  mount(onImport)
+  await mount(onImport)
   fireEvent.click(await screen.findByRole("button", { name: "common.cancel" }))
   expect(signal.aborted).toBe(true)
-  expect(screen.getByLabelText("narration.prompt")).toHaveValue("林岚：旅人。")
+  expect(screen.getByRole("checkbox", { name: "人物介绍" })).toBeChecked()
   expect(
-    screen.getByRole("button", { name: "narration.organize" }),
+    screen.getByRole("button", { name: "narration.extract" }),
   ).toBeEnabled()
   await act(async () => finish([]))
   expect(

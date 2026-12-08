@@ -611,7 +611,6 @@ export function EpubReaderView({ state }: { state: EpubReaderViewState }) {
             session={ttsSession}
             book={state.narrationBook}
             findIntroductions={state.findIntroductions}
-            findStoryPassages={state.findStoryPassages}
             theme={isFixedLayout ? undefined : readerSettings.theme}
           />
         </>

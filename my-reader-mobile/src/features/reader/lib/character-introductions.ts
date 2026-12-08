@@ -30,7 +30,12 @@ const isIntroduction = (value: string) =>
   )
 const flatten = (links: Link[]): Link[] =>
   links.flatMap((link) => [link, ...flatten(link.children ?? [])])
-export type CharacterIntroduction = { id: string; title: string; text: string }
+export type CharacterIntroduction = {
+  id: string
+  title: string
+  text: string
+  defaultSelected?: boolean
+}
 
 export async function findCharacterIntroductions(
   publicationId: string,
@@ -221,4 +226,29 @@ export async function extractStoryPassages(
     if (passages.length >= MAX_STORY_PASSAGES) break
   }
   return passages.length > 0 ? passages : fallback
+}
+
+/**
+ * Unified book passage discovery for adding characters:
+ * finds dedicated character introduction sections first (pre-selected),
+ * and appends non-overlapping story chapters (pre-selected only when no introduction exists).
+ */
+export async function findBookCharacterPassages(
+  publicationId: string,
+  signal: AbortSignal,
+  currentHref?: string | null,
+): Promise<CharacterIntroduction[]> {
+  const introductions = await findCharacterIntroductions(publicationId, signal)
+  const story = await extractStoryPassages(publicationId, signal, currentHref)
+  if (introductions.length === 0) {
+    return story.map((item) => ({ ...item, defaultSelected: true }))
+  }
+  const extraStory = story.filter(
+    (item) =>
+      !introductions.some((intro) => hrefRoughlyMatches(intro.id, item.id)),
+  )
+  return [
+    ...introductions.map((item) => ({ ...item, defaultSelected: true })),
+    ...extraStory.map((item) => ({ ...item, defaultSelected: false })),
+  ]
 }

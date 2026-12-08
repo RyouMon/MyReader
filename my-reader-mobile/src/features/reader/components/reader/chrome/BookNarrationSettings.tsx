@@ -192,7 +192,6 @@ function BookNarrationContent({
         saving={save.isPending}
         error={error}
         onCancel={goBack}
-        onSwitchMode={(mode) => setView({ kind: "import", mode })}
         onHeaderActionChange={onHeaderActionChange}
         onImport={(characters) =>
           commit([
@@ -294,9 +293,7 @@ function viewTitle(view: CharacterView, t: TFunction) {
   if (view.kind === "import") {
     const keys = {
       book: "narration.fromBook",
-      story: "narration.extractFromStory",
       encyclopedia: "narration.import",
-      prompt: "narration.organize",
     } as const
     return t(keys[view.mode])
   }

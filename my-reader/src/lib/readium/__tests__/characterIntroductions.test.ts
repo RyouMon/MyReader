@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { EpubSearchService } from "../epubSearch"
 import {
   extractStoryPassages,
+  findBookCharacterPassages,
   findCharacterIntroductions,
 } from "../characterIntroductions"
 
@@ -260,5 +261,65 @@ describe("extractStoryPassages", () => {
       "Text/Section008.xhtml",
       "Text/Section010.xhtml",
     ])
+  })
+})
+
+describe("findBookCharacterPassages", () => {
+  it("pre-selects character introductions while offering additional story chapters unchecked", async () => {
+    const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+    const resources = [
+      {
+        href: "cast.xhtml",
+        type: "application/xhtml+xml",
+        html: "<h1>角色介绍</h1><p>林岚：建筑设计师。</p>",
+      },
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章</h1><p>${story}</p>`,
+      },
+    ]
+    const toc = [
+      { id: "cast", label: "角色介绍", href: "cast.xhtml", pageIndex: 0 },
+      { id: "c1", label: "第一章", href: "ch1.xhtml", pageIndex: 1 },
+    ]
+    const passages = await findBookCharacterPassages(
+      new EpubSearchService(resources, []),
+      resources,
+      toc,
+      "ch1.xhtml",
+    )
+    expect(passages).toHaveLength(2)
+    expect(passages[0]).toMatchObject({
+      title: "角色介绍",
+      defaultSelected: true,
+    })
+    expect(passages[1]).toMatchObject({
+      title: "第一章",
+      defaultSelected: false,
+    })
+  })
+
+  it("falls back to pre-selected story chapters when no introduction exists", async () => {
+    const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+    const resources = [
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章</h1><p>${story}</p>`,
+      },
+    ]
+    const toc = [{ id: "c1", label: "第一章", href: "ch1.xhtml", pageIndex: 0 }]
+    const passages = await findBookCharacterPassages(
+      new EpubSearchService(resources, []),
+      resources,
+      toc,
+      "ch1.xhtml",
+    )
+    expect(passages).toHaveLength(1)
+    expect(passages[0]).toMatchObject({
+      title: "第一章",
+      defaultSelected: true,
+    })
   })
 })

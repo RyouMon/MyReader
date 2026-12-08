@@ -10,15 +10,7 @@ import { api } from "@/lib/tauri-api"
 import { useEffect, useState, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
-import {
-  BookOpen,
-  FileText,
-  Globe,
-  PenLine,
-  Plus,
-  Sparkles,
-  Wand2,
-} from "lucide-react"
+import { BookOpen, Globe, PenLine, Plus, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import {
@@ -69,9 +61,7 @@ function characterViewTitle(view: CharacterView, t: TFunction): string {
     case "import":
       return {
         book: t("narration.fromBook"),
-        story: t("narration.extractFromStory"),
         encyclopedia: t("narration.import"),
-        prompt: t("narration.organize"),
       }[view.mode]
   }
 }
@@ -142,7 +132,6 @@ export function NarrationCharacterList({
   onSubviewChange,
   onClose,
   findIntroductions,
-  findStoryPassages,
 }: {
   book: NarrationBook
   config: TtsConfigDto
@@ -156,7 +145,6 @@ export function NarrationCharacterList({
   onSubviewChange?: (view: NarrationSubview | null) => void
   onClose: () => void
   findIntroductions?: () => Promise<CharacterIntroduction[]>
-  findStoryPassages?: () => Promise<CharacterIntroduction[]>
 }) {
   const { t, i18n } = useTranslation()
   const systemVoices = useSystemTtsVoices()
@@ -276,14 +264,6 @@ export function NarrationCharacterList({
                   <BookOpen />
                   {t("narration.fromBook")}
                 </DropdownMenuItem>
-                {findStoryPassages ? (
-                  <DropdownMenuItem
-                    onSelect={() => setView({ kind: "import", mode: "story" })}
-                  >
-                    <FileText />
-                    {t("narration.extractFromStory")}
-                  </DropdownMenuItem>
-                ) : null}
                 <DropdownMenuItem
                   onSelect={() =>
                     setView({ kind: "import", mode: "encyclopedia" })
@@ -291,12 +271,6 @@ export function NarrationCharacterList({
                 >
                   <Globe />
                   {t("narration.import")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => setView({ kind: "import", mode: "prompt" })}
-                >
-                  <Sparkles />
-                  {t("narration.organize")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -434,8 +408,6 @@ export function NarrationCharacterList({
             book={book}
             mode={view.mode}
             findIntroductions={findIntroductions}
-            findStoryPassages={findStoryPassages}
-            onSwitchMode={(mode) => setView({ kind: "import", mode })}
             saving={save.isPending}
             onImport={(characters) =>
               commit([

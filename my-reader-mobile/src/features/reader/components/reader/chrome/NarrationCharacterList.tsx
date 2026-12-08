@@ -238,13 +238,7 @@ export function NarrationCharacterList({
                   title: t("narration.fromBook"),
                   attributes: { disabled: !hasPublication },
                 },
-                {
-                  id: "story",
-                  title: t("narration.extractFromStory"),
-                  attributes: { disabled: !hasPublication },
-                },
                 { id: "encyclopedia", title: t("narration.import") },
-                { id: "prompt", title: t("narration.organize") },
               ]}
               onSelect={add}
             >
