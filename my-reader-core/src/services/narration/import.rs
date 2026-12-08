@@ -135,11 +135,13 @@ async fn extract(
         result => result?,
     };
     let mut candidates = Vec::new();
-    for item in result["characters"]
-        .as_array()
+    let items = result
+        .get("characters")
+        .and_then(Value::as_array)
+        .or_else(|| result.as_array())
         .filter(|items| items.len() <= 300)
-        .ok_or_else(|| error("PLAN_INVALID"))?
-    {
+        .ok_or_else(|| error("PLAN_INVALID"))?;
+    for item in items {
         let name = item["name"]
             .as_str()
             .filter(|name| !name.trim().is_empty() && name.len() <= 200)
@@ -175,6 +177,7 @@ fn parse_nicknames(value: Option<&Value>) -> Result<Vec<String>, CoreError> {
         Some(Value::String(text)) => vec![text.as_str()],
         Some(Value::Array(items)) => items
             .iter()
+            .filter(|entry| !entry.is_null())
             .map(|entry| entry.as_str().ok_or_else(|| error("PLAN_INVALID")))
             .collect::<Result<Vec<_>, _>>()?,
         _ => return Err(error("PLAN_INVALID")),

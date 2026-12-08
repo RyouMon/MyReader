@@ -55,19 +55,20 @@ pub(crate) async fn complete_with_output_limit(
         progress(LlmStreamEvent::Started);
     }
     let format = json!({"name":"myreader_result", "strict":true, "schema":schema});
+    let schema_messages = messages_with_schema(messages, &format["schema"]);
     let output_tokens = output_tokens.min(profile.max_output_tokens.unwrap_or(u32::MAX));
     let (suffix, mut body) = match profile.protocol {
         LlmProtocol::ChatCompletions => (
             "chat/completions",
             json!({
-                "model":profile.model, "messages":messages, "stream":true,
+                "model":profile.model, "messages":schema_messages, "stream":true,
                 "max_completion_tokens":output_tokens, "response_format":{"type":"json_schema", "json_schema":format}
             }),
         ),
         LlmProtocol::Responses => (
             "responses",
             json!({
-                "model":profile.model, "input":messages, "store":false, "stream":true,
+                "model":profile.model, "input":schema_messages, "store":false, "stream":true,
                 "max_output_tokens":output_tokens, "text":{"format":{
                     "type":"json_schema", "name":"myreader_result", "strict":true, "schema":format["schema"]
                 }}
@@ -76,16 +77,8 @@ pub(crate) async fn complete_with_output_limit(
     };
     let client = client_builder().build().map_err(|_| error("CLIENT"))?;
     let url = endpoint(profile, suffix);
-    let (response, deadline) = send_with_schema_fallback(
-        &client,
-        &url,
-        profile.protocol,
-        credential,
-        &mut body,
-        messages,
-        &format["schema"],
-    )
-    .await?;
+    let (response, deadline) =
+        send_with_schema_fallback(&client, &url, profile.protocol, credential, &mut body).await?;
     if !response.status().is_success() {
         return Err(error(&format!("HTTP_{}", response.status().as_u16())));
     }
@@ -116,6 +109,28 @@ pub(crate) async fn complete_with_output_limit(
     parse_json_response(&text)
 }
 
+fn messages_with_schema(messages: &[LlmMessage], schema: &Value) -> Vec<LlmMessage> {
+    let instruction = format!("Return only a JSON object matching this JSON schema: {schema}");
+    if let Some((first, rest)) = messages.split_first() {
+        if first.role == "system" {
+            let mut updated = Vec::with_capacity(messages.len());
+            updated.push(LlmMessage {
+                role: first.role.clone(),
+                content: format!("{}\n\n{instruction}", first.content),
+            });
+            updated.extend(rest.iter().cloned());
+            return updated;
+        }
+    }
+    let mut updated = Vec::with_capacity(messages.len() + 1);
+    updated.push(LlmMessage {
+        role: "system".into(),
+        content: instruction,
+    });
+    updated.extend(messages.iter().cloned());
+    updated
+}
+
 fn is_schema_fallback_status(status: reqwest::StatusCode) -> bool {
     matches!(
         status,
@@ -131,8 +146,6 @@ async fn send_with_schema_fallback(
     protocol: LlmProtocol,
     credential: Option<&str>,
     body: &mut Value,
-    messages: &[LlmMessage],
-    schema: &Value,
 ) -> Result<(Response, Instant), CoreError> {
     let (response, deadline) = send_completion(client, url, credential, body).await?;
     if protocol != LlmProtocol::ChatCompletions || !is_schema_fallback_status(response.status()) {
@@ -147,12 +160,6 @@ async fn send_with_schema_fallback(
         return Err(error(&format!("HTTP_{}", status.as_u16())));
     }
     body["response_format"] = json!({"type":"json_object"});
-    let mut json_messages = vec![json!({
-        "role":"system",
-        "content":format!("Return only a JSON object matching this JSON schema: {schema}")
-    })];
-    json_messages.extend(messages.iter().map(|message| json!(message)));
-    body["messages"] = json!(json_messages);
     let (response, deadline) = send_completion(client, url, credential, body).await?;
     if !is_schema_fallback_status(response.status()) {
         return Ok((response, deadline));
@@ -195,7 +202,7 @@ fn parse_json_response(text: &str) -> Result<Value, CoreError> {
     if let Ok(value) = serde_json::from_str(stripped) {
         return Ok(value);
     }
-    let candidate = extract_json_object(stripped).unwrap_or(stripped);
+    let candidate = extract_json_container(stripped).unwrap_or(stripped);
     if candidate != stripped {
         if let Ok(value) = serde_json::from_str(candidate) {
             return Ok(value);
@@ -205,9 +212,16 @@ fn parse_json_response(text: &str) -> Result<Value, CoreError> {
     serde_json::from_str(&repaired).map_err(|_| error("INVALID_RESPONSE"))
 }
 
-fn extract_json_object(text: &str) -> Option<&str> {
-    let start = text.find('{')?;
-    let end = text.rfind('}')?;
+fn extract_json_container(text: &str) -> Option<&str> {
+    let obj_start = text.find('{');
+    let arr_start = text.find('[');
+    let (start, close) = match (obj_start, arr_start) {
+        (Some(o), Some(a)) if a < o => (a, ']'),
+        (Some(o), _) => (o, '}'),
+        (None, Some(a)) => (a, ']'),
+        (None, None) => return None,
+    };
+    let end = text.rfind(close)?;
     (end >= start).then_some(&text[start..=end])
 }
 
@@ -337,27 +351,32 @@ fn unsupported_reason(message: &str) -> bool {
     [
         "unsupported",
         "not supported",
+        "does not support",
         "unavailable",
         "not available",
+        "invalid",
+        "不支持",
     ]
     .iter()
     .any(|reason| message.contains(reason))
 }
 
-fn unsupported_schema(response: &Value) -> bool {
-    let message = response["error"]["message"]
+fn error_message_lower(response: &Value) -> String {
+    response["error"]["message"]
         .as_str()
+        .or_else(|| response["message"].as_str())
         .unwrap_or_default()
-        .to_ascii_lowercase();
+        .to_ascii_lowercase()
+}
+
+fn unsupported_schema(response: &Value) -> bool {
+    let message = error_message_lower(response);
     (message.contains("response_format") || message.contains("json_schema"))
         && unsupported_reason(&message)
 }
 
 fn unsupported_response_format(response: &Value) -> bool {
-    let message = response["error"]["message"]
-        .as_str()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let message = error_message_lower(response);
     message.contains("response_format") && unsupported_reason(&message)
 }
 

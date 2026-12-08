@@ -569,3 +569,45 @@ async fn falls_back_past_response_format_when_adapter_rejects_grammar_with_500()
     assert_eq!(requests[1]["response_format"]["type"], "json_object");
     assert!(requests[2].get("response_format").is_none());
 }
+
+#[tokio::test]
+async fn embeds_json_schema_in_initial_prompt_and_handles_chinese_gateway_errors() {
+    use serde_json::json;
+    let chinese_err = json!({"code": 10003, "message": "response_format 参数不支持 json_schema"});
+    let success = json!({
+        "choices": [{
+            "finish_reason": "stop",
+            "message": {"content": "{\"ok\":true}"}
+        }]
+    });
+    let (model, server) = inference_server(vec![(400, chinese_err), (200, success)]).await;
+    let messages = [
+        crate::models::LlmMessage {
+            role: "system".into(),
+            content: "Extract characters.".into(),
+        },
+        crate::models::LlmMessage {
+            role: "user".into(),
+            content: "input".into(),
+        },
+    ];
+    let schema = json!({"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false});
+    let result = llm::complete(&model, Some("test-key"), &messages, schema.clone())
+        .await
+        .unwrap();
+    assert_eq!(result, json!({"ok":true}));
+    let requests = server.await.unwrap();
+    assert_eq!(requests.len(), 2);
+    // Schema is embedded directly in the first request so gateways that silently ignore
+    // response_format still produce the exact expected JSON keys.
+    assert_eq!(requests[0]["messages"].as_array().unwrap().len(), 2);
+    let first_system = requests[0]["messages"][0]["content"].as_str().unwrap();
+    assert!(first_system.starts_with("Extract characters."));
+    assert!(first_system.contains(&schema.to_string()));
+    // Fallback does not duplicate the system prompt.
+    assert_eq!(requests[1]["messages"], requests[0]["messages"]);
+    assert_eq!(
+        requests[1]["response_format"],
+        json!({"type":"json_object"})
+    );
+}

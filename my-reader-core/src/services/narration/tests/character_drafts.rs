@@ -397,6 +397,25 @@ async fn dense_cast_over_eighty_characters_and_nullable_optional_fields_succeed(
 }
 
 #[tokio::test]
+async fn accepts_bare_array_character_list_and_null_entries_inside_nicknames() {
+    let server = fixture().await;
+    let mut provider = profile(server.endpoint.clone());
+    provider.model = "bare-array".into();
+    let request = draft_request(CharacterDraftInput::Book {
+        passages: vec![CharacterPassage {
+            title: "角色介绍".into(),
+            text: "莱因哈特：银河帝国皇帝。".into(),
+        }],
+    });
+    let candidates = draft::draft(&server.endpoint, &request, &provider, None, None)
+        .await
+        .unwrap();
+    assert_eq!(candidates.len(), 1);
+    assert_eq!(candidates[0].name, "莱因哈特");
+    assert_eq!(candidates[0].nicknames, vec!["金发小子"]);
+}
+
+#[tokio::test]
 async fn book_passages_chunk_dense_character_lists_on_line_boundaries() {
     let server = fixture().await;
     let mut provider = profile(server.endpoint.clone());

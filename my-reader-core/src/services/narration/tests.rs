@@ -114,29 +114,35 @@ async fn fixture() -> Fixture {
                                 characters.push(json!({"name":format!("Person {index}"),"nicknames":[],"description":"A supporting character","sourceUrl":source_url}));
                             }
                         }
-                        let characters = if request["model"] == "no-characters" {
-                            Vec::new()
-                        } else if request["model"] == "large-cast" {
-                            (1..=84)
-                                .map(|index| match index {
-                                    1 => json!({"name":format!("角色{index}"),"nicknames":null,"description":"银河帝国角色","sourceUrl":source_url}),
-                                    2 => json!({"name":format!("角色{index}"),"sourceUrl":source_url}),
-                                    _ => json!({"name":format!("角色{index}"),"nicknames":[],"description":"银河帝国角色","sourceUrl":source_url}),
-                                })
-                                .collect()
-                        } else if request["model"] == "echo-lines" {
-                            content
-                                .lines()
-                                .filter(|line| !line.trim().is_empty())
-                                .map(|line| {
-                                    let (name, desc) = line.split_once('：').unwrap_or((line, ""));
-                                    json!({"name":name.trim(),"nicknames":[],"description":desc.trim(),"sourceUrl":source_url})
-                                })
-                                .collect()
+                        if request["model"] == "bare-array" {
+                            json!([
+                                {"name": "莱因哈特", "nicknames": ["金发小子", null], "description": "银河帝国皇帝", "sourceUrl": source_url}
+                            ])
                         } else {
-                            characters
-                        };
-                        json!({"characters":characters})
+                            let characters = if request["model"] == "no-characters" {
+                                Vec::new()
+                            } else if request["model"] == "large-cast" {
+                                (1..=84)
+                                    .map(|index| match index {
+                                        1 => json!({"name":format!("角色{index}"),"nicknames":null,"description":"银河帝国角色","sourceUrl":source_url}),
+                                        2 => json!({"name":format!("角色{index}"),"sourceUrl":source_url}),
+                                        _ => json!({"name":format!("角色{index}"),"nicknames":[],"description":"银河帝国角色","sourceUrl":source_url}),
+                                    })
+                                    .collect()
+                            } else if request["model"] == "echo-lines" {
+                                content
+                                    .lines()
+                                    .filter(|line| !line.trim().is_empty())
+                                    .map(|line| {
+                                        let (name, desc) = line.split_once('：').unwrap_or((line, ""));
+                                        json!({"name":name.trim(),"nicknames":[],"description":desc.trim(),"sourceUrl":source_url})
+                                    })
+                                    .collect()
+                            } else {
+                                characters
+                            };
+                            json!({"characters":characters})
+                        }
                     } else if system.starts_with("Match each") {
                         let input: Value = serde_json::from_str(
                             messages.last().unwrap()["content"].as_str().unwrap(),
