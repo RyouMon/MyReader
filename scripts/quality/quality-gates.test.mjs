@@ -7,7 +7,7 @@ import { classifyChangedPaths } from "./changed-areas.mjs"
 
 const { jobs } = parse(
   readFileSync(
-    new URL("../../.github/workflows/quality.yml", import.meta.url),
+    new URL("../../.gitea/workflows/quality.yml", import.meta.url),
     "utf8",
   ),
 )
@@ -37,7 +37,7 @@ test("conditional jobs depend on the correct detected area", () => {
 
 test("Swift coverage reuses native build work without reusing coverage data", () => {
   const swift = jobs["swift-coverage"]
-  assert.equal(swift["runs-on"], "macos-26")
+  assert.equal(swift["runs-on"], "macos-latest")
   assert.equal(swift.env.USE_CCACHE, "1")
   assert.equal(swift.env.CCACHE_COMPILERCHECK, "content")
   assert.ok(swift.steps.some((step) => step.name === "Restore compiler cache"))

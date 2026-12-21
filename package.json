@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RyouMon/MyReader.git"
+    "url": "git+https://gitea.mini.ryoumon.fun/public/MyReader.git"
   },
   "homepage": "https://ryoumon.github.io/projects/myreader/",
   "type": "module",
@@ -46,7 +46,7 @@
     "qa:rust:complexity": "cargo clippy --locked --workspace --all-targets -- -D clippy::cognitive_complexity",
     "qa:rust:coverage": "node -e \"require('node:fs').mkdirSync('reports/rust', { recursive: true })\" && cargo llvm-cov --locked -p my-reader-core -p my-reader-core-ffi --lcov --output-path reports/rust/lcov.info",
     "qa:security": "pnpm audit --prod --audit-level moderate",
-    "qa:workflows": "actionlint -shellcheck= -pyflakes=",
+    "qa:workflows": "actionlint -shellcheck= -pyflakes= .gitea/workflows/*.yml",
     "qa:rust:security": "cargo audit"
   },
   "devDependencies": {

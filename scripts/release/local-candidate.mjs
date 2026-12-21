@@ -20,19 +20,18 @@ import {
   evidenceFile,
   manifestFor,
 } from "./candidate.mjs"
+import { api, repoUrl, repository } from "../gitea.mjs"
 import {
-  api,
-  draft,
-  gh,
+  getStatus,
   git,
   openPR,
   prRuns,
-  repository,
+  runJobs,
   setStatus,
   statusContext,
   windowsDownload,
-} from "./github.mjs"
-import { verifyUploadedRelease } from "./verify-upload.mjs"
+} from "./gitea.mjs"
+import { draft, uploadDraft, verifyUploadedRelease } from "./verify-upload.mjs"
 
 const cache =
   process.env.MYREADER_RELEASE_CACHE ||
@@ -45,19 +44,14 @@ assert.ok(
     !rest.length,
   "Usage (Mac): pnpm release:local --pr <number>",
 )
-const pr = openPR(number)
+const pr = await openPR(number)
 const identity = candidateIdentity(
   pr,
   repository,
-  api(`git/commits/${pr.head.sha}`).tree.sha,
+  (await api(`git/commits/${pr.head.sha}`)).commit.tree.sha,
 )
 const { commit, version, candidateTag } = identity
-git(
-  "fetch",
-  "--no-tags",
-  `https://github.com/${repository}.git`,
-  `refs/pull/${number}/head`,
-)
+git("fetch", "--no-tags", `${repoUrl}.git`, `refs/pull/${number}/head`)
 assert.equal(git("rev-parse", "FETCH_HEAD"), commit, "PR changed during fetch")
 const releaseRoot = join(cache, `pr-${number}-${commit}`)
 mkdirSync(releaseRoot, { recursive: true, mode: 0o700 })
@@ -164,7 +158,7 @@ async function build(platform, src) {
 function comment(name, body) {
   const path = join(releaseRoot, name + ".md")
   writeFileSync(path, body)
-  gh("pr", "comment", number, "--repo", repository, "--body-file", path)
+  return api(`issues/${number}/comments`, "POST", { body })
 }
 async function advise(src) {
   const result = []
@@ -182,7 +176,7 @@ async function advise(src) {
         `- ⚠️ ${suite}: failed or unavailable. Release Mac log: e2e-${suite}.log`,
       )
     }
-    comment(
+    await comment(
       "e2e-" + suite,
       `Local E2E for \`${commit}\`\n\n${result.at(-1)}\n\nLogs: release Mac, \`pr-${number}-${commit}/\`.\n`,
     )
@@ -193,11 +187,9 @@ async function refreshQA() {
   // Only retry the single gate that ran before the Mac finished uploading.
   const deadline = Date.now() + 3 * 3600_000
   while (Date.now() < deadline) {
-    const run = prRuns("quality", identity)[0]
+    const run = (await prRuns("quality", identity))[0]
     if (!run) return
-    const job = api(`actions/runs/${run.id}/jobs?per_page=100`).jobs.find(
-      (j) => j.name === "QA",
-    )
+    const job = (await runJobs(run.id)).find((j) => j.name === "QA")
     if (!job || job.status === "queued" || job.conclusion === "success") return
     if (
       job.status === "completed" &&
@@ -209,20 +201,12 @@ async function refreshQA() {
     )
       return
     if (run.status === "completed" && job.status === "completed") {
-      gh(
-        "run",
-        "rerun",
-        String(run.id),
-        "--repo",
-        repository,
-        "--job",
-        String(job.id),
-      )
+      await api(`actions/runs/${run.id}/jobs/${job.id}/rerun`, "POST")
       return
     }
     await delay(15000)
   }
-  throw new Error("QA did not finish. Re-run its candidate check on GitHub.")
+  throw new Error("QA did not finish. Re-run its candidate check on Gitea.")
 }
 async function main() {
   const source = checkout("src")
@@ -235,9 +219,9 @@ async function main() {
     readJson(join(source, "my-reader/src-tauri/tauri.conf.json")).version,
   )
   // EAS local builds read the project environment from the invoking process.
-  const vars = api("actions/variables").variables
+  const vars = await api("actions/variables")
   const sentry = vars.find((v) => v.name === "EXPO_PUBLIC_SENTRY_DSN")
-  if (sentry) env.EXPO_PUBLIC_SENTRY_DSN = sentry.value
+  if (sentry) env.EXPO_PUBLIC_SENTRY_DSN = sentry.data
   const install = (dir) =>
     run(
       dir === source ? "dependencies" : "sim-dependencies",
@@ -245,11 +229,13 @@ async function main() {
       ["install", "--frozen-lockfile", "--prefer-offline"],
       dir,
     )
-  const previous = api(`commits/${commit}/status`).statuses.find(
-    (s) => s.context === statusContext,
-  )
-  if (previous?.state === "success" && previous.target_url === pr.html_url) {
-    verifyUploadedRelease(assets, draft(candidateTag), candidateTag)
+  const previous = await getStatus(commit, statusContext)
+  if (previous?.status === "success" && previous.target_url === pr.html_url) {
+    await verifyUploadedRelease(
+      assets,
+      await draft(candidateTag, commit),
+      candidateTag,
+    )
     assert.equal(
       previous.description,
       `sha256:${digest(join(assets, evidenceFile))}`,
@@ -263,7 +249,7 @@ async function main() {
     cleanupWorktrees()
     return
   }
-  setStatus(identity, "pending", "Building release candidate")
+  await setStatus(identity, "pending", "Building release candidate")
   let ready = false
   try {
     const sharedInstall = install(source)
@@ -302,60 +288,30 @@ async function main() {
       join(assets, evidenceFile),
       JSON.stringify(manifest, null, 2) + "\n",
     )
-    openPR(number, commit)
-    const existing = JSON.parse(
-      gh(
-        "api",
-        "--paginate",
-        "--slurp",
-        `repos/${repository}/releases?per_page=100`,
-      ),
-    )
-      .flat()
-      .find((r) => r.tag_name === candidateTag)
-    if (existing)
-      assert.ok(existing.draft && existing.target_commitish === commit)
-    else
-      gh(
-        "release",
-        "create",
-        candidateTag,
-        "--repo",
-        repository,
-        "--draft",
-        "--target",
-        commit,
-        "--title",
-        `Candidate for PR #${number}`,
-        "--notes",
-        `Candidate for ${pr.html_url} at ${commit}.`,
-      )
-    gh(
-      "release",
-      "upload",
+    await openPR(number, commit)
+    await uploadDraft(
+      assets,
       candidateTag,
-      ...readdirSync(assets).map((f) => join(assets, f)),
-      "--clobber",
-      "--repo",
-      repository,
+      commit,
+      `Candidate for PR #${number}`,
+      `Candidate for ${pr.html_url} at ${commit}.`,
     )
-    verifyUploadedRelease(assets, draft(candidateTag), candidateTag)
-    openPR(number, commit)
-    setStatus(
+    await openPR(number, commit)
+    await setStatus(
       identity,
       "success",
       `sha256:${digest(join(assets, evidenceFile))}`,
     )
     ready = true
-    comment(
+    await comment(
       "candidate",
-      `Candidate for **v${version}** at \`${commit}\` uploaded. All five installers, the APK checksum, IPA and simulator archive match their server-side SHA-256. [Windows build](https://github.com/${repository}/actions/runs/${manifest.windowsRun}). Local E2E reports follow as advisory comments.\n`,
+      `Candidate for **v${version}** at \`${commit}\` uploaded. All five installers, the APK checksum, IPA and simulator archive passed SHA-256 verification after download. [Windows build](${repoUrl}/actions/runs/${manifest.windowsRun}). Local E2E reports follow as advisory comments.\n`,
     )
     await Promise.all([refreshQA(), advise(source)])
     cleanupWorktrees()
   } catch (error) {
     if (!ready)
-      setStatus(
+      await setStatus(
         identity,
         "failure",
         "Release candidate incomplete. See the release Mac logs.",

@@ -260,12 +260,12 @@ Swift coverage 失败后，`Coverage report`、`Unit tests` 和 `Coverage report
 
 ## 相关入口
 
-- [Release 总工作流](../.github/workflows/release.yml)
-- [桌面构建](../.github/workflows/desktop-build.yml)
-- [移动构建](../.github/workflows/mobile-build.yml)
-- [桌面 E2E](../.github/workflows/desktop-e2e.yml)
-- [移动 E2E](../.github/workflows/mobile-e2e.yml)
-- [质量门禁](../.github/workflows/quality.yml)
+- [Release 总工作流](../.gitea/workflows/release.yml)
+- [桌面构建](../.gitea/workflows/desktop-build.yml)
+- [移动构建](../.gitea/workflows/mobile-build.yml)
+- [桌面 E2E](../.gitea/workflows/desktop-e2e.yml)
+- [移动 E2E](../.gitea/workflows/mobile-e2e.yml)
+- [质量门禁](../.gitea/workflows/quality.yml)
 - [Candidate 校验](https://github.com/RyouMon/MyReader/blob/d3ebd9d260e8d425eab9c692c23a7f2cc4bf731f/scripts/release/candidate.mjs)
 - [Review 校验](https://github.com/RyouMon/MyReader/blob/d3ebd9d260e8d425eab9c692c23a7f2cc4bf731f/scripts/release/review.mjs)
 - [上传校验](../scripts/release/verify-upload.mjs)

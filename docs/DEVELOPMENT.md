@@ -16,7 +16,7 @@
 ## 首次安装
 
 ```bash
-git clone https://github.com/RyouMon/MyReader.git
+git clone https://gitea.mini.ryoumon.fun/public/MyReader.git
 cd MyReader
 corepack enable
 pnpm install

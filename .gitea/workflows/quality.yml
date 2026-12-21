@@ -31,13 +31,14 @@ jobs:
       security: ${{ steps.detect.outputs.security }}
       swift: ${{ steps.detect.outputs.swift }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
       - name: Detect required quality areas
         id: detect
         run: node scripts/quality/changed-areas.mjs
@@ -46,13 +47,15 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Validate workflow syntax and expressions
-        uses: docker://rhysd/actionlint:1.7.12
-        with:
-          args: -color -shellcheck= -pyflakes=
+      - name: Validate Gitea workflow syntax and expressions
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes= .gitea/workflows/*.yml
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
@@ -94,14 +97,16 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.ios == 'true'
     name: iOS dependencies (no cache)
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-      - run: gem install cocoapods -v 1.16.2 --no-document
+      - uses: actions/checkout@v4
+      - name: Install CocoaPods in the job directory
+        run: |
+          export GEM_HOME="$RUNNER_TEMP/gems"
+          gem install cocoapods -v 1.16.2 --no-document
+          echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
+          echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
       - name: Install Readium from official sources without caches
         run: ruby scripts/quality/readium-ios-dependencies.rb
 
@@ -128,7 +133,7 @@ jobs:
           - package: "@my-reader/reader-formats"
             command: test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
@@ -167,7 +172,7 @@ jobs:
             command: test:coverage
             directory: packages/reader-formats
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
@@ -200,7 +205,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
@@ -224,7 +229,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-2022]
+        os: [ubuntu-22.04, windows-latest]
     timeout-minutes: 45
     env:
       CARGO_BUILD_JOBS: "2"
@@ -232,7 +237,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt, clippy
@@ -257,7 +262,7 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
@@ -294,14 +299,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-2022]
+        os: [macos-latest, windows-latest]
     env:
       CARGO_BUILD_JOBS: "2"
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: dtolnay/rust-toolchain@1.95.0
@@ -338,7 +343,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
@@ -369,12 +374,12 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.android == 'true'
     name: Android native coverage
-    runs-on: ubuntu-22.04
+    runs-on: macos-latest
     timeout-minutes: 60
     env:
       GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.workers.max=2
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
@@ -383,38 +388,16 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+      - run: bash scripts/quality/android-env.sh
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter my-reader-mobile exec expo prebuild --platform android --no-install
-      - name: Enable KVM for Android device tests
+      - name: Run JVM and device tests on the Apple Silicon runner
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Download emulator dependencies
-        run: |
-          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          "$sdkmanager" --licenses < <(yes) > /dev/null
-          for attempt in 1 2 3; do
-            if "$sdkmanager" --verbose --install emulator 'system-images;android-35;default;x86_64'; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then sleep 10; fi
-          done
-          exit 1
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          disable-animations: true
-          working-directory: my-reader-mobile/android
-          script: ./gradlew -I ../tests/native-sharing/android.init.gradle -I ../../scripts/quality/android-coverage.init.gradle :my-reader-readium:createDebugUnitTestCoverageReport :google-authorization:createDebugUnitTestCoverageReport :expo-sharing:createDebugUnitTestCoverageReport :my-reader-readium:createDebugAndroidTestCoverageReport -PreactNativeArchitectures=x86_64 --console=plain
+          cd my-reader-mobile/android
+          bash ../../scripts/quality/android-emulator.sh ./gradlew -I ../tests/native-sharing/android.init.gradle -I ../../scripts/quality/android-coverage.init.gradle :my-reader-readium:createDebugUnitTestCoverageReport :google-authorization:createDebugUnitTestCoverageReport :expo-sharing:createDebugUnitTestCoverageReport :my-reader-readium:createDebugAndroidTestCoverageReport -PreactNativeArchitectures=arm64-v8a --console=plain
       - name: Export Android compiler coverage
         run: |
           python3 scripts/quality/native-coverage.py jacoco my-reader-mobile/modules/readium/android/build/reports/coverage/test/debug/report.xml reports/native/android/readium-unit.info my-reader-mobile/modules/readium/android/src/main/java
@@ -433,14 +416,14 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.swift == 'true'
     name: Swift native coverage
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 60
     env:
       USE_CCACHE: "1"
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 3G
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
@@ -449,9 +432,6 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
       - name: Install ccache
         run: |
           if ! command -v ccache >/dev/null 2>&1; then
@@ -461,7 +441,12 @@ jobs:
           echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/ccache"
-      - run: gem install cocoapods -v 1.16.2 --no-document
+      - name: Install CocoaPods in the job directory
+        run: |
+          export GEM_HOME="$RUNNER_TEMP/gems"
+          gem install cocoapods -v 1.16.2 --no-document
+          echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
+          echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter my-reader-mobile exec expo prebuild --platform ios --no-install
       - name: Identify the native toolchain and dependencies
@@ -523,7 +508,7 @@ jobs:
           # CocoaPods test hosts lack PODS_ROOT, which RN's ccache wrappers otherwise rely on.
           READER_REACT_NATIVE_PATH=$(node --print "require('path').dirname(require.resolve('react-native/package.json', { paths: ['./my-reader-mobile'] }))")
           # Start the cold simulator while xcodebuild compiles the test host.
-          xcrun simctl boot "$READER_SIMULATOR"
+          xcrun simctl bootstatus "$READER_SIMULATOR" -b
           ccache --zero-stats
           # Compilation may be reused, but coverage must come from this run.
           rm -rf "$RUNNER_TEMP/myreader-native/Build/ProfileData"
@@ -569,15 +554,16 @@ jobs:
       contents: read
       actions: read
       pull-requests: write
-      statuses: write
+      issues: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
       - uses: pnpm/action-setup@v4
       - run: pnpm install --frozen-lockfile --prefer-offline
       - uses: actions/download-artifact@v4
@@ -596,79 +582,7 @@ jobs:
         id: normalize
         env:
           COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          node scripts/quality/coverage-reports.mjs
-          echo "COVERAGE_REPORT_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-      - name: JS and TypeScript coverage
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' && needs.changed-areas.outputs.js == 'true' }}
-        uses: getsentry/coverage-action@18b70839c6f742d77e2341f9d3f13a25d91b9f61
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: reports/coverage/js.info
-          coverage-format: lcov
-          disable-search: true
-          enable-tests: false
-          name: js
-          status-key: js
-          title: JS / TS coverage
-          fail-ci-if-error: true
-          fail-on-error: true
-      - name: Rust Core, FFI and Tauri coverage
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' && needs.changed-areas.outputs.rust == 'true' }}
-        uses: getsentry/coverage-action@18b70839c6f742d77e2341f9d3f13a25d91b9f61
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: reports/coverage/rust.info
-          coverage-format: lcov
-          disable-search: true
-          enable-tests: false
-          name: rust
-          status-key: rust
-          title: Rust Core / FFI / Tauri coverage
-          fail-ci-if-error: true
-          fail-on-error: true
-      - name: Swift coverage
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' && needs.changed-areas.outputs.swift == 'true' }}
-        uses: getsentry/coverage-action@18b70839c6f742d77e2341f9d3f13a25d91b9f61
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: reports/coverage/swift.info
-          coverage-format: lcov
-          disable-search: true
-          enable-tests: false
-          name: swift
-          status-key: swift
-          title: Swift Readium / sharing coverage
-          fail-ci-if-error: true
-          fail-on-error: true
-      - name: Android Java and Kotlin coverage
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' && needs.changed-areas.outputs.android == 'true' }}
-        uses: getsentry/coverage-action@18b70839c6f742d77e2341f9d3f13a25d91b9f61
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          files: reports/coverage/android.info
-          coverage-format: lcov
-          disable-search: true
-          enable-tests: false
-          name: android
-          status-key: android
-          title: Android Readium / sharing coverage
-          fail-ci-if-error: true
-          fail-on-error: true
-      - name: Verify stored baselines and update one PR summary
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' }}
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
-        with:
-          script: |
-            const { publishCoverage } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/quality/publish-coverage.mjs`);
-            await publishCoverage({ github, context, core });
-      - name: Enforce 80% changed-line coverage independently per language
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' }}
-        run: >-
-          node --input-type=module -e '
-          import { readFileSync } from "node:fs";
-          import { parseCoverageGroups, requireChangedCoverage } from "./scripts/quality/coverage-reports.mjs";
-          requireChangedCoverage(JSON.parse(readFileSync("reports/coverage/summary.json", "utf8")), parseCoverageGroups());'
+        run: node scripts/quality/coverage-reports.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -676,6 +590,18 @@ jobs:
           path: reports/coverage/
           if-no-files-found: error
           retention-days: 14
+      - name: Verify stored report and update the PR summary
+        if: ${{ !cancelled() && steps.normalize.outcome == 'success' }}
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: node scripts/quality/publish-coverage.mjs
+      - name: Enforce 80% changed-line coverage independently per language
+        if: ${{ !cancelled() && steps.normalize.outcome == 'success' }}
+        run: >-
+          node --input-type=module -e '
+          import { readFileSync } from "node:fs";
+          import { parseCoverageGroups, requireChangedCoverage } from "./scripts/quality/coverage-reports.mjs";
+          requireChangedCoverage(JSON.parse(readFileSync("reports/coverage/summary.json", "utf8")), parseCoverageGroups());'
 
   changed-coverage-gate:
     name: ${{ github.event_name == 'pull_request' && 'Changed-line coverage' || 'Coverage report integrity' }}
@@ -693,8 +619,6 @@ jobs:
           fi
 
   qa-gate:
-    permissions:
-      statuses: read
     name: QA
     if: always()
     needs: [changed-areas, static, ios-dependencies, mutation, rust, security]
@@ -712,12 +636,12 @@ jobs:
       - name: Require release candidate for this commit
         if: github.base_ref == 'main' && startsWith(github.head_ref, 'release/')
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
           RELEASE_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_HEAD/status" | jq -e --arg url "$PR_URL" '.statuses | any(.context == "Release local artifacts" and .state == "success" and .target_url == $url and (.description|test("^sha256:[a-f0-9]{64}$")))' >/dev/null || {
-            echo "::error::Run pnpm release:local --pr ${{ github.event.number }} on the release Mac."
+          curl -fsS -H "Authorization: token $GITEA_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$RELEASE_HEAD/status" | jq -e --arg url "$PR_URL" '.statuses | any(.context == "Release local artifacts" and .status == "success" and .target_url == $url and (.description|test("^sha256:[a-f0-9]{64}$")))' >/dev/null || {
+            echo "::error::Run pnpm release:local --pr ${{ github.event.pull_request.number }} on the release Mac."
             exit 1
           }
 

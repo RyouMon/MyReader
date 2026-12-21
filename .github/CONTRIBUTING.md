@@ -6,7 +6,7 @@
 
 ## 开始之前
 
-- Bug、行为变更或较大的功能，请先开 [Issue](https://github.com/RyouMon/MyReader/issues) 说明场景、平台与预期结果。
+- Bug、行为变更或较大的功能，请先开 [Issue](https://gitea.mini.ryoumon.fun/public/MyReader/issues) 说明场景、平台与预期结果。
 - 小型文档修正可以直接提交 Pull Request。
 - 路线图不等于承诺。涉及新格式、同步协议、数据模型或大型 UI 改版时，请先讨论设计。
 - 不要在 Issue、日志、截图或测试夹具中提交真实书库、书籍、凭据、访问令牌或私人服务地址。

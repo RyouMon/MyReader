@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { lstatSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { server } from "../gitea.mjs"
 
 export const evidenceFile = "release-evidence.json"
 
@@ -87,7 +88,7 @@ export function manifestFor(directory, identity, windowsRun) {
     privateAssets: hashes([ipa, simulator]),
     e2e: {
       policy: "advisory",
-      report: `https://github.com/${identity.repository}/pull/${identity.pr}`,
+      report: `${server}/${identity.repository}/pulls/${identity.pr}`,
     },
   }
 }

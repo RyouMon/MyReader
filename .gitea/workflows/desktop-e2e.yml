@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - .github/workflows/desktop-e2e.yml
+      - .gitea/workflows/desktop-e2e.yml
       - my-reader/e2e-native/**
       - my-reader/e2e-frontend/**
       - my-reader/integration-frontend/**
@@ -30,7 +30,7 @@ env:
 jobs:
   desktop:
     name: Desktop complete E2E / ${{ matrix.os }}
-    if: github.workflow != 'Desktop Release E2E' || !startsWith(github.head_ref, 'release/')
+    if: inputs.windows_only || !startsWith(github.head_ref, 'release/')
     outputs:
       result: ${{ steps.outcome.outputs.result }}
     runs-on: ${{ matrix.os }}
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.windows_only && '["windows-latest"]' || '["windows-latest","macos-26-intel"]') }}
+        os: ${{ fromJSON(inputs.windows_only && '["windows-latest"]' || '["windows-latest","macos-latest"]') }}
     env:
       CI: 'true'
       CARGO_BUILD_JOBS: '2'
@@ -47,7 +47,7 @@ jobs:
       APPLE_SIGNING_IDENTITY: '-'
       E2E_REPORT_DIR: ${{ github.workspace }}/reports/desktop-native
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
@@ -67,7 +67,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Install browser engines
-        run: pnpm --filter my-reader exec playwright install --with-deps chromium webkit
+        run: pnpm --filter my-reader exec playwright install chromium webkit
       - name: Build the Release application with test transport
         run: pnpm --filter my-reader build:e2e:native
       - name: Run every browser integration and E2E scenario

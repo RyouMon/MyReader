@@ -22,7 +22,7 @@ test("classifies native and dependency changes without enabling unrelated jobs",
     classifyChangedPaths([
       "my-reader/src/components/reader/Reader.tsx",
       "my-reader-mobile/modules/readium/ios/Tests/ReaderTests.swift",
-      ".github/workflows/quality.yml",
+      ".gitea/workflows/quality.yml",
     ]),
     {
       android: false,
@@ -40,10 +40,7 @@ test("classifies native and dependency changes without enabling unrelated jobs",
 test("documentation and workflow-only changes keep static QA without unrelated language jobs", () => {
   assert.ok(
     Object.values(
-      classifyChangedPaths([
-        "docs/QUALITY.md",
-        ".github/workflows/quality.yml",
-      ]),
+      classifyChangedPaths(["docs/QUALITY.md", ".gitea/workflows/quality.yml"]),
     ).every((enabled) => !enabled),
   )
 })

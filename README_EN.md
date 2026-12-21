@@ -7,7 +7,6 @@
   <p>No Central Server · Multi-Cloud Libraries · Native Multi-Format Reading · AI Cast Narration · Automerge Sync</p>
 
   <p>
-    <a href="https://github.com/RyouMon/MyReader/releases/latest"><img src="https://img.shields.io/github/v/release/RyouMon/MyReader?style=flat-square&color=C4622D&label=Release" alt="Latest Release" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/RyouMon/MyReader?style=flat-square&color=5C5349&label=License" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-5C5349?style=flat-square" alt="Supported Platforms" />
     <img src="https://img.shields.io/badge/Languages-11%20Locales-5C5349?style=flat-square" alt="11 UI Languages" />
@@ -152,7 +151,7 @@ MyReader is built around **local-first ownership** and **cross-device continuity
 
 ## Installation
 
-Download installers for the latest release from [GitHub Releases](https://github.com/RyouMon/MyReader/releases/latest) (each asset includes a SHA-256 checksum):
+New installers are available on [Gitea Releases](https://gitea.mini.ryoumon.fun/public/MyReader/releases) with repository access. GitHub mirrors only `main` and stable version tags. Existing clients check [historical GitHub releases](https://github.com/RyouMon/MyReader/releases) for updates.
 
 | Platform | Status | Package & Updates |
 |---|---|---|
@@ -208,7 +207,7 @@ For system boundaries, data ownership, and sync sequence diagrams, see the [arch
 Full prerequisites, Rust/mobile binding setup, and quality checks are documented in the [development guide](./docs/DEVELOPMENT_EN.md):
 
 ```bash
-git clone https://github.com/RyouMon/MyReader.git
+git clone https://gitea.mini.ryoumon.fun/public/MyReader.git
 cd MyReader
 pnpm install
 
