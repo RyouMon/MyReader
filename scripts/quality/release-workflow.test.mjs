@@ -71,6 +71,31 @@ test("automated desktop tests keep native windows off development machines", () 
   assert.ok(desktop.steps.some((step) => step.run?.includes("test:e2e:native")))
 })
 
+test("persistent runners keep their Cargo binaries and default toolchain", () => {
+  for (const name of [
+    "desktop-build",
+    "desktop-e2e",
+    "mobile-build",
+    "quality",
+  ]) {
+    for (const job of Object.values(workflow(name).jobs)) {
+      if (job["runs-on"] === "ubuntu-24.04") continue
+      for (const step of job.steps ?? []) {
+        if (
+          /^(Swatinem\/rust-cache|dtolnay\/rust-toolchain)@/i.test(step.uses)
+        ) {
+          assert.equal(
+            step.if,
+            "runner.os == 'Linux'",
+            `${name} / ${step.uses}`,
+          )
+        }
+        assert.doesNotMatch(step.run ?? "", /\brustup\s+default\b/)
+      }
+    }
+  }
+})
+
 test("required QA checks the candidate status on this PR head only on release PRs", () => {
   const gate = workflow("quality").jobs["qa-gate"].steps.find(
     (s) => s.name === "Require release candidate for this commit",

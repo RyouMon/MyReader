@@ -249,6 +249,7 @@ jobs:
         os: [ubuntu-24.04, windows-latest]
     timeout-minutes: 45
     env:
+      RUSTUP_TOOLCHAIN: '1.95.0'
       CARGO_BUILD_JOBS: "2"
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -256,9 +257,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0
+        if: runner.os == 'Linux'
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        if: runner.os == 'Linux'
+      - if: runner.os == 'Windows'
+        run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --no-self-update
       - name: Install Tauri build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -318,6 +323,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     env:
+      RUSTUP_TOOLCHAIN: '1.95.0'
       CARGO_BUILD_JOBS: "2"
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -326,16 +332,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: dtolnay/rust-toolchain@1.95.0
-        with:
-          components: llvm-tools-preview
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: desktop-coverage
-          workspaces: . -> target/llvm-cov-target
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
+      - name: Prepare coverage tools without changing the host default or Cargo binaries
+        shell: bash
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component llvm-tools-preview --no-self-update
+          if ! cargo llvm-cov --version 2>/dev/null | grep -qx 'cargo-llvm-cov 0\.9\.1'; then
+            cargo install --locked --root "$RUNNER_TEMP/tools" cargo-llvm-cov --version '=0.9.1'
+            echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          fi
       - name: Collect desktop compiler coverage
         shell: bash
         run: |

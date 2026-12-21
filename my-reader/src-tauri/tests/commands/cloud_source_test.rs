@@ -18,7 +18,6 @@ fn s3_input(endpoint: &str) -> Value {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn s3_commands_test_access_persist_securely_create_and_browse_folders_and_remove_source() {
     let app = TestApp::new();
-    let _credentials = credentials::use_test_backend(credentials::MemoryBackend::default());
     let server = MockS3::start().await;
     server
         .objects
@@ -97,7 +96,6 @@ async fn s3_commands_test_access_persist_securely_create_and_browse_folders_and_
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rejected_s3_credentials_do_not_create_a_source() {
     let app = TestApp::new();
-    let _credentials = credentials::use_test_backend(credentials::MemoryBackend::default());
     let server = MockS3::start().await;
     let mut input = s3_input(&server.endpoint);
     input["accessKeyId"] = json!("wrong-key");

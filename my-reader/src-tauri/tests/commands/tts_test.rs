@@ -7,8 +7,6 @@ use serde_json::{json, Value};
 use tauri::Manager;
 use warp::Filter;
 
-use my_reader_lib::auth::test_support::{use_test_backend, MemoryBackend};
-
 use crate::common::app::TestApp;
 use crate::common::config::read_persisted_config;
 use crate::common::ipc::invoke_ok;
@@ -116,7 +114,6 @@ fn tts_test_server() -> TtsTestServer {
 
 #[tokio::test]
 async fn qwen_commands_should_discover_matching_account_voices_using_stored_credentials() {
-    let _guard = use_test_backend(MemoryBackend::default());
     let app = TestApp::new();
     let (server, requests, shutdown, thread) = tts_test_server();
     let config: Value = invoke_ok(
@@ -161,7 +158,6 @@ async fn qwen_commands_should_discover_matching_account_voices_using_stored_cred
 
 #[tokio::test]
 async fn provider_commands_should_round_trip_openai_audio() {
-    let _credential_guard = use_test_backend(MemoryBackend::default());
     let app = TestApp::new();
     let (server, requests, shutdown, server_thread) = tts_test_server();
 
@@ -247,7 +243,6 @@ async fn provider_commands_should_round_trip_openai_audio() {
 
 #[tokio::test]
 async fn native_minimax_commands_should_discover_voices_and_synthesize_hex_audio() {
-    let _guard = use_test_backend(MemoryBackend::default());
     let app = TestApp::new();
     let (server, requests, shutdown, server_thread) = tts_test_server();
 

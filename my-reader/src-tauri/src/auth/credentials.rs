@@ -272,7 +272,7 @@ pub mod test_support {
     /// Sets the global credential backend in tests so cross-module tests do not pollute
     /// the system keyring. The returned guard must live until the end of the test.
     pub fn use_test_backend(backend: impl CredentialBackend + 'static) -> TestBackendGuard {
-        let lock = TEST_BACKEND_LOCK.lock().unwrap();
+        let lock = TEST_BACKEND_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         *TEST_BACKEND.lock().unwrap() = Some(Arc::new(backend));
         TestBackendGuard { _lock: lock }
     }

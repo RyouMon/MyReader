@@ -25,6 +25,7 @@ Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Co
 ## Gitea 运行器
 
 Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 构建与单测使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
+macOS 和 Windows 宿主机需要预装 rustup。工作流用 `RUSTUP_TOOLCHAIN` 为单个任务选择版本，保留宿主机默认工具链。`Swatinem/rust-cache` 仅在临时 Linux 容器中运行，避免清理宿主机的 Cargo 目录。
 `macos-latest` 使用 Apple Silicon 宿主机，需准备 Xcode、iOS 26.5 模拟器、Ruby、CocoaPods、Homebrew、JDK 17 和 Android SDK。
 如需加速 CocoaPods 下载，可在仓库变量 `MACOS_HTTPS_PROXY` 中设置该运行器的本地代理。
 移动端 Jest 单测和覆盖率在 `macos-latest` 上直接运行，避免容器负载导致测试清理超时。

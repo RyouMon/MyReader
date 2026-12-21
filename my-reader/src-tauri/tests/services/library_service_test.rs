@@ -285,7 +285,6 @@ async fn add_remote_library_should_reject_same_source_path_when_library_already_
 
 #[tokio::test]
 async fn add_remote_library_with_scope_sync_should_delegate_to_remote_add() {
-    let _guard = credentials::use_test_backend(credentials::MemoryBackend::default());
     let test_app = TestApp::new();
     let app_data = tempfile::tempdir().unwrap();
     let remote_root = tempfile::tempdir().unwrap();

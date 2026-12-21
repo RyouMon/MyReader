@@ -104,10 +104,6 @@ jobs:
       - name: Keep Rust build cache outside the EAS temporary workspace
         run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - run: rustup run stable rustc --version
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: . -> target
-          cache-on-failure: true
 
       - name: Install JavaScript dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
@@ -210,10 +206,6 @@ jobs:
       - name: Keep Rust build cache outside the EAS temporary workspace
         run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - run: rustup run stable rustc --version
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: . -> target
-          cache-on-failure: true
 
       - uses: actions/cache@v4
         with:
@@ -278,9 +270,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: rustup run stable rustc --version
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: mobile-ios-release
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Generate Core bindings and the native iOS project
         run: |

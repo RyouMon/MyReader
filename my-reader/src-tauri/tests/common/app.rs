@@ -18,12 +18,13 @@
 //!   poking the path directly.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::Mutex;
 
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
 use tauri::{App, Manager};
 use tokio::sync::RwLock;
 
+use my_reader_lib::auth::test_support::{use_test_backend, MemoryBackend, TestBackendGuard};
 use my_reader_lib::commands::book_reading_format as reading_format_commands;
 use my_reader_lib::commands::reading_statistics as reading_statistics_commands;
 use my_reader_lib::commands::AppState;
@@ -33,18 +34,10 @@ use my_reader_lib::streamer::StreamerState;
 
 const TEST_APP_IDENTIFIER: &str = "com.myreader.tests";
 
-/// Every mock app uses a test-only identifier and therefore the same isolated `app_data_dir`.
-/// We serialize TestApp construction + lifetime with a process-wide mutex, and wipe the dir on
-/// each acquisition so the previous test's residue doesn't leak in.
-fn app_data_dir_lock() -> &'static Mutex<()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    LOCK.get_or_init(|| Mutex::new(()))
-}
-
 pub struct TestApp {
     pub app: App<MockRuntime>,
-    // Held for the lifetime of the TestApp so the next test sees a clean dir.
-    _dir_guard: MutexGuard<'static, ()>,
+    // Keep the backend installed until the mock app has dropped.
+    _credentials: TestBackendGuard,
 }
 
 impl TestApp {
@@ -56,11 +49,9 @@ impl TestApp {
     /// Build an app pre-seeded with the given `AppConfig`. Useful when the test needs
     /// libraries / data sources to already exist before invoking commands.
     pub fn with_config(config: AppConfig) -> Self {
-        // Take the global app-data-dir lock for the lifetime of this TestApp. Released
-        // when the TestApp drops, letting the next test (in any thread) proceed.
-        let dir_guard = app_data_dir_lock()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        // One guard protects both the shared app directory and the process-wide
+        // credentials. Taking separate locks in opposite orders deadlocked parallel tests.
+        let credentials = use_test_backend(MemoryBackend::default());
         // We route through `tauri_specta::collect_commands!` rather than
         // `tauri::generate_handler!` because the former accepts the turbofish
         // (`::<MockRuntime>`) syntax that `tauri::generate_handler!` rejects with
@@ -208,7 +199,7 @@ impl TestApp {
 
         Self {
             app,
-            _dir_guard: dir_guard,
+            _credentials: credentials,
         }
     }
 
@@ -261,6 +252,23 @@ fn close_test_library_databases(app_data_dir: &std::path::Path) {
     })
     .join()
     .expect("test database cleanup should complete");
+}
+
+#[test]
+fn test_app_should_isolate_credentials_between_fixtures() {
+    use my_reader_lib::auth::test_support::{read_webdav_password, save_webdav_password};
+
+    let first = TestApp::new();
+    let account = "mock-app-credential";
+    save_webdav_password(account, "fixture").unwrap();
+    assert_eq!(
+        read_webdav_password(account).unwrap().as_deref(),
+        Some("fixture")
+    );
+    drop(first);
+
+    let _next = TestApp::new();
+    assert_eq!(read_webdav_password(account).unwrap(), None);
 }
 
 #[test]
