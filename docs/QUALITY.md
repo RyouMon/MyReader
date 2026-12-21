@@ -27,6 +27,7 @@ Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Co
 Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 任务使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
 `macos-latest` 使用 Apple Silicon 宿主机，需准备 Xcode、iOS 26.5 模拟器、Ruby、CocoaPods、Homebrew、JDK 17 和 Android SDK。
 如需加速 CocoaPods 下载，可在仓库变量 `MACOS_HTTPS_PROXY` 中设置该运行器的本地代理。
+移动端 Jest 单测和覆盖率在 `macos-latest` 上直接运行，避免容器负载导致测试清理超时。
 Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，单独创建临时 AVD。开发机上的模拟器无需退出。
 Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit tests (pull_request)` 和
 `Quality / Changed-line coverage (pull_request)`，手动运行结果不能替代 PR 检查。
@@ -180,7 +181,7 @@ Swift 任务使用 Apple Silicon runner，启用 React Native 官方 ccache 支�
   发布时 Windows、macOS 还运行 `test:integration:frontend`、`test:e2e:frontend` 和 `test:e2e:native`。
   Ubuntu 继续运行 Rust 等质量检查。发布流程不再构建 Linux 安装包。
   原生套件通过可选 `e2e` Cargo feature 操作独立 Release 应用、真实 Core 和窗口；生产包不含测试服务。
-  该套件不替代系统文件对话框与权限的人工验证。
+  桌面 Rust 单元测试和 `e2e` 构建仅在进程内保存凭据，退出即清空。系统钥匙串和文件对话框需要另行人工验证。
 - 移动 React Native：完整 `pnpm test:mobile`；日常使用 dev build 直接操作模拟器/真机。
   E2E 开发与发布使用完整 Release 包执行完整 Maestro 清单；测试放在路由目录之外。
   [Maestro runbook](../my-reader-mobile/e2e/README.md) 维护 fixture、选择器、平台差异和已知限制。

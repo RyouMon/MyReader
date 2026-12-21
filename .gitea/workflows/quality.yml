@@ -125,7 +125,7 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.js == 'true'
     name: Unit tests / ${{ matrix.package }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.package == 'my-reader-mobile' && 'macos-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -158,7 +158,7 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.js == 'true'
     name: Coverage / ${{ matrix.package }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.package == 'my-reader-mobile' && 'macos-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -371,17 +371,18 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit@0.22.2
-      - run: mkdir -p reports
+      - if: ${{ !cancelled() }}
+        run: mkdir -p reports
       - name: npm production dependency audit
-        if: always()
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: pnpm audit --prod --audit-level moderate --json > reports/npm-audit.json
       - name: Cargo dependency audit
-        if: always()
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: cargo audit --json > reports/cargo-audit.json
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: security-reports
           path: reports/
