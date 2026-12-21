@@ -24,7 +24,7 @@ Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Co
 
 ## Gitea 运行器
 
-Linux 任务使用 `ubuntu-22.04` 的 x86_64 容器。Windows 任务使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
+Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 任务使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
 `macos-latest` 使用 Apple Silicon 宿主机，需准备 Xcode、iOS 26.5 模拟器、Ruby、CocoaPods、Homebrew、JDK 17 和 Android SDK。
 如需加速 CocoaPods 下载，可在仓库变量 `MACOS_HTTPS_PROXY` 中设置该运行器的本地代理。
 Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，单独创建临时 AVD。开发机上的模拟器无需退出。

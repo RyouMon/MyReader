@@ -20,7 +20,7 @@ env:
 jobs:
   changed-areas:
     name: Detect required quality areas
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       android: ${{ steps.detect.outputs.android }}
       coverage: ${{ steps.detect.outputs.coverage }}
@@ -44,7 +44,7 @@ jobs:
         run: node scripts/quality/changed-areas.mjs
 
   static:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -52,8 +52,13 @@ jobs:
           fetch-depth: 0
       - name: Validate Gitea workflow syntax and expressions
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          case "$(uname -m)" in
+            x86_64) arch=amd64; sha=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 ;;
+            aarch64) arch=arm64; sha=325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6 ;;
+            *) exit 1 ;;
+          esac
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_$arch.tar.gz"
+          echo "$sha  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes= .gitea/workflows/*.yml
       - uses: pnpm/action-setup@v4
@@ -71,10 +76,14 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/docs-qa"
           cd "$RUNNER_TEMP/docs-qa"
-          curl --fail --location --retry 3 -o lychee.tar.gz https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-musl.tar.gz
-          sha256sum --check <<'CHECKSUMS'
-          73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5  lychee.tar.gz
-          CHECKSUMS
+          arch=$(uname -m)
+          case "$arch" in
+            x86_64) sha=73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5 ;;
+            aarch64) sha=5d0b0e3aeab240f41920c633a6eaf97599be6eedda034b36e858ede7dba5e535 ;;
+            *) exit 1 ;;
+          esac
+          curl -fsSL --retry 3 -o lychee.tar.gz "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-$arch-unknown-linux-musl.tar.gz"
+          echo "$sha  lychee.tar.gz" | sha256sum --check
           tar -xzf lychee.tar.gz --strip-components=1
           sudo install -m 755 lychee /usr/local/bin/
       - run: pnpm qa
@@ -116,7 +125,7 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.js == 'true'
     name: Unit tests / ${{ matrix.package }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -149,7 +158,7 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.js == 'true'
     name: Coverage / ${{ matrix.package }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -210,7 +219,7 @@ jobs:
   mutation:
     needs: changed-areas
     if: needs.changed-areas.outputs.mutation == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -237,7 +246,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     timeout-minutes: 45
     env:
       CARGO_BUILD_JOBS: "2"
@@ -263,7 +272,7 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.rust == 'true'
     name: Rust coverage
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       CARGO_BUILD_JOBS: "2"
@@ -348,7 +357,7 @@ jobs:
   security:
     needs: changed-areas
     if: needs.changed-areas.outputs.security == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -557,7 +566,7 @@ jobs:
     name: Coverage report
     if: always() && needs.changed-areas.outputs.coverage == 'true'
     needs: [changed-areas, coverage, rust-coverage, rust-desktop-coverage, android-coverage, swift-coverage]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -616,7 +625,7 @@ jobs:
     name: ${{ github.event_name == 'pull_request' && 'Changed-line coverage' || 'Coverage report integrity' }}
     if: always()
     needs: [changed-areas, coverage-report]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Require all language thresholds and reports to pass
         run: |
@@ -631,7 +640,7 @@ jobs:
     name: QA
     if: always()
     needs: [changed-areas, static, ios-dependencies, mutation, rust, security]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Require every QA job to succeed
         run: |
@@ -666,7 +675,7 @@ jobs:
     name: Unit tests
     if: always()
     needs: [changed-areas, unit, coverage, rust, rust-coverage, rust-desktop-coverage, android-coverage, swift-coverage, coverage-report]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Require every unit test job to succeed
         run: |

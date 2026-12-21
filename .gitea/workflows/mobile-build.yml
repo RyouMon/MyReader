@@ -48,7 +48,7 @@ env:
 jobs:
   validate:
     name: Validate mobile selection
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     env:
       BUILD_ANDROID: ${{ inputs.build_android }}
       BUILD_IOS: ${{ inputs.build_ios }}
