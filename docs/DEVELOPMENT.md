@@ -67,6 +67,7 @@ pnpm --filter my-reader run test:e2e:frontend:ui
 (cd my-reader/src-tauri && cargo test)
 ```
 
+桌面包的 `test` 和 `test:e2e` 默认无头运行。Gitea 在独立桌面上执行 `test:e2e:native`，手动调用它会打开原生窗口。
 Playwright 验证浏览器前端及 IPC mock。macOS 原生阅读、窗口和文件对话框需启动实际 Tauri
 应用单独验证；调试构建已接入 Tauri MCP Bridge。旧 WebDriver 浏览器启动示例已移除。
 调试桥仅监听 `127.0.0.1`；MCP server 与 Rust plugin 使用同一 `0.13` 版本系列。

@@ -48,7 +48,7 @@ test("each Gitea matrix artifact maps to the correct package regardless of job o
 
 test("Swift coverage reuses native build work without reusing coverage data", () => {
   const swift = jobs["swift-coverage"]
-  assert.equal(swift["runs-on"], "macos-latest")
+  assert.equal(swift["runs-on"], "macmini")
   assert.equal(swift.env.USE_CCACHE, "1")
   assert.equal(swift.env.CCACHE_COMPILERCHECK, "content")
   assert.ok(swift.steps.some((step) => step.name === "Restore compiler cache"))

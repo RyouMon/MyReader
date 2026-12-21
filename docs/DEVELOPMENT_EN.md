@@ -67,6 +67,7 @@ pnpm --filter my-reader run test:e2e:frontend:ui
 (cd my-reader/src-tauri && cargo test)
 ```
 
+The desktop package runs `test` and `test:e2e` headlessly. Gitea runs `test:e2e:native` on dedicated desktops. Running it manually opens native windows.
 Playwright covers the browser frontend with IPC mocks. Validate native reading, windows, and file
 dialogs separately in the running Tauri app; debug builds include Tauri MCP Bridge. The obsolete
 WebDriver browser-launch example has been removed.

@@ -60,7 +60,7 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_$arch.tar.gz"
           echo "$sha  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
-          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes= .gitea/workflows/*.yml
+          "$RUNNER_TEMP/actionlint" -config-file .gitea/actionlint.yaml -shellcheck= -pyflakes= .gitea/workflows/*.yml
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
@@ -434,10 +434,10 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.swift == 'true'
     name: Swift native coverage
-    runs-on: macos-latest
+    runs-on: macmini
     timeout-minutes: 60
     env:
-      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
+      LANG: en_US.UTF-8
       USE_CCACHE: "1"
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 3G
@@ -460,12 +460,11 @@ jobs:
           echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/ccache"
-      - name: Install CocoaPods in the job directory
+      - name: Check native tools on the Mac mini
         run: |
-          export GEM_HOME="$RUNNER_TEMP/gems"
-          gem install cocoapods -v 1.16.2 --no-document
-          echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
-          echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
+          test "$RUNNER_NAME" = macmini
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          pod --version
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter my-reader-mobile exec expo prebuild --platform ios --no-install
       - name: Identify the native toolchain and dependencies
@@ -522,7 +521,8 @@ jobs:
       - name: Run the full native test scheme with compiler coverage
         id: native-tests
         run: |
-          READER_SIMULATOR=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in devices if "iPhone" in d["name"]))')
+          READER_SIMULATOR=$(xcrun simctl create "MyReader Coverage $GITHUB_RUN_ID" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-26-5)
+          trap 'xcrun simctl delete "$READER_SIMULATOR"' EXIT
           XCODE_JOBS=$(sysctl -n hw.ncpu)
           # CocoaPods test hosts lack PODS_ROOT, which RN's ccache wrappers otherwise rely on.
           READER_REACT_NATIVE_PATH=$(node --print "require('path').dirname(require.resolve('react-native/package.json', { paths: ['./my-reader-mobile'] }))")

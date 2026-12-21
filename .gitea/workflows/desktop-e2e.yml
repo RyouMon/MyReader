@@ -6,9 +6,10 @@ on:
       result:
         value: ${{ jobs.desktop.outputs.result }}
     inputs:
-      windows_only:
-        type: boolean
-        default: false
+      platform:
+        description: Desktop platform (macos or windows)
+        type: string
+        required: true
       advisory:
         description: 'Keep release candidates available for failure review'
         type: boolean
@@ -29,22 +30,22 @@ env:
 
 jobs:
   desktop:
-    name: Desktop complete E2E / ${{ matrix.os }}
-    if: inputs.windows_only || !startsWith(github.head_ref, 'release/')
+    name: Desktop complete E2E / ${{ matrix.host }}
+    if: inputs.platform != '' || !startsWith(github.head_ref, 'release/')
     outputs:
       result: ${{ steps.outcome.outputs.result }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.host }}
     timeout-minutes: 90
     continue-on-error: ${{ inputs.advisory || false }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.windows_only && '["windows-latest"]' || '["windows-latest","macos-latest"]') }}
+        host: ${{ fromJSON(inputs.platform == 'windows' && '["windows-e2e"]' || inputs.platform == 'macos' && '["macmini"]' || '["macmini","windows-e2e"]') }}
     env:
       CI: 'true'
       CARGO_BUILD_JOBS: '2'
       CARGO_INCREMENTAL: '0'
-      RUSTUP_TOOLCHAIN: stable
+      RUSTUP_TOOLCHAIN: ${{ matrix.host == 'macmini' && '1.95.0' || 'stable' }}
       APPLE_SIGNING_IDENTITY: '-'
       E2E_REPORT_DIR: ${{ github.workspace }}/reports/desktop-native
     steps:
@@ -61,8 +62,14 @@ jobs:
         if: runner.os == 'Windows'
         with:
           python-version: '3.12'
-      - name: Check the runner's stable Rust installation
-        run: rustup run stable rustc --version
+      - name: Prepare the dedicated Mac desktop
+        if: matrix.host == 'macmini'
+        run: |
+          test "$RUNNER_NAME" = macmini
+          test "$(stat -f %u /dev/console)" = "$(id -u)"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install 1.95.0 --profile minimal --no-self-update
+      - run: rustc --version
       - uses: Swatinem/rust-cache@v2
         with:
           key: desktop-release-e2e
@@ -91,7 +98,7 @@ jobs:
         id: reports
         if: always()
         with:
-          name: e2e-desktop-${{ matrix.os }}
+          name: e2e-desktop-${{ matrix.host }}
           path: |
             reports/desktop-native/
             my-reader/integration-frontend/reports/

@@ -162,7 +162,7 @@ function comment(name, body) {
 }
 async function advise(src) {
   const result = []
-  for (const suite of ["macos", "android", "iPhone", "iPad"]) {
+  for (const suite of ["android", "iPhone", "iPad"]) {
     try {
       await run(
         "e2e-" + suite,

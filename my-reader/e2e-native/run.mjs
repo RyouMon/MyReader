@@ -6,6 +6,14 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { cleanupWdioSession, startWdioSession } from "@wdio/tauri-service"
 
+if (process.env.CI && process.platform === "darwin") {
+  assert.equal(
+    process.env.RUNNER_NAME,
+    "macmini",
+    "Native macOS E2E needs the dedicated Mac mini desktop",
+  )
+}
+
 const desktop = fileURLToPath(new URL("../", import.meta.url))
 const root = resolve(desktop, "..")
 const binary = resolve(
@@ -198,6 +206,7 @@ async function readerText() {
 
 async function revealCatalogBook(selector) {
   return evaluate(async (target) => {
+    if (document.querySelector(target)) return true
     const viewport = document.querySelector('[data-testid="library-scroll"]')
     if (!viewport) return false
     const step = Math.max(viewport.clientHeight, 240)
@@ -230,6 +239,8 @@ async function openReader(format) {
     await browser
       .$("[data-testid='library-scroll']")
       .waitForExist({ timeout: 30000 })
+    // A reloaded WebView can be hidden, which suspends animation frames.
+    await focusMainWindow()
     if (!(await revealCatalogBook(selector))) {
       const search = await browser.$(
         'input[role="combobox"][aria-label*="Search titles"]',

@@ -24,11 +24,15 @@ Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Co
 
 ## Gitea 运行器
 
-Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 任务使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
+Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 构建与单测使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
 `macos-latest` 使用 Apple Silicon 宿主机，需准备 Xcode、iOS 26.5 模拟器、Ruby、CocoaPods、Homebrew、JDK 17 和 Android SDK。
 如需加速 CocoaPods 下载，可在仓库变量 `MACOS_HTTPS_PROXY` 中设置该运行器的本地代理。
 移动端 Jest 单测和覆盖率在 `macos-latest` 上直接运行，避免容器负载导致测试清理超时。
-Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，单独创建临时 AVD。开发机上的模拟器无需退出。
+Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，创建临时 AVD，关闭窗口和声音。开发机上的模拟器无需退出。
+
+Playwright 默认无头运行。Tauri 原生测试需要真实的窗口焦点，macOS 任务只调度到 `macmini`，Windows 任务只调度到 `windows-e2e`。
+仅对有独立图形会话的运行器配置这些标签。专用运行器不可用时任务等待，不能回退到开发者桌面。
+Mac mini 需要已登录的桌面、Rust 1.95.0、Xcode、CocoaPods 1.16.2 和 iOS 26.5。Swift 覆盖率与 iOS Maestro 在该机创建临时模拟器。
 Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit tests (pull_request)` 和
 `Quality / Changed-line coverage (pull_request)`，手动运行结果不能替代 PR 检查。
 

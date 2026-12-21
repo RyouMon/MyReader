@@ -72,7 +72,7 @@ jobs:
   ios:
     name: Maestro / iOS Release / ${{ matrix.device }}
     if: inputs.platform == 'all' || inputs.platform == 'ios'
-    runs-on: macos-latest
+    runs-on: macmini
     # Include cold simulator/driver setup and all five sequential Release flows.
     timeout-minutes: 90
     continue-on-error: ${{ inputs.advisory }}
@@ -126,6 +126,7 @@ jobs:
           tar -xzf candidate/MyReader-iOS-simulator.tar.gz -C candidate
           app_paths=(candidate/*.app)
           test "${#app_paths[@]}" -eq 1
+          test "$RUNNER_NAME" = macmini
           device_type=$(xcrun simctl list devicetypes -j | jq -er --arg name "$SIMULATOR_NAME" '.devicetypes[] | select(.name == $name) | .identifier')
           simulator=$(xcrun simctl create "MyReader CI $GITHUB_RUN_ID" "$device_type" "$IOS_SIMULATOR_RUNTIME")
           trap 'xcrun simctl delete "$simulator"' EXIT

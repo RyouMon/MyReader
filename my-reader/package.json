@@ -16,7 +16,7 @@
     "test:unit:coverage": "vitest run --coverage",
     "test:integration:frontend": "npx playwright test -c integration-frontend/playwright.config.ts",
     "test:rust:coverage": "cd src-tauri && cargo llvm-cov --lib --text --summary-only",
-    "test:e2e": "pnpm test:e2e:frontend && pnpm test:e2e:native",
+    "test:e2e": "pnpm test:e2e:frontend",
     "test:e2e:frontend": "npx bddgen -c e2e-frontend/playwright.config.ts && npx playwright test -c e2e-frontend/playwright.config.ts",
     "test:e2e:frontend:ui": "npx bddgen -c e2e-frontend/playwright.config.ts && npx playwright test --ui -c e2e-frontend/playwright.config.ts",
     "build:e2e:native": "tauri build --no-bundle --features e2e --config e2e-native/tauri.conf.json -- --locked",

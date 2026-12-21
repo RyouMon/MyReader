@@ -1,0 +1,2 @@
+self-hosted-runner:
+  labels: [macmini, windows-e2e]

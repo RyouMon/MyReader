@@ -39,8 +39,12 @@ test("only release PRs into main can build or promote; no tag or manual entry po
     workflow("desktop-build").jobs.windows["runs-on"],
     "windows-latest",
   )
-  assert.equal(release.jobs["desktop-e2e"].with.windows_only, true)
-  assert.ok(release.jobs["desktop-e2e"].with.advisory)
+  assert.equal(release.jobs["desktop-e2e"].with.platform, "windows")
+  assert.equal(release.jobs["macos-e2e"].with.platform, "macos")
+  for (const job of ["desktop-e2e", "macos-e2e"]) {
+    assert.ok(release.jobs[job].with.advisory)
+    assert.ok(release.jobs.report.needs.includes(job))
+  }
   assert.match(release.jobs.report.if, /always\(\)/)
   const verifyRun = release.jobs.verify.steps.find((s) =>
     s.run?.includes("CHANGELOG.md"),
@@ -48,6 +52,25 @@ test("only release PRs into main can build or promote; no tag or manual entry po
   assert.match(verifyRun, /CHANGELOG\.md/)
   assert.match(verifyRun, /CHANGELOG_EN\.md/)
 })
+test("automated desktop tests keep native windows off development machines", () => {
+  const desktop = workflow("desktop-e2e").jobs.desktop
+  assert.equal(desktop["runs-on"], "${{ matrix.host }}")
+  const runners = desktop.strategy.matrix.host
+  assert.match(runners, /"macmini"/)
+  assert.match(runners, /"windows-e2e"/)
+  assert.doesNotMatch(runners, /macos-latest|windows-latest/)
+  const pkg = JSON.parse(
+    readFileSync(
+      new URL("../../my-reader/package.json", import.meta.url),
+      "utf8",
+    ),
+  )
+  for (const name of ["test", "test:e2e"]) {
+    assert.doesNotMatch(pkg.scripts[name], /test:e2e:native|e2e-native\//)
+  }
+  assert.ok(desktop.steps.some((step) => step.run?.includes("test:e2e:native")))
+})
+
 test("required QA checks the candidate status on this PR head only on release PRs", () => {
   const gate = workflow("quality").jobs["qa-gate"].steps.find(
     (s) => s.name === "Require release candidate for this commit",
