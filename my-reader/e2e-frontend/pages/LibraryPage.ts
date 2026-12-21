@@ -40,6 +40,8 @@ export class LibraryPage {
 
   async waitForDetailPane() {
     await this.page.getByTestId("book-detail-pane").waitFor()
+    // Let the grid restore its selection before the next scroll.
+    await this.waitForLayoutSettled()
   }
 
   async openBookDetail(bookNumber: number) {

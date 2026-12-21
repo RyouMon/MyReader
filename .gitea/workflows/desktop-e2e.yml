@@ -76,23 +76,32 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
       - run: pnpm install --frozen-lockfile --prefer-offline
-      - name: Install browser engines
-        run: pnpm --filter my-reader exec playwright install chromium webkit
       - name: Build the Release application with test transport
+        id: build
         run: pnpm --filter my-reader build:e2e:native
-      - name: Run every browser integration and E2E scenario
+      - name: Install browser engines
+        id: engines
+        run: pnpm --filter my-reader exec playwright install chromium webkit
+      - name: Run browser integration scenarios
+        id: integration
         env:
           E2E_PREVIEW: '1'
-        run: |
-          pnpm --filter my-reader test:integration:frontend
-          pnpm --filter my-reader test:e2e:frontend
+        run: pnpm --filter my-reader test:integration:frontend
+      - name: Run browser E2E scenarios
+        id: browser
+        if: ${{ !cancelled() && steps.engines.outcome == 'success' }}
+        env:
+          E2E_PREVIEW: '1'
+        run: pnpm --filter my-reader test:e2e:frontend
       - name: Require both browser reports
+        id: browser_reports
         shell: bash
         run: |
           test -s my-reader/integration-frontend/reports/integration.json
           test -s my-reader/e2e-frontend/reports/report.json
       - name: Run complete native suite
         id: native
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter my-reader test:e2e:native
       - uses: actions/upload-artifact@v4
         id: reports
@@ -111,4 +120,7 @@ jobs:
         if: always()
         id: outcome
         shell: bash
-        run: echo "result=${{ steps.native.outcome == 'success' && steps.reports.outcome == 'success' && 'success' || 'failure' }}" >> "$GITHUB_OUTPUT"
+        run: >-
+          echo "result=${{ steps.integration.outcome == 'success' && steps.browser.outcome == 'success' &&
+          steps.browser_reports.outcome == 'success' && steps.native.outcome == 'success' &&
+          steps.reports.outcome == 'success' && 'success' || 'failure' }}" >> "$GITHUB_OUTPUT"
