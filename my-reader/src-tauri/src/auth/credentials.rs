@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+#[cfg(not(any(test, feature = "e2e")))]
 use keyring::{Entry, Error as KeyringError};
 
 use crate::error::AppError;
@@ -56,9 +57,11 @@ pub trait CredentialBackend: Send + Sync {
     fn delete_credential(&self, service: &str, account: &str) -> Result<(), AppError>;
 }
 
+#[cfg(not(any(test, feature = "e2e")))]
 /// Credential backend backed by the system keyring.
 pub struct KeyringBackend;
 
+#[cfg(not(any(test, feature = "e2e")))]
 impl CredentialBackend for KeyringBackend {
     fn set_password(&self, service: &str, account: &str, secret: &str) -> Result<(), AppError> {
         open_entry(service, account)?
@@ -82,6 +85,7 @@ impl CredentialBackend for KeyringBackend {
     }
 }
 
+#[cfg(not(any(test, feature = "e2e")))]
 fn open_entry(service: &str, account: &str) -> Result<Entry, AppError> {
     Entry::new(service, account)
         .map_err(|err| AppError::Credential(format!("创建凭据项失败: {err}")))
@@ -93,10 +97,20 @@ pub struct CredentialStore {
 }
 
 impl CredentialStore {
-    /// Creates a store backed by the system keyring.
-    pub fn keyring() -> Self {
+    #[cfg(not(any(test, feature = "e2e")))]
+    fn process_default() -> Self {
         Self {
             backend: Arc::new(KeyringBackend),
+        }
+    }
+
+    // Test binaries are rebuilt frequently and must never open the user's keychain.
+    #[cfg(any(test, feature = "e2e"))]
+    fn process_default() -> Self {
+        static BACKEND: std::sync::LazyLock<Arc<memory::MemoryBackend>> =
+            std::sync::LazyLock::new(Arc::default);
+        Self {
+            backend: BACKEND.clone(),
         }
     }
 
@@ -132,7 +146,7 @@ fn store() -> CredentialStore {
     if let Some(backend) = test_support::get_backend() {
         return CredentialStore { backend };
     }
-    CredentialStore::keyring()
+    CredentialStore::process_default()
 }
 
 pub fn webdav_password_account(data_source_id: &str) -> String {
@@ -230,10 +244,11 @@ pub fn delete_remote_credentials(account: &str) -> Result<(), AppError> {
 
 #[cfg(any(test, debug_assertions))]
 pub mod test_support {
-    use std::collections::HashMap;
+    pub use super::memory::MemoryBackend;
     use std::sync::{Arc, Mutex, MutexGuard};
 
     use super::CredentialBackend;
+    #[cfg(test)]
     use crate::error::AppError;
 
     /// Global test backend. Non-test builds always see `None`; unit tests can install
@@ -243,7 +258,7 @@ pub mod test_support {
     /// Serializes tests that mutate the global credential backend.
     static TEST_BACKEND_LOCK: Mutex<()> = Mutex::new(());
 
-    /// Forces the specified backend while held and restores the system keyring when dropped.
+    /// Forces the specified backend while held and restores the process default when dropped.
     pub struct TestBackendGuard {
         _lock: MutexGuard<'static, ()>,
     }
@@ -266,6 +281,39 @@ pub mod test_support {
     pub(crate) fn get_backend() -> Option<Arc<dyn CredentialBackend>> {
         TEST_BACKEND.lock().unwrap().clone()
     }
+
+    /// A credential backend that always fails, used to verify `CredentialStore` error wrapping.
+    #[cfg(test)]
+    pub struct FailingBackend;
+
+    #[cfg(test)]
+    impl CredentialBackend for FailingBackend {
+        fn set_password(
+            &self,
+            _service: &str,
+            _account: &str,
+            _secret: &str,
+        ) -> Result<(), AppError> {
+            Err(AppError::Credential("save exploded".to_string()))
+        }
+
+        fn get_password(&self, _service: &str, _account: &str) -> Result<Option<String>, AppError> {
+            Err(AppError::Credential("read exploded".to_string()))
+        }
+
+        fn delete_credential(&self, _service: &str, _account: &str) -> Result<(), AppError> {
+            Err(AppError::Credential("delete exploded".to_string()))
+        }
+    }
+}
+
+#[cfg(any(test, debug_assertions, feature = "e2e"))]
+mod memory {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    use super::CredentialBackend;
+    use crate::error::AppError;
 
     /// In-memory credential backend for tests only.
     #[derive(Debug, Default, Clone)]
@@ -302,30 +350,6 @@ pub mod test_support {
             Ok(())
         }
     }
-
-    /// A credential backend that always fails, used to verify `CredentialStore` error wrapping.
-    #[cfg(test)]
-    pub struct FailingBackend;
-
-    #[cfg(test)]
-    impl CredentialBackend for FailingBackend {
-        fn set_password(
-            &self,
-            _service: &str,
-            _account: &str,
-            _secret: &str,
-        ) -> Result<(), AppError> {
-            Err(AppError::Credential("save exploded".to_string()))
-        }
-
-        fn get_password(&self, _service: &str, _account: &str) -> Result<Option<String>, AppError> {
-            Err(AppError::Credential("read exploded".to_string()))
-        }
-
-        fn delete_credential(&self, _service: &str, _account: &str) -> Result<(), AppError> {
-            Err(AppError::Credential("delete exploded".to_string()))
-        }
-    }
 }
 
 #[cfg(any(test, debug_assertions))]
@@ -350,6 +374,27 @@ mod tests {
             onedrive_refresh_token_account("eb859db9"),
             "onedrive-refresh-token-eb859db9"
         );
+    }
+
+    #[test]
+    fn test_credentials_should_survive_store_recreation_but_stay_in_process() {
+        let account = "e2e-voice";
+        let store = CredentialStore::process_default();
+        store.save(Service::Tts, account, "fixture").unwrap();
+        let next = CredentialStore::process_default();
+        assert_eq!(
+            next.read(Service::Tts, account).unwrap().as_deref(),
+            Some("fixture")
+        );
+        assert_eq!(next.read(Service::Llm, account).unwrap(), None);
+        assert_eq!(
+            CredentialStore::memory()
+                .read(Service::Tts, account)
+                .unwrap(),
+            None
+        );
+        next.delete(Service::Tts, account).unwrap();
+        assert_eq!(store.read(Service::Tts, account).unwrap(), None);
     }
 
     #[test]
