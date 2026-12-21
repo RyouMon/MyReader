@@ -11,6 +11,12 @@ fn main() {
     use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
     use tauri_plugin_clipboard_manager::ClipboardExt;
 
+    assert_eq!(
+        std::env::var("MYREADER_NATIVE_DESKTOP").as_deref(),
+        Ok("1"),
+        "This test opens a window and replaces the clipboard. Use a dedicated test desktop."
+    );
+
     let fixture_directory = tempfile::tempdir().unwrap();
     let fixture_path = fixture_directory.path().join("image.html");
     std::fs::write(&fixture_path, "<html><body style='margin:0;background:rgb(255,0,0)'><div style='position:absolute;left:100px;top:0;width:100px;height:200px;background:rgb(0,0,255)'></div></body></html>").unwrap();

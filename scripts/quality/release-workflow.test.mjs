@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import test from "node:test"
 import { parse } from "yaml"
+
 const workflow = (name) =>
   parse(
     readFileSync(
@@ -69,6 +70,24 @@ test("automated desktop tests keep native windows off development machines", () 
     assert.doesNotMatch(pkg.scripts[name], /test:e2e:native|e2e-native\//)
   }
   assert.ok(desktop.steps.some((step) => step.run?.includes("test:e2e:native")))
+})
+
+test("native image tests need a dedicated desktop and explicit Cargo opt-in", () => {
+  const manifest = readFileSync(
+    new URL("../../my-reader/src-tauri/Cargo.toml", import.meta.url),
+    "utf8",
+  )
+  const imageTest = manifest
+    .split("[[test]]")
+    .find((target) => target.includes('name = "reader_images_native"'))
+  assert.match(imageTest, /required-features\s*=\s*\["e2e"\]/)
+  const coverage = workflow("quality").jobs["rust-desktop-coverage"]
+  assert.match(coverage["runs-on"], /'macos-latest' && 'macmini'/)
+  const windows = workflow("desktop-e2e").jobs.desktop.steps.find((step) =>
+    step.run?.includes("--test reader_images_native"),
+  )
+  assert.match(windows.if, /matrix.host == 'windows-e2e'/)
+  assert.equal(windows.env.MYREADER_NATIVE_DESKTOP, "1")
 })
 
 test("persistent runners keep their Cargo binaries and default toolchain", () => {

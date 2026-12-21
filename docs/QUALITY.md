@@ -33,6 +33,7 @@ Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，创建临
 
 Playwright 默认无头运行。Tauri 原生测试需要真实的窗口焦点，macOS 任务只调度到 `macmini`，Windows 任务只调度到 `windows-e2e`。
 仅对有独立图形会话的运行器配置这些标签。专用运行器不可用时任务等待，不能回退到开发者桌面。
+Rust 的 `reader_images_native` 会打开 WebView 并覆盖系统剪贴板。它只在显式启用 `e2e` 和 `MYREADER_NATIVE_DESKTOP=1` 时执行，归入 Mac mini 的 Rust 覆盖率和 Windows 专用桌面的原生测试。普通 `cargo test` 和 Windows 开发机覆盖率均不运行它。
 Mac mini 需要已登录的桌面、Rust 1.95.0、Xcode、CocoaPods 1.16.2 和 iOS 26.5。Swift 覆盖率与 iOS Maestro 在该机创建临时模拟器。
 Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit tests (pull_request)` 和
 `Quality / Changed-line coverage (pull_request)`，手动运行结果不能替代 PR 检查。

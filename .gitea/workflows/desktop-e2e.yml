@@ -98,6 +98,12 @@ jobs:
         id: native
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter my-reader test:e2e:native
+      - name: Verify native image capture and clipboard on the dedicated Windows desktop
+        id: images
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.host == 'windows-e2e' }}
+        env:
+          MYREADER_NATIVE_DESKTOP: '1'
+        run: cargo test --locked --release -p my-reader --features e2e --test reader_images_native
       - uses: actions/upload-artifact@v4
         id: reports
         if: always()
@@ -118,4 +124,5 @@ jobs:
         run: >-
           echo "result=${{ steps.integration.outcome == 'success' && steps.browser.outcome == 'success' &&
           steps.browser_reports.outcome == 'success' && steps.native.outcome == 'success' &&
+          (matrix.host != 'windows-e2e' || steps.images.outcome == 'success') &&
           steps.reports.outcome == 'success' && 'success' || 'failure' }}" >> "$GITHUB_OUTPUT"

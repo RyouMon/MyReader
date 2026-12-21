@@ -316,7 +316,7 @@ jobs:
     needs: changed-areas
     if: needs.changed-areas.outputs.rust == 'true'
     name: Rust desktop coverage / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macmini' || matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -335,6 +335,12 @@ jobs:
       - name: Prepare coverage tools without changing the host default or Cargo binaries
         shell: bash
         run: |
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            test "$RUNNER_NAME" = macmini
+            test "$(stat -f %u /dev/console)" = "$(id -u)"
+            export PATH="$HOME/.cargo/bin:$PATH"
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
           rustup toolchain install 1.95.0 --profile minimal --component llvm-tools-preview --no-self-update
           if ! cargo llvm-cov --version 2>/dev/null | grep -qx 'cargo-llvm-cov 0\.9\.1'; then
             cargo install --locked --root "$RUNNER_TEMP/tools" cargo-llvm-cov --version '=0.9.1'
@@ -345,9 +351,10 @@ jobs:
         run: |
           mkdir -p reports/rust-desktop
           coverage_packages=(-p my-reader)
-          # Collect Core's Apple-only proxy tests on macOS.
+          # Only the dedicated Mac may present a WebView and replace the clipboard.
           if [[ "$RUNNER_OS" == "macOS" ]]; then
-            coverage_packages+=(-p my-reader-core)
+            export MYREADER_NATIVE_DESKTOP=1
+            coverage_packages+=(-p my-reader-core --features my-reader/e2e)
           fi
           cargo llvm-cov --locked "${coverage_packages[@]}" --lcov --output-path reports/rust-desktop/lcov.info
       - uses: actions/upload-artifact@v4
@@ -384,7 +391,7 @@ jobs:
       - name: Cargo dependency audit
         if: ${{ !cancelled() }}
         timeout-minutes: 5
-        run: cargo audit --json > reports/cargo-audit.json
+        run: cargo-audit audit --json > reports/cargo-audit.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
