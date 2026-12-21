@@ -33,7 +33,6 @@ on:
         required: true
         default: true
         type: boolean
-
       run_e2e:
         description: Run the selected platforms' complete Maestro suites
         type: boolean
@@ -44,6 +43,7 @@ permissions:
 
 env:
   NODE_VERSION: 22.22.0
+  RUSTUP_TOOLCHAIN: stable
 
 jobs:
   validate:
@@ -63,10 +63,11 @@ jobs:
 
   android:
     name: Android APK (Gitea runner)
-    if: inputs.build_android == true || inputs.build_android == 'true'
+    if: format('{0}', inputs.build_android) == 'true'
     needs: validate
     runs-on: macos-latest
     env:
+      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
       GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.workers.max=2
@@ -102,7 +103,7 @@ jobs:
 
       - name: Keep Rust build cache outside the EAS temporary workspace
         run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup run stable rustc --version
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target
@@ -159,7 +160,7 @@ jobs:
 
   android-e2e:
     name: Complete Android Release Maestro
-    if: inputs.run_e2e && inputs.build_android
+    if: format('{0}', inputs.run_e2e) == 'true' && format('{0}', inputs.build_android) == 'true'
     needs: android
     uses: ./.gitea/workflows/mobile-e2e.yml
     with:
@@ -168,10 +169,11 @@ jobs:
 
   ios:
     name: iOS IPA (Gitea runner)
-    if: inputs.build_ios == true || inputs.build_ios == 'true'
+    if: format('{0}', inputs.build_ios) == 'true'
     needs: validate
     runs-on: macos-latest
     env:
+      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
     steps:
@@ -207,7 +209,7 @@ jobs:
 
       - name: Keep Rust build cache outside the EAS temporary workspace
         run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup run stable rustc --version
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> target
@@ -248,7 +250,7 @@ jobs:
 
   ios-e2e:
     name: Complete iOS Release Maestro
-    if: inputs.run_e2e && inputs.build_ios
+    if: format('{0}', inputs.run_e2e) == 'true' && format('{0}', inputs.build_ios) == 'true'
     needs: ios-simulator
     uses: ./.gitea/workflows/mobile-e2e.yml
     with:
@@ -257,10 +259,11 @@ jobs:
 
   ios-simulator:
     name: iOS Release simulator application
-    if: inputs.build_ios == true || inputs.build_ios == 'true'
+    if: format('{0}', inputs.build_ios) == 'true'
     needs: validate
     runs-on: macos-latest
     env:
+      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
       EAS_BUILD_PLATFORM: ios
       ENTRY_FILE: node_modules/expo-router/entry.js
@@ -274,7 +277,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup run stable rustc --version
       - uses: Swatinem/rust-cache@v2
         with:
           key: mobile-ios-release

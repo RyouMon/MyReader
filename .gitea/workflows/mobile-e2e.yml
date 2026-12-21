@@ -42,20 +42,14 @@ jobs:
           echo "$RUNNER_TEMP/maestro-venv/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pip install -r my-reader-mobile/e2e/requirements.txt
-      - uses: actions/cache@v4
-        id: maestro-cache
-        with:
-          path: |
-            ~/.maestro/bin
-            ~/.maestro/lib
-          key: maestro-${{ runner.os }}-${{ runner.arch }}-${{ env.MAESTRO_VERSION }}
-      - name: Install pinned Maestro CLI
-        if: steps.maestro-cache.outputs.cache-hit != 'true'
+      - name: Install a job-local Maestro CLI
         run: |
-          curl --fail --location https://get.maestro.mobile.dev -o "$RUNNER_TEMP/install-maestro.sh"
-          bash "$RUNNER_TEMP/install-maestro.sh"
-      - name: Add Maestro to PATH
-        run: echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip" -o maestro.zip
+          echo "5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a  maestro.zip" | shasum -a 256 --check
+          unzip -q maestro.zip
+          chmod +x maestro/bin/maestro
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@v4
         with:
           name: MyReader-Android-APK
@@ -105,24 +99,18 @@ jobs:
           echo "$RUNNER_TEMP/maestro-venv/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pip install -r my-reader-mobile/e2e/requirements.txt
-      - uses: actions/cache@v4
-        id: maestro-cache
-        with:
-          path: |
-            ~/.maestro/bin
-            ~/.maestro/lib
-          key: maestro-${{ runner.os }}-${{ runner.arch }}-${{ env.MAESTRO_VERSION }}
-      - name: Install Maestro
-        if: steps.maestro-cache.outputs.cache-hit != 'true'
+      - name: Install a job-local Maestro CLI
         run: |
-          curl --fail --location https://get.maestro.mobile.dev -o "$RUNNER_TEMP/install-maestro.sh"
-          bash "$RUNNER_TEMP/install-maestro.sh"
-      - name: Add Maestro to PATH
-        run: echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip" -o maestro.zip
+          echo "5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a  maestro.zip" | shasum -a 256 --check
+          unzip -q maestro.zip
+          chmod +x maestro/bin/maestro
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Prepare pinned iOS XCTest driver
         run: |
           python3 my-reader-mobile/e2e/scripts/prepare-ios-maestro.py \
-            "$HOME/.maestro" "$RUNNER_TEMP/myreader-maestro" \
+            "$RUNNER_TEMP/maestro" "$RUNNER_TEMP/myreader-maestro" \
             --evidence "reports/mobile-ios-${{ matrix.device }}/driver"
           echo "$RUNNER_TEMP/myreader-maestro/bin" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@v4

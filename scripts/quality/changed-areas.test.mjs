@@ -228,7 +228,7 @@ test("iOS and Android dependency changes select only their native dependency job
   )
 })
 
-test("workflow output can be asserted without a GitHub runner", () => {
+test("workflow output can be asserted without an Actions runner", () => {
   assert.equal(
     writeOutputs(
       {

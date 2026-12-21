@@ -89,7 +89,7 @@ export function coverageReport(
 }
 
 export async function publishCoverage(
-  { pr, sha, runId, summary },
+  { pr, sha, runId, summary, stepSummary },
   client = { api, list, artifactId, storedSummary, mainBaseline },
 ) {
   const fork = pr && pr.head.repo?.full_name !== repository
@@ -104,8 +104,7 @@ export async function publishCoverage(
     baseline = await client.mainBaseline(runId)
   }
   const body = coverageReport(summary, baseline, sha, runId)
-  if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, body + "\n")
+  if (stepSummary) appendFileSync(stepSummary, body + "\n")
   if (!pr || fork) return
   const path = `issues/${pr.number}/comments`
   const existing = (await client.list(path)).find(
@@ -127,6 +126,7 @@ if (
     pr,
     sha: pr?.head.sha ?? process.env.GITHUB_SHA,
     runId: Number(process.env.GITHUB_RUN_ID),
+    stepSummary: process.env.GITHUB_STEP_SUMMARY,
     summary: JSON.parse(readFileSync("reports/coverage/summary.json", "utf8")),
   })
 }

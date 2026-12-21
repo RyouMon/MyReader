@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 import { parse } from "yaml"
 import { classifyChangedPaths } from "./changed-areas.mjs"
+import { inputs } from "./coverage-reports.mjs"
 
 const { jobs } = parse(
   readFileSync(
@@ -33,6 +34,16 @@ test("conditional jobs depend on the correct detected area", () => {
       job,
     )
   }
+})
+
+test("each Gitea matrix artifact maps to the correct package regardless of job order", () => {
+  const expected = inputs
+    .filter(([group]) => group === "js")
+    .map(([, file, dir]) => [file, dir])
+  const reports = jobs.coverage.strategy.matrix.include.map(
+    ({ artifact, directory }) => [`${artifact}/lcov.info`, directory],
+  )
+  assert.deepEqual(reports.sort(), expected.sort())
 })
 
 test("Swift coverage reuses native build work without reusing coverage data", () => {

@@ -22,7 +22,7 @@ export async function openPR(number, expectedHead) {
 }
 
 export async function getStatus(commit, context) {
-  const { statuses } = await api(`commits/${commit}/status`)
+  const statuses = await list(`commits/${commit}/status`, "statuses")
   return statuses.find((s) => s.context === context)
 }
 

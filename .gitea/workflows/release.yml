@@ -96,6 +96,7 @@ jobs:
       - name: Bind PR, merged tree, required checks and verified bytes
         id: verify
         run: node scripts/release/finalize-candidate.mjs
+
   submit-ios:
     name: Submit the verified IPA to TestFlight
     needs: stage

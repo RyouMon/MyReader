@@ -44,6 +44,7 @@ jobs:
       CI: 'true'
       CARGO_BUILD_JOBS: '2'
       CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: stable
       APPLE_SIGNING_IDENTITY: '-'
       E2E_REPORT_DIR: ${{ github.workspace }}/reports/desktop-native
     steps:
@@ -57,9 +58,11 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - uses: actions/setup-python@v6
+        if: runner.os == 'Windows'
         with:
           python-version: '3.12'
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Check the runner's stable Rust installation
+        run: rustup run stable rustc --version
       - uses: Swatinem/rust-cache@v2
         with:
           key: desktop-release-e2e

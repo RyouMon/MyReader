@@ -98,6 +98,8 @@ jobs:
     if: needs.changed-areas.outputs.ios == 'true'
     name: iOS dependencies (no cache)
     runs-on: macos-latest
+    env:
+      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -156,21 +158,27 @@ jobs:
           - package: "@my-reader/fonts"
             command: test:coverage
             directory: packages/fonts
+            artifact: coverage-0
           - package: "@my-reader/i18n"
             command: test:coverage
             directory: packages/i18n
+            artifact: coverage-1
           - package: "@my-reader/tools"
             command: test:coverage
             directory: packages/tools
+            artifact: coverage-2
           - package: my-reader
             command: test:unit:coverage
             directory: my-reader
+            artifact: coverage-3
           - package: my-reader-mobile
             command: test:coverage
             directory: my-reader-mobile
+            artifact: coverage-4
           - package: "@my-reader/reader-formats"
             command: test:coverage
             directory: packages/reader-formats
+            artifact: coverage-5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -194,7 +202,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: coverage-${{ strategy.job-index }}
+          name: ${{ matrix.artifact }}
           path: ${{ matrix.directory }}/coverage/
           if-no-files-found: error
           retention-days: 14
@@ -419,6 +427,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     env:
+      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
       USE_CCACHE: "1"
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 3G
@@ -640,10 +649,18 @@ jobs:
           RELEASE_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
-          curl -fsS -H "Authorization: token $GITEA_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$RELEASE_HEAD/status" | jq -e --arg url "$PR_URL" '.statuses | any(.context == "Release local artifacts" and .status == "success" and .target_url == $url and (.description|test("^sha256:[a-f0-9]{64}$")))' >/dev/null || {
-            echo "::error::Run pnpm release:local --pr ${{ github.event.pull_request.number }} on the release Mac."
-            exit 1
-          }
+          page=1
+          while :; do
+            response=$(curl -fsS -H "Authorization: token $GITEA_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$RELEASE_HEAD/status?limit=50&page=$page")
+            if jq -e --arg url "$PR_URL" '.statuses | any(.context == "Release local artifacts" and .status == "success" and .target_url == $url and (.description|test("^sha256:[a-f0-9]{64}$")))' <<< "$response" >/dev/null; then
+              exit 0
+            fi
+            if (( page * 50 >= $(jq -er .total_count <<< "$response") )); then
+              echo "::error::Run pnpm release:local --pr ${{ github.event.pull_request.number }} on the release Mac."
+              exit 1
+            fi
+            page=$((page + 1))
+          done
 
   unit-gate:
     name: Unit tests
