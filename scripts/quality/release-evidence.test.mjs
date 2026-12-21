@@ -11,7 +11,7 @@ import {
   releaseFiles,
   verifyCandidate,
 } from "../release/candidate.mjs"
-import { isCandidateRun } from "../release/github.mjs"
+import { isCandidateRun } from "../release/gitea.mjs"
 
 const repo = "example/project",
   commit = "1".repeat(40),
@@ -36,13 +36,14 @@ test("release PRs bind the repo, version, SHA, PR number and built tree", () => 
     head_sha: commit,
     head_branch: "release/1.2.3",
     head_repository: { full_name: repo },
-    path: ".github/workflows/release.yml",
+    path: "release.yml@refs/pull/8/head",
     display_title: `Candidate PR #8 at ${commit}`,
   }
   assert.ok(isCandidateRun(run, identity))
   for (const changes of [
     { head_sha: tree },
     { event: "push" },
+    { path: "release.yml@refs/pull/9/head" },
     { head_repository: { full_name: "other/project" } },
     { display_title: `Candidate PR #9 at ${commit}` },
   ])

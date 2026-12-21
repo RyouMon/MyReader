@@ -6,7 +6,7 @@ Thank you for helping improve MyReader. The project is currently maintained by o
 
 ## Before You Start
 
-- For bugs, behavior changes, or larger features, open an [Issue](https://github.com/RyouMon/MyReader/issues) first and describe the scenario, platform, and expected result.
+- For bugs, behavior changes, or larger features, open an [Issue](https://gitea.mini.ryoumon.fun/public/MyReader/issues) first and describe the scenario, platform, and expected result.
 - Small documentation fixes may be submitted directly as pull requests.
 - The roadmap is not a commitment. Discuss the design first when proposing a new format, sync protocol, data model, or major UI redesign.
 - Do not include real libraries, books, credentials, access tokens, or private service addresses in issues, logs, screenshots, or test fixtures.

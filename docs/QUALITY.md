@@ -1,7 +1,7 @@
 # 质量工程与验证入口
 
 本文是测试策略、QA 命令和债务管理的维护入口。包的 `package.json`、各工具配置和
-`.github/workflows/quality.yml` 是执行权威；Agent 规则只负责引导，不另存一套配置示例。
+`.gitea/workflows/quality.yml` 是执行权威；Agent 规则只负责引导，不另存一套配置示例。
 
 Quality 在 PR、主分支推送和手动执行时运行；其他分支的普通推送不触发。静态门禁始终运行。
 PR 按共同祖先到当前提交的完整差异选择 JS、Rust、Swift、Android 测试与覆盖率、共享工具变异测试、
@@ -22,6 +22,22 @@ Rust 门禁在 Linux 和 Windows MSVC 上运行相同的格式检查、Clippy �
 Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Controls v6 清单，
 避免测试程序启动时报 `STATUS_ENTRYPOINT_NOT_FOUND`；应用程序仍使用 Tauri 默认清单。
 
+## Gitea 运行器
+
+Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 构建与单测使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
+macOS 和 Windows 宿主机需要预装 rustup。工作流用 `RUSTUP_TOOLCHAIN` 为单个任务选择版本，保留宿主机默认工具链。`Swatinem/rust-cache` 仅在临时 Linux 容器中运行，避免清理宿主机的 Cargo 目录。
+`macos-latest` 使用 Apple Silicon 宿主机，需准备 Xcode、iOS 26.5 模拟器、Ruby、CocoaPods、Homebrew、JDK 17 和 Android SDK。
+如需加速 CocoaPods 下载，可在仓库变量 `MACOS_HTTPS_PROXY` 中设置该运行器的本地代理。
+移动端 Jest 单测和覆盖率在 `macos-latest` 上直接运行，避免容器负载导致测试清理超时。
+Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，创建临时 AVD，关闭窗口和声音。开发机上的模拟器无需退出。
+
+Playwright 默认无头运行。Tauri 原生测试需要真实的窗口焦点，macOS 任务只调度到 `macmini`，Windows 任务只调度到 `windows-e2e`。
+仅对有独立图形会话的运行器配置这些标签。专用运行器不可用时任务等待，不能回退到开发者桌面。
+Rust 的 `reader_images_native` 会打开 WebView 并覆盖系统剪贴板。它只在显式启用 `e2e` 和 `MYREADER_NATIVE_DESKTOP=1` 时执行，归入 Mac mini 的 Rust 覆盖率和 Windows 专用桌面的原生测试。普通 `cargo test` 和 Windows 开发机覆盖率均不运行它。
+Mac mini 需要已登录的桌面、Rust 1.95.0、Xcode、CocoaPods 1.16.2 和 iOS 26.5。Swift 覆盖率与 iOS Maestro 在该机创建临时模拟器。
+Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit tests (pull_request)` 和
+`Quality / Changed-line coverage (pull_request)`，手动运行结果不能替代 PR 检查。
+
 ## 日常命令
 
 从仓库根目录执行；使用 `packageManager` 指定的 pnpm 和 `pnpm install --frozen-lockfile`。
@@ -41,7 +57,7 @@ Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Co
 | `pnpm lint:report` | 输出原始 ESLint JSON | 有发现时返回非零 |
 | `pnpm qa:security` | npm 生产依赖漏洞审计 | PR 门禁；中危及以上返回非零 |
 | `pnpm qa:rust:security` | Cargo 锁文件通告与撤包状态审计 | PR 门禁；需 cargo-audit 和联网 |
-| `pnpm qa:workflows` | actionlint 校验 Actions 语法、表达式与 action 输入 | 需安装 actionlint；CI 使用官方固定版本镜像 |
+| `pnpm qa:workflows` | actionlint 校验 Actions 语法、表达式与 action 输入 | 需安装 actionlint；CI 校验官方固定版本的 SHA-256 |
 | `ruby scripts/quality/readium-ios-dependencies.rb` | 从 Readium.podspec 读取版本，在空 specs、下载缓存和无锁文件的目录执行 CocoaPods 安装 | PR 联网门禁；需 macOS、Xcode 和 CocoaPods 1.16.2；不代替原生编译 |
 | `pnpm format:check` | Biome 全仓格式检查 | PR 检查改动文件；历史差异单独治理 |
 
@@ -49,7 +65,7 @@ PR 的 Biome 格式门禁使用 `pnpm exec biome format --changed --since=origin
 （工作流按实际目标分支替换 `main`），检查本次改动的受支持文件。Rust 格式由 rustfmt 检查，
 Markdown 格式由 markdownlint 检查；不通过重写全仓格式或扩大排除范围处理历史差异。
 
-`reports/` 和包内 `coverage/` 是忽略的本地报告。GitHub Actions 上传报告制品，不上传源码到
+`reports/` 和包内 `coverage/` 是忽略的本地报告。Gitea Actions 上传报告制品，不上传源码到
 SonarCloud、Codecov 或 Stryker Dashboard。Knip 报告不能直接用作删除原生模块、动态路由、
 生成绑定或对外契约的依据；隐藏 UI 控件也不意味着后端能力可以删除。
 
@@ -121,11 +137,9 @@ dependency-cruiser 使用独立的 `scripts/quality/tsconfig.mobile.json` 适配
 
 ## PR 覆盖率报告与主分支基准
 
-使用固定提交版本的 [getsentry/coverage-action](https://github.com/getsentry/coverage-action)，
-在 GitHub Artifacts 保存基准并在 Actions 摘要展示每组覆盖率及未覆盖行。PR 只更新一条汇总评论。
-配置入口为 `.github/coverage.yml`，全量保持 `informational: true`，增量目标为 80% 且
-`informational: false`。Action 开启 `fail-on-error`，并使用编译器行计数独立验证门槛；
-fork PR 即使没有状态写权限也执行相同校验。某组失败后仍生成其余语言的报告及汇总评论。
+Gitea Actions 将归一化的 LCOV 和各语言计数保存为 `normalized-coverage-reports`。
+报告任务回下载当前制品并核对计数，使用最近可用的主分支成功报告计算全量覆盖率变化。
+同仓 PR 更新一条汇总评论。按语言独立检查增量覆盖率是否达到 80%，全量百分比只供参考。
 `Changed-line coverage` 仅由 PR 事件产生；推送和手动执行使用独立的 `Coverage report integrity`
 检查名，不能用没有 PR 差异的手动运行覆盖增量门禁结果。
 
@@ -144,22 +158,22 @@ Swift / Android 暂不代表 book-transition、security-scoped-bookmarks 或生�
 仓库补丁新增的可执行行，并将已安装源码的命中映射回 `.patch` 文件，便于 PR 中定位。
 跨 runner 的绝对路径转换为仓库路径，使主分支和 PR 可以比较。
 
-主分支首次运行前显示 `No base report`，不把缺失基准解释成零变化。之后 Action 比较最近可用的
+主分支首次运行前显示 `No base report`，不把缺失基准解释成零变化。之后报告任务比较最近可用的
 主分支报告；这是主分支报告间的比较，不保证基准恰好是 PR 的共同祖先。增量按本次 PR 的实际
 改动行计算。没有测得新增可执行行时，汇总评论显示 N/A。变更的手写产品源码如果没有报告会失败，
 不能把漏采文件当作 N/A；不包含可执行逻辑的类型声明、模块声明、翻译表和生成文件除外。
 尚未采集的模块有代码变更时，必须先补采集。
 首次将工作流合入主分支后才会生成该分支的新基准，不能把特性分支结果冒充主分支基准。
 
-报告任务需要 `actions: read`、`statuses: write` 和 `pull-requests: write`，写权限仅授予该任务。
-fork PR 仍运行测试并展示 Actions 摘要，受 GitHub 只读令牌限制不发布评论或状态；不使用
-`pull_request_target` 执行外部 PR 代码。报告制品缺失始终失败；增量低于 80% 阻断合入，不改写已有基线。
+报告任务使用 `GITEA_TOKEN` 读取 Actions 制品并更新本仓 PR 评论。
+fork PR 仅在作业内校验并上传报告，不请求写入权限，也不执行 `pull_request_target`。
+制品上传失败、缺失必需的语言报告或增量低于 80% 均阻断合入。
 
 `native-coverage.py` 的 `prepare-swift` 和 `swift-llvm` 子命令用于准备插桩 scheme、导出 Xcode
 profile；前者也更新 CocoaPods 生成的测试宿主，使其使用 iOS 27 SDK 要求的 Scene 生命周期。
 `jacoco` 子命令导出指定 Java / Kotlin 源码根目录的行命中。
 Android 采集通过 `scripts/quality/android-coverage.init.gradle` 显式开启，不改变日常构建和渲染。
-CI 中的完整采集命令以 `.github/workflows/quality.yml` 为准。
+CI 中的完整采集命令以 `.gitea/workflows/quality.yml` 为准。
 
 PR 报告仅要求本次选中的语言制品和状态，未运行的语言明确标为 `Not run`。
 Swift 任务使用 Apple Silicon runner，启用 React Native 官方 ccache 支持，并缓存 CocoaPods 下载、
@@ -173,7 +187,7 @@ Swift 任务使用 Apple Silicon runner，启用 React Native 官方 ccache 支�
   发布时 Windows、macOS 还运行 `test:integration:frontend`、`test:e2e:frontend` 和 `test:e2e:native`。
   Ubuntu 继续运行 Rust 等质量检查。发布流程不再构建 Linux 安装包。
   原生套件通过可选 `e2e` Cargo feature 操作独立 Release 应用、真实 Core 和窗口；生产包不含测试服务。
-  该套件不替代系统文件对话框与权限的人工验证。
+  桌面 Rust 单元测试和 `e2e` 构建仅在进程内保存凭据，退出即清空。系统钥匙串和文件对话框需要另行人工验证。
 - 移动 React Native：完整 `pnpm test:mobile`；日常使用 dev build 直接操作模拟器/真机。
   E2E 开发与发布使用完整 Release 包执行完整 Maestro 清单；测试放在路由目录之外。
   [Maestro runbook](../my-reader-mobile/e2e/README.md) 维护 fixture、选择器、平台差异和已知限制。

@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 import { parse } from "yaml"
 import { classifyChangedPaths } from "./changed-areas.mjs"
+import { inputs } from "./coverage-reports.mjs"
 
 const { jobs } = parse(
   readFileSync(
-    new URL("../../.github/workflows/quality.yml", import.meta.url),
+    new URL("../../.gitea/workflows/quality.yml", import.meta.url),
     "utf8",
   ),
 )
@@ -35,9 +36,19 @@ test("conditional jobs depend on the correct detected area", () => {
   }
 })
 
+test("each Gitea matrix artifact maps to the correct package regardless of job order", () => {
+  const expected = inputs
+    .filter(([group]) => group === "js")
+    .map(([, file, dir]) => [file, dir])
+  const reports = jobs.coverage.strategy.matrix.include.map(
+    ({ artifact, directory }) => [`${artifact}/lcov.info`, directory],
+  )
+  assert.deepEqual(reports.sort(), expected.sort())
+})
+
 test("Swift coverage reuses native build work without reusing coverage data", () => {
   const swift = jobs["swift-coverage"]
-  assert.equal(swift["runs-on"], "macos-26")
+  assert.equal(swift["runs-on"], "macmini")
   assert.equal(swift.env.USE_CCACHE, "1")
   assert.equal(swift.env.CCACHE_COMPILERCHECK, "content")
   assert.ok(swift.steps.some((step) => step.name === "Restore compiler cache"))

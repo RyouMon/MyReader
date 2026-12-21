@@ -1,0 +1,146 @@
+name: Mobile Release E2E
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: Mobile platform to test (android, ios or all)
+        type: string
+        default: all
+      advisory:
+        description: 'Keep release candidates available for failure review'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22.22.0
+  MAESTRO_VERSION: 2.11.0
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+
+jobs:
+  android:
+    name: Maestro / signed Android APK
+    if: inputs.platform == 'all' || inputs.platform == 'android'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    continue-on-error: ${{ inputs.advisory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: bash scripts/quality/android-env.sh
+      - name: Prepare isolated Python environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/maestro-venv"
+          echo "$RUNNER_TEMP/maestro-venv/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pip install -r my-reader-mobile/e2e/requirements.txt
+      - name: Install a job-local Maestro CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip" -o maestro.zip
+          echo "5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a  maestro.zip" | shasum -a 256 --check
+          unzip -q maestro.zip
+          chmod +x maestro/bin/maestro
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyReader-Android-APK
+          path: candidate
+      - name: Verify downloaded APK checksum
+        working-directory: candidate
+        run: shasum -a 256 --check *.sha256
+      - name: Run complete Release Maestro suite on API 35
+        env:
+          E2E_REPORT_DIR: ${{ github.workspace }}/reports/mobile-android
+        run: bash scripts/quality/android-emulator.sh node my-reader-mobile/e2e/scripts/run-release.mjs android candidate/*.apk emulator-5586
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-mobile-android
+          path: reports/mobile-android/
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: Maestro / iOS Release / ${{ matrix.device }}
+    if: inputs.platform == 'all' || inputs.platform == 'ios'
+    runs-on: macmini
+    # Include cold simulator/driver setup and all five sequential Release flows.
+    timeout-minutes: 90
+    continue-on-error: ${{ inputs.advisory }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone
+            simulator: iPhone 17 Pro
+          - device: iPad
+            simulator: iPad Pro 13-inch (M5)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: bash scripts/quality/android-env.sh
+      - name: Prepare isolated Python environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/maestro-venv"
+          echo "$RUNNER_TEMP/maestro-venv/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pip install -r my-reader-mobile/e2e/requirements.txt
+      - name: Install a job-local Maestro CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip" -o maestro.zip
+          echo "5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a  maestro.zip" | shasum -a 256 --check
+          unzip -q maestro.zip
+          chmod +x maestro/bin/maestro
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Prepare pinned iOS XCTest driver
+        run: |
+          python3 my-reader-mobile/e2e/scripts/prepare-ios-maestro.py \
+            "$RUNNER_TEMP/maestro" "$RUNNER_TEMP/myreader-maestro" \
+            --evidence "reports/mobile-ios-${{ matrix.device }}/driver"
+          echo "$RUNNER_TEMP/myreader-maestro/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyReader-iOS-simulator
+          path: candidate
+      - name: Run complete Release Maestro suite
+        env:
+          SIMULATOR_NAME: ${{ matrix.simulator }}
+          IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          E2E_REPORT_DIR: ${{ github.workspace }}/reports/mobile-ios-${{ matrix.device }}
+        run: |
+          tar -xzf candidate/MyReader-iOS-simulator.tar.gz -C candidate
+          app_paths=(candidate/*.app)
+          test "${#app_paths[@]}" -eq 1
+          test "$RUNNER_NAME" = macmini
+          device_type=$(xcrun simctl list devicetypes -j | jq -er --arg name "$SIMULATOR_NAME" '.devicetypes[] | select(.name == $name) | .identifier')
+          simulator=$(xcrun simctl create "MyReader CI $GITHUB_RUN_ID" "$device_type" "$IOS_SIMULATOR_RUNTIME")
+          trap 'xcrun simctl delete "$simulator"' EXIT
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
+          # Simulator APNs retries flood the runner and delay touch registration.
+          # This dedicated suite has no push-notification flows.
+          xcrun simctl spawn "$simulator" launchctl disable system/com.apple.apsd
+          xcrun simctl spawn "$simulator" launchctl bootout system/com.apple.apsd
+          node my-reader-mobile/e2e/scripts/run-release.mjs ios "${app_paths[0]}" "$simulator"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-mobile-ios-${{ matrix.device }}
+          path: reports/mobile-ios-${{ matrix.device }}/
+          if-no-files-found: error
+          retention-days: 30

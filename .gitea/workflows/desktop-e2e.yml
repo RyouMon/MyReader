@@ -1,0 +1,128 @@
+name: Desktop Release E2E
+
+on:
+  workflow_call:
+    outputs:
+      result:
+        value: ${{ jobs.desktop.outputs.result }}
+    inputs:
+      platform:
+        description: Desktop platform (macos or windows)
+        type: string
+        required: true
+      advisory:
+        description: 'Keep release candidates available for failure review'
+        type: boolean
+        default: false
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .gitea/workflows/desktop-e2e.yml
+      - my-reader/e2e-native/**
+      - my-reader/e2e-frontend/**
+      - my-reader/integration-frontend/**
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22.22.0
+
+jobs:
+  desktop:
+    name: Desktop complete E2E / ${{ matrix.host }}
+    if: inputs.platform != '' || !startsWith(github.head_ref, 'release/')
+    outputs:
+      result: ${{ steps.outcome.outputs.result }}
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 90
+    continue-on-error: ${{ inputs.advisory || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(inputs.platform == 'windows' && '["windows-e2e"]' || inputs.platform == 'macos' && '["macmini"]' || '["macmini","windows-e2e"]') }}
+    env:
+      CI: 'true'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: ${{ matrix.host == 'macmini' && '1.95.0' || 'stable' }}
+      APPLE_SIGNING_IDENTITY: '-'
+      E2E_REPORT_DIR: ${{ github.workspace }}/reports/desktop-native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: actions/setup-python@v6
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.12'
+      - name: Prepare the dedicated Mac desktop
+        if: matrix.host == 'macmini'
+        run: |
+          test "$RUNNER_NAME" = macmini
+          test "$(stat -f %u /dev/console)" = "$(id -u)"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install 1.95.0 --profile minimal --no-self-update
+      - run: rustc --version
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Build the Release application with test transport
+        id: build
+        run: pnpm --filter my-reader build:e2e:native
+      - name: Install browser engines
+        id: engines
+        run: pnpm --filter my-reader exec playwright install chromium webkit
+      - name: Run browser integration scenarios
+        id: integration
+        env:
+          E2E_PREVIEW: '1'
+        run: pnpm --filter my-reader test:integration:frontend
+      - name: Run browser E2E scenarios
+        id: browser
+        if: ${{ !cancelled() && steps.engines.outcome == 'success' }}
+        env:
+          E2E_PREVIEW: '1'
+        run: pnpm --filter my-reader test:e2e:frontend
+      - name: Require both browser reports
+        id: browser_reports
+        shell: bash
+        run: |
+          test -s my-reader/integration-frontend/reports/integration.json
+          test -s my-reader/e2e-frontend/reports/report.json
+      - name: Run complete native suite
+        id: native
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter my-reader test:e2e:native
+      - name: Verify native image capture and clipboard on the dedicated Windows desktop
+        id: images
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.host == 'windows-e2e' }}
+        env:
+          MYREADER_NATIVE_DESKTOP: '1'
+        run: cargo test --locked --release -p my-reader --features e2e --test reader_images_native
+      - uses: actions/upload-artifact@v4
+        id: reports
+        if: always()
+        with:
+          name: e2e-desktop-${{ matrix.host }}
+          path: |
+            reports/desktop-native/
+            my-reader/integration-frontend/reports/
+            my-reader/e2e-frontend/reports/
+            my-reader/test-results/
+            my-reader/playwright-report/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Record advisory outcome before the job conclusion
+        if: always()
+        id: outcome
+        shell: bash
+        run: >-
+          echo "result=${{ steps.integration.outcome == 'success' && steps.browser.outcome == 'success' &&
+          steps.browser_reports.outcome == 'success' && steps.native.outcome == 'success' &&
+          (matrix.host != 'windows-e2e' || steps.images.outcome == 'success') &&
+          steps.reports.outcome == 'success' && 'success' || 'failure' }}" >> "$GITHUB_OUTPUT"

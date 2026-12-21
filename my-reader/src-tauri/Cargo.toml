@@ -84,3 +84,4 @@ tauri = { version = "2", features = ["test"] }
 [[test]]
 name = "reader_images_native"
 harness = false
+required-features = ["e2e"]

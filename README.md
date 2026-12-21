@@ -7,7 +7,6 @@
   <p>无中心服务器 · 多云端书库接入 · 全格式原生阅读 · AI 分角色朗读 · Automerge 跨端同步</p>
 
   <p>
-    <a href="https://github.com/RyouMon/MyReader/releases/latest"><img src="https://img.shields.io/github/v/release/RyouMon/MyReader?style=flat-square&color=C4622D&label=Release" alt="Latest Release" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/RyouMon/MyReader?style=flat-square&color=5C5349&label=License" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-5C5349?style=flat-square" alt="Supported Platforms" />
     <img src="https://img.shields.io/badge/Languages-11%20Locales-5C5349?style=flat-square" alt="11 UI Languages" />
@@ -152,7 +151,7 @@ MyReader 围绕**本地优先（Local-First）**与**跨端连续性**设计，�
 
 ## 下载与安装
 
-请前往 [GitHub Releases](https://github.com/RyouMon/MyReader/releases/latest) 选择与平台和架构对应的安装包，同时提供 SHA-256 校验值：
+新版本安装包在 [Gitea Releases](https://gitea.mini.ryoumon.fun/public/MyReader/releases) 提供，需要仓库访问权限。GitHub 只镜像 `main` 和正式版本标签。[历史安装包](https://github.com/RyouMon/MyReader/releases) 仍可下载。现有客户端的更新检查只会发现 GitHub 上的历史版本。
 
 | 平台 | 状态 | 安装包与更新方式 |
 |---|---|---|
@@ -208,7 +207,7 @@ flowchart TB
 如果你想从源码运行或参与贡献，环境要求、Rust / 移动端绑定构建与完整验证门禁详见 [开发指南](./docs/DEVELOPMENT.md)：
 
 ```bash
-git clone https://github.com/RyouMon/MyReader.git
+git clone https://gitea.mini.ryoumon.fun/public/MyReader.git
 cd MyReader
 pnpm install
 

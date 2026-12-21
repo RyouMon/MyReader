@@ -4,10 +4,7 @@ use crate::common::{
     config::seed_config_file,
     ipc::{invoke_err, invoke_ok},
 };
-use my_reader_lib::{
-    auth::test_support::{use_test_backend, MemoryBackend},
-    models::{AppConfig, LibraryConfig},
-};
+use my_reader_lib::models::{AppConfig, LibraryConfig};
 use sea_orm::ConnectionTrait;
 use serde_json::{json, Value};
 use warp::Filter;
@@ -56,7 +53,6 @@ fn input(endpoint: &str) -> Value {
 
 #[tokio::test]
 async fn llm_commands_keep_keys_out_of_config_and_support_preview_and_profile_lifecycle() {
-    let _keys = use_test_backend(MemoryBackend::default());
     let app = TestApp::new();
     let server = server();
     let mut draft = input(&server.endpoint);
@@ -94,7 +90,6 @@ async fn llm_commands_keep_keys_out_of_config_and_support_preview_and_profile_li
 
 #[tokio::test]
 async fn narration_commands_preserve_identity_and_route_exact_text_with_book_scoped_settings() {
-    let _keys = use_test_backend(MemoryBackend::default());
     let root = tempfile::tempdir().unwrap();
     let db = create_calibre_db(root.path()).await;
     db.execute_unprepared("INSERT INTO books (id, title, path) VALUES (7, 'Volume 7', 'Book7'), (8, 'Volume 8', 'Book8')").await.unwrap();

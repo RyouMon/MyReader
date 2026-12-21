@@ -66,6 +66,7 @@ my-reader-mobile/e2e/.maestro/
 .codex/
 .cursor/
 .github/
+.gitea/
 .husky/
 .superdesign/
 .vscode/

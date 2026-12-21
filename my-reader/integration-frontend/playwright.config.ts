@@ -19,6 +19,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: [["list"], ["json", { outputFile: "reports/integration.json" }]],
   use: {
+    headless: true,
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

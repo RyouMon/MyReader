@@ -5,29 +5,13 @@ out=$2
 cache=$3
 export CI=true E2E_REPORT_DIR="$out/report-$suite"
 mkdir -p "$E2E_REPORT_DIR"
-if [[ "$suite" != macos ]]; then
-  if [[ -z "${E2E_PYTHON:-}" ]]; then
-    venv="$cache/e2e-python"
-    if [[ ! -x "$venv/bin/python3" ]]; then python3 -m venv "$venv"; fi
-    "$venv/bin/python3" -m pip install --disable-pip-version-check -r my-reader-mobile/e2e/requirements.txt
-    export E2E_PYTHON="$venv/bin/python3"
-  fi
+if [[ -z "${E2E_PYTHON:-}" ]]; then
+  venv="$cache/e2e-python"
+  if [[ ! -x "$venv/bin/python3" ]]; then python3 -m venv "$venv"; fi
+  "$venv/bin/python3" -m pip install --disable-pip-version-check -r my-reader-mobile/e2e/requirements.txt
+  export E2E_PYTHON="$venv/bin/python3"
 fi
 case "$suite" in
-  macos)
-    export CARGO_TARGET_DIR="$cache/e2e-desktop" TAURI_E2E_BINARY="$cache/e2e-desktop/release/my-reader" E2E_PREVIEW=1 APPLE_SIGNING_IDENTITY=-
-    PLAYWRIGHT_PORT="${PLAYWRIGHT_PORT:-$(node -e 'import("node:net").then(({createServer})=>{const s=createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})})')}"
-    export PLAYWRIGHT_PORT
-    pnpm --filter my-reader exec playwright install chromium webkit
-    pnpm --filter my-reader build:e2e:native
-    failed=0
-    for cmd in test:integration:frontend test:e2e:frontend test:e2e:native; do
-      if ! pnpm --filter my-reader "$cmd"; then
-        failed=1
-      fi
-    done
-    exit "$failed"
-    ;;
   android)
     if [[ -z "${MYREADER_ANDROID_DEVICE:-}" ]]; then
       sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK required}}"

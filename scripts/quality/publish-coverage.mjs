@@ -1,148 +1,132 @@
-import { readFileSync } from "node:fs"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import {
+  api,
+  artifactId,
+  download,
+  list,
+  repoUrl,
+  repository,
+} from "../gitea.mjs"
 import { parseCoverageGroups } from "./coverage-reports.mjs"
 
 const groups = [
-  ["js", "JS / TS · five packages"],
+  ["js", "JS / TS · six packages"],
   ["rust", "Rust · Core / FFI / Tauri"],
   ["swift", "Swift · Readium / sharing patch"],
   ["android", "Java / Kotlin · Readium / sharing patch"],
 ]
+const marker = "<!-- myreader-coverage-report -->"
 
-export async function publishCoverage(
-  { github, context, core },
-  summaryPath = "reports/coverage/summary.json",
+async function storedSummary(id) {
+  const dir = mkdtempSync(join(tmpdir(), "myreader-coverage-"))
+  try {
+    const zip = join(dir, "report.zip")
+    await download(`actions/artifacts/${id}/zip`, zip)
+    return JSON.parse(
+      execFileSync("unzip", ["-p", zip, "summary.json"], { encoding: "utf8" }),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function mainBaseline(runId) {
+  const runs = await api(
+    "actions/workflows/quality.yml/runs?branch=main&event=push&status=success&limit=20",
+  )
+  for (const run of runs.workflow_runs) {
+    if (run.id >= runId || run.head_branch !== "main" || run.event !== "push")
+      continue
+    const files = await list(`actions/runs/${run.id}/artifacts`, "artifacts")
+    const file = files.find(
+      (f) => !f.expired && f.name === "normalized-coverage-reports",
+    )
+    if (file) return storedSummary(file.id)
+  }
+  return {}
+}
+
+export function coverageReport(
+  summary,
+  baseline,
+  sha,
+  runId,
+  active = parseCoverageGroups(),
 ) {
-  const repository = context.repo
-  const pr = context.payload.pull_request
-  const summary = JSON.parse(readFileSync(summaryPath, "utf8"))
-  const activeGroups = parseCoverageGroups()
-  const requiredGroups = groups.filter(
-    ([key]) => !activeGroups || activeGroups.has(key),
-  )
-  for (const [key] of requiredGroups) {
-    if (!summary[key]) throw new Error(`Coverage summary missing: ${key}`)
-  }
-  // Match getsentry/coverage-action's getCurrentBranch, including tag events.
-  const branch =
-    pr?.head.ref ??
-    (context.ref.startsWith("refs/heads/")
-      ? context.ref.replace("refs/heads/", "")
-      : "unknown")
-  const safeBranch = branch.replace(/[^a-zA-Z0-9-_]/g, "-")
-  const artifacts = await github.paginate(
-    github.rest.actions.listWorkflowRunArtifacts,
-    {
-      ...repository,
-      run_id: context.runId,
-      per_page: 100,
-    },
-  )
-  // The upstream action treats artifact upload failures as warnings. Baseline
-  // storage is required here, alongside the changed-line threshold.
-  for (const [key] of requiredGroups) {
-    const expected = `codecov-coverage-results-${safeBranch}-${process.env.GITHUB_JOB}-${key}`
-    if (
-      !artifacts.some(
-        (artifact) => artifact.name === expected && !artifact.expired,
-      )
-    )
-      throw new Error(`Coverage baseline artifact missing: ${expected}`)
-  }
-  if (
-    pr?.head.repo.full_name !== undefined &&
-    pr.head.repo.full_name !== context.payload.repository.full_name
-  ) {
-    core.info(
-      "Fork PR: coverage details are available in the job summary; no write token is used.",
-    )
-    return
-  }
-  const startedAt = new Date(process.env.COVERAGE_REPORT_STARTED_AT)
-  const deadline = Date.now() + 30_000
-  const contexts = requiredGroups.flatMap(([key]) =>
-    ["project", "patch"].map((kind) => `${kind} (${key})`),
-  )
-  let statuses
-  for (;;) {
-    statuses = await github.paginate(
-      github.rest.repos.listCommitStatusesForRef,
-      {
-        ...repository,
-        ref: pr?.head.sha ?? context.sha,
-        per_page: 100,
-      },
-    )
-    const missing = contexts.find((context) => {
-      const status = statuses.find(
-        (entry) => entry.context === `codecov/${context}`,
-      )
-      return !status || new Date(status.created_at) < startedAt
-    })
-    if (!missing) break
-    const remaining = deadline - Date.now()
-    if (remaining <= 0)
-      throw new Error(`Current coverage status missing: ${missing}`)
-    core.info(`Waiting for current coverage status: ${missing}`)
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.min(1000, remaining)),
-    )
-  }
-  const description = (kind, key) => {
-    const status = statuses.find(
-      (entry) => entry.context === `codecov/${kind} (${key})`,
-    )
-    return status.description.replaceAll("|", "\\|")
-  }
   const rows = groups.map(([key, label]) => {
-    if (activeGroups && !activeGroups.has(key))
+    if (active && !active.has(key))
       return `| ${label} | Not required by this change | Not run |`
-    description("patch", key)
-    const { changed, covered } = summary[key]
+    const counts = summary[key]
+    if (!counts?.lines) throw new Error(`Coverage summary missing: ${key}`)
+    const { changed, covered, lines, hits } = counts
+    const total = (hits * 100) / lines
+    const base = baseline[key]
+    const delta = base?.lines
+      ? `${(total - (base.hits * 100) / base.lines).toFixed(2)} pp vs main`
+      : "No base report"
     const patch = changed
-      ? `${((covered / changed) * 100).toFixed(2)}% (${covered}/${changed}) ${covered * 100 >= changed * 80 ? ">=" : "<"} target 80%`
+      ? `${((covered * 100) / changed).toFixed(2)}% (${covered}/${changed}) ${covered * 100 >= changed * 80 ? ">=" : "<"} target 80%`
       : "N/A — no measured executable changes"
-    return `| ${label} | ${description("project", key)} | ${patch} |`
+    return `| ${label} | ${total.toFixed(2)}% (${delta}) | ${patch} |`
   })
-  const marker = "<!-- myreader-coverage-report -->"
-  const runUrl = `${context.serverUrl}/${repository.owner}/${repository.repo}/actions/runs/${context.runId}`
-  const body = [
+  return [
     marker,
     "## Coverage report",
     "",
-    `Commit: \`${pr?.head.sha ?? context.sha}\` · [Reports and uncovered lines](${runUrl})`,
+    `Commit \`${sha}\` · [Reports and uncovered lines](${repoUrl}/actions/runs/${runId})`,
     "",
     "| Scope | Line coverage / baseline change | Changed-line coverage |",
     "| --- | --- | --- |",
     ...rows,
     "",
-    "Changed-line coverage must reach 80% independently in each collected language. Below-target coverage, failed tests, collection errors or missing required reports block merging. Overall coverage remains informational. Passing 80% is a minimum, not a substitute for protecting important behavior.",
-    "",
-    "Native reports cover Readium and authored expo-sharing patch instructions. Android includes JVM and device tests; Rust includes Tauri tests on macOS and Windows. Other mobile native modules are not yet collected. Patch percentages describe measured executable lines; the detailed reports identify when no changed executable lines were found.",
-    "",
-    "`No base report` means a main-branch baseline is not available yet, not a zero coverage change. Main pushes store the baseline for subsequent PRs.",
+    "Each language requires 80% changed-line coverage. Failed tests, missing reports and below-target results block merging. Overall coverage is informational.",
   ].join("\n")
-  await core.summary.addRaw(body).write()
-  if (!pr) return
-  const comments = await github.paginate(github.rest.issues.listComments, {
-    ...repository,
-    issue_number: pr.number,
-    per_page: 100,
-  })
-  const existing = comments.find(
-    (comment) =>
-      comment.user.type === "Bot" && comment.body?.startsWith(marker),
-  )
-  if (existing) {
-    await github.rest.issues.updateComment({
-      ...repository,
-      comment_id: existing.id,
-      body,
-    })
-  } else {
-    await github.rest.issues.createComment({
-      ...repository,
-      issue_number: pr.number,
-      body,
-    })
+}
+
+export async function publishCoverage(
+  { pr, sha, runId, summary, stepSummary },
+  client = { api, list, artifactId, storedSummary, mainBaseline },
+) {
+  const fork = pr && pr.head.repo?.full_name !== repository
+  let baseline = {}
+  if (!fork) {
+    const id = await client.artifactId(runId, "normalized-coverage-reports")
+    assert.deepEqual(
+      await client.storedSummary(id),
+      summary,
+      "Stored coverage differs from this run",
+    )
+    baseline = await client.mainBaseline(runId)
   }
+  const body = coverageReport(summary, baseline, sha, runId)
+  if (stepSummary) appendFileSync(stepSummary, body + "\n")
+  if (!pr || fork) return
+  const path = `issues/${pr.number}/comments`
+  const existing = (await client.list(path)).find(
+    (c) => c.user?.login === "gitea-actions" && c.body?.startsWith(marker),
+  )
+  if (existing)
+    await client.api(`issues/comments/${existing.id}`, "PATCH", { body })
+  else await client.api(path, "POST", { body })
+}
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const { pull_request: pr } = JSON.parse(
+    readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"),
+  )
+  await publishCoverage({
+    pr,
+    sha: pr?.head.sha ?? process.env.GITHUB_SHA,
+    runId: Number(process.env.GITHUB_RUN_ID),
+    stepSummary: process.env.GITHUB_STEP_SUMMARY,
+    summary: JSON.parse(readFileSync("reports/coverage/summary.json", "utf8")),
+  })
 }

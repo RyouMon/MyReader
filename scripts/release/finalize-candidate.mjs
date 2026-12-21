@@ -1,11 +1,5 @@
 import assert from "node:assert/strict"
-import {
-  appendFileSync,
-  copyFileSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs"
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   candidateIdentity,
@@ -14,17 +8,17 @@ import {
   releaseFiles,
   verifyCandidate,
 } from "./candidate.mjs"
+import { api, repository } from "../gitea.mjs"
 import {
-  api,
-  draft,
-  gh,
+  getStatus,
   git,
   isCandidateRun,
   prRuns,
-  repository,
+  runJobs,
   statusContext,
-} from "./github.mjs"
-import { verifyUploadedRelease } from "./verify-upload.mjs"
+  windowsArtifact,
+} from "./gitea.mjs"
+import { draft, downloadCandidate, uploadDraft } from "./verify-upload.mjs"
 
 const { pull_request: pr, action } = JSON.parse(
   readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"),
@@ -42,7 +36,7 @@ const identity = candidateIdentity(
 )
 const { candidateTag, commit, version } = identity
 assert.equal(
-  api(`git/commits/${commit}`).tree.sha,
+  (await api(`git/commits/${commit}`)).commit.tree.sha,
   identity.tree,
   "Merged tree differs from the built PR",
 )
@@ -70,54 +64,39 @@ if (remoteRef)
     pr.merge_commit_sha,
     "Version tag already belongs to another commit",
   )
-const quality = prRuns("quality", identity)[0]
+const quality = (await prRuns("quality", identity))[0]
 assert.ok(quality, "No quality run for release commit")
-const checks = api(`actions/runs/${quality.id}/jobs?per_page=100`).jobs
+const checks = await runJobs(quality.id)
 for (const name of ["QA", "Unit tests", "Changed-line coverage"])
   assert.ok(
     checks.some((j) => j.name === name && j.conclusion === "success"),
     `Missing required check: ${name}`,
   )
-const status = api(`commits/${commit}/status`).statuses.find(
-  (s) => s.context === statusContext,
-)
+const status = await getStatus(commit, statusContext)
 assert.ok(
-  status?.state === "success" &&
+  status?.status === "success" &&
     status.target_url === pr.html_url &&
     /^sha256:[a-f0-9]{64}$/.test(status.description),
   "Missing approved release candidate",
 )
-const source = draft(candidateTag)
-assert.equal(source.target_commitish, commit)
+const source = await draft(candidateTag, commit)
 const dir = join(process.env.RUNNER_TEMP, "candidate")
 mkdirSync(dir, { recursive: true })
-gh("release", "download", candidateTag, "--repo", repository, "--dir", dir)
-verifyUploadedRelease(dir, source, candidateTag)
+await downloadCandidate(source, dir)
 const manifest = verifyCandidate(dir, identity, status.description.slice(7))
-const windows = api(`actions/runs/${manifest.windowsRun}`)
+const windows = await api(`actions/runs/${manifest.windowsRun}`)
 assert.ok(
   isCandidateRun(windows, identity),
   "Windows installers were not built for this PR",
 )
 assert.ok(
-  api(`actions/runs/${windows.id}/jobs?per_page=100`).jobs.some(
-    (job) =>
-      job.name.endsWith("/ Windows installers") && job.conclusion === "success",
+  (await runJobs(windows.id)).some(
+    (job) => job.name === "Windows installers" && job.conclusion === "success",
   ),
   "Windows installer job failed",
 )
 const windowsDir = join(process.env.RUNNER_TEMP, "windows")
-gh(
-  "run",
-  "download",
-  String(windows.id),
-  "--repo",
-  repository,
-  "--name",
-  "MyReader-Windows-x64",
-  "--dir",
-  windowsDir,
-)
+await windowsArtifact(windows.id, windowsDir)
 assert.equal(
   readFileSync(join(windowsDir, "commit.txt"), "utf8").trim(),
   commit,
@@ -139,8 +118,14 @@ const changelog = readFileSync("CHANGELOG.md", "utf8")
 assert.ok(changelog, "No changelog for release version")
 const notes = changelog.slice(changelog.indexOf("\n") + 1).trim()
 assert.ok(notes)
-writeFileSync(join(process.env.RUNNER_TEMP, "release-notes.md"), notes + "\n")
+const assets = await uploadDraft(
+  "release-assets",
+  tag,
+  pr.merge_commit_sha,
+  `MyReader ${tag}`,
+  notes,
+)
 appendFileSync(
   process.env.GITHUB_OUTPUT,
-  `tag=${tag}\ncandidate=${candidateTag}\nipa=${join(dir, releaseFiles(version).ipa)}\n`,
+  `tag=${tag}\ncandidate=${candidateTag}\nipa=${manifest.privateAssets[releaseFiles(version).ipa]}\npublic_assets=${JSON.stringify(assets)}\n`,
 )

@@ -31,6 +31,7 @@ export default defineConfig({
     ["json", { outputFile: "reports/report.json" }],
   ],
   use: {
+    headless: true,
     locale: "zh-CN",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

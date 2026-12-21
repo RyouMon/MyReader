@@ -11,8 +11,10 @@ jobs:
   windows:
     name: Windows installers
     runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: '1.95.0'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
@@ -20,8 +22,7 @@ jobs:
         with:
           node-version: '22.22.2'
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@1.95.0
-      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install 1.95.0 --profile minimal --no-self-update
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter my-reader tauri build --bundles msi,nsis -- --locked
       - name: Bind both installers to this checkout and run

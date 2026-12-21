@@ -15,7 +15,7 @@ export const inputs = [
   ["js", "coverage-5/lcov.info", "packages/reader-formats"],
   ["rust", "rust-coverage-report/lcov.info", ""],
   ["rust", "rust-desktop-coverage-macos-latest/lcov.info", ""],
-  ["rust", "rust-desktop-coverage-windows-2022/lcov.info", ""],
+  ["rust", "rust-desktop-coverage-windows-latest/lcov.info", ""],
   ["swift", "swift-coverage-report/lcov.info", ""],
   ["android", "android-coverage-report/readium-unit.info", ""],
   ["android", "android-coverage-report/readium-device.info", ""],
@@ -392,7 +392,13 @@ export function prepareReports(
   )
   for (const [group, files] of groups) {
     writeFileSync(path.join(outputDirectory, `${group}.info`), writeLcov(files))
-    summary[group] = summarizeChanges(files, changes)
+    let lines = 0
+    let hits = 0
+    for (const counts of files.values()) {
+      lines += counts.size
+      for (const value of counts.values()) if (value > 0) hits++
+    }
+    summary[group] = { ...summarizeChanges(files, changes), lines, hits }
   }
   writeFileSync(
     path.join(outputDirectory, "summary.json"),
