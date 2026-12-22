@@ -19,10 +19,18 @@ const library = {
 
 function createWrapper() {
   const client = new QueryClient({
-    defaultOptions: { mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
   })
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  return {
+    client,
+    Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      )
+    },
   }
 }
 
@@ -44,9 +52,10 @@ describe("useCharacterAutoCast", () => {
       })
 
     const onSuccess = jest.fn()
-    const { result } = renderHook(
+    const { client, Wrapper } = createWrapper()
+    const { result, unmount } = renderHook(
       () => useCharacterAutoCast(library, 7, onSuccess),
-      { wrapper: createWrapper() },
+      { wrapper: Wrapper },
     )
 
     act(() => {
@@ -76,6 +85,8 @@ describe("useCharacterAutoCast", () => {
     })
     await waitFor(() => expect(onSuccess.mock.calls[0]?.[0]).toEqual(updated))
     expect(result.current.autoCastProgress).toBe("")
+    unmount()
+    client.clear()
   })
 
   it("aborts an in-flight auto-cast when cancelAutoCast is called", async () => {
@@ -84,12 +95,22 @@ describe("useCharacterAutoCast", () => {
       .mocked(autoCastBookCharacters)
       .mockImplementation((_lib, _req, _onProgress, signal) => {
         capturedSignal = signal
-        return new Promise(() => {}) as never
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener(
+            "abort",
+            () => reject(new Error("NARRATION_CANCELLED")),
+            { once: true },
+          )
+        }) as never
       })
 
-    const { result } = renderHook(() => useCharacterAutoCast(library, 7), {
-      wrapper: createWrapper(),
-    })
+    const { client, Wrapper } = createWrapper()
+    const { result, unmount } = renderHook(
+      () => useCharacterAutoCast(library, 7),
+      {
+        wrapper: Wrapper,
+      },
+    )
 
     act(() => {
       result.current.autoCast.mutate({
@@ -101,10 +122,12 @@ describe("useCharacterAutoCast", () => {
     await waitFor(() => expect(capturedSignal).toBeDefined())
     expect(capturedSignal?.aborted).toBe(false)
 
-    act(() => {
+    await act(async () => {
       result.current.cancelAutoCast()
     })
     expect(capturedSignal?.aborted).toBe(true)
     expect(result.current.autoCastProgress).toBe("")
+    unmount()
+    client.clear()
   })
 })

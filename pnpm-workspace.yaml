@@ -119,3 +119,5 @@ audit:
     - GHSA-86w9-cpqp-85rv # node-forge
     - GHSA-vfj7-8cjw-p6xm # braces
     - GHSA-hp3w-g68c-fv3c # sprintf-js
+    # Expo's simple-plist uses plist@3 for XML only (bplist-parser handles binary); plist@5+ is ESM-only.
+    - GHSA-rwwr-mcmf-whxp # plist
