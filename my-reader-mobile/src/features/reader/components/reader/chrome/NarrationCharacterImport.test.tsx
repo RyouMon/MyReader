@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import type { Library } from "@my-reader/tools/types/library"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   act,
@@ -7,13 +7,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native"
-import type { Library } from "@my-reader/tools/types/library"
+import { type ReactNode, useState } from "react"
+import { readerChromePalette } from "@/src/design/reader-chrome-palette"
 import {
+  type BookCharacter,
   draftBookCharacters,
   searchBookCharacterSources,
-  type BookCharacter,
 } from "@/src/services/core/narration"
-import { readerChromePalette } from "@/src/design/reader-chrome-palette"
 import { NarrationCharacterImport } from "./NarrationCharacterImport"
 
 jest.mock("@/src/services/core/narration", () => ({
@@ -21,7 +21,7 @@ jest.mock("@/src/services/core/narration", () => ({
   searchBookCharacterSources: jest.fn(),
 }))
 jest.mock("@/src/features/reader/lib/character-introductions", () => ({
-  findCharacterIntroductions: jest.fn(),
+  findBookCharacterPassages: jest.fn(),
 }))
 jest.mock("react-i18next", () => ({
   ...jest.requireActual("react-i18next"),
@@ -120,16 +120,16 @@ beforeEach(() => {
   jest.mocked(draftBookCharacters).mockResolvedValue(candidates)
 })
 
-async function organize() {
+async function extract() {
   fireEvent.press(await screen.findByRole("checkbox", { name: "Book" }))
   await act(async () =>
-    fireEvent.press(screen.getByRole("button", { name: "narration.organize" })),
+    fireEvent.press(screen.getByRole("button", { name: "narration.extract" })),
   )
 }
 
 it("selects and clears all candidates, exposing replacement badges only for selected duplicates", async () => {
   const { onImport } = mount()
-  await organize()
+  await extract()
   expect(await screen.findByText("narration.alreadyExists")).toBeTruthy()
   expect(
     screen.getByRole("checkbox", { name: "narration.replaceCharacter" }),
@@ -150,7 +150,7 @@ it("selects and clears all candidates, exposing replacement badges only for sele
   expect(onImport).toHaveBeenCalledWith(candidates)
 })
 
-it("cancels organizing in place, keeps the source and permits a fresh request", async () => {
+it("cancels extracting in place, keeps the source and permits a fresh request", async () => {
   let finish!: (value: BookCharacter[]) => void
   jest.mocked(draftBookCharacters).mockImplementationOnce(
     () =>
@@ -159,7 +159,7 @@ it("cancels organizing in place, keeps the source and permits a fresh request", 
       }),
   )
   const { onCancel, onImport } = mount()
-  await organize()
+  await extract()
   await waitFor(() => expect(draftBookCharacters).toHaveBeenCalledTimes(1))
   const call = jest.mocked(draftBookCharacters).mock.calls[0]!
   act(() => call[3]("text", "partial"))
@@ -169,14 +169,14 @@ it("cancels organizing in place, keeps the source and permits a fresh request", 
   expect(onCancel).not.toHaveBeenCalled()
   expect(screen.getByRole("checkbox", { name: "Book" })).toBeChecked()
   expect(
-    screen.getByRole("button", { name: "narration.organize" }),
+    screen.getByRole("button", { name: "narration.extract" }),
   ).toBeEnabled()
   await act(async () => finish(candidates))
   expect(screen.queryByRole("progressbar")).toBeNull()
   expect(screen.queryByText("New")).toBeNull()
   expect(onImport).not.toHaveBeenCalled()
   await act(async () =>
-    fireEvent.press(screen.getByRole("button", { name: "narration.organize" })),
+    fireEvent.press(screen.getByRole("button", { name: "narration.extract" })),
   )
   expect(await screen.findByText("New")).toBeTruthy()
 })
@@ -197,6 +197,67 @@ it("uses the header search action to refresh the edited query and clears the sou
     ),
   )
   expect(
-    screen.getByRole("button", { name: "narration.organize" }),
+    screen.getByRole("button", { name: "narration.extract" }),
   ).toBeDisabled()
+})
+
+it("pre-selects discovered book introductions while leaving extra story chapters unchecked and allows revising", async () => {
+  const { findBookCharacterPassages } = jest.requireMock(
+    "@/src/features/reader/lib/character-introductions",
+  ) as { findBookCharacterPassages: jest.Mock }
+  findBookCharacterPassages.mockResolvedValue([
+    {
+      id: "cast.xhtml",
+      title: "人物表",
+      text: "林岚，主角。",
+      defaultSelected: true,
+    },
+    {
+      id: "ch1.xhtml",
+      title: "第一章",
+      text: "林岚推门而入。",
+      defaultSelected: false,
+    },
+  ])
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <NarrationCharacterImport
+        book={{
+          library: { id: "library" } as Library,
+          bookId: 1,
+          title: "Book",
+          authors: [],
+          language: "zh",
+          publicationId: "pub-1",
+        }}
+        currentHref="ch1.xhtml"
+        mode="book"
+        palette={palette}
+        saving={false}
+        onCancel={jest.fn()}
+        onImport={jest.fn()}
+      />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByRole("checkbox", { name: "人物表" })).toBeChecked()
+  expect(screen.getByRole("checkbox", { name: "第一章" })).not.toBeChecked()
+  expect(findBookCharacterPassages).toHaveBeenCalledWith(
+    "pub-1",
+    expect.anything(),
+    "ch1.xhtml",
+  )
+  await act(async () =>
+    fireEvent.press(screen.getByRole("button", { name: "narration.extract" })),
+  )
+  const revise = await screen.findByRole("button", {
+    name: "narration.reviseImport",
+  })
+  fireEvent.press(revise)
+  expect(screen.getByRole("checkbox", { name: "人物表" })).toBeTruthy()
 })

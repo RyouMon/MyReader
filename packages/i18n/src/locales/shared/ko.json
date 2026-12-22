@@ -28,6 +28,10 @@
     "selectModels": "사용 가능한 모델 선택",
     "searchModels": "모델 검색",
     "noMatchingModels": "일치하는 모델이 없습니다",
+    "noNewVoices": "사용 가능한 음성이 모두 추가되었습니다",
+    "addSelectedVoices": "선택한 음성 추가",
+    "searchVoices": "음성 검색",
+    "noMatchingVoices": "일치하는 음성이 없습니다",
     "modelAdded": "추가됨",
     "selectedCount": "{{count}}개 선택됨",
     "audioFormat": "오디오 형식",
@@ -56,7 +60,8 @@
     "save": "저장",
     "cancel": "취소",
     "delete": "삭제",
-    "advanced": "고급"
+    "advanced": "고급",
+    "testModel": "테스트 모델"
   },
   "narration": {
     "plan": {
@@ -67,7 +72,8 @@
       "analyzing": "분석 중…",
       "empty": "낭독 계획이 없습니다",
       "select": "문단 선택",
-      "clearSelected": "선택 항목 지우기"
+      "clearSelected": "선택 항목 지우기",
+      "changeSpeaker": "화자 변경"
     },
     "select": "선택",
     "deselect": "선택 해제",
@@ -106,18 +112,47 @@
     "confirmMerge": "병합 확인",
     "manualAdd": "직접 추가",
     "fromBook": "이 책에서 추가",
-    "organize": "AI로 정리",
-    "organizing": "정리 중…",
-    "prompt": "지시 사항",
-    "promptPlaceholder": "등장인물 소개를 붙여 넣거나 인물 정보와 정리 지시를 입력하세요.",
     "searchQuery": "검색어",
     "search": "검색",
     "chooseSource": "해당 작품을 선택하세요.",
     "noSources": "일치하는 백과사전 항목을 찾을 수 없습니다.",
-    "noBookIntroduction": "이 책에서 읽을 수 있는 등장인물 소개를 찾을 수 없습니다.",
+    "noBookIntroduction": "이 책에서 읽을 수 있는 인물 소개나 본문을 찾을 수 없습니다.",
     "alreadyExists": "이미 있음",
     "willReplace": "덮어쓰기 예정",
-    "replaceCharacter": "{{name}} 덮어쓰기"
+    "replaceCharacter": "{{name}} 덮어쓰기",
+    "enableNoticeWithModel": "현재 본문과 주변 문맥이 {{model}}에 전송됩니다.",
+    "configureLlm": "LLM 공급자 설정",
+    "noCharactersSummary": "등록된 인물 없음",
+    "characterSummary": "인물 {{count}}명",
+    "characterSummaryUnvoiced": "인물 {{count}}명 · {{unvoiced}}명 음성 미지정",
+    "mergeDescription": "이 시리즈의 여러 책에 개별 인물 설정이 있습니다. 편집하거나 읽기 전에 병합하세요.",
+    "reviseImport": "다시 선택",
+    "autoAssignVoices": "음성 자동 배정",
+    "instructionsUnsupported": "선택한 엔진 또는 모델은 낭독 지침을 지원하지 않습니다.",
+    "extract": "인물 추출",
+    "extracting": "추출 중…",
+    "archetypesTitle": "범용 캐릭터 음성",
+    "archetypesDescription": "연령과 성별별 전역 범용 음성을 설정하여 책마다 다시 설정하지 않고 인물을 매핑합니다.",
+    "archetype": "범용 음성",
+    "archetypeAgeGroups": {
+      "child": "어린이",
+      "youth": "청소년",
+      "adult": "성인",
+      "elder": "노인"
+    },
+    "archetypes": {
+      "childMale": "남아",
+      "childFemale": "여아",
+      "youthMale": "소년",
+      "youthFemale": "소녀",
+      "adultMale": "성인 남성",
+      "adultFemale": "성인 여성",
+      "elderMale": "노년 남성",
+      "elderFemale": "노년 여성"
+    },
+    "autoCastHint": "자동 배정에 사용할 범용 음성 또는 제공자 음성을 선택하세요. 범용 음성을 사용하는 인물에게는 낭독 지침이 자동 생성됩니다.",
+    "autoCastStart": "배정 시작",
+    "autoCasting": "음성 및 낭독 지침 배정 중…"
   },
   "appUpdates": {
     "title": "앱 업데이트",

@@ -3,17 +3,17 @@ import {
   ArrowUpRight,
   Check,
   CircleCheck,
+  type LucideIcon,
   Pencil,
   Trash2,
-  type LucideIcon,
 } from "lucide-react"
 import {
-  Fragment,
-  useEffect,
-  useState,
-  useRef,
   type CSSProperties,
+  Fragment,
   type ReactNode,
+  useEffect,
+  useRef,
+  useState,
 } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -24,18 +24,20 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "@/lib/utils"
-import { ReaderSidePanelScrollArea } from "./ReaderSidePanelChrome"
 import {
   ReaderListFooter,
   type ReaderListSelectionLabels,
 } from "./ReaderListFooter"
+import { ReaderSidePanelScrollArea } from "./ReaderSidePanelChrome"
 
 type ReaderListRow = {
   id: string
   title?: string
   content?: ReactNode
   description?: string | null
+  leading?: ReactNode
   trailing?: ReactNode
+  action?: ReactNode
   active?: boolean
   selectable?: boolean
 }
@@ -70,7 +72,6 @@ export function ReaderItemList({
   jumpAction?: ReaderListAction
   onDelete?: (ids: string[]) => void | Promise<void>
 }) {
-  const { t } = useTranslation()
   const viewportRef = useRef<HTMLDivElement>(null)
   const positioned = useRef(false)
   const virtualizer = useVirtualizer({
@@ -155,94 +156,26 @@ export function ReaderItemList({
               : rows.map((_, index) => ({ index, start: 0 }))
             ).map((item) => {
               const row = rows[item.index]!
-
-              const selected = selectedIds.has(row.id)
-              const selectable = row.selectable !== false
-              const button = (
-                <li
-                  data-index={item.index}
-                  ref={virtualized ? virtualizer.measureElement : undefined}
-                  style={
-                    virtualized
-                      ? {
-                          position: "absolute",
-                          top: 0,
-                          left: 0,
-                          width: "100%",
-                          transform: `translateY(${item.start}px)`,
-                        }
-                      : undefined
-                  }
-                >
-                  <button
-                    type="button"
-                    aria-current={
-                      !selectionMode && row.active ? "location" : undefined
-                    }
-                    aria-pressed={
-                      selectionMode && selectable ? selected : undefined
-                    }
-                    disabled={mutating || (selectionMode && !selectable)}
-                    className={`reader-chrome-toc-item flex w-full items-start gap-2.5 rounded-md px-2 py-2.5 text-start transition-colors disabled:opacity-50 ${selected ? "bg-[var(--reader-chrome-toc-row-active)]" : ""}`}
-                    onClick={() => {
-                      if (selectionMode) toggleSelection(row.id)
-                      else onOpen?.(row.id)
-                    }}
-                  >
-                    {selectionMode ? (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-                          selected
-                            ? "border-reader-chrome-active bg-reader-chrome-active text-[var(--reader-panel-bg)]"
-                            : "border-reader-chrome-muted text-transparent",
-                          { invisible: !selectable },
-                        )}
-                      >
-                        <Check className="size-3" strokeWidth={2.5} />
-                      </span>
-                    ) : null}
-                    <ReaderListRowContent row={row} />
-                  </button>
-                </li>
-              )
-              return selectable ? (
-                <ContextMenu key={row.id} modal={false}>
-                  <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
-                  <ContextMenuContent className="z-80 w-40" style={themeStyle}>
-                    <ReaderListContextAction
-                      action={jumpAction}
-                      id={row.id}
-                      disabled={mutating}
-                      icon={ArrowUpRight}
-                    />
-                    <ContextMenuItem
-                      disabled={mutating}
-                      onSelect={() => toggleSelection(row.id)}
-                    >
-                      <CircleCheck />
-                      {selected ? labels.deselect : labels.select}
-                    </ContextMenuItem>
-                    <ReaderListContextAction
-                      action={editAction}
-                      id={row.id}
-                      disabled={mutating}
-                      icon={Pencil}
-                    />
-                    <ContextMenuSeparator />
-                    <ContextMenuItem
-                      variant="destructive"
-                      disabled={mutating || !onDelete}
-                      onSelect={() => void deleteRows([row.id])}
-                    >
-                      <Trash2 />
-                      {t("common.delete")}
-                    </ContextMenuItem>
-                  </ContextMenuContent>
-                </ContextMenu>
-              ) : (
-                <Fragment key={row.id}>{button}</Fragment>
+              return (
+                <ReaderListItem
+                  key={row.id}
+                  row={row}
+                  itemIndex={item.index}
+                  itemStart={item.start}
+                  virtualized={virtualized}
+                  measureElement={virtualizer.measureElement}
+                  selected={selectedIds.has(row.id)}
+                  selectionMode={selectionMode}
+                  mutating={mutating}
+                  themeStyle={themeStyle}
+                  labels={labels}
+                  jumpAction={jumpAction}
+                  editAction={editAction}
+                  canDelete={Boolean(onDelete)}
+                  onOpen={onOpen}
+                  onToggleSelection={toggleSelection}
+                  onDeleteRow={(id) => void deleteRows([id])}
+                />
               )
             })}
           </ul>
@@ -280,6 +213,141 @@ export function ReaderItemList({
   )
 }
 
+function ReaderListItem({
+  row,
+  itemIndex,
+  itemStart,
+  virtualized,
+  measureElement,
+  selected,
+  selectionMode,
+  mutating,
+  themeStyle,
+  labels,
+  jumpAction,
+  editAction,
+  canDelete,
+  onOpen,
+  onToggleSelection,
+  onDeleteRow,
+}: {
+  row: ReaderListRow
+  itemIndex: number
+  itemStart: number
+  virtualized: boolean
+  measureElement: (node: HTMLLIElement | null) => void
+  selected: boolean
+  selectionMode: boolean
+  mutating: boolean
+  themeStyle?: CSSProperties
+  labels: ReaderListSelectionLabels
+  jumpAction?: ReaderListAction
+  editAction?: ReaderListAction
+  canDelete: boolean
+  onOpen?: (id: string) => void
+  onToggleSelection: (id: string) => void
+  onDeleteRow: (id: string) => void
+}) {
+  const { t } = useTranslation()
+  const selectable = row.selectable !== false
+  const itemStyle: CSSProperties | undefined = virtualized
+    ? {
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        transform: `translateY(${itemStart}px)`,
+      }
+    : undefined
+  const button = (
+    <li
+      data-index={itemIndex}
+      ref={virtualized ? measureElement : undefined}
+      className={row.action ? "flex items-start gap-1" : undefined}
+      style={itemStyle}
+    >
+      <button
+        type="button"
+        aria-current={!selectionMode && row.active ? "location" : undefined}
+        aria-pressed={selectionMode && selectable ? selected : undefined}
+        disabled={mutating || (selectionMode && !selectable)}
+        className={`reader-chrome-toc-item flex min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-2.5 text-start transition-colors disabled:opacity-50 ${row.action ? "" : "w-full"} ${selected ? "bg-[var(--reader-chrome-toc-row-active)]" : ""}`}
+        onClick={() => {
+          if (selectionMode) onToggleSelection(row.id)
+          else onOpen?.(row.id)
+        }}
+      >
+        {selectionMode ? (
+          <ReaderListSelectionDot selected={selected} selectable={selectable} />
+        ) : null}
+        <ReaderListRowContent row={row} />
+      </button>
+      {!selectionMode && row.action ? (
+        <span className="shrink-0 pt-2">{row.action}</span>
+      ) : null}
+    </li>
+  )
+  if (!selectable) return <Fragment>{button}</Fragment>
+  return (
+    <ContextMenu modal={false}>
+      <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
+      <ContextMenuContent className="z-80 w-40" style={themeStyle}>
+        <ReaderListContextAction
+          action={jumpAction}
+          id={row.id}
+          disabled={mutating}
+          icon={ArrowUpRight}
+        />
+        <ContextMenuItem
+          disabled={mutating}
+          onSelect={() => onToggleSelection(row.id)}
+        >
+          <CircleCheck />
+          {selected ? labels.deselect : labels.select}
+        </ContextMenuItem>
+        <ReaderListContextAction
+          action={editAction}
+          id={row.id}
+          disabled={mutating}
+          icon={Pencil}
+        />
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          variant="destructive"
+          disabled={mutating || !canDelete}
+          onSelect={() => onDeleteRow(row.id)}
+        >
+          <Trash2 />
+          {t("common.delete")}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+function ReaderListSelectionDot({
+  selected,
+  selectable,
+}: {
+  selected: boolean
+  selectable: boolean
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+        selected
+          ? "border-reader-chrome-active bg-reader-chrome-active text-[var(--reader-panel-bg)]"
+          : "border-reader-chrome-muted text-transparent",
+        { invisible: !selectable },
+      )}
+    >
+      <Check className="size-3" strokeWidth={2.5} />
+    </span>
+  )
+}
+
 function ReaderListContextAction({
   action,
   id,
@@ -306,8 +374,11 @@ function ReaderListRowContent({ row }: { row: ReaderListRow }) {
       {row.content ?? (
         <>
           <span className="flex min-w-0 items-start gap-3">
-            <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-5">
-              {row.title}
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium leading-5">
+              {row.leading ? (
+                <span className="shrink-0">{row.leading}</span>
+              ) : null}
+              <span className="line-clamp-2 min-w-0 flex-1">{row.title}</span>
             </span>
             {row.trailing ? (
               <span className="shrink-0 text-xs leading-5 tabular-nums text-reader-chrome-muted">

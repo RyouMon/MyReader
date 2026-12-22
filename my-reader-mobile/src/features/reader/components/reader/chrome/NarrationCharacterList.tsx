@@ -1,51 +1,59 @@
+import { tts as readiumTts } from "@my-reader/readium"
+import {
+  isVoiceArchetype,
+  narrationCharacterColor,
+} from "@my-reader/tools/narration-plan"
 import { characterVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useQueries, useQuery } from "@tanstack/react-query"
-import { tts as readiumTts } from "@my-reader/readium"
-import { listTtsVoices, type MobileTtsConfig } from "@/src/services/core/tts"
-import { useEffect, useState, type ReactNode } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/src/components"
 import { NativeSelectMenu } from "@/src/components/ui/native-select-menu"
 import { showAlertWithStatusBarRestore } from "@/src/constants/alert-with-status-bar"
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
-import type { BookCharacter } from "@/src/services/core/narration"
+import { archetypeLabel } from "@/src/domain/tts/archetype-labels"
+import type {
+  BookCharacter,
+  NarrationVoice,
+} from "@/src/services/core/narration"
+import { listTtsVoices, type MobileTtsConfig } from "@/src/services/core/tts"
 import { View } from "@/tw"
-import { ReaderChoiceRow } from "./ReaderChoiceRow"
-import { ReaderSheetPage } from "./ReaderSheetPage"
-import { ReaderListManagementBar } from "./ReaderListSelectionControls"
 import type { CharacterImportMode } from "./NarrationCharacterImport"
+import { ReaderChoiceRow } from "./ReaderChoiceRow"
+import { ReaderListManagementBar } from "./ReaderListSelectionControls"
+import { ReaderSheetPage } from "./ReaderSheetPage"
 
-export function NarrationCharacterList({
-  characters,
-  config,
-  palette,
-  busy,
-  hasPublication,
-  errorNode,
-  onEdit,
-  onImport,
-  onDelete,
-}: {
-  config: MobileTtsConfig
-  characters: BookCharacter[]
-  palette: ReaderChromePalette
-  busy: boolean
-  hasPublication: boolean
-  errorNode: ReactNode
-  onEdit: (character: BookCharacter) => void
-  onImport: (mode: CharacterImportMode) => void
-  onDelete: (characters: BookCharacter[]) => void
-}) {
-  const { t, i18n } = useTranslation()
+function collectMobileVoiceInfo(
+  characters: readonly BookCharacter[],
+  config: MobileTtsConfig,
+) {
+  const voices = [
+    ...characters.map((c) => c.voice),
+    ...(config.archetypeVoices ?? []).map((item) => ({
+      engine: item.engine,
+      profileId: item.profileId,
+      voiceId: item.voiceId,
+    })),
+  ]
   const profileIds = [
     ...new Set(
-      characters.flatMap(({ voice }) =>
+      voices.flatMap((voice) =>
         voice?.engine === "provider" && voice.profileId
           ? [voice.profileId]
           : [],
       ),
     ),
   ]
+  const hasSystem = voices.some((voice) => voice?.engine === "system")
+  return { profileIds, hasSystem }
+}
+
+export function useMobileVoiceFormatter(
+  characters: readonly BookCharacter[],
+  config: MobileTtsConfig,
+) {
+  const { t, i18n } = useTranslation()
+  const { profileIds, hasSystem } = collectMobileVoiceInfo(characters, config)
   const voiceQueries = useQueries({
     queries: profileIds.map((id) => ({
       queryKey: ["narration-voices", id],
@@ -58,16 +66,82 @@ export function NarrationCharacterList({
   const systemVoices = useQuery({
     queryKey: ["narration-voices", "system"],
     queryFn: () => readiumTts.getSystemVoices(),
-    enabled: characters.some(
-      (character) => character.voice?.engine === "system",
-    ),
+    enabled: hasSystem,
   })
+
+  const formatVoice = (voice?: NarrationVoice) =>
+    characterVoiceLabel(
+      voice,
+      config.profiles,
+      {
+        defaultModel: t("narration.defaultModel"),
+        system: t("narration.system"),
+      },
+      {
+        systemVoices: systemVoices.data,
+        providerVoices,
+        locale: i18n?.resolvedLanguage || i18n?.language,
+      },
+    )
+
+  const describeCharacterVoice = (character: BookCharacter) => {
+    if (character.voice) return formatVoice(character.voice)
+    if (character.id !== "narrator" && isVoiceArchetype(character.archetype)) {
+      const slot = archetypeLabel(character.archetype, t)
+      const bound = config.archetypeVoices?.find(
+        (item) => item.archetype === character.archetype,
+      )
+      return bound
+        ? `${t("narration.archetype")} · ${slot} (${formatVoice({
+            engine: bound.engine,
+            profileId: bound.profileId,
+            voiceId: bound.voiceId,
+          })})`
+        : `${t("narration.archetype")} · ${slot}`
+    }
+    return formatVoice(undefined)
+  }
+
+  return { formatVoice, describeCharacterVoice }
+}
+
+export function NarrationCharacterList({
+  characters,
+  palette,
+  busy,
+  hasPublication,
+  errorNode,
+  describeCharacterVoice,
+  onEdit,
+  onImport,
+  onDelete,
+  onOpenAutoCast,
+}: {
+  characters: BookCharacter[]
+  palette: ReaderChromePalette
+  busy: boolean
+  hasPublication: boolean
+  errorNode: ReactNode
+  describeCharacterVoice: (character: BookCharacter) => string
+  onEdit: (character: BookCharacter) => void
+  onImport: (mode: CharacterImportMode) => void
+  onDelete: (characters: BookCharacter[]) => void
+  onOpenAutoCast?: () => void
+}) {
+  const { t } = useTranslation()
   const [managing, setManaging] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   useEffect(() => {
     setManaging(false)
     setSelected(new Set())
   }, [characters])
+
+  const hasCastableCharacters =
+    Boolean(onOpenAutoCast) &&
+    characters.some(
+      (character) => character.id !== "narrator" && !character.voice,
+    )
+
   const removable = characters.filter(
     (character) => character.id !== "narrator",
   )
@@ -92,6 +166,7 @@ export function NarrationCharacterList({
       })
     else onImport(mode as CharacterImportMode)
   }
+
   return (
     <ReaderSheetPage
       footer={
@@ -148,7 +223,6 @@ export function NarrationCharacterList({
                   attributes: { disabled: !hasPublication },
                 },
                 { id: "encyclopedia", title: t("narration.import") },
-                { id: "prompt", title: t("narration.organize") },
               ]}
               onSelect={add}
             >
@@ -171,36 +245,46 @@ export function NarrationCharacterList({
       }
     >
       {errorNode}
-      <View>
-        {characters.map((character) => (
-          <ReaderChoiceRow
-            key={character.id}
-            title={
-              character.id === "narrator"
-                ? t("narration.narrator")
-                : character.name
-            }
-            detail={characterVoiceLabel(
-              character.voice,
-              config.profiles,
-              {
-                defaultModel: t("narration.defaultModel"),
-                system: t("narration.system"),
-              },
-              {
-                systemVoices: systemVoices.data,
-                providerVoices,
-                locale: i18n?.resolvedLanguage || i18n?.language,
-              },
-            )}
-            selected={managing ? selected.has(character.id) : undefined}
-            disabled={busy || (managing && character.id === "narrator")}
-            palette={palette}
-            onPress={() =>
-              managing ? select(character.id) : onEdit(character)
-            }
+      {hasCastableCharacters && !managing ? (
+        <View className="mb-2 items-start">
+          <Button
+            title={t("narration.autoAssignVoices")}
+            variant="ghost"
+            icon={{ ios: "wand.and.stars", android: "auto-fix-high" }}
+            disabled={busy}
+            colors={{
+              textColor: palette.accentText,
+              underlayColor: palette.segmentActive,
+            }}
+            onPress={onOpenAutoCast}
           />
-        ))}
+        </View>
+      ) : null}
+      <View>
+        {characters.map((character) => {
+          const isNarrator = character.id === "narrator"
+          return (
+            <ReaderChoiceRow
+              key={character.id}
+              leading={
+                <View
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{
+                    backgroundColor: narrationCharacterColor(character.id),
+                  }}
+                />
+              }
+              title={isNarrator ? t("narration.narrator") : character.name}
+              detail={describeCharacterVoice(character)}
+              selected={managing ? selected.has(character.id) : undefined}
+              disabled={busy || (managing && isNarrator)}
+              palette={palette}
+              onPress={() =>
+                managing ? select(character.id) : onEdit(character)
+              }
+            />
+          )
+        })}
       </View>
     </ReaderSheetPage>
   )

@@ -1,6 +1,3 @@
-import { epubPageImages } from "@/lib/reader-image"
-import { useReaderNavigationHistory } from "@/hooks/reader/useReaderNavigationHistory"
-import { errorMessage } from "@/lib/error-presentation"
 import {
   type ReaderAnnotationColor,
   readerAnnotationExcerpt,
@@ -11,12 +8,12 @@ import { readerThemePresetFor } from "@my-reader/tools/reader-themes"
 import {
   enhanceTocItemsWithContentLocators,
   linksToTocItems,
+  positionIndexForStoredLocator,
   type ReaderContentElement,
   type ReaderLink,
   type ReaderLocator,
   type ReaderTocItem,
   resolveReaderToc,
-  positionIndexForStoredLocator,
   resolveReaderTocAtPosition,
 } from "@my-reader/tools/reader-toc"
 import { EpubNavigator } from "@readium/navigator"
@@ -46,16 +43,20 @@ import {
 import { useReaderBookmarks } from "@/hooks/reader/useReaderBookmarks"
 import { useReaderIframePointerBridge } from "@/hooks/reader/useReaderIframePointerBridge"
 import { useReaderKeyboardPageTurn } from "@/hooks/reader/useReaderKeyboardPageTurn"
+import { useReaderNavigationHistory } from "@/hooks/reader/useReaderNavigationHistory"
 import { useReaderPaginateEdgeHover } from "@/hooks/reader/useReaderPaginateEdgeHover"
 import { useReaderPanels } from "@/hooks/reader/useReaderPanels"
 import { useReaderSearch } from "@/hooks/reader/useReaderSearch"
 import { useReaderWheelPageTurn } from "@/hooks/reader/useReaderWheelPageTurn"
 import { useReadingChrome } from "@/hooks/reader/useReadingChrome"
+import { errorMessage } from "@/lib/error-presentation"
+import { epubPageImages } from "@/lib/reader-image"
 import {
   displayProgressionForPosition,
   positionForDisplayProgressPercent,
 } from "@/lib/readingProgress"
 import { deserializeReaderBookmarkLocator } from "@/lib/readium/bookmarks"
+import { findBookCharacterPassages } from "@/lib/readium/characterIntroductions"
 import {
   applyEpubAnnotations,
   clearEpubTextSelection,
@@ -87,7 +88,6 @@ import {
   epubPreferencesForSpread,
 } from "@/lib/readium/epubReaderPrefs"
 import { EpubSearchService } from "@/lib/readium/epubSearch"
-import { findCharacterIntroductions } from "@/lib/readium/characterIntroductions"
 import {
   applyEpubSearchHighlight,
   clearEpubSearchHighlight,
@@ -1103,13 +1103,12 @@ function useEpubReaderController({
 
   const findIntroductions = useCallback(
     () =>
-      epubSearchService
-        ? findCharacterIntroductions(
-            epubSearchService,
-            epubTextResources,
-            tocItems,
-          )
-        : Promise.resolve([]),
+      findBookCharacterPassages(
+        epubSearchService,
+        epubTextResources,
+        tocItems,
+        navigatorRef.current?.currentLocator.href,
+      ),
     [epubSearchService, epubTextResources, tocItems],
   )
 

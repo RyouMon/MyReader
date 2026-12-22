@@ -1,3 +1,4 @@
+import { shouldUseVoicePicker } from "@my-reader/tools/llm-providers"
 import {
   isTtsCredentialRequiredError,
   ttsProviderMeta,
@@ -42,7 +43,11 @@ import { useTtsModelDiscovery } from "@/src/domain/tts/use-tts-model-discovery"
 import { useTtsRemoval } from "@/src/domain/tts/use-tts-removal-confirmation"
 import { appErrorKind } from "@/src/errors/kind"
 import { errorMessage } from "@/src/i18n/error-message"
-import type { MobileTtsModel, QwenTtsModel } from "@/src/services/core/tts"
+import type {
+  MobileTtsModel,
+  QwenTtsModel,
+  TtsVoice,
+} from "@/src/services/core/tts"
 import { Text, View } from "@/tw"
 import {
   closeModelDiscovery,
@@ -497,6 +502,7 @@ export function TtsProviderModels({
   onCredentialRequired?: () => void
   validation: ReturnType<typeof useFormValidation>
 }) {
+  const { t } = useTranslation()
   const confirmRemoval = useTtsRemoval()
   const listRef = useRef<FlatList<TtsFormListItem> | null>(null)
   const [selected, setSelected] = useState<number | null>(0)
@@ -710,6 +716,43 @@ export function TtsProviderModels({
     activeModelRef.current = activeModel
   }, [activeModel])
 
+  const openVoicePicker = useCallback(
+    (discovered: TtsVoice[], scopedModel: MobileTtsModel | undefined) => {
+      const latest = current.current
+      const existingVoices = scopedModel ? scopedModel.voices : latest.voices
+      openModelDiscovery({
+        title: t("providerEditor.voices"),
+        labels: {
+          searchPlaceholder: t("providerEditor.searchVoices"),
+          confirmLabel: t("providerEditor.addSelectedVoices"),
+          emptyLabel: t("providerEditor.noNewVoices"),
+          noMatchesLabel: t("providerEditor.noMatchingVoices"),
+        },
+        models: discovered.map((voice) => ({
+          id: voice.id,
+          label: voice.name ? `${voice.name} (${voice.id})` : voice.id,
+        })),
+        existing: existingVoices,
+        onAdd: (ids) => {
+          const chosen = discovered.filter((voice) => ids.includes(voice.id))
+          if (scopedModel) {
+            onUpdateDraft((prev) => ({
+              ...prev,
+              models: prev.models.map((model) =>
+                model.id === scopedModel.id && model.model === scopedModel.model
+                  ? mergeVoices(model, chosen)
+                  : model,
+              ),
+            }))
+          } else {
+            onUpdateDraft((prev) => mergeSharedVoices(prev, chosen))
+          }
+        },
+      })
+    },
+    [onUpdateDraft, t],
+  )
+
   const handleFetchVoices = useCallback(() => {
     const controller = startRequest()
     const latest = current.current
@@ -721,6 +764,10 @@ export function TtsProviderModels({
         {
           onSuccess: (discovered) => {
             if (controller.signal.aborted) return
+            if (shouldUseVoicePicker(discovered.length)) {
+              openVoicePicker(discovered, targetModel)
+              return
+            }
             onUpdateDraft((prev) => ({
               ...prev,
               models: prev.models.map((model) =>
@@ -743,6 +790,10 @@ export function TtsProviderModels({
       {
         onSuccess: (discovered) => {
           if (controller.signal.aborted) return
+          if (shouldUseVoicePicker(discovered.length)) {
+            openVoicePicker(discovered, undefined)
+            return
+          }
           onUpdateDraft((prev) => mergeSharedVoices(prev, discovered))
         },
         onError: (error) => {
@@ -751,7 +802,13 @@ export function TtsProviderModels({
         },
       },
     )
-  }, [fetchVoices, handleCredentialError, onUpdateDraft, startRequest])
+  }, [
+    fetchVoices,
+    handleCredentialError,
+    onUpdateDraft,
+    openVoicePicker,
+    startRequest,
+  ])
 
   const scrollAfterAddVoice = useCallback((nextVoiceIndex: number) => {
     if (nextVoiceIndex < FORM_LIST_INITIAL_RENDER - 2) return

@@ -1,4 +1,8 @@
-import { narrationSpeechForText } from "@my-reader/tools/narration-plan"
+import {
+  narrationCharacterColor,
+  narrationSourceKey,
+  narrationSpeechForText,
+} from "@my-reader/tools/narration-plan"
 import type { ReaderLocator } from "@my-reader/tools/reader-toc"
 import {
   chooseTtsVoiceForLanguage,
@@ -44,6 +48,7 @@ import { api } from "@/lib/tauri-api"
 import { errorMessage } from "@/lib/error-presentation"
 import type {
   NarrationPlanEntryDto,
+  NarrationSpeechDto,
   TtsConfigDto,
   TtsPlaybackPreferencesDto,
   TtsVoiceRefDto,
@@ -71,8 +76,16 @@ type UseEpubTtsSessionOptions = {
   onNavigate?: (locator: Locator) => void
 }
 
+export type EpubNarrationStatus = {
+  analyzing: boolean
+  speakerId?: string
+  speakerName?: string
+  speakerColor?: string
+}
+
 export type EpubTtsSession = {
   readingPlan?: ReadingPlanController
+  narrationStatus?: EpubNarrationStatus
   available: boolean
   loading: boolean
   state: ReaderTtsSessionStatus
@@ -209,6 +222,9 @@ export function useEpubTtsSession({
   const [currentVoiceId, setCurrentVoiceId] = useState("")
   const [speed, setSpeedState] = useState(1)
   const [error, setError] = useState<string | null>(null)
+  const [activeSegment, setActiveSegment] = useState<NarrationSpeechDto | null>(
+    null,
+  )
   const speechRef = useRef<ReadiumSpeechNavigator | null>(null)
   const configRef = useRef<TtsConfigDto | null>(null)
   const playbackUtterancesRef = useRef<EpubTtsUtterance[]>([])
@@ -545,6 +561,7 @@ export function useEpubTtsSession({
             undefined,
             (id) =>
               `${id}:${activeConfig.profiles.find((profile) => profile.id === id)?.revision}`,
+            (segment) => setActiveSegment(segment),
           )
         : baseEngine
     const speech = new ReadiumSpeechNavigator(engine, {
@@ -1044,8 +1061,47 @@ export function useEpubTtsSession({
         )?.name
       : undefined
 
+  const currentUtterance =
+    currentIndex == null
+      ? null
+      : (playbackUtterancesRef.current[currentIndex] ?? null)
+
+  const narrationStatus = useMemo<EpubNarrationStatus | undefined>(() => {
+    if (!narrationEnabled) return undefined
+    const active = state === "playing" || state === "paused"
+    let matched: NarrationPlanEntryDto | undefined
+    if (active && currentUtterance) {
+      const sourceKey = narrationSourceKey(currentUtterance.locator.serialize())
+      matched =
+        readingPlan.entries.find(
+          (entry) =>
+            entry.sourceKey === sourceKey &&
+            (!activeSegment ||
+              (entry.speech.startUtf16 <= activeSegment.startUtf16 &&
+                entry.speech.endUtf16 >= activeSegment.endUtf16) ||
+              entry.speech.text === activeSegment.text),
+        ) ?? readingPlan.entries.find((entry) => entry.sourceKey === sourceKey)
+    }
+    return {
+      analyzing: readingPlan.analyzing,
+      speakerId: matched?.characterId,
+      speakerName: matched?.characterName,
+      speakerColor: matched
+        ? narrationCharacterColor(matched.characterId)
+        : undefined,
+    }
+  }, [
+    activeSegment,
+    currentUtterance,
+    narrationEnabled,
+    readingPlan.analyzing,
+    readingPlan.entries,
+    state,
+  ])
+
   return {
     readingPlan,
+    narrationStatus,
     available: enabled && Boolean(speechRef.current) && utterances.length > 0,
     loading,
     state,
@@ -1054,10 +1110,7 @@ export function useEpubTtsSession({
     remote: selectedEngine?.kind === "provider",
     engineName: providerName ?? "system",
     utteranceCount: utterances.length,
-    currentUtterance:
-      currentIndex == null
-        ? null
-        : (playbackUtterancesRef.current[currentIndex] ?? null),
+    currentUtterance,
     voices,
     currentVoiceId,
     speed,

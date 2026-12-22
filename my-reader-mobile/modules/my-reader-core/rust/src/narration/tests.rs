@@ -12,6 +12,7 @@ async fn ffi_preserves_book_identity_and_voice_settings_and_exact_fallback_text(
             name: "Alice".into(),
             nicknames: vec!["A".into()],
             description: "A teacher".into(),
+            archetype: None,
             voice: Some(core::TtsVoiceRef::Provider {
                 profile_id: "p".into(),
                 voice_id: "a".into(),
@@ -24,11 +25,28 @@ async fn ffi_preserves_book_identity_and_voice_settings_and_exact_fallback_text(
         }
         .into(),
     );
+    settings.characters.push(
+        core::BookCharacter {
+            id: "bob".into(),
+            name: "Bob".into(),
+            nicknames: vec![],
+            description: "A student".into(),
+            archetype: Some(core::VoiceArchetype::YouthMale),
+            voice: None,
+            instructions: "lively".into(),
+            source: None,
+        }
+        .into(),
+    );
     let saved = narration_save_settings(root.clone(), settings)
         .await
         .unwrap();
     let restored = narration_get_settings(root.clone(), 7.0).await.unwrap();
     assert_eq!(restored.revision, saved.revision);
+    assert_eq!(
+        restored.characters[2].archetype.as_deref(),
+        Some("youthMale")
+    );
     assert_eq!(restored.characters[1].id, "alice");
     assert_eq!(restored.characters[1].nicknames, ["A"]);
     assert_eq!(restored.characters[1].description, "A teacher");

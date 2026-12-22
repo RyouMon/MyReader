@@ -94,6 +94,12 @@ export function ReaderTtsControls({
       data-testid="reader-tts-controls"
       className="reader-tts-mini-player"
     >
+      <NarrationStatusPill
+        status={session.narrationStatus}
+        active={playing || session.state === "paused"}
+        expanded={expanded}
+        shown={shown}
+      />
       <div className="reader-tts-mini-controls">
         <button
           type="button"
@@ -174,6 +180,50 @@ export function ReaderTtsControls({
         </button>
       </div>
     </section>
+  )
+}
+
+function NarrationStatusPill({
+  status,
+  active,
+  expanded,
+  shown,
+}: {
+  status: EpubTtsSession["narrationStatus"]
+  active: boolean
+  expanded: boolean
+  shown: boolean
+}) {
+  const { t } = useTranslation()
+  if (!shown || !status) return null
+  const speakerLabel =
+    status.speakerId === "narrator"
+      ? t("narration.narrator")
+      : status.speakerName
+  const label = status.analyzing
+    ? t("narration.plan.analyzing")
+    : active
+      ? speakerLabel
+      : undefined
+  if (!label || (!expanded && !status.analyzing)) return null
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      className="reader-tts-narration-pill"
+      title={label}
+    >
+      {status.analyzing ? (
+        <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
+      ) : status.speakerColor ? (
+        <span
+          className="size-2 shrink-0 rounded-full"
+          style={{ backgroundColor: status.speakerColor }}
+          aria-hidden
+        />
+      ) : null}
+      <span className="truncate">{label}</span>
+    </span>
   )
 }
 

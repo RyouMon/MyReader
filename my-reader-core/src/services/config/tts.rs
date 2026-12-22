@@ -58,19 +58,36 @@ pub(crate) fn validate_tts_config(config: &TtsConfig) -> Result<(), CoreError> {
         }
     }
     for (language, voice) in &config.voice_by_language {
-        if language.trim().is_empty() || voice_id(voice).trim().is_empty() {
+        if language.trim().is_empty() {
             return Err(tts_error(
                 TtsErrorKind::Configuration,
                 "INVALID_TTS_VOICE_MAPPING",
             ));
         }
-        if let TtsVoiceRef::Provider { profile_id, .. } = voice {
-            if !profiles.iter().any(|profile| &profile.id == profile_id) {
-                return Err(tts_error(
-                    TtsErrorKind::Configuration,
-                    "TTS_VOICE_PROFILE_NOT_FOUND",
-                ));
-            }
+        validate_voice_ref(voice, &profiles)?;
+    }
+    for voice in config.archetype_voices.values() {
+        validate_voice_ref(voice, &profiles)?;
+    }
+    Ok(())
+}
+
+fn validate_voice_ref(
+    voice: &TtsVoiceRef,
+    profiles: &[TtsProviderProfile],
+) -> Result<(), CoreError> {
+    if voice_id(voice).trim().is_empty() {
+        return Err(tts_error(
+            TtsErrorKind::Configuration,
+            "INVALID_TTS_VOICE_MAPPING",
+        ));
+    }
+    if let TtsVoiceRef::Provider { profile_id, .. } = voice {
+        if !profiles.iter().any(|profile| &profile.id == profile_id) {
+            return Err(tts_error(
+                TtsErrorKind::Configuration,
+                "TTS_VOICE_PROFILE_NOT_FOUND",
+            ));
         }
     }
     Ok(())

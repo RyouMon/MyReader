@@ -1,4 +1,7 @@
-use super::config::{llm::validate_profile, ConfigService};
+use super::config::{
+    llm::{validate_endpoint, validate_profile},
+    ConfigService,
+};
 use crate::{
     infrastructure::llm,
     models::{LlmConfig, LlmProvider, LlmProviderProfile},
@@ -118,7 +121,7 @@ impl LlmService {
         profile: &LlmProviderProfile,
         credential: Option<&str>,
     ) -> Result<Vec<String>, CoreError> {
-        validate_profile(profile)?;
+        validate_endpoint(&profile.endpoint)?;
         llm::list_models(profile, credential).await
     }
 

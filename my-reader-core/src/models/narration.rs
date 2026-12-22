@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::TtsVoiceRef;
+use super::{TtsVoiceRef, VoiceArchetype};
 
 pub const NARRATOR_ID: &str = "narrator";
 
@@ -21,6 +21,8 @@ pub struct BookCharacter {
     pub nicknames: Vec<String>,
     #[serde(default, alias = "identity")]
     pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archetype: Option<VoiceArchetype>,
     #[serde(default)]
     pub voice: Option<TtsVoiceRef>,
     #[serde(default)]
@@ -59,6 +61,7 @@ impl BookNarrationSettings {
                 name: NARRATOR_ID.into(),
                 nicknames: Vec::new(),
                 description: String::new(),
+                archetype: None,
                 voice: None,
                 instructions: String::new(),
                 source: None,
@@ -197,4 +200,31 @@ pub enum CharacterDraftInput {
 pub struct CharacterDraftRequest {
     pub book: CharacterImportRequest,
     pub input: CharacterDraftInput,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum NarrationCastTarget {
+    Archetype {
+        archetype: VoiceArchetype,
+    },
+    Voice {
+        voice: TtsVoiceRef,
+        label: String,
+        #[serde(default)]
+        gender: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrationAutoCastRequest {
+    pub book_id: i64,
+    #[serde(default)]
+    pub language: String,
+    pub targets: Vec<NarrationCastTarget>,
 }

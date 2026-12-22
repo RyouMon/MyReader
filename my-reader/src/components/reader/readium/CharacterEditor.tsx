@@ -1,4 +1,8 @@
-import { useSystemTtsVoices } from "@/hooks/useSystemTtsVoices"
+import {
+  isVoiceArchetype,
+  VOICE_ARCHETYPES,
+} from "@my-reader/tools/narration-plan"
+import { ttsSupportsInstructions } from "@my-reader/tools/tts-providers"
 import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useQuery } from "@tanstack/react-query"
 import { type CSSProperties, useState } from "react"
@@ -15,6 +19,7 @@ import {
 } from "@/components/reader/shared/ReaderSidePanelChrome"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup } from "@/components/ui/field"
+import { useSystemTtsVoices } from "@/hooks/useSystemTtsVoices"
 import { useTtsPreviewPlayer } from "@/hooks/useTtsPreviewPlayer"
 import { errorMessage } from "@/lib/error-presentation"
 import { api } from "@/lib/tauri-api"
@@ -23,6 +28,144 @@ import type {
   TtsConfigDto,
   TtsVoiceRefDto,
 } from "@/lib/tauri-specta"
+import { archetypeLabel } from "@/lib/tts/archetypeLabels"
+
+function voiceSupportsInstructions(
+  voice: TtsVoiceRefDto,
+  config: TtsConfigDto,
+): boolean {
+  if (voice.engine !== "provider") return false
+  const profile = config.profiles.find((item) => item.id === voice.profileId)
+  return ttsSupportsInstructions(profile)
+}
+
+function applyProviderChoice(
+  draft: BookCharacterDto,
+  value: string,
+): BookCharacterDto {
+  if (value === "default") {
+    return { ...draft, archetype: null, voice: null }
+  }
+  if (value === "archetype") {
+    return {
+      ...draft,
+      archetype: draft.archetype ?? "adultMale",
+      voice: null,
+    }
+  }
+  if (value === "system") {
+    return {
+      ...draft,
+      archetype: null,
+      voice: { engine: "system", voiceId: "" },
+    }
+  }
+  return {
+    ...draft,
+    archetype: null,
+    voice: { engine: "provider", profileId: value, voiceId: "" },
+  }
+}
+
+function providerSelectValue(draft: BookCharacterDto): string {
+  if (draft.voice?.engine === "provider") return draft.voice.profileId
+  if (draft.voice?.engine === "system") return "system"
+  if (draft.id !== "narrator" && draft.archetype) return "archetype"
+  return "default"
+}
+
+function resolveEffectiveVoice(
+  draft: BookCharacterDto,
+  config: TtsConfigDto,
+  readingVoice: TtsVoiceRefDto,
+): TtsVoiceRefDto {
+  if (draft.voice) return draft.voice
+  if (draft.id !== "narrator" && draft.archetype) {
+    const bound = config.archetypeVoices?.[draft.archetype]
+    if (bound) return bound
+  }
+  return readingVoice
+}
+
+function isPreviewDisabled(
+  saving: boolean,
+  voiceSelected: boolean,
+  effectiveVoice: TtsVoiceRefDto,
+): boolean {
+  if (saving || !voiceSelected) return true
+  return effectiveVoice.engine === "provider" && !effectiveVoice.voiceId.trim()
+}
+
+function CharacterIdentityFields({
+  draft,
+  nicknames,
+  onChangeDraft,
+  onChangeNicknames,
+}: {
+  draft: BookCharacterDto
+  nicknames: string
+  onChangeDraft: (draft: BookCharacterDto) => void
+  onChangeNicknames: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <FormTextField
+        id="character-name"
+        value={draft.name}
+        onChange={(event) =>
+          onChangeDraft({ ...draft, name: event.target.value })
+        }
+        required
+        label={t("narration.name")}
+      />
+      <FormTextField
+        id="character-nicknames"
+        value={nicknames}
+        onChange={(event) => onChangeNicknames(event.target.value)}
+        label={t("narration.nicknames")}
+      />
+      <FormTextField
+        id="character-description"
+        value={draft.description}
+        onChange={(event) =>
+          onChangeDraft({ ...draft, description: event.target.value })
+        }
+        label={t("narration.description")}
+      />
+    </>
+  )
+}
+
+function CharacterInstructionsField({
+  draft,
+  supportsInstructions,
+  onChangeDraft,
+}: {
+  draft: BookCharacterDto
+  supportsInstructions: boolean
+  onChangeDraft: (draft: BookCharacterDto) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <FormTextField
+        id="character-instructions"
+        value={draft.instructions}
+        disabled={draft.voice?.engine === "system"}
+        onChange={(event) =>
+          onChangeDraft({ ...draft, instructions: event.target.value })
+        }
+        label={t("narration.instructions")}
+      />
+      {!supportsInstructions ? (
+        <p className="text-xs text-reader-chrome-muted">
+          {t("narration.instructionsUnsupported")}
+        </p>
+      ) : null}
+    </>
+  )
+}
 
 export function CharacterEditor({
   character,
@@ -49,7 +192,7 @@ export function CharacterEditor({
   const [nicknames, setNicknames] = useState(character.nicknames.join(", "))
   const systemVoices = useSystemTtsVoices()
   const [previewError, setPreviewError] = useState<string | null>(null)
-  const effectiveVoice = draft.voice ?? readingVoice
+  const effectiveVoice = resolveEffectiveVoice(draft, config, readingVoice)
   const { preview, previewing, previewVoiceId, stopPreview } =
     useTtsPreviewPlayer({
       config,
@@ -64,6 +207,7 @@ export function CharacterEditor({
     })
   const provider =
     draft.voice?.engine === "provider" ? draft.voice.profileId : null
+  const supportsInstructions = voiceSupportsInstructions(effectiveVoice, config)
   const voices = useQuery({
     queryKey: ["tts-voices", provider],
     queryFn: () => api.listTtsVoices(provider!),
@@ -94,50 +238,19 @@ export function CharacterEditor({
           {error ? <FieldError>{error}</FieldError> : null}
           <FieldGroup>
             {draft.id !== "narrator" ? (
-              <>
-                <FormTextField
-                  id="character-name"
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft({ ...draft, name: event.target.value })
-                  }
-                  required
-                  label={t("narration.name")}
-                />
-                <FormTextField
-                  id="character-nicknames"
-                  value={nicknames}
-                  onChange={(event) => setNicknames(event.target.value)}
-                  label={t("narration.nicknames")}
-                />
-                <FormTextField
-                  id="character-description"
-                  value={draft.description}
-                  onChange={(event) =>
-                    setDraft({ ...draft, description: event.target.value })
-                  }
-                  label={t("narration.description")}
-                />
-              </>
+              <CharacterIdentityFields
+                draft={draft}
+                nicknames={nicknames}
+                onChangeDraft={setDraft}
+                onChangeNicknames={setNicknames}
+              />
             ) : null}
             <Field>
               <FormSelect
                 themeStyle={themeStyle}
-                value={provider ?? (draft.voice ? "system" : "default")}
+                value={providerSelectValue(draft)}
                 onValueChange={(value) =>
-                  setDraft({
-                    ...draft,
-                    voice:
-                      value === "default"
-                        ? null
-                        : value === "system"
-                          ? { engine: "system", voiceId: "" }
-                          : {
-                              engine: "provider",
-                              profileId: value,
-                              voiceId: "",
-                            },
-                  })
+                  setDraft(applyProviderChoice(draft, value))
                 }
                 id="character-provider"
                 label={t("narration.provider")}
@@ -146,6 +259,11 @@ export function CharacterEditor({
                 <FormSelectItem value="default">
                   {t("narration.defaultModel")}
                 </FormSelectItem>
+                {draft.id !== "narrator" ? (
+                  <FormSelectItem value="archetype">
+                    {t("narration.archetype")}
+                  </FormSelectItem>
+                ) : null}
                 <FormSelectItem value="system">
                   {t("narration.system")}
                 </FormSelectItem>
@@ -156,6 +274,28 @@ export function CharacterEditor({
                 ))}
               </FormSelect>
             </Field>
+            {!draft.voice && draft.id !== "narrator" && draft.archetype ? (
+              <Field>
+                <FormSelect
+                  themeStyle={themeStyle}
+                  value={draft.archetype}
+                  onValueChange={(value) => {
+                    if (isVoiceArchetype(value)) {
+                      setDraft({ ...draft, archetype: value, voice: null })
+                    }
+                  }}
+                  id="character-archetype"
+                  label={t("narration.archetype")}
+                  className="w-full"
+                >
+                  {VOICE_ARCHETYPES.map((slot) => (
+                    <FormSelectItem key={slot} value={slot}>
+                      {archetypeLabel(slot, t)}
+                    </FormSelectItem>
+                  ))}
+                </FormSelect>
+              </Field>
+            ) : null}
             {draft.voice ? (
               <Field>
                 <VoiceSelect
@@ -206,14 +346,10 @@ export function CharacterEditor({
             {voices.error ? (
               <FieldError>{errorMessage(voices.error)}</FieldError>
             ) : null}
-            <FormTextField
-              id="character-instructions"
-              value={draft.instructions}
-              disabled={draft.voice?.engine === "system"}
-              onChange={(event) =>
-                setDraft({ ...draft, instructions: event.target.value })
-              }
-              label={t("narration.instructions")}
+            <CharacterInstructionsField
+              draft={draft}
+              supportsInstructions={supportsInstructions}
+              onChangeDraft={setDraft}
             />
           </FieldGroup>
           {draft.source ? (
@@ -232,12 +368,7 @@ export function CharacterEditor({
       <ReaderSidePanelFooter>
         <TtsPreviewButton
           previewing={previewing}
-          disabled={
-            saving ||
-            !voiceSelected ||
-            (effectiveVoice.engine === "provider" &&
-              !effectiveVoice.voiceId.trim())
-          }
+          disabled={isPreviewDisabled(saving, voiceSelected, effectiveVoice)}
           onClick={() => (previewing ? stopPreview() : void preview())}
         />
         <div className="ml-auto flex items-center gap-2">

@@ -24,6 +24,8 @@ export type SettingsSlice = {
   setCoverLoadingSkeletonPulseEnabled: (enabled: boolean) => void
   setCoverThumbnailGenerationConcurrency: (concurrency: number) => void
   setLibraryPerformanceProfilerEnabled: (enabled: boolean) => void
+  setNarrationShowMarks: (enabled: boolean) => void
+  rememberNarrationConsentedLlm: (profileId: string) => void
   patchReflowableReaderSettings: (
     patch: Partial<ReflowableReaderSettings>,
   ) => void
@@ -81,6 +83,26 @@ export const createSettingsSlice: AppStateSlice<SettingsSlice> = (set) => ({
         libraryPerformanceProfilerEnabled: enabled,
       },
     }))
+  },
+  setNarrationShowMarks(enabled) {
+    set((state) => ({
+      settings: {
+        ...state.settings,
+        narrationShowMarks: enabled,
+      },
+    }))
+  },
+  rememberNarrationConsentedLlm(profileId) {
+    set((state) => {
+      const existing = state.settings.narrationConsentedLlmIds ?? []
+      if (existing.includes(profileId)) return state
+      return {
+        settings: {
+          ...state.settings,
+          narrationConsentedLlmIds: [...existing, profileId],
+        },
+      }
+    })
   },
   patchReflowableReaderSettings(patch) {
     set((state) => ({

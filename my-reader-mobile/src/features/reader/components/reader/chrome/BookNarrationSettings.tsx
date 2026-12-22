@@ -1,31 +1,35 @@
+import type { Library } from "@my-reader/tools/types/library"
+import type { TFunction } from "i18next"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { Library } from "@my-reader/tools/types/library"
 import { Button } from "@/src/components"
-import { type ReaderChromePalette } from "@/src/design/reader-chrome-palette"
+import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
+import { useThemePalette } from "@/src/design/tokens"
 import { useBookNarration } from "@/src/domain/llm/use-book-narration"
+import type { ReadingPlanController } from "@/src/features/reader/tts/use-reading-plan"
+import { errorMessage } from "@/src/i18n/error-message"
 import type {
   BookCharacter,
   NarrationMergePlan,
   NarrationVoice,
 } from "@/src/services/core/narration"
 import type { MobileTtsConfig } from "@/src/services/core/tts"
-import { errorMessage } from "@/src/i18n/error-message"
 import { Text } from "@/tw"
-import { ReaderSheetPage } from "./ReaderSheetPage"
-import { NarrationCharacterList } from "./NarrationCharacterList"
-import { NarrationSettingsEntry } from "./NarrationSettingsEntry"
-import { useThemePalette } from "@/src/design/tokens"
-import type { TFunction } from "i18next"
+import { NarrationAutoCast } from "./NarrationAutoCast"
 import { NarrationCharacterEditor } from "./NarrationCharacterEditor"
 import {
-  NarrationCharacterImport,
   type CharacterImportMode,
+  NarrationCharacterImport,
 } from "./NarrationCharacterImport"
+import {
+  NarrationCharacterList,
+  useMobileVoiceFormatter,
+} from "./NarrationCharacterList"
 import { NarrationMergeEditor } from "./NarrationMergeEditor"
 import { NarrationReadingPlan } from "./NarrationReadingPlan"
-import type { ReadingPlanController } from "@/src/features/reader/tts/use-reading-plan"
+import { NarrationSettingsEntry } from "./NarrationSettingsEntry"
 import { ReaderChoiceRow } from "./ReaderChoiceRow"
+import { ReaderSheetPage } from "./ReaderSheetPage"
 
 export type NarrationSubview = { title: string; onBack: () => void }
 export type NarrationBook = {
@@ -40,17 +44,19 @@ export type NarrationBook = {
 type Props = {
   readingPlan?: ReadingPlanController
   book?: NarrationBook
+  currentHref?: string
   config: MobileTtsConfig
   readingVoice?: NarrationVoice
   palette: ReaderChromePalette
   onChange?: () => void
+  onConfigureLlm?: () => void
   onSubviewChange?: (view: NarrationSubview | null) => void
   onHeaderActionChange?: (action: ReactNode) => void
   children?: ReactNode
 }
 
 type CharacterView =
-  | { kind: "settings" | "list" | "plan" }
+  | { kind: "settings" | "list" | "plan" | "autocast" }
   | { kind: "edit"; character: BookCharacter }
   | { kind: "import"; mode: CharacterImportMode }
   | { kind: "merge"; plan: NarrationMergePlan }
@@ -69,10 +75,12 @@ export function BookNarrationSettings({ book, ...props }: Props) {
 
 function BookNarrationContent({
   book,
+  currentHref,
   config,
   readingVoice = { engine: "system", voiceId: "" },
   palette,
   onChange,
+  onConfigureLlm,
   onSubviewChange,
   onHeaderActionChange,
   children,
@@ -80,16 +88,28 @@ function BookNarrationContent({
 }: Omit<Props, "book"> & { book: NarrationBook }) {
   const { t } = useTranslation()
   const theme = useThemePalette()
-  const { query, save, previewMerge, merge } = useBookNarration(
-    book.library,
-    book.bookId,
-  )
+  const {
+    query,
+    save,
+    autoCast,
+    autoCastProgress,
+    cancelAutoCast,
+    previewMerge,
+    merge,
+  } = useBookNarration(book.library, book.bookId)
   const [view, setView] = useState<CharacterView>({ kind: "settings" })
+  const settings = query.data
+  const { formatVoice, describeCharacterVoice } = useMobileVoiceFormatter(
+    settings?.characters ?? [],
+    config,
+  )
+
   const goBack = useCallback(() => {
+    if (view.kind === "autocast") cancelAutoCast()
     setView({
       kind: view.kind === "list" || view.kind === "plan" ? "settings" : "list",
     })
-  }, [view.kind])
+  }, [view.kind, cancelAutoCast])
   const title = viewTitle(view, t)
   useEffect(() => {
     onSubviewChange?.(
@@ -98,7 +118,6 @@ function BookNarrationContent({
     return () => onSubviewChange?.(null)
   }, [view.kind, title, goBack, onSubviewChange])
 
-  const settings = query.data
   const failure = save.error ?? previewMerge.error ?? merge.error ?? query.error
   const error = failure ? errorMessage(failure) : undefined
   const errorNode = error ? (
@@ -106,7 +125,13 @@ function BookNarrationContent({
       {error}
     </Text>
   ) : null
-  if (!settings) return <ReaderSheetPage>{errorNode}</ReaderSheetPage>
+  if (!settings)
+    return (
+      <ReaderSheetPage>
+        {errorNode}
+        {children}
+      </ReaderSheetPage>
+    )
   const commit = (characters: BookCharacter[]) =>
     save.mutate(
       { ...settings, characters },
@@ -120,7 +145,13 @@ function BookNarrationContent({
   const busy = save.isPending || previewMerge.isPending || merge.isPending
 
   if (view.kind === "plan" && readingPlan)
-    return <NarrationReadingPlan plan={readingPlan} palette={palette} />
+    return (
+      <NarrationReadingPlan
+        plan={readingPlan}
+        characters={settings.characters}
+        palette={palette}
+      />
+    )
   if (view.kind === "settings")
     return (
       <NarrationSettingsEntry
@@ -128,6 +159,7 @@ function BookNarrationContent({
         palette={palette}
         save={save}
         onChange={onChange}
+        onConfigureLlm={onConfigureLlm}
         onEdit={() => setView({ kind: "list" })}
         errorNode={errorNode}
       >
@@ -140,6 +172,24 @@ function BookNarrationContent({
         ) : null}
         {children}
       </NarrationSettingsEntry>
+    )
+
+  if (view.kind === "autocast")
+    return (
+      <NarrationAutoCast
+        book={book}
+        config={config}
+        palette={palette}
+        autoCast={autoCast}
+        autoCastProgress={autoCastProgress}
+        cancelAutoCast={cancelAutoCast}
+        formatVoice={formatVoice}
+        onDone={() => {
+          setView({ kind: "list" })
+          onChange?.()
+        }}
+        onCancel={goBack}
+      />
     )
 
   if (view.kind === "edit")
@@ -169,6 +219,7 @@ function BookNarrationContent({
     return (
       <NarrationCharacterImport
         book={book}
+        currentHref={currentHref}
         mode={view.mode}
         palette={palette}
         saving={save.isPending}
@@ -224,6 +275,9 @@ function BookNarrationContent({
     return (
       <ReaderSheetPage>
         {errorNode}
+        <Text style={{ color: palette.textMuted }}>
+          {t("narration.mergeDescription")}
+        </Text>
         <Button
           title={t("narration.autoMerge")}
           disabled={busy}
@@ -248,21 +302,23 @@ function BookNarrationContent({
 
   return (
     <NarrationCharacterList
-      config={config}
       characters={settings.characters}
       palette={palette}
       busy={busy}
       hasPublication={Boolean(book.publicationId)}
       errorNode={errorNode}
+      describeCharacterVoice={describeCharacterVoice}
       onEdit={(character) => setView({ kind: "edit", character })}
       onImport={(mode) => setView({ kind: "import", mode })}
       onDelete={commit}
+      onOpenAutoCast={() => setView({ kind: "autocast" })}
     />
   )
 }
 
 function viewTitle(view: CharacterView, t: TFunction) {
   if (view.kind === "plan") return t("narration.plan.title")
+  if (view.kind === "autocast") return t("narration.autoAssignVoices")
   if (view.kind === "edit")
     return view.character.id === "narrator"
       ? t("narration.narrator")
@@ -271,7 +327,6 @@ function viewTitle(view: CharacterView, t: TFunction) {
     const keys = {
       book: "narration.fromBook",
       encyclopedia: "narration.import",
-      prompt: "narration.organize",
     } as const
     return t(keys[view.mode])
   }

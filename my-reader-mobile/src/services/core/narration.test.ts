@@ -1,16 +1,17 @@
+import type { Library } from "@my-reader/tools/types/library"
 import * as core from "my-reader-core"
 import { selectedLlmCredential } from "./llm"
 import {
+  analyzeBookNarration,
+  autoCastBookCharacters,
+  type CharacterDraftInput,
+  draftBookCharacters,
   getBookNarration,
-  saveBookNarration,
   importBookCharacters,
   prepareBookNarration,
-  analyzeBookNarration,
-  draftBookCharacters,
+  saveBookNarration,
   searchBookCharacterSources,
-  type CharacterDraftInput,
 } from "./narration"
-import type { Library } from "@my-reader/tools/types/library"
 
 jest.mock("./app-config", () => ({ appConfigPath: "/config.json" }))
 jest.mock("./llm", () => ({
@@ -33,10 +34,15 @@ jest.mock("my-reader-core", () => ({
   narrationAnalyzeBatch: jest.fn(),
   narrationSearchSources: jest.fn(),
   narrationDraftCharacters: jest.fn(),
+  narrationAutoCastCharacters: jest.fn(),
   CharacterDraftInput: {
     Encyclopedia: jest.fn((value: unknown) => ({ value })),
     Book: jest.fn((value: unknown) => ({ value })),
     Prompt: jest.fn((value: unknown) => ({ value })),
+  },
+  NarrationCastTarget: {
+    Archetype: jest.fn((value: unknown) => ({ kind: "archetype", value })),
+    Voice: jest.fn((value: unknown) => ({ kind: "voice", value })),
   },
 }))
 const library = { id: "library" } as Library
@@ -192,4 +198,45 @@ it("does not start native work when canceled during settings or credential loadi
   expect(selectedLlmCredential).not.toHaveBeenCalled()
   expect(core.narrationSearchSources).not.toHaveBeenCalled()
   expect(core.narrationDraftCharacters).not.toHaveBeenCalled()
+})
+
+it("forwards auto-cast targets, progress callback and cancellation to Core", async () => {
+  const signal = new AbortController().signal
+  const progress = jest.fn()
+  await autoCastBookCharacters(
+    library,
+    {
+      bookId: 1,
+      language: "zh-CN",
+      targets: [
+        { kind: "archetype", archetype: "youthMale" },
+        {
+          kind: "voice",
+          voice,
+          label: "System · Default",
+          gender: "female",
+        },
+      ],
+    },
+    progress,
+    signal,
+  )
+  expect(core.narrationAutoCastCharacters).toHaveBeenCalledWith(
+    "/sidecars/library",
+    "/config.json",
+    {
+      bookId: 1,
+      language: "zh-CN",
+      targets: [
+        { kind: "archetype", value: { archetype: "youthMale" } },
+        {
+          kind: "voice",
+          value: { voice, label: "System · Default", gender: "female" },
+        },
+      ],
+    },
+    { profileId: "p", profileRevision: 1, value: "secret" },
+    { onProgress: progress },
+    { signal },
+  )
 })

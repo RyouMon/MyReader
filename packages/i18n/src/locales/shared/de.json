@@ -28,6 +28,10 @@
     "selectModels": "Verfügbare Modelle auswählen",
     "searchModels": "Modelle durchsuchen",
     "noMatchingModels": "Keine passenden Modelle",
+    "noNewVoices": "Alle verfügbaren Stimmen wurden hinzugefügt",
+    "addSelectedVoices": "Ausgewählte Stimmen hinzufügen",
+    "searchVoices": "Stimmen durchsuchen",
+    "noMatchingVoices": "Keine passenden Stimmen",
     "modelAdded": "Hinzugefügt",
     "selectedCount": "{{count}} ausgewählt",
     "audioFormat": "Audioformat",
@@ -56,7 +60,8 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "advanced": "Erweitert"
+    "advanced": "Erweitert",
+    "testModel": "Testmodell"
   },
   "narration": {
     "plan": {
@@ -67,7 +72,8 @@
       "analyzing": "Analyse läuft…",
       "empty": "Noch kein Vorleseplan",
       "select": "Abschnitte auswählen",
-      "clearSelected": "Auswahl löschen"
+      "clearSelected": "Auswahl löschen",
+      "changeSpeaker": "Sprecher ändern"
     },
     "select": "Auswählen",
     "deselect": "Auswahl aufheben",
@@ -106,18 +112,47 @@
     "confirmMerge": "Zusammenführen bestätigen",
     "manualAdd": "Manuell hinzufügen",
     "fromBook": "Aus diesem Buch",
-    "organize": "Mit KI ordnen",
-    "organizing": "Wird geordnet…",
-    "prompt": "Anweisungen",
-    "promptPlaceholder": "Figurenbeschreibungen einfügen oder Angaben zu Figuren und Anweisungen eingeben.",
     "searchQuery": "Suchbegriffe",
     "search": "Suchen",
     "chooseSource": "Das passende Werk auswählen.",
     "noSources": "Keine passenden Enzyklopädieeinträge gefunden.",
-    "noBookIntroduction": "In diesem Buch wurden keine lesbaren Figurenbeschreibungen gefunden.",
+    "noBookIntroduction": "In diesem Buch wurden keine lesbaren Figurenbeschreibungen oder Kapitel gefunden.",
     "alreadyExists": "Bereits vorhanden",
     "willReplace": "Wird ersetzt",
-    "replaceCharacter": "{{name}} ersetzen"
+    "replaceCharacter": "{{name}} ersetzen",
+    "enableNoticeWithModel": "Umliegender Buchtext wird an {{model}} gesendet.",
+    "configureLlm": "LLM-Anbieter konfigurieren",
+    "noCharactersSummary": "Noch keine Figuren",
+    "characterSummary": "{{count}} Figuren",
+    "characterSummaryUnvoiced": "{{count}} Figuren · {{unvoiced}} ohne Stimme",
+    "mergeDescription": "Mehrere Bücher dieser Reihe haben eigene Figurenprofile. Bitte vor dem Bearbeiten oder Vorlesen zusammenführen.",
+    "reviseImport": "Neu auswählen",
+    "autoAssignVoices": "Stimmen automatisch zuweisen",
+    "instructionsUnsupported": "Die gewählte Engine oder das Modell unterstützt keine Leseanweisungen.",
+    "extract": "Figuren extrahieren",
+    "extracting": "Wird extrahiert…",
+    "archetypesTitle": "Allgemeine Rollenstimmen",
+    "archetypesDescription": "Globale Stimmen nach Alter und Geschlecht konfigurieren, damit Figuren buchübergreifend allgemeinen Stimmen zugeordnet werden.",
+    "archetype": "Allgemeine Stimme",
+    "archetypeAgeGroups": {
+      "child": "Kind",
+      "youth": "Jugend",
+      "adult": "Erwachsen",
+      "elder": "Senior"
+    },
+    "archetypes": {
+      "childMale": "Junge",
+      "childFemale": "Mädchen",
+      "youthMale": "Jugendlicher",
+      "youthFemale": "Jugendliche",
+      "adultMale": "Erwachsener Mann",
+      "adultFemale": "Erwachsene Frau",
+      "elderMale": "Älterer Mann",
+      "elderFemale": "Ältere Frau"
+    },
+    "autoCastHint": "Wählen Sie allgemeine Stimmen oder bestimmte Anbieter-Stimmen aus. Figuren mit allgemeinen Stimmen erhalten automatisch Leseanweisungen.",
+    "autoCastStart": "Zuweisung starten",
+    "autoCasting": "Stimmen und Anweisungen werden zugewiesen…"
   },
   "appUpdates": {
     "title": "App-Updates",

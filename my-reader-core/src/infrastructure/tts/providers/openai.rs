@@ -92,19 +92,29 @@ pub(super) async fn discover_models(
 }
 
 /// Best-effort voice discovery for OpenAI-compatible servers (e.g. Kokoro-FastAPI `/v1/audio/voices`,
-/// Speaches `/v1/audio/speech/voices`).
+/// Speaches `/v1/audio/speech/voices`, and local-ai `/api/voice-profiles`).
 pub(super) async fn discover_voices(
     profile: &TtsProviderProfile,
     credential: Option<&str>,
 ) -> Result<Vec<TtsVoice>, CoreError> {
     let base = speech_endpoint(profile)?;
     let base_prefix = base.path().trim_end_matches("/audio/speech").to_owned();
+    let api_root = base_prefix
+        .strip_suffix("/v1")
+        .unwrap_or(&base_prefix)
+        .trim_end_matches('/');
+    let paths = [
+        format!("{base_prefix}/audio/voices"),
+        format!("{base_prefix}/audio/speech/voices"),
+        format!("{api_root}/api/voice-profiles"),
+    ];
     let credential = credential.map(str::trim).filter(|value| !value.is_empty());
     let http = client(REQUEST_TIMEOUT)?;
     let mut last_error = None;
-    for suffix in ["/audio/voices", "/audio/speech/voices"] {
+    let mut saw_empty = false;
+    for path in paths {
         let mut url = base.clone();
-        url.set_path(&format!("{base_prefix}{suffix}"));
+        url.set_path(&path);
         let mut builder = http.get(url);
         if let Some(token) = credential {
             builder = builder.bearer_auth(token);
@@ -121,7 +131,13 @@ pub(super) async fn discover_voices(
         let bytes = response_bytes(response, "TTS_VOICE_LIST_TOO_LARGE").await?;
         let mut voices = parse_voice_list(&bytes)?;
         sort_deduplicate_voices(&mut voices);
-        return Ok(voices);
+        if !voices.is_empty() {
+            return Ok(voices);
+        }
+        saw_empty = true;
+    }
+    if saw_empty {
+        return Ok(Vec::new());
     }
     Err(last_error
         .unwrap_or_else(|| tts_error(TtsErrorKind::Unsupported, "TTS_VOICE_DISCOVERY_UNSUPPORTED")))
@@ -146,7 +162,7 @@ fn parse_voice_list(bytes: &[u8]) -> Result<Vec<TtsVoice>, CoreError> {
             });
             continue;
         }
-        if let Some(id) = json_string(entry, &["id", "voice_id", "voiceId", "name"]) {
+        if let Some(id) = json_string(entry, &["voice", "voice_id", "voiceId", "id", "name"]) {
             let name = json_string(entry, &["name", "display_name", "title"])
                 .filter(|display| display != &id);
             let language =

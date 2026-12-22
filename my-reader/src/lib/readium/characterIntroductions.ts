@@ -1,10 +1,11 @@
+import { isStoryFrontMatter } from "@my-reader/tools/narration-plan"
 import {
   hrefRoughlyMatches,
   type ReaderLocator,
   type ReaderTocItem,
 } from "@my-reader/tools/reader-toc"
-import type { EpubSearchService } from "./epubSearch"
 import type { EpubTextResource } from "./epubContentLocators"
+import type { EpubSearchService } from "./epubSearch"
 
 const INTRODUCTION_TERMS = [
   "人物介绍",
@@ -26,6 +27,7 @@ export type CharacterIntroduction = {
   title: string
   text: string
   locator: ReaderLocator
+  defaultSelected?: boolean
 }
 
 const isIntroduction = (text: string) =>
@@ -172,4 +174,118 @@ function introductionText(
       node.after(doc.createTextNode("\n"))
     })
   return content.textContent?.trim() ?? ""
+}
+
+const MIN_STORY_PASSAGE_CHARS = 120
+const MAX_STORY_PASSAGE_CHARS = 12_000
+const MAX_STORY_PASSAGES = 3
+
+function resourcePlainText(
+  html: string,
+  maxChars = MAX_STORY_PASSAGE_CHARS,
+): { heading: string; text: string } {
+  const doc = new DOMParser().parseFromString(html, "text/html")
+  doc
+    .querySelectorAll("script, style, nav, [epub\\:type='toc']")
+    .forEach((node) => node.remove())
+  const heading = doc.querySelector("h1,h2,h3")?.textContent?.trim() ?? ""
+  const root = doc.body ?? doc.documentElement
+  if (!root) return { heading, text: "" }
+  const clone = root.cloneNode(true) as Element
+  clone
+    .querySelectorAll("p,div,li,dt,dd,tr,h1,h2,h3,h4,h5,h6,br")
+    .forEach((node) => {
+      node.after(doc.createTextNode("\n"))
+    })
+  const text = (clone.textContent ?? "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, maxChars)
+  return { heading, text }
+}
+
+/**
+ * Extract up to three substantial story chapter passages for character extraction,
+ * prioritizing the chapter currently being read followed by opening narrative chapters.
+ */
+export function extractStoryPassages(
+  resources: EpubTextResource[],
+  toc: ReaderTocItem[],
+  currentHref?: string | null,
+): CharacterIntroduction[] {
+  const ordered = currentHref
+    ? [
+        ...resources.filter((item) =>
+          hrefRoughlyMatches(item.href, currentHref),
+        ),
+        ...resources.filter(
+          (item) => !hrefRoughlyMatches(item.href, currentHref),
+        ),
+      ]
+    : resources
+
+  const passages: CharacterIntroduction[] = []
+  const fallback: CharacterIntroduction[] = []
+  const seen = new Set<string>()
+  for (const resource of ordered) {
+    if (seen.has(resource.href)) continue
+    seen.add(resource.href)
+    const { heading, text } = resourcePlainText(resource.html)
+    if (text.length < MIN_STORY_PASSAGE_CHARS) continue
+    const tocMatch = toc.find(
+      (item) => item.href && hrefRoughlyMatches(resource.href, item.href),
+    )
+    const title =
+      tocMatch?.label?.trim() ||
+      resource.title?.trim() ||
+      heading ||
+      resource.href
+    const entry: CharacterIntroduction = {
+      id: `story:${resource.href}`,
+      title,
+      text,
+      locator: {
+        href: resource.href,
+        type: resource.type || "application/xhtml+xml",
+        title,
+      },
+    }
+    if (isStoryFrontMatter({ href: resource.href, title, heading })) {
+      if (fallback.length < MAX_STORY_PASSAGES) fallback.push(entry)
+      continue
+    }
+    passages.push(entry)
+    if (passages.length >= MAX_STORY_PASSAGES) break
+  }
+  return passages.length > 0 ? passages : fallback
+}
+
+/**
+ * Unified book passage discovery for adding characters:
+ * finds dedicated character introduction sections first (pre-selected),
+ * and appends non-overlapping story chapters (pre-selected only when no introduction exists).
+ */
+export async function findBookCharacterPassages(
+  service: Pick<EpubSearchService, "start" | "next" | "close"> | null,
+  resources: EpubTextResource[],
+  toc: ReaderTocItem[],
+  currentHref?: string | null,
+): Promise<CharacterIntroduction[]> {
+  const introductions = service
+    ? await findCharacterIntroductions(service, resources, toc)
+    : []
+  const story = extractStoryPassages(resources, toc, currentHref)
+  if (introductions.length === 0) {
+    return story.map((item) => ({ ...item, defaultSelected: true }))
+  }
+  const extraStory = story.filter(
+    (item) =>
+      !introductions.some((intro) =>
+        hrefRoughlyMatches(intro.locator.href, item.locator.href),
+      ),
+  )
+  return [
+    ...introductions.map((item) => ({ ...item, defaultSelected: true })),
+    ...extraStory.map((item) => ({ ...item, defaultSelected: false })),
+  ]
 }

@@ -25,23 +25,33 @@ export function ttsModelVoices(provider: TtsVoiceCatalog) {
   }))
 }
 
+function formatUsageLocation(
+  usage: TtsSelectionUsage,
+  t: (key: string, values?: Record<string, unknown>) => string,
+) {
+  if (usage.characterName?.startsWith("archetype:")) {
+    const key = usage.characterName.slice("archetype:".length)
+    return `${t("ttsRemoval.global")} · ${t(`narration.archetypes.${key}`)}`
+  }
+  if (usage.characterName) {
+    return [
+      usage.libraryName,
+      usage.scopeName || t("ttsRemoval.book", { id: usage.bookId }),
+      usage.characterName,
+    ]
+      .filter(Boolean)
+      .join(" · ")
+  }
+  return t("ttsRemoval.global")
+}
+
 export function ttsUsageMessage(
   usages: TtsSelectionUsage[],
   t: (key: string, values?: Record<string, unknown>) => string,
 ) {
   if (!usages.length) return ""
   const locations = new Set(
-    usages.map((usage) =>
-      usage.characterName
-        ? [
-            usage.libraryName,
-            usage.scopeName || t("ttsRemoval.book", { id: usage.bookId }),
-            usage.characterName,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        : t("ttsRemoval.global"),
-    ),
+    usages.map((usage) => formatUsageLocation(usage, t)),
   )
   return t("ttsRemoval.reset", {
     usages: [...locations].map((name) => `• ${name}`).join("\n"),

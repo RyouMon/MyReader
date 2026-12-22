@@ -213,6 +213,38 @@ export function ttsMaximumPlaybackSpeedForProfile(profile?: {
   return 3
 }
 
+function isVolcengineV1Endpoint(endpoint?: string | null): boolean {
+  const path = (endpoint ?? "").trim().replace(/\/+$/, "")
+  return path.endsWith("/api/v1/tts") || path.endsWith("/v1/tts")
+}
+
+function isQwenAudioModel(model: string): boolean {
+  return model.startsWith("qwen-audio-") && model.includes("-tts-")
+}
+
+/**
+ * Matches Core `infrastructure::tts::providers::supports_instructions`:
+ * reports whether a TTS profile honors delivery/style instructions.
+ */
+export function ttsSupportsInstructions(profile?: {
+  kind: string
+  model?: string | null
+  endpoint?: string | null
+}): boolean {
+  if (!profile) return false
+  if (profile.kind === "openAiCompatible" || profile.kind === "gemini") {
+    return true
+  }
+  if (profile.kind === "volcengine") {
+    return !isVolcengineV1Endpoint(profile.endpoint)
+  }
+  if (profile.kind === "qwen") {
+    const model = profile.model ?? ""
+    return isQwenAudioModel(model) || model.includes("-instruct-")
+  }
+  return false
+}
+
 export function mergeDiscoveredTtsVoices(
   existingVoices: string[],
   existingNames: Record<string, string> | null | undefined,

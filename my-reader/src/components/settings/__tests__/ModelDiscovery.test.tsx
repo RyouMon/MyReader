@@ -117,4 +117,35 @@ describe("ModelDiscovery", () => {
     ).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "添加所选模型" })).toBeDisabled()
   })
+
+  it("supports custom voice-picker labels for search, confirm, and empty states", async () => {
+    const user = userEvent.setup()
+    const voices = Array.from({ length: 9 }, (_, i) => ({
+      id: `voice-${i}`,
+      label: `音色 ${i}`,
+    }))
+    render(
+      <ModelDiscovery
+        title="声音列表"
+        labels={{
+          searchPlaceholder: "搜索声音",
+          confirmLabel: "添加所选声音",
+          emptyLabel: "可用声音均已添加",
+          noMatchesLabel: "没有匹配的声音",
+        }}
+        models={voices}
+        existing={[]}
+        onAdd={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    const dialog = screen.getByRole("dialog", { name: "声音列表" })
+    const search = within(dialog).getByLabelText("搜索声音")
+    expect(
+      within(dialog).getByRole("button", { name: "添加所选声音" }),
+    ).toBeDisabled()
+    await user.type(search, "nope")
+    expect(within(dialog).getByText("没有匹配的声音")).toBeInTheDocument()
+  })
 })

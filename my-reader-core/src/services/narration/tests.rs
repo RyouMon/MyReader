@@ -114,7 +114,35 @@ async fn fixture() -> Fixture {
                                 characters.push(json!({"name":format!("Person {index}"),"nicknames":[],"description":"A supporting character","sourceUrl":source_url}));
                             }
                         }
-                        json!({"characters":if request["model"] == "no-characters" { Vec::new() } else { characters }})
+                        if request["model"] == "bare-array" {
+                            json!([
+                                {"name": "莱因哈特", "nicknames": ["金发小子", null], "description": "银河帝国皇帝", "sourceUrl": source_url}
+                            ])
+                        } else {
+                            let characters = if request["model"] == "no-characters" {
+                                Vec::new()
+                            } else if request["model"] == "large-cast" {
+                                (1..=84)
+                                    .map(|index| match index {
+                                        1 => json!({"name":format!("角色{index}"),"nicknames":null,"description":"银河帝国角色","sourceUrl":source_url}),
+                                        2 => json!({"name":format!("角色{index}"),"sourceUrl":source_url}),
+                                        _ => json!({"name":format!("角色{index}"),"nicknames":[],"description":"银河帝国角色","sourceUrl":source_url}),
+                                    })
+                                    .collect()
+                            } else if request["model"] == "echo-lines" {
+                                content
+                                    .lines()
+                                    .filter(|line| !line.trim().is_empty())
+                                    .map(|line| {
+                                        let (name, desc) = line.split_once('：').unwrap_or((line, ""));
+                                        json!({"name":name.trim(),"nicknames":[],"description":desc.trim(),"sourceUrl":source_url})
+                                    })
+                                    .collect()
+                            } else {
+                                characters
+                            };
+                            json!({"characters":characters})
+                        }
                     } else if system.starts_with("Match each") {
                         let input: Value = serde_json::from_str(
                             messages.last().unwrap()["content"].as_str().unwrap(),
@@ -122,6 +150,41 @@ async fn fixture() -> Fixture {
                         .unwrap();
                         let existing = input["existing"].as_array().unwrap();
                         json!({"matches":input["incoming"].as_array().unwrap().iter().map(|incoming| json!({"characterId":incoming["id"],"targetCharacterId":existing.iter().find(|character| character["name"] == incoming["name"]).map(|character| character["id"].clone())})).collect::<Vec<_>>()})
+                    } else if system.starts_with("Assign each") {
+                        let input: Value = serde_json::from_str(
+                            messages.last().unwrap()["content"].as_str().unwrap(),
+                        )
+                        .unwrap();
+                        let targets = input["targets"].as_array().unwrap();
+                        let assignments: Vec<Value> = input["characters"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .enumerate()
+                            .map(|(index, character)| {
+                                let desc = character["description"].as_str().unwrap_or_default();
+                                let matched = targets
+                                    .iter()
+                                    .find(|target| {
+                                        if desc.contains("少女") {
+                                            target["archetype"] == "youthFemale"
+                                        } else if desc.contains("老人") {
+                                            target["archetype"] == "elderMale"
+                                        } else if desc.contains("少年") {
+                                            target["archetype"] == "youthMale"
+                                        } else {
+                                            false
+                                        }
+                                    })
+                                    .unwrap_or_else(|| &targets[index % targets.len()]);
+                                json!({
+                                    "id": character["id"],
+                                    "targetId": matched["id"],
+                                    "instructions": format!("语调鲜明·{}", character["name"].as_str().unwrap_or_default()),
+                                })
+                            })
+                            .collect();
+                        json!({"assignments": assignments})
                     } else if system.starts_with("You assign") {
                         let input: Value = serde_json::from_str(
                             messages.last().unwrap()["content"].as_str().unwrap(),
@@ -135,12 +198,24 @@ async fn fixture() -> Fixture {
                     } else {
                         json!({"ok":true})
                     };
-                    let limited = system.starts_with("Extract")
+                    let limited = (system.starts_with("Extract")
                         && (request["model"] == "always-limited"
                             || (request["model"] == "retry-limit"
-                                && request["max_output_tokens"] == 8192));
+                                && request["max_output_tokens"] == 8192)))
+                        || (system.starts_with("You assign")
+                            && request["model"] == "split-on-large-batch"
+                            && serde_json::from_str::<Value>(
+                                messages.last().unwrap()["content"].as_str().unwrap(),
+                            )
+                            .ok()
+                            .and_then(|input| input["units"].as_array().map(Vec::len))
+                            .is_some_and(|len| len > 2));
                     if limited {
-                        json!({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]})
+                        if request.get("input").is_some() {
+                            json!({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]})
+                        } else {
+                            json!({"choices":[{"finish_reason":"length","message":{"content":""}}]})
+                        }
                     } else if request.get("input").is_some() {
                         json!({"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":result.to_string()}]}]})
                     } else {
@@ -184,6 +259,7 @@ async fn setup(root: &Path) -> BookNarrationSettings {
         name: "陈默".into(),
         nicknames: vec!["老陈".into()],
         description: "A teacher".into(),
+        archetype: None,
         voice: Some(TtsVoiceRef::Provider {
             profile_id: "voice-provider".into(),
             voice_id: "A".into(),
@@ -304,12 +380,7 @@ async fn replay_after_a_backtrack_keeps_uncompacted_later_positions_and_excludes
             .unwrap();
     }
     let checkpoint = repository
-        .checkpoint(
-            &session,
-            0.4,
-            settings.identity_revision,
-            &settings.scope_id,
-        )
+        .checkpoint(&session, 0.4, &settings.scope_id)
         .await
         .unwrap();
     let history = repository
@@ -318,7 +389,6 @@ async fn replay_after_a_backtrack_keeps_uncompacted_later_positions_and_excludes
             0.4,
             checkpoint.through_seq,
             checkpoint.position,
-            settings.identity_revision,
             &settings.scope_id,
         )
         .await
@@ -327,12 +397,7 @@ async fn replay_after_a_backtrack_keeps_uncompacted_later_positions_and_excludes
     assert_eq!(history[0].position, 0.2);
     assert_eq!(history[0].seq, 1);
     let earlier = repository
-        .checkpoint(
-            &session,
-            0.05,
-            settings.identity_revision,
-            &settings.scope_id,
-        )
+        .checkpoint(&session, 0.05, &settings.scope_id)
         .await
         .unwrap();
     assert!(earlier.summary.is_empty());
@@ -460,12 +525,7 @@ async fn persistent_conversation_compacts_without_changing_character_identity_or
     let repository = NarrationRepository::new(context.database());
     let session = repository.session(42, "sha256:fixture").await.unwrap();
     let checkpoint = repository
-        .checkpoint(
-            &session,
-            0.35,
-            settings.identity_revision,
-            &settings.scope_id,
-        )
+        .checkpoint(&session, 0.35, &settings.scope_id)
         .await
         .unwrap();
     assert!(checkpoint.through_seq > 0);
@@ -476,7 +536,6 @@ async fn persistent_conversation_compacts_without_changing_character_identity_or
             0.35,
             checkpoint.through_seq,
             checkpoint.position,
-            settings.identity_revision,
             &settings.scope_id,
         )
         .await
@@ -588,11 +647,12 @@ async fn encyclopedia_import_retries_output_limits_once_within_the_context_budge
 }
 
 #[tokio::test]
-async fn voice_edits_reuse_analysis_but_manual_identity_edits_invalidate_it() {
+async fn voice_and_roster_edits_preserve_historical_plans_while_new_units_use_updated_roster() {
     let fixture = fixture().await;
     let root = tempfile::tempdir().unwrap();
     let config = root.path().join("config.json");
-    LlmService::upsert_profile(&config, profile(fixture.endpoint.clone())).unwrap();
+    let mut llm_profile = profile(fixture.endpoint.clone());
+    LlmService::upsert_profile(&config, llm_profile.clone()).unwrap();
     let mut settings = setup(root.path()).await;
     NarrationService::plan(root.path(), &config, request(1), None)
         .await
@@ -606,13 +666,68 @@ async fn voice_edits_reuse_analysis_but_manual_identity_edits_invalidate_it() {
         .unwrap();
     assert_eq!(fixture.requests.lock().unwrap().len(), 1);
     settings.characters[1].description = "Corrected identity".into();
-    NarrationService::save_settings(root.path(), settings)
+    settings.characters.push(BookCharacter {
+        id: "char-lin".into(),
+        name: "林岚".into(),
+        nicknames: vec![],
+        description: "New supporting role".into(),
+        archetype: None,
+        voice: None,
+        instructions: String::new(),
+        source: None,
+    });
+    settings = NarrationService::save_settings(root.path(), settings)
         .await
         .unwrap();
+    // Historical chapter plans stay visible and cached after adding/editing characters.
+    let kept = NarrationService::reading_plan(
+        root.path(),
+        &config,
+        42,
+        "sha256:fixture",
+        TtsVoiceRef::System {
+            voice_id: "sys".into(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(kept.len(), 1);
     NarrationService::plan(root.path(), &config, request(1), None)
         .await
         .unwrap();
+    assert_eq!(fixture.requests.lock().unwrap().len(), 1);
+    // Provider rename / credential rotation keeps cached plans when model identity is unchanged.
+    llm_profile.name = "Renamed Fixture".into();
+    LlmService::upsert_profile(&config, llm_profile).unwrap();
+    NarrationService::plan(root.path(), &config, request(1), None)
+        .await
+        .unwrap();
+    assert_eq!(fixture.requests.lock().unwrap().len(), 1);
+    // Newly analyzed units immediately receive the updated roster and still see prior history.
+    NarrationService::plan(root.path(), &config, request(2), None)
+        .await
+        .unwrap();
     assert_eq!(fixture.requests.lock().unwrap().len(), 2);
+    let last_system = fixture.requests.lock().unwrap().last().unwrap()["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(last_system.contains("char-lin"));
+    assert!(last_system.contains("Corrected identity"));
+    // Clearing explicitly forces re-analysis for that entry.
+    NarrationService::clear_reading_plan(
+        root.path(),
+        42,
+        "sha256:fixture",
+        vec![kept[0].id.clone()],
+    )
+    .await
+    .unwrap();
+    NarrationService::plan(root.path(), &config, request(1), None)
+        .await
+        .unwrap();
+    assert_eq!(fixture.requests.lock().unwrap().len(), 3);
+    assert!(settings.identity_revision > 0);
 }
 
 #[tokio::test]

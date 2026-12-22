@@ -55,19 +55,20 @@ pub(crate) async fn complete_with_output_limit(
         progress(LlmStreamEvent::Started);
     }
     let format = json!({"name":"myreader_result", "strict":true, "schema":schema});
+    let schema_messages = messages_with_schema(messages, &format["schema"]);
     let output_tokens = output_tokens.min(profile.max_output_tokens.unwrap_or(u32::MAX));
     let (suffix, mut body) = match profile.protocol {
         LlmProtocol::ChatCompletions => (
             "chat/completions",
             json!({
-                "model":profile.model, "messages":messages, "stream":true,
+                "model":profile.model, "messages":schema_messages, "stream":true,
                 "max_completion_tokens":output_tokens, "response_format":{"type":"json_schema", "json_schema":format}
             }),
         ),
         LlmProtocol::Responses => (
             "responses",
             json!({
-                "model":profile.model, "input":messages, "store":false, "stream":true,
+                "model":profile.model, "input":schema_messages, "store":false, "stream":true,
                 "max_output_tokens":output_tokens, "text":{"format":{
                     "type":"json_schema", "name":"myreader_result", "strict":true, "schema":format["schema"]
                 }}
@@ -76,28 +77,8 @@ pub(crate) async fn complete_with_output_limit(
     };
     let client = client_builder().build().map_err(|_| error("CLIENT"))?;
     let url = endpoint(profile, suffix);
-    let (response, deadline) = send_completion(&client, &url, credential, &body).await?;
-    let (response, deadline) = if profile.protocol == LlmProtocol::ChatCompletions
-        && response.status() == reqwest::StatusCode::BAD_REQUEST
-    {
-        let bytes = timeout_at(deadline, read_bytes(response))
-            .await
-            .map_err(|_| error("TIMEOUT"))??;
-        let failure: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        if !unsupported_schema(&failure) {
-            return Err(error("HTTP_400"));
-        }
-        body["response_format"] = json!({"type":"json_object"});
-        let mut json_messages = vec![json!({
-            "role":"system",
-            "content":format!("Return only a JSON object matching this JSON schema: {}", format["schema"])
-        })];
-        json_messages.extend(messages.iter().map(|message| json!(message)));
-        body["messages"] = json!(json_messages);
-        send_completion(&client, &url, credential, &body).await?
-    } else {
-        (response, deadline)
-    };
+    let (response, deadline) =
+        send_with_schema_fallback(&client, &url, profile.protocol, credential, &mut body).await?;
     if !response.status().is_success() {
         return Err(error(&format!("HTTP_{}", response.status().as_u16())));
     }
@@ -125,7 +106,228 @@ pub(crate) async fn complete_with_output_limit(
             progress(LlmStreamEvent::Text(text.clone()));
         }
     }
-    serde_json::from_str(&text).map_err(|_| error("INVALID_RESPONSE"))
+    parse_json_response(&text)
+}
+
+fn messages_with_schema(messages: &[LlmMessage], schema: &Value) -> Vec<LlmMessage> {
+    let instruction = format!("Return only a JSON object matching this JSON schema: {schema}");
+    if let Some((first, rest)) = messages.split_first() {
+        if first.role == "system" {
+            let mut updated = Vec::with_capacity(messages.len());
+            updated.push(LlmMessage {
+                role: first.role.clone(),
+                content: format!("{}\n\n{instruction}", first.content),
+            });
+            updated.extend(rest.iter().cloned());
+            return updated;
+        }
+    }
+    let mut updated = Vec::with_capacity(messages.len() + 1);
+    updated.push(LlmMessage {
+        role: "system".into(),
+        content: instruction,
+    });
+    updated.extend(messages.iter().cloned());
+    updated
+}
+
+fn is_schema_fallback_status(status: reqwest::StatusCode) -> bool {
+    matches!(
+        status,
+        reqwest::StatusCode::BAD_REQUEST
+            | reqwest::StatusCode::UNPROCESSABLE_ENTITY
+            | reqwest::StatusCode::INTERNAL_SERVER_ERROR
+    )
+}
+
+async fn send_with_schema_fallback(
+    client: &Client,
+    url: &str,
+    protocol: LlmProtocol,
+    credential: Option<&str>,
+    body: &mut Value,
+) -> Result<(Response, Instant), CoreError> {
+    let (response, deadline) = send_completion(client, url, credential, body).await?;
+    if protocol != LlmProtocol::ChatCompletions || !is_schema_fallback_status(response.status()) {
+        return Ok((response, deadline));
+    }
+    let status = response.status();
+    let bytes = timeout_at(deadline, read_bytes(response))
+        .await
+        .map_err(|_| error("TIMEOUT"))??;
+    let failure: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if !unsupported_schema(&failure) {
+        return Err(error(&format!("HTTP_{}", status.as_u16())));
+    }
+    body["response_format"] = json!({"type":"json_object"});
+    let (response, deadline) = send_completion(client, url, credential, body).await?;
+    if !is_schema_fallback_status(response.status()) {
+        return Ok((response, deadline));
+    }
+    let status = response.status();
+    let bytes = timeout_at(deadline, read_bytes(response))
+        .await
+        .map_err(|_| error("TIMEOUT"))??;
+    let failure: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if !unsupported_response_format(&failure) {
+        return Err(error(&format!("HTTP_{}", status.as_u16())));
+    }
+    if let Some(obj) = body.as_object_mut() {
+        obj.remove("response_format");
+    }
+    send_completion(client, url, credential, body).await
+}
+
+fn strip_json_fence(text: &str) -> &str {
+    let mut trimmed = text.trim();
+    if let Some(rest) = trimmed.strip_prefix("<think>") {
+        if let Some((_, after)) = rest.split_once("</think>") {
+            trimmed = after.trim();
+        }
+    }
+    if let Some(rest) = trimmed.strip_prefix("```") {
+        let body = rest
+            .strip_prefix("json")
+            .or_else(|| rest.strip_prefix("JSON"))
+            .unwrap_or(rest);
+        if let Some(stripped) = body.trim_start_matches(['\r', '\n']).strip_suffix("```") {
+            return stripped.trim();
+        }
+    }
+    trimmed
+}
+
+fn parse_json_response(text: &str) -> Result<Value, CoreError> {
+    let stripped = strip_json_fence(text);
+    if let Ok(value) = serde_json::from_str(stripped) {
+        return Ok(value);
+    }
+    let candidate = extract_json_container(stripped).unwrap_or(stripped);
+    if candidate != stripped {
+        if let Ok(value) = serde_json::from_str(candidate) {
+            return Ok(value);
+        }
+    }
+    let repaired = repair_json_strings(candidate);
+    serde_json::from_str(&repaired).map_err(|_| error("INVALID_RESPONSE"))
+}
+
+fn extract_json_container(text: &str) -> Option<&str> {
+    let obj_start = text.find('{');
+    let arr_start = text.find('[');
+    let (start, close) = match (obj_start, arr_start) {
+        (Some(o), Some(a)) if a < o => (a, ']'),
+        (Some(o), _) => (o, '}'),
+        (None, Some(a)) => (a, ']'),
+        (None, None) => return None,
+    };
+    let end = text.rfind(close)?;
+    (end >= start).then_some(&text[start..=end])
+}
+
+fn is_valid_json_value_start(rest: &str) -> bool {
+    let trimmed = rest.trim_start();
+    let Some(first) = trimmed.chars().next() else {
+        return false;
+    };
+    if matches!(first, '"' | '{' | '[' | ']' | '}' | '-' | '0'..='9') {
+        return true;
+    }
+    for keyword in ["true", "false", "null"] {
+        if let Some(after) = trimmed.strip_prefix(keyword) {
+            if after
+                .chars()
+                .next()
+                .is_none_or(|ch| ch.is_ascii_whitespace() || matches!(ch, ',' | '}' | ']'))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn is_string_closing_quote(after_quote: &str, is_key: bool, container: Option<char>) -> bool {
+    let trimmed = after_quote.trim_start();
+    let Some(next) = trimmed.chars().next() else {
+        return !is_key;
+    };
+    if is_key {
+        return next == ':';
+    }
+    match next {
+        '}' => container == Some('{'),
+        ']' => container == Some('['),
+        ',' => match container {
+            Some('{') => trimmed[1..]
+                .trim_start()
+                .chars()
+                .next()
+                .is_some_and(|ch| ch == '"' || ch == '}'),
+            _ => is_valid_json_value_start(&trimmed[1..]),
+        },
+        _ => false,
+    }
+}
+
+fn repair_json_strings(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() + 16);
+    let mut stack: Vec<char> = Vec::new();
+    let mut prev_structural = '\0';
+    let mut in_string = false;
+    let mut string_is_key = false;
+    let mut escaped = false;
+    for (idx, ch) in input.char_indices() {
+        if !in_string {
+            match ch {
+                '"' => {
+                    in_string = true;
+                    string_is_key =
+                        stack.last() == Some(&'{') && matches!(prev_structural, '{' | ',');
+                }
+                '{' | '[' => {
+                    stack.push(ch);
+                    prev_structural = ch;
+                }
+                '}' | ']' => {
+                    stack.pop();
+                    prev_structural = ch;
+                }
+                ',' | ':' => {
+                    prev_structural = ch;
+                }
+                _ => {}
+            }
+            out.push(ch);
+            continue;
+        }
+        if escaped {
+            out.push(ch);
+            escaped = false;
+            continue;
+        }
+        match ch {
+            '\\' => {
+                out.push(ch);
+                escaped = true;
+            }
+            '"' => {
+                let after = &input[idx + 1..];
+                if is_string_closing_quote(after, string_is_key, stack.last().copied()) {
+                    in_string = false;
+                    prev_structural = '"';
+                    out.push('"');
+                } else {
+                    out.push_str("\\\"");
+                }
+            }
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(ch),
+        }
+    }
+    out
 }
 
 async fn send_completion(
@@ -145,20 +347,37 @@ async fn send_completion(
     Ok((response, deadline))
 }
 
-fn unsupported_schema(response: &Value) -> bool {
-    let message = response["error"]["message"]
+fn unsupported_reason(message: &str) -> bool {
+    [
+        "unsupported",
+        "not supported",
+        "does not support",
+        "unavailable",
+        "not available",
+        "invalid",
+        "不支持",
+    ]
+    .iter()
+    .any(|reason| message.contains(reason))
+}
+
+fn error_message_lower(response: &Value) -> String {
+    response["error"]["message"]
         .as_str()
+        .or_else(|| response["message"].as_str())
         .unwrap_or_default()
-        .to_ascii_lowercase();
+        .to_ascii_lowercase()
+}
+
+fn unsupported_schema(response: &Value) -> bool {
+    let message = error_message_lower(response);
     (message.contains("response_format") || message.contains("json_schema"))
-        && [
-            "unsupported",
-            "not supported",
-            "unavailable",
-            "not available",
-        ]
-        .iter()
-        .any(|reason| message.contains(reason))
+        && unsupported_reason(&message)
+}
+
+fn unsupported_response_format(response: &Value) -> bool {
+    let message = error_message_lower(response);
+    message.contains("response_format") && unsupported_reason(&message)
 }
 
 fn response_text(protocol: LlmProtocol, response: &Value) -> Result<String, CoreError> {
@@ -328,5 +547,30 @@ mod tests {
             &json!({"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]})
         )
         .unwrap_err().to_string().contains("LLM_OUTPUT_LIMIT"));
+    }
+
+    #[test]
+    fn repairs_unescaped_quotes_and_prose_wrappers_while_rejecting_truncated_json() {
+        let with_interior_quotes = "```json\n{\"characters\":[{\"name\":\"杨威利\",\"nicknames\":[\"杨提督\"],\"description\":\"被称为\"宇宙第一的魔术师\"，曾说\"关键点\": 18岁参军。\",\"sourceUrl\":\"book:0\"}]}\n```";
+        let parsed = parse_json_response(with_interior_quotes).unwrap();
+        assert_eq!(parsed["characters"][0]["name"], "杨威利");
+        assert_eq!(
+            parsed["characters"][0]["description"],
+            "被称为\"宇宙第一的魔术师\"，曾说\"关键点\": 18岁参军。"
+        );
+
+        let wrapped = "Here is the JSON:\n{\"characters\":[{\"name\":\"林岚\",\"description\":\"line1\nline2\"}]}\nDone.";
+        let parsed_wrapped = parse_json_response(wrapped).unwrap();
+        assert_eq!(parsed_wrapped["characters"][0]["name"], "林岚");
+        assert_eq!(
+            parsed_wrapped["characters"][0]["description"],
+            "line1\nline2"
+        );
+
+        let truncated = "{\"characters\":[{\"name\":\"杨威利\"";
+        assert!(parse_json_response(truncated)
+            .unwrap_err()
+            .to_string()
+            .contains("LLM_INVALID_RESPONSE"));
     }
 }

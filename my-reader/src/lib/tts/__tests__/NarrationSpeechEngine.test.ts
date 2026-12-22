@@ -301,3 +301,107 @@ it("surfaces analysis errors without advancing to another source utterance", asy
   expect(engine.getState()).toBe("idle")
   await engine.destroy()
 })
+
+it("shares one TtsPerformance bucket across voices and instructions on the same provider profile and reports active segments", async () => {
+  const { TtsPerformanceRegistry } = await import(
+    "@my-reader/tools/tts-performance"
+  )
+  const audio: AudioFixture[] = []
+  const synthesizedTexts: string[] = []
+  const reportedSegments: (NarrationSpeechDto | null)[] = []
+  const sentence = "这是一段对白内容。"
+  const longText = sentence.repeat(3)
+  const segments: NarrationSpeechDto[] = [
+    {
+      text: "你好世界，今天天气真不错啊，我们可以一起去图书馆看书。",
+      startUtf16: 0,
+      endUtf16: 26,
+      voice: { engine: "provider", profileId: "shared-p", voiceId: "voice-1" },
+      instructions: "轻快",
+    },
+    {
+      text: longText,
+      startUtf16: 26,
+      endUtf16: 26 + longText.length,
+      voice: { engine: "provider", profileId: "shared-p", voiceId: "voice-2" },
+      instructions: "低沉而严肃",
+    },
+  ]
+  const create = (
+    profileId: string,
+    preparedArtifact?: import("@/lib/tauri-specta").TtsAudioArtifactDto,
+  ) =>
+    new CoreSpeechEngine(profileId, {
+      preparedArtifact,
+      listVoices: async () => [
+        { id: "voice-1", name: "V1", language: "zh", gender: null },
+        { id: "voice-2", name: "V2", language: "zh", gender: null },
+      ],
+      synthesize: async () => ({
+        path: "/fixture.wav",
+        mimeType: "audio/wav",
+        durationMs: 6000,
+        synthesisMs: 120,
+        timings: [],
+        cacheKey: null,
+      }),
+      cancelSynthesis: async () => true,
+      createAudio: () => {
+        const item = new AudioFixture()
+        audio.push(item)
+        return item
+      },
+      audioSource: (path) => path,
+    })
+  const perf = new TtsPerformanceRegistry()
+  const engine = new NarrationSpeechEngine(
+    create("shared-p"),
+    "shared-p",
+    async () => segments,
+    (segment, artifact) =>
+      create(
+        segment.voice.engine === "provider"
+          ? segment.voice.profileId
+          : "system",
+        artifact,
+      ),
+    true,
+    async (_segment, text) => {
+      synthesizedTexts.push(text)
+      return {
+        path: "/fixture.wav",
+        mimeType: "audio/wav",
+        durationMs: 6000,
+        synthesisMs: 120,
+        timings: [],
+        cacheKey: null,
+      }
+    },
+    (id) => `${id}:1`,
+    (segment) => reportedSegments.push(segment),
+    perf,
+  )
+  engine.loadUtterances([
+    {
+      id: "u1",
+      language: "zh-CN",
+      plain: `${segments[0]!.text}${segments[1]!.text}`,
+    },
+  ])
+  const ended = vi.fn()
+  engine.on("end", ended)
+  engine.speak()
+  await vi.waitFor(() => expect(audio).toHaveLength(1))
+  expect(reportedSegments[0]?.voice).toEqual(segments[0]!.voice)
+  audio[0]!.end()
+  await vi.waitFor(() => expect(audio).toHaveLength(2))
+  expect(reportedSegments[reportedSegments.length - 1]?.voice).toEqual(
+    segments[1]!.voice,
+  )
+  // Segment 2 must inherit the warmed-up performance bucket and synthesize as one chunk (not cold-start split).
+  expect(synthesizedTexts[synthesizedTexts.length - 1]).toBe(longText)
+  audio[1]!.end()
+  await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
+  expect(reportedSegments[reportedSegments.length - 1]).toBeNull()
+  await engine.destroy()
+})

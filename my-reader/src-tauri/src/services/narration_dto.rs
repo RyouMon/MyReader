@@ -1,4 +1,4 @@
-use super::tts_service::TtsVoiceRefDto;
+use super::tts_service::{TtsVoiceRefDto, VoiceArchetypeDto};
 use my_reader_core::models as core;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -31,6 +31,9 @@ pub struct BookCharacterDto {
     pub name: String,
     pub nicknames: Vec<String>,
     pub description: String,
+    #[serde(default)]
+    #[specta(optional)]
+    pub archetype: Option<VoiceArchetypeDto>,
     pub voice: Option<TtsVoiceRefDto>,
     pub instructions: String,
     pub source: Option<CharacterSourceDto>,
@@ -42,6 +45,7 @@ impl From<core::BookCharacter> for BookCharacterDto {
             name: value.name,
             nicknames: value.nicknames,
             description: value.description,
+            archetype: value.archetype.map(Into::into),
             voice: value.voice.map(Into::into),
             instructions: value.instructions,
             source: value.source.map(Into::into),
@@ -55,6 +59,7 @@ impl From<BookCharacterDto> for core::BookCharacter {
             name: value.name,
             nicknames: value.nicknames,
             description: value.description,
+            archetype: value.archetype.map(Into::into),
             voice: value.voice.map(Into::into),
             instructions: value.instructions,
             source: value.source.map(Into::into),
@@ -375,6 +380,63 @@ impl From<NarrationMergePlanDto> for core::NarrationMergePlan {
             source_scope_id: value.source_scope_id,
             revision: value.revision,
             choices: value.choices.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum NarrationCastTargetDto {
+    Archetype {
+        archetype: VoiceArchetypeDto,
+    },
+    Voice {
+        voice: TtsVoiceRefDto,
+        label: String,
+        #[serde(default)]
+        #[specta(optional)]
+        gender: Option<String>,
+    },
+}
+
+impl From<NarrationCastTargetDto> for core::NarrationCastTarget {
+    fn from(value: NarrationCastTargetDto) -> Self {
+        match value {
+            NarrationCastTargetDto::Archetype { archetype } => Self::Archetype {
+                archetype: archetype.into(),
+            },
+            NarrationCastTargetDto::Voice {
+                voice,
+                label,
+                gender,
+            } => Self::Voice {
+                voice: voice.into(),
+                label,
+                gender,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrationAutoCastRequestDto {
+    pub book_id: i64,
+    #[serde(default)]
+    pub language: String,
+    pub targets: Vec<NarrationCastTargetDto>,
+}
+
+impl From<NarrationAutoCastRequestDto> for core::NarrationAutoCastRequest {
+    fn from(value: NarrationAutoCastRequestDto) -> Self {
+        Self {
+            book_id: value.book_id,
+            language: value.language,
+            targets: value.targets.into_iter().map(Into::into).collect(),
         }
     }
 }

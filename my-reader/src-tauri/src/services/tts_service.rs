@@ -8,6 +8,21 @@ use crate::{auth::credentials, error::AppError};
 
 type CoreTtsService = my_reader_core::api::tts::TtsService;
 
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Type,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum VoiceArchetypeDto {
+    ChildMale,
+    ChildFemale,
+    YouthMale,
+    YouthFemale,
+    AdultMale,
+    AdultFemale,
+    ElderMale,
+    ElderFemale,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TtsConfigDto {
@@ -16,6 +31,9 @@ pub struct TtsConfigDto {
     pub default_engine: TtsEngineSelectionDto,
     pub profiles: Vec<TtsProviderProfileDto>,
     pub voice_by_language: BTreeMap<String, TtsVoiceRefDto>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub archetype_voices: Option<BTreeMap<VoiceArchetypeDto, TtsVoiceRefDto>>,
     pub playback: TtsPlaybackPreferencesDto,
 }
 
@@ -524,6 +542,18 @@ impl DesktopTtsService {
         )?)
     }
 
+    pub fn set_archetype_voice(
+        config_path: &Path,
+        archetype: VoiceArchetypeDto,
+        voice: Option<TtsVoiceRefDto>,
+    ) -> Result<TtsConfigDto, AppError> {
+        config_dto(CoreTtsService::set_archetype_voice(
+            config_path,
+            archetype.into(),
+            voice.map(Into::into),
+        )?)
+    }
+
     pub fn provider_capabilities(
         config_path: &Path,
         profile_id: &str,
@@ -651,6 +681,13 @@ fn config_dto(config: my_reader_core::models::TtsConfig) -> Result<TtsConfigDto,
             .into_iter()
             .map(|(language, voice)| (language, voice.into()))
             .collect(),
+        archetype_voices: Some(
+            config
+                .archetype_voices
+                .into_iter()
+                .map(|(archetype, voice)| (archetype.into(), voice.into()))
+                .collect(),
+        ),
         playback: config.playback.into(),
     })
 }
@@ -686,6 +723,36 @@ impl TtsProviderProfileDto {
             revision: profile.revision,
             has_credential,
             voice_names: Some(profile.voice_names),
+        }
+    }
+}
+
+impl From<VoiceArchetypeDto> for my_reader_core::models::VoiceArchetype {
+    fn from(value: VoiceArchetypeDto) -> Self {
+        match value {
+            VoiceArchetypeDto::ChildMale => Self::ChildMale,
+            VoiceArchetypeDto::ChildFemale => Self::ChildFemale,
+            VoiceArchetypeDto::YouthMale => Self::YouthMale,
+            VoiceArchetypeDto::YouthFemale => Self::YouthFemale,
+            VoiceArchetypeDto::AdultMale => Self::AdultMale,
+            VoiceArchetypeDto::AdultFemale => Self::AdultFemale,
+            VoiceArchetypeDto::ElderMale => Self::ElderMale,
+            VoiceArchetypeDto::ElderFemale => Self::ElderFemale,
+        }
+    }
+}
+
+impl From<my_reader_core::models::VoiceArchetype> for VoiceArchetypeDto {
+    fn from(value: my_reader_core::models::VoiceArchetype) -> Self {
+        match value {
+            my_reader_core::models::VoiceArchetype::ChildMale => Self::ChildMale,
+            my_reader_core::models::VoiceArchetype::ChildFemale => Self::ChildFemale,
+            my_reader_core::models::VoiceArchetype::YouthMale => Self::YouthMale,
+            my_reader_core::models::VoiceArchetype::YouthFemale => Self::YouthFemale,
+            my_reader_core::models::VoiceArchetype::AdultMale => Self::AdultMale,
+            my_reader_core::models::VoiceArchetype::AdultFemale => Self::AdultFemale,
+            my_reader_core::models::VoiceArchetype::ElderMale => Self::ElderMale,
+            my_reader_core::models::VoiceArchetype::ElderFemale => Self::ElderFemale,
         }
     }
 }

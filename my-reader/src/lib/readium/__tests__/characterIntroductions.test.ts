@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
+import {
+  extractStoryPassages,
+  findBookCharacterPassages,
+  findCharacterIntroductions,
+} from "../characterIntroductions"
 import { EpubSearchService } from "../epubSearch"
-import { findCharacterIntroductions } from "../characterIntroductions"
 
 describe("character introductions", () => {
   it("uses reader search locators and limits context to the introduction section", async () => {
@@ -131,5 +135,191 @@ describe("character introductions", () => {
       "read failure",
     )
     expect(service.close).toHaveBeenCalledWith("one")
+  })
+})
+
+describe("extractStoryPassages", () => {
+  it("prioritizes the current chapter and collects up to three substantial story chapters", () => {
+    const longText = (prefix: string) =>
+      `${prefix}。${"林岚看着窗外的雨，轻声叹了口气。".repeat(12)}`
+    const resources = [
+      {
+        href: "cover.xhtml",
+        type: "application/xhtml+xml",
+        html: "<p>封面</p>",
+      },
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章</h1><p>${longText("第一章")}</p>`,
+      },
+      {
+        href: "ch2.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第二章</h1><p>${longText("第二章")}</p>`,
+      },
+      {
+        href: "ch3.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第三章</h1><p>${longText("第三章")}</p>`,
+      },
+      {
+        href: "ch4.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第四章</h1><p>${longText("第四章")}</p>`,
+      },
+    ]
+    const toc = [
+      { id: "c1", label: "第一章 初遇", href: "ch1.xhtml", pageIndex: 1 },
+      { id: "c3", label: "第三章 重逢", href: "ch3.xhtml", pageIndex: 3 },
+    ]
+
+    const passages = extractStoryPassages(resources, toc, "ch3.xhtml")
+    expect(passages).toHaveLength(3)
+    expect(passages[0]!.locator.href).toBe("ch3.xhtml")
+    expect(passages[0]!.title).toBe("第三章 重逢")
+    expect(passages[1]!.locator.href).toBe("ch1.xhtml")
+    expect(passages[1]!.title).toBe("第一章 初遇")
+    expect(passages[2]!.locator.href).toBe("ch2.xhtml")
+  })
+
+  it("skips front matter, colophon, synopsis, author bio and cast directory to reach real story chapters", () => {
+    const prose = (label: string) =>
+      `${label}：${"尤里安坐在长板凳上回想着杨威利曾说的话，轻声叹气。".repeat(8)}`
+    const resources = [
+      {
+        href: "Text/message.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>制作信息</h1><p>${prose("轻之国度ePub工作组")}</p>`,
+      },
+      {
+        href: "Text/Section001.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>简 介</h1><p>${prose("内容简介")}</p>`,
+      },
+      {
+        href: "Text/Section002.xhtml",
+        type: "application/xhtml+xml",
+        html: `<p>${prose("作者介绍")}</p>`,
+      },
+      {
+        href: "Text/Section005.xhtml",
+        type: "application/xhtml+xml",
+        html: `<p>${prose("角色介绍")}</p>`,
+      },
+      {
+        href: "Text/Section007.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章 在边境上</h1><p>${prose("第一章")}</p>`,
+      },
+      {
+        href: "Text/Section008.xhtml",
+        type: "application/xhtml+xml",
+        html: `<p>${prose("这是在宇宙历八〇〇年八月")}</p>`,
+      },
+      {
+        href: "Text/Section010.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第二章 夏末的蔷薇</h1><p>${prose("第二章")}</p>`,
+      },
+    ]
+    const toc = [
+      { id: "t1", label: "简介", href: "Text/Section001.xhtml", pageIndex: 1 },
+      {
+        id: "t2",
+        label: "作者介绍",
+        href: "Text/Section002.xhtml",
+        pageIndex: 2,
+      },
+      {
+        id: "t3",
+        label: "角色介绍",
+        href: "Text/Section005.xhtml",
+        pageIndex: 3,
+      },
+      {
+        id: "t4",
+        label: "第一章 在边境上",
+        href: "Text/Section007.xhtml",
+        pageIndex: 4,
+      },
+      {
+        id: "t5",
+        label: "第二章 夏末的蔷薇",
+        href: "Text/Section010.xhtml",
+        pageIndex: 6,
+      },
+    ]
+
+    const passages = extractStoryPassages(
+      resources,
+      toc,
+      "Text/Section005.xhtml",
+    )
+    expect(passages.map((item) => item.locator.href)).toEqual([
+      "Text/Section007.xhtml",
+      "Text/Section008.xhtml",
+      "Text/Section010.xhtml",
+    ])
+  })
+})
+
+describe("findBookCharacterPassages", () => {
+  it("pre-selects character introductions while offering additional story chapters unchecked", async () => {
+    const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+    const resources = [
+      {
+        href: "cast.xhtml",
+        type: "application/xhtml+xml",
+        html: "<h1>角色介绍</h1><p>林岚：建筑设计师。</p>",
+      },
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章</h1><p>${story}</p>`,
+      },
+    ]
+    const toc = [
+      { id: "cast", label: "角色介绍", href: "cast.xhtml", pageIndex: 0 },
+      { id: "c1", label: "第一章", href: "ch1.xhtml", pageIndex: 1 },
+    ]
+    const passages = await findBookCharacterPassages(
+      new EpubSearchService(resources, []),
+      resources,
+      toc,
+      "ch1.xhtml",
+    )
+    expect(passages).toHaveLength(2)
+    expect(passages[0]).toMatchObject({
+      title: "角色介绍",
+      defaultSelected: true,
+    })
+    expect(passages[1]).toMatchObject({
+      title: "第一章",
+      defaultSelected: false,
+    })
+  })
+
+  it("falls back to pre-selected story chapters when no introduction exists", async () => {
+    const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+    const resources = [
+      {
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        html: `<h1>第一章</h1><p>${story}</p>`,
+      },
+    ]
+    const toc = [{ id: "c1", label: "第一章", href: "ch1.xhtml", pageIndex: 0 }]
+    const passages = await findBookCharacterPassages(
+      new EpubSearchService(resources, []),
+      resources,
+      toc,
+      "ch1.xhtml",
+    )
+    expect(passages).toHaveLength(1)
+    expect(passages[0]).toMatchObject({
+      title: "第一章",
+      defaultSelected: true,
+    })
   })
 })

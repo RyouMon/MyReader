@@ -1,4 +1,5 @@
 import { ReaderAudioBuffer } from "./reader-audio-buffer"
+import { TtsPerformanceRegistry } from "@my-reader/tools/tts-performance"
 import type { NarrationSpeech } from "my-reader-core"
 import type { Library } from "@my-reader/tools/types/library"
 import type { TtsSynthesisRequestEvent } from "@my-reader/readium"
@@ -386,6 +387,60 @@ it("reuses prefetched source audio without rerunning analysis for ordinary readi
     expect(prepareBookNarration).not.toHaveBeenCalled()
     expect(analyzeBookNarration).not.toHaveBeenCalled()
     expect(readiumPublication.getTtsContent).toHaveBeenCalledTimes(1)
+  } finally {
+    buffer.dispose()
+  }
+})
+
+it("shares one TtsPerformance bucket across different character voices and instructions on the same provider profile", async () => {
+  const sentence = "这是一段对白内容。"
+  const secondText = sentence.repeat(3)
+  jest.mocked(prepareBookNarration).mockResolvedValue([
+    {
+      text: "你好世界，今天天气真不错啊，我们可以一起去图书馆看书。",
+      startUtf16: 0,
+      endUtf16: 26,
+      voice: { engine: "provider", profileId: "p-shared", voiceId: "v1" },
+      instructions: "轻快",
+    },
+    {
+      text: secondText,
+      startUtf16: 26,
+      endUtf16: 26 + secondText.length,
+      voice: { engine: "provider", profileId: "p-shared", voiceId: "v2" },
+      instructions: "低沉而严肃",
+    },
+  ])
+  jest.mocked(synthesizeTts).mockResolvedValue({
+    path: "/cache/audio.wav",
+    mimeType: "audio/wav",
+    timings: [],
+    durationMs: 6000,
+    synthesisMs: 120,
+    playbackRate: 1,
+  })
+  const perf = new TtsPerformanceRegistry()
+  const buffer = new ReaderAudioBuffer(
+    book,
+    { book, defaultVoice: voice },
+    [{ id: "p-shared", revision: 1 } as never],
+    perf,
+  )
+  try {
+    const completions = []
+    for await (const completion of buffer.stream(
+      {
+        ...request,
+        text: `你好世界，今天天气真不错啊，我们可以一起去图书馆看书。${secondText}`,
+      },
+      ["audio/wav"],
+      new AbortController().signal,
+    )) {
+      completions.push(completion)
+    }
+    // Segment 2 inherits the warmed bucket and synthesizes all 3 sentences in 1 request rather than cold-start 1-by-1.
+    expect(jest.mocked(synthesizeTts)).toHaveBeenCalledTimes(2)
+    expect(jest.mocked(synthesizeTts).mock.calls[1]?.[0].text).toBe(secondText)
   } finally {
     buffer.dispose()
   }

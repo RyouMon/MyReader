@@ -158,6 +158,7 @@ export function useReaderTtsSession({
     locator: Locator
   } | null>(null)
   const audioBufferRef = useRef<ReaderAudioBuffer | null>(null)
+  const profilesRef = useRef<{ id: string; revision: number }[]>([])
   const synthesisControllersRef = useRef(new Map<string, AbortController>())
   const activeNarrationRef = useRef<{
     book: NarrationBookContext
@@ -193,8 +194,14 @@ export function useReaderTtsSession({
     [publicationKey],
   )
 
-  const stop = useCallback(() => {
+  const clearActiveNarration = useCallback(() => {
+    activeNarrationRef.current?.book.abort?.abort()
     activeNarrationRef.current = null
+    profilesRef.current = []
+  }, [])
+
+  const stop = useCallback(() => {
+    clearActiveNarration()
     const transition = sessionMachine.send({ type: "stop" })
     syncViewportState(transition)
     activeEngineConfigRef.current = null
@@ -208,6 +215,7 @@ export function useReaderTtsSession({
     setSessionState({ publicationKey, state: null })
   }, [
     abortOutstandingSynthesis,
+    clearActiveNarration,
     publicationKey,
     readerRef,
     sessionMachine,
@@ -217,7 +225,7 @@ export function useReaderTtsSession({
   useEffect(() => {
     const activeReader = readerRef.current
     return () => {
-      activeNarrationRef.current = null
+      clearActiveNarration()
       sessionMachine.send({ type: "stop" })
       activeEngineConfigRef.current = null
       activeLocatorRef.current = null
@@ -227,7 +235,12 @@ export function useReaderTtsSession({
       abortOutstandingSynthesis()
       activeReader?.stopTts()
     }
-  }, [abortOutstandingSynthesis, readerRef, sessionMachine])
+  }, [
+    abortOutstandingSynthesis,
+    clearActiveNarration,
+    readerRef,
+    sessionMachine,
+  ])
 
   const presentTransitionError = useCallback(
     (sessionId: string, transition: ReaderTtsSessionTransition) => {
@@ -276,7 +289,7 @@ export function useReaderTtsSession({
       activeEngineConfigRef.current = null
       activeLocatorRef.current = null
       abortOutstandingSynthesis()
-      activeNarrationRef.current = null
+      clearActiveNarration()
       setRemote(false)
       setSessionState({
         publicationKey,
@@ -317,6 +330,7 @@ export function useReaderTtsSession({
         if (engineConfig.kind === "provider") {
           engineConfig.granularity = "paragraph"
           engineConfig.adaptive = true
+          profilesRef.current = config.profiles
           audioBufferRef.current = new ReaderAudioBuffer(
             narrationBook,
             activeNarrationRef.current,
@@ -353,6 +367,7 @@ export function useReaderTtsSession({
     },
     [
       abortOutstandingSynthesis,
+      clearActiveNarration,
       enabled,
       highlightColor,
       language,
@@ -652,6 +667,7 @@ export function useReaderTtsSession({
         audioBufferRef.current ??= new ReaderAudioBuffer(
           narrationBook,
           activeNarrationRef.current,
+          profilesRef.current,
         )
         for await (const completion of audioBufferRef.current.stream(
           request,

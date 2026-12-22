@@ -12,7 +12,7 @@ use crate::{
     services::tts_service::{
         DesktopTtsService, DiscoverQwenTtsVoicesInput, QwenTtsModelDto, TtsAudioArtifactDto,
         TtsConfigDto, TtsEngineSelectionDto, TtsPlaybackPreferencesDto, TtsProviderCapabilitiesDto,
-        TtsSynthesisInput, TtsVoiceDto, TtsVoiceRefDto, UpsertTtsProviderInput,
+        TtsSynthesisInput, TtsVoiceDto, TtsVoiceRefDto, UpsertTtsProviderInput, VoiceArchetypeDto,
     },
 };
 
@@ -196,6 +196,21 @@ pub fn set_tts_voice_for_language<R: tauri::Runtime>(
     DesktopTtsService::set_voice_for_language(
         &crate::config::config_path(&app_data_dir),
         &language,
+        voice,
+    )
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_tts_archetype_voice<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    archetype: VoiceArchetypeDto,
+    voice: Option<TtsVoiceRefDto>,
+) -> Result<TtsConfigDto, AppError> {
+    let app_data_dir = common::app_data_dir(&app)?;
+    DesktopTtsService::set_archetype_voice(
+        &crate::config::config_path(&app_data_dir),
+        archetype,
         voice,
     )
 }

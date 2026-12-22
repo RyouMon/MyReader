@@ -1,8 +1,13 @@
+import {
+  inferLlmProviderName,
+  LLM_ENDPOINT_PRESETS,
+} from "@my-reader/tools/llm-providers"
 import { ModelDiscovery } from "@/components/settings/ModelDiscovery"
 import { ProviderModels } from "@/components/settings/ProviderModels"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Cpu, Loader2 } from "lucide-react"
+import { FormSuggestionField } from "@/components/common/FormSuggestionField"
 import { FormTextField } from "@/components/common/FormTextField"
 import { FormScrollArea } from "@/components/common/FormScrollArea"
 import { FormSelect, FormSelectItem } from "@/components/common/FormSelect"
@@ -271,19 +276,35 @@ function LlmProviderForm({
               </FormSelect>
             </FieldGroup>
 
-            <FormTextField
+            <FormSuggestionField
               id="llm-endpoint"
               label={t("llm.endpoint")}
               type="url"
               value={draft.endpoint}
+              suggestions={LLM_ENDPOINT_PRESETS.map((preset) => ({
+                label: preset.label,
+                value: preset.url,
+              }))}
+              suggestionsLabel={t("llm.endpoint")}
+              alwaysShowSuggestions
               required
               fullWidth
               autoComplete="off"
               error={Boolean(fieldErrors["llm-endpoint"])}
               helperText={fieldErrors["llm-endpoint"]}
-              onChange={(event) =>
-                setDraft({ ...draft, endpoint: event.target.value })
-              }
+              onValueChange={(endpoint) => {
+                const matchedPreset = LLM_ENDPOINT_PRESETS.find(
+                  (preset) => preset.url === endpoint,
+                )
+                setDraft((previous) => ({
+                  ...previous,
+                  endpoint,
+                  name:
+                    !previous.name.trim() && matchedPreset
+                      ? matchedPreset.label
+                      : previous.name,
+                }))
+              }}
             />
 
             <FieldGroup className="gap-4">
@@ -343,12 +364,20 @@ function LlmProviderForm({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={!draft.name || !draft.endpoint || models.isPending}
+                disabled={!draft.endpoint.trim() || models.isPending}
                 onClick={() =>
                   models.mutate(input(), {
                     onSuccess: () => {
-                      if (currentInput.current === inputIdentity)
-                        setShowModels(true)
+                      if (currentInput.current !== inputIdentity) return
+                      const inferred = inferLlmProviderName(draft.endpoint)
+                      if (!draft.name.trim() && inferred) {
+                        setDraft((previous) =>
+                          previous.name.trim()
+                            ? previous
+                            : { ...previous, name: inferred },
+                        )
+                      }
+                      setShowModels(true)
                     },
                   })
                 }

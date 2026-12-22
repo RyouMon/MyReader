@@ -1,27 +1,27 @@
-import { useEffect, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { type ReactNode, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Linking } from "react-native"
 import { Button } from "@/src/components"
 import { StreamingStatusLine } from "@/src/components/streaming-status-line"
 import { StatusBadge } from "@/src/components/ui/status-badge"
 import {
-  readerFormColors,
   type ReaderChromePalette,
+  readerFormColors,
 } from "@/src/design/reader-chrome-palette"
 import { useThemePalette } from "@/src/design/tokens"
 import { useCharacterDraft } from "@/src/domain/llm/use-character-draft"
+import {
+  type CharacterIntroduction,
+  findBookCharacterPassages,
+} from "@/src/features/reader/lib/character-introductions"
+import { errorMessage } from "@/src/i18n/error-message"
 import type {
   BookCharacter,
   CharacterDraftInput,
-  CharacterSource,
   CharacterPassage,
+  CharacterSource,
 } from "@/src/services/core/narration"
-import { errorMessage } from "@/src/i18n/error-message"
-import {
-  findCharacterIntroductions,
-  type CharacterIntroduction,
-} from "@/src/features/reader/lib/character-introductions"
 import { Text, View } from "@/tw"
 import type { NarrationBook } from "./BookNarrationSettings"
 import { ReaderChoiceRow } from "./ReaderChoiceRow"
@@ -29,10 +29,11 @@ import { ReaderSelectAllButton } from "./ReaderListSelectionControls"
 import { ReaderSheetFooter, ReaderSheetPage } from "./ReaderSheetPage"
 import { ProviderTextField } from "./ReaderTtsSettingsFields"
 
-export type CharacterImportMode = "book" | "encyclopedia" | "prompt"
+export type CharacterImportMode = "book" | "encyclopedia"
 
 export function NarrationCharacterImport({
   book,
+  currentHref,
   mode,
   palette,
   saving,
@@ -42,6 +43,7 @@ export function NarrationCharacterImport({
   onHeaderActionChange,
 }: {
   book: NarrationBook
+  currentHref?: string
   mode: CharacterImportMode
   palette: ReaderChromePalette
   saving: boolean
@@ -60,7 +62,6 @@ export function NarrationCharacterImport({
       language: book.language,
     })
   const [query, setQuery] = useState(book.title)
-  const [prompt, setPrompt] = useState("")
   const [sourceIndex, setSourceIndex] = useState<number | null>(null)
   const [passages, setPassages] = useState<Set<number>>(new Set())
   const [candidates, setCandidates] = useState<BookCharacter[] | null>(null)
@@ -70,16 +71,33 @@ export function NarrationCharacterImport({
     if (mode === "encyclopedia") search(book.title)
   }, [mode, book.title, search])
   const introductions = useQuery({
-    queryKey: ["character-introductions", book.publicationId],
+    queryKey: [
+      "character-book-passages",
+      book.publicationId,
+      currentHref ?? "",
+    ],
     queryFn: ({ signal }) =>
-      findCharacterIntroductions(book.publicationId!, signal),
+      findBookCharacterPassages(book.publicationId!, signal, currentHref),
     enabled: mode === "book" && Boolean(book.publicationId),
     retry: false,
   })
-  const organizing = draftCharacters.isPending
+  useEffect(() => {
+    if (mode === "book" && introductions.data?.length) {
+      setPassages(
+        new Set(
+          introductions.data.flatMap((item, index) =>
+            item.defaultSelected === false ? [] : [index],
+          ),
+        ),
+      )
+    } else if (mode === "book") {
+      setPassages(new Set())
+    }
+  }, [introductions.data, mode])
+  const extracting = draftCharacters.isPending
   const searching =
     searchSources.isPending || (mode === "book" && introductions.isFetching)
-  const busy = organizing || searching || saving
+  const busy = extracting || searching || saving
   useEffect(() => {
     onHeaderActionChange?.(
       mode === "encyclopedia" && !candidates ? (
@@ -117,17 +135,19 @@ export function NarrationCharacterImport({
   const selectedPassages = (introductions.data ?? []).filter((_, index) =>
     passages.has(index),
   )
-  const input = draftInput(mode, prompt, source, selectedPassages)
+  const input = draftInput(mode, source, selectedPassages)
   const failure =
     draftCharacters.error ?? searchSources.error ?? introductions.error
   const message = importError(error, failure)
-  const organize = () => {
+  const extract = () => {
     if (!input) return
     draftCharacters.mutate(input, {
       onSuccess: (values) => {
         setCandidates(values)
         setSelected(
-          new Set(values.flatMap((value, index) => (value.id ? [] : [index]))),
+          new Set(
+            values.flatMap((candidate, index) => (candidate.id ? [] : [index])),
+          ),
         )
       },
     })
@@ -137,17 +157,18 @@ export function NarrationCharacterImport({
       footer={
         <CharacterImportFooter
           palette={palette}
-          organizing={organizing}
+          extracting={extracting}
           searching={searching}
           saving={saving}
           progress={progress}
           candidates={candidates}
           selected={selected}
           setSelected={setSelected}
-          canOrganize={Boolean(input)}
-          onCancel={organizing ? cancelDraft : onCancel}
+          canExtract={Boolean(input)}
+          onCancel={extracting ? cancelDraft : onCancel}
+          onRevise={() => setCandidates(null)}
           onImport={onImport}
-          organize={organize}
+          extract={extract}
         />
       }
     >
@@ -173,8 +194,6 @@ export function NarrationCharacterImport({
           mode={mode}
           palette={palette}
           busy={busy}
-          prompt={prompt}
-          setPrompt={setPrompt}
           query={query}
           setQuery={setQuery}
           sources={searchSources.data}
@@ -202,12 +221,9 @@ function toggle(current: Set<number>, index: number) {
 
 function draftInput(
   mode: CharacterImportMode,
-  prompt: string,
   source: CharacterSource | undefined,
   passages: CharacterPassage[],
 ): CharacterDraftInput | null {
-  if (mode === "prompt")
-    return prompt.trim() ? { kind: "prompt", prompt } : null
   if (mode === "encyclopedia")
     return source ? { kind: "encyclopedia", source } : null
   return passages.length
@@ -232,6 +248,7 @@ function CharacterCandidates({
   onToggle: (index: number) => void
 }) {
   const { t } = useTranslation()
+  const formColors = readerFormColors(palette)
   return (
     <View>
       {candidates.length === 0 ? (
@@ -257,7 +274,7 @@ function CharacterCandidates({
                     : "narration.alreadyExists",
                 )}
                 emphasized={selected.has(index)}
-                colors={readerFormColors(palette)}
+                colors={formColors}
               />
             ) : null
           }
@@ -276,8 +293,6 @@ type ImportFieldsProps = {
   mode: CharacterImportMode
   palette: ReaderChromePalette
   busy: boolean
-  prompt: string
-  setPrompt: (value: string) => void
   query: string
   setQuery: (value: string) => void
   sources?: CharacterSource[]
@@ -296,29 +311,14 @@ function ImportFields(props: ImportFieldsProps) {
     mode,
     palette,
     busy,
-    prompt,
-    setPrompt,
     introductions,
     showMissingIntroduction,
     passages,
     togglePassage,
   } = props
-  if (mode === "prompt")
-    return (
-      <ProviderTextField
-        testID="narration-prompt"
-        label={t("narration.prompt")}
-        placeholder={t("narration.promptPlaceholder")}
-        multiline
-        palette={palette}
-        value={prompt}
-        onChangeText={setPrompt}
-        editable={!busy}
-      />
-    )
   if (mode === "encyclopedia") return <EncyclopediaFields {...props} />
   return (
-    <View>
+    <View className="gap-3">
       {introductions?.length ? (
         introductions.map((value, index) => (
           <ReaderChoiceRow
@@ -402,43 +402,45 @@ function importError(error: string | undefined, failure: Error | null) {
 
 function CharacterImportFooter({
   palette,
-  organizing,
+  extracting,
   searching,
   saving,
   progress,
   candidates,
   selected,
   setSelected,
-  canOrganize,
+  canExtract,
   onCancel,
+  onRevise,
   onImport,
-  organize,
+  extract,
 }: {
   palette: ReaderChromePalette
-  organizing: boolean
+  extracting: boolean
   searching: boolean
   saving: boolean
   progress: string
   candidates: BookCharacter[] | null
   selected: Set<number>
   setSelected: (selected: Set<number>) => void
-  canOrganize: boolean
+  canExtract: boolean
   onCancel: () => void
+  onRevise: () => void
   onImport: (characters: BookCharacter[]) => void
-  organize: () => void
+  extract: () => void
 }) {
   const { t } = useTranslation()
-  const busy = organizing || searching || saving
+  const busy = extracting || searching || saving
   return (
     <ReaderSheetFooter
       palette={palette}
       status={
-        organizing || searching ? (
+        extracting || searching ? (
           <StreamingStatusLine
             label={t(
-              organizing ? "narration.organizing" : "narration.importing",
+              extracting ? "narration.extracting" : "narration.importing",
             )}
-            text={organizing ? progress : ""}
+            text={extracting ? progress : ""}
             colors={readerFormColors(palette)}
           />
         ) : null
@@ -462,22 +464,20 @@ function CharacterImportFooter({
       ) : null}
       <View className="flex-1" />
       <Button
-        title={t("llm.cancel")}
+        title={t(candidates ? "narration.reviseImport" : "llm.cancel")}
         variant="ghost"
         colors={{
           textColor: palette.accentText,
           underlayColor: palette.segmentActive,
         }}
         disabled={saving}
-        onPress={onCancel}
+        onPress={candidates ? onRevise : onCancel}
       />
       <Button
-        title={t(
-          candidates ? "narration.importSelected" : "narration.organize",
-        )}
+        title={t(candidates ? "narration.importSelected" : "narration.extract")}
         icon={{ ios: "checkmark", android: "check" }}
-        loading={saving || organizing}
-        disabled={busy || (candidates ? selected.size === 0 : !canOrganize)}
+        loading={saving || extracting}
+        disabled={busy || (candidates ? selected.size === 0 : !canExtract)}
         colors={{
           backgroundColor: palette.accent,
           borderColor: palette.accent,
@@ -487,7 +487,7 @@ function CharacterImportFooter({
         onPress={() =>
           candidates
             ? onImport(candidates.filter((_, index) => selected.has(index)))
-            : organize()
+            : extract()
         }
       />
     </ReaderSheetFooter>

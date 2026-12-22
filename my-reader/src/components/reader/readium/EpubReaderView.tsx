@@ -1,4 +1,3 @@
-import { ReaderNavigationButtons } from "@/components/reader/shared/ReaderNavigationButtons"
 import type { DesktopTranslationKey } from "@my-reader/i18n/desktop"
 import { READER_THEME_PRESETS } from "@my-reader/tools/reader-themes"
 import {
@@ -26,6 +25,7 @@ import { ReadiumSearchPanel } from "@/components/reader/readium/ReadiumSearchPan
 import { ReadiumTocPanel } from "@/components/reader/readium/ReadiumTocPanel"
 import { ReaderBottomStatusBar } from "@/components/reader/shared/ReaderBottomStatusBar"
 import { ReaderChromeShell } from "@/components/reader/shared/ReaderChromeShell"
+import { ReaderNavigationButtons } from "@/components/reader/shared/ReaderNavigationButtons"
 import { ReaderPaginateEdgeTurnStrips } from "@/components/reader/shared/ReaderPaginateEdgeTurnStrips"
 import { ReaderSettingsRangeControl } from "@/components/reader/shared/ReaderSettingsRangeControl"
 import {
@@ -45,9 +45,9 @@ import type {
 } from "@/components/reader/types"
 import { Label } from "@/components/ui/label"
 import { displayProgressionForPosition } from "@/lib/readingProgress"
-import {
-  type ReflowThemePreset,
-  type SpreadPreference,
+import type {
+  ReflowThemePreset,
+  SpreadPreference,
 } from "@/lib/readium/epubReaderPrefs"
 import {
   coerceReaderFontOption,
@@ -60,6 +60,7 @@ import { cn } from "@/lib/utils"
 import { useAppUiStore } from "@/stores/appUiStore"
 
 import type { EpubReaderViewState } from "./ReadiumEpubReader"
+
 const RANGE_INPUT_CLASS = "reader-settings-range disabled:opacity-50"
 const readerSettingsRangeStyle = (
   value: number,

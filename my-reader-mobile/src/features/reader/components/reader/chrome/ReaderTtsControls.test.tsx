@@ -250,4 +250,41 @@ describe("ReaderTtsControls", () => {
     expect(callbacks.onPlayFromCurrentPosition).toHaveBeenCalledTimes(1)
     expect(callbacks.onReturnToPlaybackPosition).toHaveBeenCalledTimes(1)
   })
+
+  it("shows lightweight narration analyzing status and active speaker badge", () => {
+    const screen = render(
+      <ReaderTtsControls
+        bottomInset={0}
+        visible
+        expanded
+        state={{ sessionId: "session-1", state: "loading" }}
+        remote
+        viewportRelation={null}
+        palette={palette}
+        narrationStatus={{ analyzing: true }}
+        {...callbacks}
+      />,
+    )
+    expect(screen.getByText("narration.plan.analyzing")).toBeTruthy()
+
+    screen.rerender(
+      <ReaderTtsControls
+        bottomInset={0}
+        visible
+        expanded
+        state={{ sessionId: "session-1", state: "playing" }}
+        remote
+        viewportRelation={null}
+        palette={palette}
+        narrationStatus={{
+          analyzing: false,
+          speakerId: "char-chen",
+          speakerName: "陈默",
+          speakerColor: "#C4622D",
+        }}
+        {...callbacks}
+      />,
+    )
+    expect(screen.getByText("陈默")).toBeTruthy()
+  })
 })

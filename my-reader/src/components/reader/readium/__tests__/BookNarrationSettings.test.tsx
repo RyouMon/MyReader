@@ -1,21 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { Settings2 } from "lucide-react"
+import { type ComponentProps, useState } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { ReaderSidePanelHeader } from "@/components/reader/shared/ReaderSidePanelChrome"
+import type { BookNarrationSettingsDto, TtsConfigDto } from "@/lib/tauri-specta"
 import {
   BookNarrationSettings,
   type NarrationSubview,
 } from "../BookNarrationSettings"
-import { useState, type ComponentProps } from "react"
-import { Settings2 } from "lucide-react"
-import { ReaderSidePanelHeader } from "@/components/reader/shared/ReaderSidePanelChrome"
-import type { BookNarrationSettingsDto, TtsConfigDto } from "@/lib/tauri-specta"
 
 const mocks = vi.hoisted(() => ({
   getBookNarration: vi.fn(),
   saveBookNarration: vi.fn(),
   searchBookCharacterSources: vi.fn(),
   draftBookCharacters: vi.fn(),
+  autoCastBookCharacters: vi.fn(),
   previewBookNarrationMerge: vi.fn(),
   mergeBookNarration: vi.fn(),
   getLlmConfig: vi.fn(),
@@ -193,6 +194,7 @@ beforeEach(() => {
   HTMLElement.prototype.releasePointerCapture = () => undefined
   HTMLElement.prototype.scrollIntoView = () => undefined
 
+  localStorage.clear()
   vi.clearAllMocks()
   mocks.getBookNarration.mockResolvedValue(settings)
   mocks.saveBookNarration.mockImplementation(async (_library, value) => ({
@@ -482,7 +484,7 @@ it.each([
   )
   await user.click(screen.getByRole("button", { name: "narration.search" }))
   await user.click(await screen.findByRole("button", { name: "Book" }))
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   const duplicate = await screen.findByRole("checkbox", {
     name: "narration.replaceCharacter",
   })
@@ -660,7 +662,7 @@ it("only sends selected book passages and waits for candidate confirmation", asy
   await user.click(screen.getByRole("menuitem", { name: "narration.fromBook" }))
   await user.click(await screen.findByRole("checkbox", { name: "角色介绍" }))
   expect(mocks.draftBookCharacters).not.toHaveBeenCalled()
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   expect(await screen.findByRole("checkbox", { name: /林岚/ })).toBeChecked()
   expect(mocks.draftBookCharacters).toHaveBeenCalledWith(
     "library",
@@ -698,11 +700,11 @@ it("requires a source selection when encyclopedia search returns several works",
   await user.click(screen.getByRole("button", { name: "narration.search" }))
   await screen.findByRole("button", { name: "Novel" })
   expect(
-    screen.getByRole("button", { name: "narration.organize" }),
+    screen.getByRole("button", { name: "narration.extract" }),
   ).toBeDisabled()
   expect(mocks.draftBookCharacters).not.toHaveBeenCalled()
   await user.click(screen.getByRole("button", { name: "Novel" }))
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
   await screen.findByRole("button", { name: "narration.importSelected" })
   expect(mocks.draftBookCharacters).toHaveBeenCalledWith(
     "library",
@@ -715,32 +717,15 @@ it("requires a source selection when encyclopedia search returns several works",
   )
 })
 
-it("uses the user's prompt to draft candidates without automatically saving", async () => {
+it("exposes only manual, book, and encyclopedia entries under Add character", async () => {
   mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: true })
-  mocks.draftBookCharacters.mockResolvedValue([
-    { ...settings.characters[1], id: "" },
-  ])
   mount()
   const user = userEvent.setup()
   await openCharacters()
   await user.click(await screen.findByRole("button", { name: "narration.add" }))
-  await user.click(screen.getByRole("menuitem", { name: "narration.organize" }))
-  await user.type(
-    screen.getByLabelText("narration.prompt"),
-    "陈默是老师，请整理人物身份。",
-  )
-  await user.click(screen.getByRole("button", { name: "narration.organize" }))
-  await screen.findByRole("button", { name: "narration.importSelected" })
-  expect(mocks.draftBookCharacters).toHaveBeenCalledWith(
-    "library",
-    {
-      book,
-      input: { kind: "prompt", prompt: "陈默是老师，请整理人物身份。" },
-    },
-    expect.any(Function),
-    expect.any(AbortSignal),
-  )
-  expect(mocks.saveBookNarration).not.toHaveBeenCalled()
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent?.trim()),
+  ).toEqual(["narration.manualAdd", "narration.fromBook", "narration.import"])
 })
 
 it("uses bookmark-style multi-selection to delete characters in one save and protects the narrator", async () => {
@@ -892,4 +877,429 @@ it("hides adding while selecting and restores it after leaving selection", async
   fireEvent.click(character)
   expect(screen.getByLabelText(/narration.name/)).toHaveValue("陈默")
   expect(mocks.saveBookNarration).not.toHaveBeenCalled()
+})
+
+it("offers a direct configure-LLM action when no default LLM is configured, skips repeat consent for the same LLM, and auto-searches encyclopedia with revise option", async () => {
+  localStorage.clear()
+  const onConfigureLlm = vi.fn()
+  mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: false })
+  mocks.getLlmConfig.mockResolvedValueOnce({
+    defaultProfileId: null,
+    profiles: [],
+  })
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={config}
+        readingVoice={{ engine: "provider", profileId: "two", voiceId: "A" }}
+        onConfigureLlm={onConfigureLlm}
+      />
+    </QueryClientProvider>,
+  )
+  const toggle = await screen.findByRole("switch", {
+    name: "narration.enabled",
+  })
+  fireEvent.click(toggle)
+  const configureButton = await screen.findByRole("button", {
+    name: "narration.configureLlm",
+  })
+  fireEvent.click(configureButton)
+  expect(onConfigureLlm).toHaveBeenCalledOnce()
+
+  // Now LLM is configured: first enable shows consent dialog, second enable for same LLM skips dialog.
+  mocks.getLlmConfig.mockResolvedValue({
+    defaultProfileId: "llm-1",
+    profiles: [{ id: "llm-1", name: "DeepSeek", model: "deepseek-chat" }],
+  })
+  fireEvent.click(toggle)
+  fireEvent.click(
+    await screen.findByRole("button", { name: "narration.enableConfirm" }),
+  )
+  await screen.findByRole("button", { name: "narration.edit" })
+  expect(mocks.saveBookNarration).toHaveBeenCalledTimes(1)
+
+  // Disable then re-enable: same LLM should enable immediately without re-prompting.
+  fireEvent.click(toggle)
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "narration.edit" }),
+    ).not.toBeInTheDocument(),
+  )
+  fireEvent.click(toggle)
+  await screen.findByRole("button", { name: "narration.edit" })
+  expect(mocks.saveBookNarration).toHaveBeenCalledTimes(3)
+  expect(
+    screen.queryByRole("button", { name: "narration.enableConfirm" }),
+  ).not.toBeInTheDocument()
+
+  // Auto-search encyclopedia on open & allow returning from candidate list via reviseImport.
+  mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: true })
+  const source = {
+    title: "Book",
+    url: "https://zh.wikipedia.org/w/index.php?curid=1",
+  }
+  mocks.searchBookCharacterSources.mockResolvedValue([source])
+  mocks.draftBookCharacters.mockResolvedValue([
+    { ...settings.characters[1]!, id: "" },
+  ])
+  const user = userEvent.setup()
+  await openCharacters()
+  await user.click(await screen.findByRole("button", { name: "narration.add" }))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "narration.import" }),
+  )
+  await screen.findByRole("button", { name: "Book" })
+  expect(mocks.searchBookCharacterSources).toHaveBeenCalled()
+  await user.click(screen.getByRole("button", { name: "Book" }))
+  await user.click(screen.getByRole("button", { name: "narration.extract" }))
+  const revise = await screen.findByRole("button", {
+    name: "narration.reviseImport",
+  })
+  await user.click(revise)
+  expect(screen.getByLabelText("narration.searchQuery")).toBeVisible()
+})
+
+it("auto-casts characters via tree multi-select directory, extracts from story chapters, and hints unsupported instructions", async () => {
+  const user = userEvent.setup()
+  const unvoicedSettings: BookNarrationSettingsDto = {
+    ...settings,
+    enabled: true,
+    characters: [
+      settings.characters[0]!,
+      {
+        ...settings.characters[1]!,
+        id: "c1",
+        name: "林岚",
+        description: "年轻女旅人",
+        voice: null,
+      },
+      {
+        ...settings.characters[1]!,
+        id: "c2",
+        name: "陈默",
+        description: "中年男老师",
+        voice: null,
+      },
+    ],
+  }
+  const multiVoiceConfig: TtsConfigDto = {
+    ...config,
+    defaultEngine: { kind: "provider", profileId: "one" },
+    archetypeVoices: {
+      youthFemale: {
+        engine: "provider",
+        profileId: "one",
+        voiceId: "female-v",
+      },
+      adultMale: { engine: "provider", profileId: "one", voiceId: "male-v" },
+    },
+    profiles: [
+      {
+        ...config.profiles[0]!,
+        id: "one",
+        kind: "openAiCompatible",
+        options: {
+          kind: "openAiCompatible",
+          responseFormat: "mp3",
+          voices: ["narrator-v", "female-v", "male-v"],
+        },
+      },
+      {
+        ...config.profiles[1]!,
+        id: "minimax",
+        name: "MiniMax",
+        kind: "miniMax",
+        model: "speech-2.8-turbo",
+        options: {
+          kind: "miniMax",
+          responseFormat: "mp3",
+          voices: ["mm-v"],
+        },
+      },
+    ],
+  }
+  let currentSettings = unvoicedSettings
+  mocks.getBookNarration.mockImplementation(async () => currentSettings)
+  mocks.listTtsVoices.mockImplementation(async (profileId: string) =>
+    profileId === "one"
+      ? [
+          { id: "narrator-v", name: "旁白", language: "zh", gender: null },
+          { id: "female-v", name: "女声", language: "zh", gender: "female" },
+          { id: "male-v", name: "男声", language: "zh", gender: "male" },
+        ]
+      : [{ id: "mm-v", name: "MM", language: "zh", gender: null }],
+  )
+  mocks.autoCastBookCharacters.mockImplementation(async () => {
+    currentSettings = {
+      ...currentSettings,
+      revision: currentSettings.revision + 1,
+      characters: [
+        currentSettings.characters[0]!,
+        {
+          ...currentSettings.characters[1]!,
+          archetype: "youthFemale",
+          instructions: "清亮坚定的少女音",
+        },
+        {
+          ...currentSettings.characters[2]!,
+          archetype: "adultMale",
+          instructions: "沉稳平和的成年男声",
+        },
+      ],
+    }
+    return currentSettings
+  })
+  mocks.saveBookNarration.mockImplementation(async (_lib, next) => {
+    currentSettings = next
+    return next
+  })
+
+  const findBookPassages = vi.fn().mockResolvedValue([
+    {
+      id: "cast.xhtml",
+      title: "角色介绍",
+      text: "林岚：建筑设计师。",
+      locator: { href: "cast.xhtml", type: "application/xhtml+xml" },
+      defaultSelected: true,
+    },
+    {
+      id: "story:ch1.xhtml",
+      title: "第一章",
+      text: "第一章正文，林岚与陈默在车站相遇。",
+      locator: { href: "ch1.xhtml", type: "application/xhtml+xml" },
+      defaultSelected: false,
+    },
+  ])
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={multiVoiceConfig}
+        readingVoice={{
+          engine: "provider",
+          profileId: "one",
+          voiceId: "narrator-v",
+        }}
+        findIntroductions={findBookPassages}
+      />
+    </QueryClientProvider>,
+  )
+
+  await openCharacters()
+
+  // 1. Auto-assign opens the tree multi-select directory with all 8 archetypes pre-selected
+  await user.click(
+    await screen.findByRole("button", { name: "narration.autoAssignVoices" }),
+  )
+  expect(
+    await screen.findByRole("checkbox", { name: "narration.archetype" }),
+  ).toBeChecked()
+  await user.click(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  )
+  await waitFor(() => expect(mocks.autoCastBookCharacters).toHaveBeenCalled())
+  expect(mocks.autoCastBookCharacters).toHaveBeenCalledWith(
+    "library",
+    expect.objectContaining({
+      bookId: 42,
+      language: "zh",
+      targets: expect.arrayContaining([
+        { kind: "archetype", archetype: "youthFemale" },
+        { kind: "archetype", archetype: "adultMale" },
+      ]),
+    }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+
+  // Returned to flat character list displaying archetype labels
+  expect(
+    await screen.findByText(/narration\.archetypes\.youthFemale/),
+  ).toBeVisible()
+
+  // 2. Unified book extraction pre-selects introductions while offering story chapters unchecked
+  mocks.draftBookCharacters.mockResolvedValue([])
+  await user.click(screen.getByRole("button", { name: "narration.add" }))
+  await user.click(
+    await screen.findByRole("menuitem", { name: "narration.fromBook" }),
+  )
+  await waitFor(() => expect(findBookPassages).toHaveBeenCalled())
+  expect(
+    await screen.findByRole("checkbox", { name: "角色介绍" }),
+  ).toBeChecked()
+  expect(screen.getByRole("checkbox", { name: "第一章" })).not.toBeChecked()
+
+  // 3. Unsupported instructions hint when editing a character using MiniMax
+  await user.click(screen.getByRole("button", { name: "common.back" }))
+  await user.click(screen.getByRole("button", { name: /^林岚/ }))
+  expect(
+    screen.getByRole("combobox", { name: "narration.provider" }),
+  ).toHaveTextContent("narration.archetype")
+  await user.click(screen.getByRole("combobox", { name: "narration.provider" }))
+  await user.click(
+    await screen.findByRole("option", { name: "MiniMax/speech-2.8-turbo" }),
+  )
+  expect(
+    await screen.findByText("narration.instructionsUnsupported"),
+  ).toBeVisible()
+})
+
+it("clears the missing-LLM notice when returning to the reader after configuring an LLM", async () => {
+  const user = userEvent.setup()
+  mocks.getBookNarration.mockResolvedValue({ ...settings, enabled: false })
+  mocks.getLlmConfig.mockResolvedValueOnce({
+    profiles: [],
+    defaultProfileId: null,
+  })
+  const onConfigureLlm = vi.fn()
+
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <SettingsFixture
+        book={book}
+        config={config}
+        readingVoice={{ engine: "system", voiceId: "sys" }}
+        onConfigureLlm={onConfigureLlm}
+      />
+    </QueryClientProvider>,
+  )
+
+  await user.click(
+    await screen.findByRole("switch", { name: "narration.enabled" }),
+  )
+  expect(await screen.findByText("narration.llmRequired")).toBeVisible()
+  expect(
+    screen.getByRole("button", { name: "narration.configureLlm" }),
+  ).toBeVisible()
+
+  mocks.getLlmConfig.mockResolvedValueOnce({
+    profiles: [],
+    defaultProfileId: "llm-1",
+  })
+  window.dispatchEvent(new Event("focus"))
+  await waitFor(() =>
+    expect(screen.queryByText("narration.llmRequired")).not.toBeInTheDocument(),
+  )
+  expect(
+    screen.queryByRole("button", { name: "narration.configureLlm" }),
+  ).not.toBeInTheDocument()
+})
+
+it("allows selecting a concrete provider subtree in auto-cast and manually mapping a character to a global archetype", async () => {
+  const user = userEvent.setup()
+  const castSettings: BookNarrationSettingsDto = {
+    ...settings,
+    enabled: true,
+    characters: [
+      settings.characters[0]!,
+      {
+        id: "c-julian",
+        name: "尤利安",
+        nicknames: [],
+        description: "少年养子",
+        archetype: null,
+        voice: null,
+        instructions: "",
+        source: null,
+      },
+    ],
+  }
+  mocks.getBookNarration.mockResolvedValue(castSettings)
+  mocks.listTtsVoices.mockResolvedValue([
+    { id: "male-1", name: "Male 1", language: "zh-CN", gender: "male" },
+    { id: "female-1", name: "Female 1", language: "zh-CN", gender: "female" },
+  ])
+  mocks.autoCastBookCharacters.mockImplementation(async (_lib, req) => ({
+    ...castSettings,
+    revision: castSettings.revision + 1,
+    characters: [
+      castSettings.characters[0]!,
+      {
+        ...castSettings.characters[1]!,
+        voice: req.targets[0]?.kind === "voice" ? req.targets[0].voice : null,
+      },
+    ],
+  }))
+  mocks.saveBookNarration.mockImplementation(async (_lib, next) => next)
+
+  mount()
+  await openCharacters()
+  expect(await screen.findByText("尤利安")).toBeVisible()
+
+  // Open auto-cast tree, uncheck archetypes root, check provider "one" subtree, and run auto-cast.
+  await user.click(
+    screen.getByRole("button", { name: "narration.autoAssignVoices" }),
+  )
+  await user.click(
+    await screen.findByRole("checkbox", { name: "narration.archetype" }),
+  )
+  expect(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  ).toBeDisabled()
+  await user.click(screen.getByRole("checkbox", { name: "one" }))
+  await user.click(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  )
+  await waitFor(() => expect(mocks.autoCastBookCharacters).toHaveBeenCalled())
+  expect(mocks.autoCastBookCharacters).toHaveBeenCalledWith(
+    "library",
+    expect.objectContaining({
+      targets: [
+        expect.objectContaining({
+          kind: "voice",
+          voice: { engine: "provider", profileId: "one", voiceId: "male-1" },
+        }),
+        expect.objectContaining({
+          kind: "voice",
+          voice: { engine: "provider", profileId: "one", voiceId: "female-1" },
+        }),
+      ],
+    }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+
+  // Manually map character to global archetype "youthMale"
+  await user.click(await screen.findByRole("button", { name: /^尤利安/ }))
+  const comboboxes = screen.getAllByRole("combobox")
+  await user.click(comboboxes[0]!)
+  await user.click(
+    await screen.findByRole("option", { name: "narration.archetype" }),
+  )
+  await user.click(
+    screen.getByRole("combobox", { name: "narration.archetype" }),
+  )
+  await user.click(
+    await screen.findByRole("option", {
+      name: "narration.archetypes.youthMale",
+    }),
+  )
+  await user.click(screen.getByRole("button", { name: "common.save" }))
+  await waitFor(() =>
+    expect(mocks.saveBookNarration).toHaveBeenCalledWith(
+      "library",
+      expect.objectContaining({
+        characters: expect.arrayContaining([
+          expect.objectContaining({
+            id: "c-julian",
+            archetype: "youthMale",
+            voice: null,
+          }),
+        ]),
+      }),
+    ),
+  )
 })

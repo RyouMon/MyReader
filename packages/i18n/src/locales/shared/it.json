@@ -28,6 +28,10 @@
     "selectModels": "Seleziona modelli disponibili",
     "searchModels": "Cerca modelli",
     "noMatchingModels": "Nessun modello corrispondente",
+    "noNewVoices": "Tutte le voci disponibili sono state aggiunte",
+    "addSelectedVoices": "Aggiungi voci selezionate",
+    "searchVoices": "Cerca voci",
+    "noMatchingVoices": "Nessuna voce corrispondente",
     "modelAdded": "Aggiunto",
     "selectedCount": "{{count}} selezionati",
     "audioFormat": "Formato audio",
@@ -56,7 +60,8 @@
     "save": "Salva",
     "cancel": "Annulla",
     "delete": "Elimina",
-    "advanced": "Avanzate"
+    "advanced": "Avanzate",
+    "testModel": "Modello di test"
   },
   "narration": {
     "plan": {
@@ -67,7 +72,8 @@
       "analyzing": "Analisi in corso…",
       "empty": "Nessun piano di lettura",
       "select": "Seleziona brani",
-      "clearSelected": "Cancella selezionati"
+      "clearSelected": "Cancella selezionati",
+      "changeSpeaker": "Cambia personaggio"
     },
     "select": "Seleziona",
     "deselect": "Deseleziona",
@@ -106,18 +112,47 @@
     "confirmMerge": "Conferma unione",
     "manualAdd": "Aggiungi manualmente",
     "fromBook": "Da questo libro",
-    "organize": "Organizza con IA",
-    "organizing": "Organizzazione…",
-    "prompt": "Istruzioni",
-    "promptPlaceholder": "Incolla le presentazioni dei personaggi o inserisci informazioni e istruzioni.",
     "searchQuery": "Termini di ricerca",
     "search": "Cerca",
     "chooseSource": "Seleziona l’opera corrispondente.",
     "noSources": "Nessuna voce enciclopedica corrispondente trovata.",
-    "noBookIntroduction": "Nessuna presentazione leggibile dei personaggi trovata in questo libro.",
+    "noBookIntroduction": "Nessun testo leggibile di personaggi o capitoli trovato in questo libro.",
     "alreadyExists": "Già presente",
     "willReplace": "Verrà sostituito",
-    "replaceCharacter": "Sostituisci {{name}}"
+    "replaceCharacter": "Sostituisci {{name}}",
+    "enableNoticeWithModel": "Il testo vicino del libro verrà inviato a {{model}}.",
+    "configureLlm": "Configura provider LLM",
+    "noCharactersSummary": "Nessun personaggio",
+    "characterSummary": "{{count}} personaggi",
+    "characterSummaryUnvoiced": "{{count}} personaggi · {{unvoiced}} senza voce",
+    "mergeDescription": "Più libri di questa serie hanno profili personaggio separati. Uniscili prima di modificare o leggere.",
+    "reviseImport": "Scegli di nuovo",
+    "autoAssignVoices": "Assegna voci automaticamente",
+    "instructionsUnsupported": "Il motore o modello selezionato non supporta le istruzioni di lettura.",
+    "extract": "Estrai personaggi",
+    "extracting": "Estrazione…",
+    "archetypesTitle": "Voci generiche dei personaggi",
+    "archetypesDescription": "Configura voci globali per età e genere così i personaggi usano voci generiche in tutti i libri.",
+    "archetype": "Voce generica",
+    "archetypeAgeGroups": {
+      "child": "Bambino",
+      "youth": "Giovane",
+      "adult": "Adulto",
+      "elder": "Anziano"
+    },
+    "archetypes": {
+      "childMale": "Bambino",
+      "childFemale": "Bambina",
+      "youthMale": "Ragazzo",
+      "youthFemale": "Ragazza",
+      "adultMale": "Uomo adulto",
+      "adultFemale": "Donna adulta",
+      "elderMale": "Uomo anziano",
+      "elderFemale": "Donna anziana"
+    },
+    "autoCastHint": "Seleziona voci generiche o voci specifiche del fornitore. I personaggi con voce generica ricevono automaticamente istruzioni di lettura.",
+    "autoCastStart": "Avvia assegnazione",
+    "autoCasting": "Assegnazione di voci e istruzioni…"
   },
   "appUpdates": {
     "title": "Aggiornamenti dell’app",

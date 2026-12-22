@@ -28,6 +28,10 @@
     "selectModels": "選擇可用模型",
     "searchModels": "搜尋模型",
     "noMatchingModels": "沒有符合的模型",
+    "noNewVoices": "可用聲音均已新增",
+    "addSelectedVoices": "新增所選聲音",
+    "searchVoices": "搜尋聲音",
+    "noMatchingVoices": "沒有符合的聲音",
     "modelAdded": "已新增",
     "selectedCount": "已選 {{count}} 項",
     "audioFormat": "音訊格式",
@@ -56,7 +60,8 @@
     "save": "儲存",
     "cancel": "取消",
     "delete": "刪除",
-    "advanced": "進階"
+    "advanced": "進階",
+    "testModel": "測試模型"
   },
   "narration": {
     "plan": {
@@ -67,7 +72,8 @@
       "analyzing": "正在分析…",
       "empty": "暫無朗讀計畫",
       "select": "選擇段落",
-      "clearSelected": "清除所選"
+      "clearSelected": "清除所選",
+      "changeSpeaker": "更改說話角色"
     },
     "select": "選取",
     "deselect": "取消選取",
@@ -106,18 +112,47 @@
     "confirmMerge": "確認合併",
     "manualAdd": "手動新增",
     "fromBook": "從本書新增",
-    "organize": "AI 整理",
-    "organizing": "正在整理…",
-    "prompt": "提示詞",
-    "promptPlaceholder": "貼上人物介紹，或輸入人物資訊及整理要求。",
     "searchQuery": "搜尋詞",
     "search": "搜尋",
     "chooseSource": "選擇對應的作品。",
     "noSources": "找不到符合的百科條目。",
-    "noBookIntroduction": "未在本書中找到可讀取的人物介紹。",
+    "noBookIntroduction": "未在本書中找到可讀取的人物或正文內容。",
     "alreadyExists": "已存在",
     "willReplace": "將覆蓋",
-    "replaceCharacter": "覆蓋{{name}}"
+    "replaceCharacter": "覆蓋{{name}}",
+    "enableNoticeWithModel": "會將目前閱讀文字及附近上下文傳送給 {{model}}。",
+    "configureLlm": "前往設定大型語言模型",
+    "noCharactersSummary": "尚未新增人物",
+    "characterSummary": "{{count}} 位人物",
+    "characterSummaryUnvoiced": "{{count}} 位人物 · {{unvoiced}} 位未配音",
+    "mergeDescription": "此叢書中的多本書已有獨立人物設定，請先合併後再編輯或朗讀。",
+    "reviseImport": "重新選擇",
+    "autoAssignVoices": "智慧分配音色",
+    "instructionsUnsupported": "目前引擎或模型不支援朗讀指令，已填寫內容不會生效。",
+    "extract": "提取人物",
+    "extracting": "正在提取…",
+    "archetypesTitle": "通用角色配音",
+    "archetypesDescription": "依年齡與性別設定全域通用音色，角色預設映射至通用配音，無需逐本書重複選角。",
+    "archetype": "通用配音",
+    "archetypeAgeGroups": {
+      "child": "兒童",
+      "youth": "青少年",
+      "adult": "成人",
+      "elder": "老人"
+    },
+    "archetypes": {
+      "childMale": "男童",
+      "childFemale": "女童",
+      "youthMale": "少年",
+      "youthFemale": "少女",
+      "adultMale": "成年男",
+      "adultFemale": "成年女",
+      "elderMale": "老年男",
+      "elderFemale": "老年女"
+    },
+    "autoCastHint": "勾選可用於本次智慧分配的通用配音或具體供應商音色。使用通用配音的角色會自動產生朗讀指令。",
+    "autoCastStart": "開始分配",
+    "autoCasting": "正在智慧分配音色與指令…"
   },
   "appUpdates": {
     "title": "應用程式更新",

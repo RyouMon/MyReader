@@ -24,6 +24,7 @@ export type NarrationBookContext = {
   publicationId?: string
   chapters?: Map<string, Promise<NarrationRequest[]>>
   analysis?: Map<string, Promise<void>>
+  abort?: AbortController
 }
 
 export async function resolveNarrationPlayback(
@@ -34,7 +35,9 @@ export async function resolveNarrationPlayback(
 ) {
   const locator = request.locator
   const chapter = locator
-    ? await analyzeNarrationChapter(book, locator, signal)
+    ? await analyzeNarrationChapter(book, locator, signal, {
+        text: request.text,
+      })
     : []
   const source = locator
     ? matchNarrationRequest(chapter, locator, request.text)
@@ -103,6 +106,7 @@ export async function loadNarrationContext(
         ...book,
         chapters: new Map(),
         analysis: new Map(),
+        abort: new AbortController(),
       },
       defaultVoice,
     }

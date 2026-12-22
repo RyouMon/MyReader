@@ -1,36 +1,40 @@
-import { Directory, Paths } from "expo-file-system"
-import { randomUUID } from "expo-crypto"
 import { isTtsProviderKind } from "@my-reader/tools/tts-providers"
 import { runTtsRequest } from "@my-reader/tools/tts-request"
+import { randomUUID } from "expo-crypto"
+import { Directory, Paths } from "expo-file-system"
 import {
-  ttsGetConfig,
-  ttsChangeUsage,
-  type TtsModelVoices,
-  ttsSaveProvider,
-  type TtsProvider,
-  type TtsModel,
-  ttsQwenModels,
-  ttsDiscoverQwenVoices,
   type QwenTtsModel,
-  ttsListVoices,
-  ttsRemoveProfile,
-  ttsSetDefaultEngine,
-  ttsSetPlayback,
-  ttsSetVoice,
-  ttsSynthesize,
-  ttsPreviewProvider,
-  ttsDiscoverModels,
-  ttsDiscoverVoices,
-  ttsUpsertProfile,
+  type TtsArchetypeVoice,
   type TtsAudioArtifact,
   type TtsConfig,
   type TtsEngine,
   type TtsLanguageVoice,
+  type TtsModel,
+  type TtsModelVoices,
   type TtsPlayback,
+  type TtsProvider,
   type TtsProviderProfile,
   type TtsSynthesisRequest,
   type TtsVoice,
+  ttsChangeUsage,
+  ttsDiscoverModels,
+  ttsDiscoverQwenVoices,
+  ttsDiscoverVoices,
+  ttsGetConfig,
+  ttsListVoices,
+  ttsPreviewProvider,
+  ttsQwenModels,
+  ttsRemoveProfile,
+  ttsSaveProvider,
+  ttsSetArchetypeVoice,
+  ttsSetDefaultEngine,
+  ttsSetPlayback,
+  ttsSetVoice,
+  ttsSynthesize,
+  ttsUpsertProfile,
 } from "my-reader-core"
+import { toNativeFilesystemPath } from "../fs/path"
+import { invalidateBookNarration } from "../query/invalidate-table"
 import {
   deleteTtsCredential,
   readTtsCredential,
@@ -38,8 +42,6 @@ import {
   writeTtsCredential,
 } from "../storage/credentials"
 import { appConfigPath } from "./app-config"
-import { toNativeFilesystemPath } from "../fs/path"
-import { invalidateBookNarration } from "../query/invalidate-table"
 
 type NamedVoices<T> = Omit<T, "voiceNames"> & {
   voiceNames?: Record<string, string>
@@ -318,6 +320,15 @@ export async function setTtsVoice(
   return hydrateConfig(await ttsSetVoice(appConfigPath, language, voice))
 }
 
+export async function setTtsArchetypeVoice(
+  archetype: string,
+  voice?: TtsArchetypeVoice,
+): Promise<MobileTtsConfig> {
+  const config = await ttsSetArchetypeVoice(appConfigPath, archetype, voice)
+  await invalidateBookNarration()
+  return hydrateConfig(config)
+}
+
 export async function listTtsVoices(profileId: string): Promise<TtsVoice[]> {
   return ttsListVoices(
     appConfigPath,
@@ -345,6 +356,7 @@ export async function synthesizeTts(
 
 export type {
   QwenTtsModel,
+  TtsArchetypeVoice,
   TtsAudioArtifact,
   TtsConfig,
   TtsEngine,

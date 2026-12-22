@@ -1,3 +1,4 @@
+import { shouldUseVoicePicker } from "@my-reader/tools/llm-providers"
 import {
   isTtsCredentialRequiredError,
   ttsProviderMeta,
@@ -19,7 +20,7 @@ import { useTtsModelDiscovery } from "@/hooks/useTtsModelDiscovery"
 import { useTtsRemoval } from "@/hooks/useTtsRemovalConfirmation"
 import { apiErrorKind } from "@/lib/api-error"
 import { errorMessage } from "@/lib/error-presentation"
-import type { TtsModelDto } from "@/lib/tauri-specta"
+import type { TtsModelDto, TtsVoiceDto } from "@/lib/tauri-specta"
 import {
   mergeSharedTtsVoices,
   mergeTtsVoices,
@@ -56,6 +57,46 @@ function SharedVoicesFetchAction({
   )
 }
 
+function VoicePickerDialog({
+  voicePicker,
+  draft,
+  themeStyle,
+  onAdd,
+  onClose,
+}: {
+  voicePicker: { index: number | null; voices: TtsVoiceDto[] } | null
+  draft: TtsProviderDraft
+  themeStyle?: CSSProperties
+  onAdd: (ids: string[]) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  if (!voicePicker) return null
+  return (
+    <ModelDiscovery
+      title={t("providerEditor.voices")}
+      labels={{
+        searchPlaceholder: t("providerEditor.searchVoices"),
+        confirmLabel: t("providerEditor.addSelectedVoices"),
+        emptyLabel: t("providerEditor.noNewVoices"),
+        noMatchesLabel: t("providerEditor.noMatchingVoices"),
+      }}
+      models={voicePicker.voices.map((voice) => ({
+        id: voice.id,
+        label: voice.name ? `${voice.name} (${voice.id})` : voice.id,
+      }))}
+      existing={
+        voicePicker.index === null
+          ? draft.voices
+          : (draft.models[voicePicker.index]?.voices ?? [])
+      }
+      themeStyle={themeStyle}
+      onAdd={onAdd}
+      onClose={onClose}
+    />
+  )
+}
+
 export function TtsProviderModels({
   draft,
   previewModel,
@@ -75,6 +116,10 @@ export function TtsProviderModels({
   const confirmRemoval = useTtsRemoval()
   const [selected, setSelected] = useState<number | null>(0)
   const [showDiscovery, setShowDiscovery] = useState(false)
+  const [voicePicker, setVoicePicker] = useState<{
+    index: number | null
+    voices: TtsVoiceDto[]
+  } | null>(null)
   const { discover, voices: importing, fetchVoices } = useTtsModelDiscovery()
   const meta = ttsProviderMeta(draft.kind)
   const identity = (value: TtsProviderDraft) =>
@@ -200,6 +245,10 @@ export function TtsProviderModels({
       {
         onSuccess: (discovered) => {
           if (snapshot !== JSON.stringify(current.current)) return
+          if (shouldUseVoicePicker(discovered.length)) {
+            setVoicePicker({ index, voices: discovered })
+            return
+          }
           patch(index, mergeTtsVoices(model, discovered))
         },
         onError: (error) => handleCredentialError(error, fetchVoices.reset),
@@ -213,11 +262,26 @@ export function TtsProviderModels({
       {
         onSuccess: (discovered) => {
           if (snapshot !== JSON.stringify(current.current)) return
+          if (shouldUseVoicePicker(discovered.length)) {
+            setVoicePicker({ index: null, voices: discovered })
+            return
+          }
           onChange(mergeSharedTtsVoices(draft, discovered))
         },
         onError: (error) => handleCredentialError(error, fetchVoices.reset),
       },
     )
+  }
+  const applyPickedVoices = (ids: string[]) => {
+    if (!voicePicker) return
+    const chosen = voicePicker.voices.filter((voice) => ids.includes(voice.id))
+    if (voicePicker.index === null) {
+      onChange(mergeSharedTtsVoices(current.current, chosen))
+    } else {
+      const target = current.current.models[voicePicker.index]
+      if (target) patch(voicePicker.index, mergeTtsVoices(target, chosen))
+    }
+    setVoicePicker(null)
   }
   const rawDiscoveryError =
     discover.error || importing.error || fetchVoices.error
@@ -254,6 +318,13 @@ export function TtsProviderModels({
           onClose={() => setShowDiscovery(false)}
         />
       ) : null}
+      <VoicePickerDialog
+        voicePicker={voicePicker}
+        draft={draft}
+        themeStyle={themeStyle}
+        onAdd={applyPickedVoices}
+        onClose={() => setVoicePicker(null)}
+      />
       <fieldset disabled={busy} className="min-w-0">
         <ProviderModels
           fieldErrors={fieldErrors}

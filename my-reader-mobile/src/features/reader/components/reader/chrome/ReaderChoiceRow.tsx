@@ -10,6 +10,7 @@ import { ReaderListSelectionIndicator } from "./ReaderListSelectionControls"
 export function ReaderChoiceRow({
   title,
   detail,
+  leading,
   badge,
   badgePlacement = "inline",
   label = title,
@@ -24,6 +25,7 @@ export function ReaderChoiceRow({
 }: {
   title: string
   detail?: string
+  leading?: ReactNode
   badge?: ReactNode
   badgePlacement?: "inline" | "trailing"
   label?: string
@@ -89,6 +91,7 @@ export function ReaderChoiceRow({
               : "flex-row flex-wrap items-center gap-2"
           }
         >
+          {leading}
           <Text
             className={
               badgePlacement === "trailing"

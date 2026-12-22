@@ -1,25 +1,25 @@
-import { useEffect, useState } from "react"
-import { useTranslation } from "react-i18next"
 import { Check, List, ListChecks, Loader2, Search, X } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { CollapsibleSection } from "@/components/common/CollapsibleSection"
+import { FormTextField } from "@/components/common/FormTextField"
+import { StreamingStatusLine } from "@/components/common/StreamingStatusLine"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
 import { FieldError } from "@/components/ui/field"
-import { FormTextField } from "@/components/common/FormTextField"
-import { CollapsibleSection } from "@/components/common/CollapsibleSection"
-import { StreamingStatusLine } from "@/components/common/StreamingStatusLine"
 import { useBookNarration } from "@/hooks/reader/use-book-narration"
 import { errorMessage } from "@/lib/error-presentation"
+import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
 import type {
   BookCharacterDto,
   CharacterDraftInputDto,
   CharacterSourceDto,
 } from "@/lib/tauri-specta"
-import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
 import type { NarrationBook } from "./BookNarrationSettings"
 
-export type CharacterImportMode = "book" | "encyclopedia" | "prompt"
-type Organize = (input: CharacterDraftInputDto) => void
+export type CharacterImportMode = "book" | "encyclopedia"
+type Extract = (input: CharacterDraftInputDto) => void
 
 export function CharacterImportPanel({
   book,
@@ -34,15 +34,13 @@ export function CharacterImportPanel({
   saving: boolean
   onImport: (characters: BookCharacterDto[]) => void
 }) {
-  const { t } = useTranslation()
   const { draftCharacters, draftProgress, cancelDraft } = useBookNarration(
     book.libraryId,
     book.bookId,
   )
-  const [prompt, setPrompt] = useState("")
   const [candidates, setCandidates] = useState<BookCharacterDto[] | null>(null)
   const busy = draftCharacters.isPending || saving
-  const organize: Organize = (input) =>
+  const extract: Extract = (input) =>
     draftCharacters.mutate({ book, input }, { onSuccess: setCandidates })
   return (
     <div className="flex flex-col gap-4">
@@ -53,69 +51,89 @@ export function CharacterImportPanel({
         <CharacterCandidates
           candidates={candidates}
           saving={saving}
+          onRevise={() => setCandidates(null)}
           onImport={onImport}
         />
       ) : (
-        <>
-          {mode === "encyclopedia" ? (
-            <EncyclopediaPicker book={book} busy={busy} onOrganize={organize} />
-          ) : mode === "book" ? (
-            <BookIntroductionPicker
-              findIntroductions={findIntroductions}
-              busy={busy}
-              onOrganize={organize}
-            />
-          ) : (
-            <>
-              <FormTextField
-                multiline
-                minRows={6}
-                maxRows={12}
-                label={t("narration.prompt")}
-                placeholder={t("narration.promptPlaceholder")}
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-              />
-              <Button
-                disabled={busy || !prompt.trim()}
-                onClick={() => organize({ kind: "prompt", prompt })}
-              >
-                {t("narration.organize")}
-              </Button>
-            </>
-          )}
-          {draftCharacters.isPending ? (
-            <>
-              <StreamingStatusLine
-                text={draftProgress}
-                label={t("narration.organizing")}
-              />
-              <Button variant="ghost" onClick={cancelDraft}>
-                <X />
-                {t("common.cancel")}
-              </Button>
-            </>
-          ) : null}
-        </>
+        <ImportModeBody
+          book={book}
+          mode={mode}
+          findIntroductions={findIntroductions}
+          busy={busy}
+          extracting={draftCharacters.isPending}
+          draftProgress={draftProgress}
+          onCancelDraft={cancelDraft}
+          onExtract={extract}
+        />
       )}
     </div>
+  )
+}
+
+function ImportModeBody({
+  book,
+  mode,
+  findIntroductions,
+  busy,
+  extracting,
+  draftProgress,
+  onCancelDraft,
+  onExtract,
+}: {
+  book: NarrationBook
+  mode: CharacterImportMode
+  findIntroductions?: () => Promise<CharacterIntroduction[]>
+  busy: boolean
+  extracting: boolean
+  draftProgress: string
+  onCancelDraft: () => void
+  onExtract: Extract
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {mode === "encyclopedia" ? (
+        <EncyclopediaPicker book={book} busy={busy} onExtract={onExtract} />
+      ) : (
+        <BookIntroductionPicker
+          loadPassages={findIntroductions}
+          busy={busy}
+          onExtract={onExtract}
+        />
+      )}
+      {extracting ? (
+        <>
+          <StreamingStatusLine
+            text={draftProgress}
+            label={t("narration.extracting")}
+          />
+          <Button variant="ghost" onClick={onCancelDraft}>
+            <X />
+            {t("common.cancel")}
+          </Button>
+        </>
+      ) : null}
+    </>
   )
 }
 
 function CharacterCandidates({
   candidates,
   saving,
+  onRevise,
   onImport,
 }: {
   candidates: BookCharacterDto[]
   saving: boolean
+  onRevise: () => void
   onImport: (characters: BookCharacterDto[]) => void
 }) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState(
-    new Set(
-      candidates.flatMap((candidate, index) => (candidate.id ? [] : [index])),
-    ),
+    () =>
+      new Set(
+        candidates.flatMap((candidate, index) => (candidate.id ? [] : [index])),
+      ),
   )
   const allSelected =
     candidates.length > 0 && selected.size === candidates.length
@@ -189,15 +207,26 @@ function CharacterCandidates({
           </span>
         </label>
       ))}
-      <Button
-        disabled={!selected.size || saving}
-        onClick={() =>
-          onImport(candidates.filter((_, index) => selected.has(index)))
-        }
-      >
-        {saving ? <Loader2 className="animate-spin" /> : <Check />}
-        {t("narration.importSelected")}
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={saving}
+          onClick={onRevise}
+        >
+          {t("narration.reviseImport")}
+        </Button>
+        <Button
+          className="flex-1"
+          disabled={!selected.size || saving}
+          onClick={() =>
+            onImport(candidates.filter((_, index) => selected.has(index)))
+          }
+        >
+          {saving ? <Loader2 className="animate-spin" /> : <Check />}
+          {t("narration.importSelected")}
+        </Button>
+      </div>
     </>
   )
 }
@@ -205,17 +234,27 @@ function CharacterCandidates({
 function EncyclopediaPicker({
   book,
   busy,
-  onOrganize,
+  onExtract,
 }: {
   book: NarrationBook
   busy: boolean
-  onOrganize: Organize
+  onExtract: Extract
 }) {
   const { t } = useTranslation()
   const { searchSources } = useBookNarration(book.libraryId, book.bookId)
   const [query, setQuery] = useState(book.title)
   const [sources, setSources] = useState<CharacterSourceDto[] | null>(null)
   const [selected, setSelected] = useState<CharacterSourceDto | null>(null)
+  const autoSearchedRef = useRef(false)
+  const searchMutate = searchSources.mutate
+  useEffect(() => {
+    if (autoSearchedRef.current || !book.title.trim()) return
+    autoSearchedRef.current = true
+    searchMutate(
+      { ...book, title: book.title.trim() },
+      { onSuccess: setSources },
+    )
+  }, [book, searchMutate])
   const disabled = busy || searchSources.isPending
   return (
     <>
@@ -281,23 +320,23 @@ function EncyclopediaPicker({
       <Button
         disabled={disabled || !selected}
         onClick={() => {
-          if (selected) onOrganize({ kind: "encyclopedia", source: selected })
+          if (selected) onExtract({ kind: "encyclopedia", source: selected })
         }}
       >
-        {t("narration.organize")}
+        {t("narration.extract")}
       </Button>
     </>
   )
 }
 
 function BookIntroductionPicker({
-  findIntroductions,
+  loadPassages,
   busy,
-  onOrganize,
+  onExtract,
 }: {
-  findIntroductions?: () => Promise<CharacterIntroduction[]>
+  loadPassages?: () => Promise<CharacterIntroduction[]>
   busy: boolean
-  onOrganize: Organize
+  onExtract: Extract
 }) {
   const { t } = useTranslation()
   const [passages, setPassages] = useState<CharacterIntroduction[] | null>(null)
@@ -305,11 +344,20 @@ function BookIntroductionPicker({
   const [error, setError] = useState<unknown>(null)
   useEffect(() => {
     let active = true
-    void (findIntroductions?.() ?? Promise.resolve([]))
+    setPassages(null)
+    setSelected(new Set())
+    setError(null)
+    void (loadPassages?.() ?? Promise.resolve([]))
       .then((values) => {
         if (!active) return
         setPassages(values)
-        setSelected(new Set(values.map((_, index) => index)))
+        setSelected(
+          new Set(
+            values.flatMap((item, index) =>
+              item.defaultSelected === false ? [] : [index],
+            ),
+          ),
+        )
       })
       .catch((error: unknown) => {
         if (active) setError(error)
@@ -317,7 +365,7 @@ function BookIntroductionPicker({
     return () => {
       active = false
     }
-  }, [findIntroductions])
+  }, [loadPassages])
   return (
     <>
       {error ? <FieldError>{errorMessage(error)}</FieldError> : null}
@@ -341,7 +389,7 @@ function BookIntroductionPicker({
       <Button
         disabled={busy || !selected.size}
         onClick={() =>
-          onOrganize({
+          onExtract({
             kind: "book",
             passages: (passages ?? [])
               .filter((_, index) => selected.has(index))
@@ -349,7 +397,7 @@ function BookIntroductionPicker({
           })
         }
       >
-        {t("narration.organize")}
+        {t("narration.extract")}
       </Button>
     </>
   )

@@ -30,6 +30,7 @@ export function ProviderConnectionFields({
   credentialError,
   endpointSuggestions,
   endpointSuggestionsLabel,
+  alwaysShowSuggestions = false,
   onChange,
   validation,
 }: {
@@ -39,6 +40,7 @@ export function ProviderConnectionFields({
   credentialError?: string
   endpointSuggestions?: readonly EndpointSuggestionOption[]
   endpointSuggestionsLabel?: string
+  alwaysShowSuggestions?: boolean
   onChange: (value: Connection) => void
   validation: ReturnType<typeof useFormValidation>
 }) {
@@ -48,10 +50,11 @@ export function ProviderConnectionFields({
   latestValue.current = value
   const [endpointFocused, setEndpointFocused] = useState(false)
   const [suggestionsDismissed, setSuggestionsDismissed] = useState(false)
+  const canOpenSuggestions = alwaysShowSuggestions || !value.endpoint.trim()
   const showSuggestions =
     endpointFocused &&
     !suggestionsDismissed &&
-    !value.endpoint.trim() &&
+    canOpenSuggestions &&
     Boolean(endpointSuggestions?.length)
 
   const overlayItems = useMemo<readonly SuggestionOverlayItem[]>(() => {
@@ -67,7 +70,12 @@ export function ProviderConnectionFields({
   const handleChooseSuggestion = useCallback(
     (item: SuggestionOverlayItem) => {
       setSuggestionsDismissed(true)
-      onChange({ ...latestValue.current, endpoint: item.key })
+      const current = latestValue.current
+      onChange({
+        ...current,
+        endpoint: item.key,
+        name: !current.name.trim() && item.title ? item.title : current.name,
+      })
     },
     [onChange],
   )
@@ -112,7 +120,7 @@ export function ProviderConnectionFields({
             setSuggestionsDismissed(false)
           }}
           onPressIn={() => {
-            if (!value.endpoint.trim()) {
+            if (canOpenSuggestions) {
               setEndpointFocused(true)
               setSuggestionsDismissed(false)
             }

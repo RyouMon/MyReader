@@ -239,3 +239,22 @@ pub async fn narration_clear_reading_plan(
     .await
     .map_err(CoreFfiError::from_core)
 }
+
+#[uniffi::export(async_runtime = "tokio")]
+pub async fn narration_reassign_reading_plan_entry(
+    root: String,
+    book_id: f64,
+    content_version: String,
+    entry_id: String,
+    character_id: String,
+) -> Result<(), CoreFfiError> {
+    NarrationService::reassign_reading_plan_entry(
+        Path::new(&root),
+        required_i64(book_id, "bookId")?,
+        &content_version,
+        &entry_id,
+        &character_id,
+    )
+    .await
+    .map_err(CoreFfiError::from_core)
+}

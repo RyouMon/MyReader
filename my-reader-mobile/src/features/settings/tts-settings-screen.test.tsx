@@ -15,9 +15,11 @@ import {
 import { showAlertWithStatusBarRestore } from "@/src/constants/alert-with-status-bar"
 import {
   getTtsConfig,
+  setTtsArchetypeVoice,
   setTtsDefaultEngine,
   synthesizeTts,
 } from "@/src/services/core/tts"
+import { tts as readiumTts } from "@my-reader/readium"
 import TtsSettingsScreen from "./tts-settings-screen"
 
 let mockPlaybackRate = 1
@@ -225,6 +227,8 @@ jest.mock("@/src/design/tokens", () => ({
 
 jest.mock("@/src/services/core/tts", () => ({
   getTtsConfig: jest.fn().mockResolvedValue(mockProviderConfig),
+  listTtsVoices: jest.fn().mockResolvedValue([]),
+  setTtsArchetypeVoice: jest.fn(),
   setTtsDefaultEngine: jest.fn(),
   setTtsPlayback: jest.fn(),
   setTtsVoice: jest.fn(),
@@ -391,5 +395,104 @@ describe("TtsSettingsScreen preview", () => {
     expect(
       screen.getAllByText("Updated provider/gpt-4o-mini-tts").length,
     ).toBeGreaterThan(0)
+  })
+
+  it("configures, previews, switches to system, and resets a global voice archetype slot", async () => {
+    jest
+      .mocked(readiumTts.getSystemVoices)
+      .mockResolvedValue([
+        { id: "com.apple.voice.tingting", name: "Tingting", language: "zh-CN" },
+      ])
+    let currentConfig: Record<string, unknown> = {
+      ...mockProviderConfig,
+      archetypeVoices: [],
+    }
+    jest
+      .mocked(getTtsConfig)
+      .mockImplementation(async () => currentConfig as never)
+    jest
+      .mocked(setTtsArchetypeVoice)
+      .mockImplementation(async (_slot, voice) => {
+        currentConfig = {
+          ...currentConfig,
+          archetypeVoices: voice ? [voice] : [],
+        }
+        return currentConfig as never
+      })
+
+    render(<TtsSettingsScreen />)
+    const row = await screen.findByTestId("tts-archetype-row-youthMale")
+    expect(row.props.accessibilityValue).toEqual({
+      text: "narration.defaultModel",
+    })
+
+    fireEvent.press(row)
+    await screen.findByText(
+      "narration.archetypeAgeGroups.youth · narration.archetypes.youthMale",
+    )
+
+    // Bind slot to OpenAI provider -> auto-picks first voice ("other-voice")
+    fireEvent.press(screen.getByRole("radio", { name: "OpenAI" }))
+    await waitFor(() =>
+      expect(setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", {
+        archetype: "youthMale",
+        engine: "provider",
+        profileId: "openai",
+        voiceId: "other-voice",
+      }),
+    )
+
+    // Audition and select second voice ("reader-voice") inside the picker
+    const previewButtons = await screen.findAllByLabelText(
+      /settings\.tts\.previewAction · reader-voice/,
+    )
+    fireEvent.press(previewButtons[previewButtons.length - 1]!)
+    await waitFor(() =>
+      expect(synthesizeTts).toHaveBeenCalledWith(
+        expect.objectContaining({
+          profileId: "openai",
+          voiceId: "reader-voice",
+        }),
+        expect.any(Object),
+      ),
+    )
+
+    const readerRadios = screen.getAllByRole("radio", {
+      name: /reader-voice · Multilingual/,
+    })
+    fireEvent.press(readerRadios[readerRadios.length - 1]!)
+    await waitFor(() =>
+      expect(setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", {
+        archetype: "youthMale",
+        engine: "provider",
+        profileId: "openai",
+        voiceId: "reader-voice",
+      }),
+    )
+
+    // Switch slot to system voice -> loads system voices and persists first voice
+    fireEvent.press(screen.getByRole("radio", { name: "narration.system" }))
+    await waitFor(() =>
+      expect(setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", {
+        archetype: "youthMale",
+        engine: "system",
+        voiceId: "com.apple.voice.tingting",
+      }),
+    )
+
+    // Reset back to default inheritance and close modal
+    fireEvent.press(
+      screen.getByRole("radio", { name: "narration.defaultModel" }),
+    )
+    await waitFor(() =>
+      expect(setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", undefined),
+    )
+    const closeButtons = screen.getAllByRole("button", { name: "common.close" })
+    fireEvent.press(closeButtons[closeButtons.length - 1]!)
+    expect(
+      screen.queryByText(
+        "narration.archetypeAgeGroups.youth · narration.archetypes.youthMale",
+      ),
+    ).toBeNull()
   })
 })

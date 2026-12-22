@@ -7,6 +7,7 @@
     "./tts-buffer": "./src/tts-buffer.ts",
     "./tts-performance": "./src/tts-performance.ts",
     "./llm-progress": "./src/llm-progress.ts",
+    "./llm-providers": "./src/llm-providers.ts",
     "./tts-voice-names": "./src/tts-voice-names.ts",
     "./tts-providers": "./src/tts-providers.ts",
     "./tts-selection-usage": "./src/tts-selection-usage.ts",

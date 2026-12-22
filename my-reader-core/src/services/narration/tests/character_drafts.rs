@@ -374,3 +374,81 @@ async fn invalid_encyclopedia_sources_are_rejected_before_network_access() {
     }
     assert!(server.requests.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn dense_cast_over_eighty_characters_and_nullable_optional_fields_succeed() {
+    let server = fixture().await;
+    let mut provider = profile(server.endpoint.clone());
+    provider.model = "large-cast".into();
+    let request = draft_request(CharacterDraftInput::Book {
+        passages: vec![CharacterPassage {
+            title: "角色介绍".into(),
+            text: "●银河帝国●\n鲁道夫·冯·高登巴姆 皇帝".into(),
+        }],
+    });
+    let candidates = draft::draft(&server.endpoint, &request, &provider, None, None)
+        .await
+        .unwrap();
+    assert_eq!(candidates.len(), 84);
+    assert_eq!(candidates[0].name, "角色1");
+    assert!(candidates[0].nicknames.is_empty());
+    assert_eq!(candidates[1].name, "角色2");
+    assert_eq!(candidates[1].description, "");
+}
+
+#[tokio::test]
+async fn accepts_bare_array_character_list_and_null_entries_inside_nicknames() {
+    let server = fixture().await;
+    let mut provider = profile(server.endpoint.clone());
+    provider.model = "bare-array".into();
+    let request = draft_request(CharacterDraftInput::Book {
+        passages: vec![CharacterPassage {
+            title: "角色介绍".into(),
+            text: "莱因哈特：银河帝国皇帝。".into(),
+        }],
+    });
+    let candidates = draft::draft(&server.endpoint, &request, &provider, None, None)
+        .await
+        .unwrap();
+    assert_eq!(candidates.len(), 1);
+    assert_eq!(candidates[0].name, "莱因哈特");
+    assert_eq!(candidates[0].nicknames, vec!["金发小子"]);
+}
+
+#[tokio::test]
+async fn book_passages_chunk_dense_character_lists_on_line_boundaries() {
+    let server = fixture().await;
+    let mut provider = profile(server.endpoint.clone());
+    provider.model = "echo-lines".into();
+    let dense_cast = (1..=84)
+        .map(|index| format!("角色{index:02}：银河帝国一级上将，曾参与多次星际会战与舰队指挥。"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let request = draft_request(CharacterDraftInput::Book {
+        passages: vec![CharacterPassage {
+            title: "角色介绍".into(),
+            text: dense_cast,
+        }],
+    });
+    let candidates = draft::draft(&server.endpoint, &request, &provider, None, None)
+        .await
+        .unwrap();
+    assert_eq!(candidates.len(), 84);
+    let requests = server.requests.lock().unwrap();
+    assert!(
+        requests.len() >= 2,
+        "expected dense 84-line cast to split into multiple chunks, got {}",
+        requests.len()
+    );
+    for req in requests.iter() {
+        let input: Value =
+            serde_json::from_str(req["messages"][1]["content"].as_str().unwrap()).unwrap();
+        let content = input["sources"][0]["content"].as_str().unwrap();
+        for line in content.lines() {
+            assert!(
+                line.starts_with("角色") && line.ends_with('。'),
+                "chunk split an entry mid-line: {line}"
+            );
+        }
+    }
+}

@@ -28,6 +28,10 @@
     "selectModels": "利用可能なモデルを選択",
     "searchModels": "モデルを検索",
     "noMatchingModels": "一致するモデルがありません",
+    "noNewVoices": "利用可能な音声はすべて追加されています",
+    "addSelectedVoices": "選択した音声を追加",
+    "searchVoices": "音声を検索",
+    "noMatchingVoices": "一致する音声がありません",
     "modelAdded": "追加済み",
     "selectedCount": "{{count}} 件選択中",
     "audioFormat": "音声形式",
@@ -56,7 +60,8 @@
     "save": "保存",
     "cancel": "キャンセル",
     "delete": "削除",
-    "advanced": "詳細設定"
+    "advanced": "詳細設定",
+    "testModel": "テストモデル"
   },
   "narration": {
     "plan": {
@@ -67,7 +72,8 @@
       "analyzing": "分析中…",
       "empty": "読み上げ計画はありません",
       "select": "段落を選択",
-      "clearSelected": "選択項目を消去"
+      "clearSelected": "選択項目を消去",
+      "changeSpeaker": "話者を変更"
     },
     "select": "選択",
     "deselect": "選択を解除",
@@ -106,18 +112,47 @@
     "confirmMerge": "統合を確定",
     "manualAdd": "手動で追加",
     "fromBook": "この本から追加",
-    "organize": "AI で整理",
-    "organizing": "整理中…",
-    "prompt": "指示",
-    "promptPlaceholder": "登場人物の紹介を貼り付けるか、人物情報と整理の指示を入力してください。",
     "searchQuery": "検索語",
     "search": "検索",
     "chooseSource": "該当する作品を選択してください。",
     "noSources": "一致する百科事典の記事が見つかりません。",
-    "noBookIntroduction": "この本に読み取り可能な登場人物の紹介が見つかりません。",
+    "noBookIntroduction": "この本から読み取り可能な人物紹介や本文が見つかりませんでした。",
     "alreadyExists": "登録済み",
     "willReplace": "上書き予定",
-    "replaceCharacter": "{{name}}を上書き"
+    "replaceCharacter": "{{name}}を上書き",
+    "enableNoticeWithModel": "現在の本文と前後の文脈が {{model}} に送信されます。",
+    "configureLlm": "LLM プロバイダーを設定",
+    "noCharactersSummary": "登場人物は未登録",
+    "characterSummary": "{{count}} 人の登場人物",
+    "characterSummaryUnvoiced": "{{count}} 人 · {{unvoiced}} 人未割り当て",
+    "mergeDescription": "このシリーズ内の複数の本に個別の人物設定があります。編集や朗読の前に統合してください。",
+    "reviseImport": "選び直す",
+    "autoAssignVoices": "音声を自動割り当て",
+    "instructionsUnsupported": "選択中のエンジンまたはモデルは朗読指示に対応していません。",
+    "extract": "人物を抽出",
+    "extracting": "抽出中…",
+    "archetypesTitle": "汎用キャラクター音声",
+    "archetypesDescription": "年齢と性別ごとのグローバル汎用音声を設定し、本ごとに再設定せずキャラクターを割り当てます。",
+    "archetype": "汎用音声",
+    "archetypeAgeGroups": {
+      "child": "子ども",
+      "youth": "青少年",
+      "adult": "成人",
+      "elder": "老人"
+    },
+    "archetypes": {
+      "childMale": "男児",
+      "childFemale": "女児",
+      "youthMale": "少年",
+      "youthFemale": "少女",
+      "adultMale": "成人男性",
+      "adultFemale": "成人女性",
+      "elderMale": "高齢男性",
+      "elderFemale": "高齢女性"
+    },
+    "autoCastHint": "自動割り当てに使う汎用音声またはプロバイダー音声を選択してください。汎用音声を使う人物には朗読指示が自動作成されます。",
+    "autoCastStart": "割り当てを開始",
+    "autoCasting": "音声と朗読指示を割り当て中…"
   },
   "appUpdates": {
     "title": "アプリの更新",

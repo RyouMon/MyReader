@@ -54,7 +54,7 @@ pub(super) async fn synthesize(
     }
 }
 
-fn is_v1_endpoint(endpoint: &str) -> bool {
+pub(super) fn is_v1_endpoint(endpoint: &str) -> bool {
     let path = endpoint.trim().trim_end_matches('/');
     path.ends_with("/api/v1/tts") || path.ends_with("/v1/tts")
 }

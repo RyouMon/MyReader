@@ -30,7 +30,6 @@ import { FormSlider } from "@/components/common/FormSlider"
 import { FormSuggestionField } from "@/components/common/FormSuggestionField"
 import { FormSwitch } from "@/components/common/FormSwitch"
 import { FormTextField } from "@/components/common/FormTextField"
-import { useProviderCredential } from "@/hooks/useProviderCredential"
 import { GroupList, GroupListItem } from "@/components/common/GroupList"
 import { RowActions } from "@/components/common/RowActions"
 import { SaveButton } from "@/components/common/SaveButton"
@@ -38,6 +37,7 @@ import { SectionHeader } from "@/components/common/SectionHeader"
 import { StatusNotice } from "@/components/common/StatusNotice"
 import { TtsPreviewButton } from "@/components/common/TtsPreviewButton"
 import { VoiceSelect } from "@/components/common/VoiceSelect"
+import { TtsArchetypeVoices } from "@/components/settings/TtsArchetypeVoices"
 import {
   TtsProviderModels,
   TtsTestModelSelect,
@@ -47,6 +47,7 @@ import { FieldGroup } from "@/components/ui/field"
 import { Separator } from "@/components/ui/separator"
 import { TTS_PITCH_RANGE, TTS_SPEED_RANGE } from "@/constants/tts"
 import { useFormValidation } from "@/hooks/useFormValidation"
+import { useProviderCredential } from "@/hooks/useProviderCredential"
 import { useProviderTtsVoices } from "@/hooks/useQwenTts"
 import { useTtsPreviewPlayer } from "@/hooks/useTtsPreviewPlayer"
 import {
@@ -319,6 +320,15 @@ export default function SpeechSection() {
               onCheckedChange={(checked) =>
                 void updatePlayback({ skipFootnotes: checked })
               }
+            />
+            <Separator />
+            <TtsArchetypeVoices
+              config={config}
+              saving={saving}
+              systemVoices={systemVoices}
+              previewLanguage={previewLanguage}
+              onConfigChange={applyConfig}
+              onError={setError}
             />
           </FieldGroup>
         ) : null}

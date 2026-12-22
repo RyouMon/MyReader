@@ -165,6 +165,25 @@ fn global_usages(config: &TtsConfig, removed: &[RemovedTtsSelection]) -> Vec<Tts
             }
         }
     }
+    for (archetype, voice) in &config.archetype_voices {
+        if removed.iter().any(|item| item.matches(voice)) {
+            if let TtsVoiceRef::Provider {
+                profile_id,
+                voice_id,
+            } = voice
+            {
+                usages.push(TtsSelectionUsage {
+                    profile_id: profile_id.clone(),
+                    voice_id: Some(voice_id.clone()),
+                    language: None,
+                    library_name: None,
+                    scope_name: None,
+                    book_id: None,
+                    character_name: Some(format!("archetype:{}", archetype.as_str())),
+                });
+            }
+        }
+    }
     usages
 }
 

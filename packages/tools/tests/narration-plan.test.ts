@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest"
 import {
-  narrationPlanLocator,
-  narrationPlanIndex,
-  narrationSpeechForText,
-  narrationSpeechForEntry,
-  narrationSourceKey,
+  buildCastTargetTree,
+  castNodeCheckState,
+  collectSelectedCastTargets,
+  defaultCastTreeSelection,
+  isStoryFrontMatter,
+  isVoiceArchetype,
   narrationCharacterColor,
+  narrationPlanIndex,
+  narrationPlanLocator,
+  narrationSourceKey,
+  narrationSpeechForEntry,
+  narrationSpeechForText,
+  planNarrationWindows,
   type ReadingPlanEntry,
+  toggleCastTreeNode,
+  VOICE_ARCHETYPES,
 } from "../src/narration-plan"
 
 describe("current reading-plan speech", () => {
@@ -254,4 +263,198 @@ it("reuses paragraph annotations at a mid-paragraph start without repeating or d
   expect(() => narrationSpeechForText(speech, "missing")).toThrow(
     "NARRATION_PLAN_INVALID",
   )
+})
+
+describe("planNarrationWindows", () => {
+  it("prioritizes an immediate startup window at startIndex followed by forward background windows", () => {
+    const units = Array.from({ length: 12 }, (_, index) => ({
+      id: `u${index}`,
+      text: "x".repeat(100),
+    }))
+    const windows = planNarrationWindows(units, 4, {
+      initialUnits: 3,
+      initialChars: 250,
+      backgroundUnits: 4,
+      backgroundChars: 350,
+    })
+    // Initial window stops at 2 units (200 chars; 3rd would exceed 250)
+    expect(windows.map((group) => group.map((u) => u.id))).toEqual([
+      ["u4", "u5"],
+      ["u6", "u7", "u8"],
+      ["u9", "u10", "u11"],
+    ])
+  })
+
+  it("always includes at least one unit even if a single unit exceeds the char budget", () => {
+    const units = [
+      { id: "huge", text: "a".repeat(4000) },
+      { id: "next", text: "b".repeat(50) },
+    ]
+    const windows = planNarrationWindows(units, 0, {
+      initialUnits: 5,
+      initialChars: 500,
+      backgroundUnits: 5,
+      backgroundChars: 500,
+    })
+    expect(windows.map((group) => group.map((u) => u.id))).toEqual([
+      ["huge"],
+      ["next"],
+    ])
+  })
+
+  it("handles empty inputs and clamps out-of-range start indexes", () => {
+    expect(planNarrationWindows([], 0)).toEqual([])
+    const units = [{ id: "only", text: "hi" }]
+    expect(planNarrationWindows(units, -3)).toEqual([units])
+    expect(planNarrationWindows(units, 99)).toEqual([units])
+  })
+})
+
+describe("cast target tree and global voice archetypes", () => {
+  type Voice = {
+    engine: "provider" | "system"
+    profileId?: string
+    voiceId: string
+  }
+
+  const buildFixtureTree = () =>
+    buildCastTargetTree<Voice>({
+      archetypeLabel: "通用配音",
+      ageGroupLabel: (group) => group,
+      archetypeSlotLabel: (slot) => slot,
+      providers: [
+        {
+          id: "prov-1",
+          name: "Qwen",
+          models: [
+            {
+              id: "model-1",
+              name: "qwen3-tts",
+              voices: [
+                {
+                  id: "v1",
+                  label: "云希",
+                  voice: {
+                    engine: "provider",
+                    profileId: "model-1",
+                    voiceId: "v1",
+                  },
+                  gender: "male",
+                },
+                {
+                  id: "v2",
+                  label: "小樱",
+                  voice: {
+                    engine: "provider",
+                    profileId: "model-1",
+                    voiceId: "v2",
+                  },
+                  gender: "female",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      systemLabel: "系统",
+      systemVoices: [
+        {
+          id: "sys-1",
+          label: "Tingting",
+          voice: { engine: "system", voiceId: "sys-1" },
+        },
+      ],
+    })
+
+  it("validates all 8 voice archetypes and defaults tree selection to archetypes", () => {
+    expect(VOICE_ARCHETYPES).toHaveLength(8)
+    for (const slot of VOICE_ARCHETYPES) {
+      expect(isVoiceArchetype(slot)).toBe(true)
+    }
+    expect(isVoiceArchetype("unknownSlot")).toBe(false)
+
+    const tree = buildFixtureTree()
+    const initial = defaultCastTreeSelection()
+    expect(castNodeCheckState(tree[0]!, initial)).toBe("checked")
+    expect(castNodeCheckState(tree[1]!, initial)).toBe("unchecked")
+    const targets = collectSelectedCastTargets(tree, initial)
+    expect(targets).toHaveLength(8)
+    expect(targets.every((t) => t.kind === "archetype")).toBe(true)
+  })
+
+  it("cascades parent/child toggles and reports indeterminate states accurately", () => {
+    const tree = buildFixtureTree()
+    const providerNode = tree[1]!
+    const modelNode = providerNode.children![0]!
+    const firstVoiceNode = modelNode.children![0]!
+
+    // Toggle single voice -> provider & model become indeterminate
+    let selected = toggleCastTreeNode(firstVoiceNode, new Set())
+    expect(castNodeCheckState(firstVoiceNode, selected)).toBe("checked")
+    expect(castNodeCheckState(modelNode, selected)).toBe("indeterminate")
+    expect(castNodeCheckState(providerNode, selected)).toBe("indeterminate")
+
+    // Toggle provider when indeterminate -> checks all voices under provider
+    selected = toggleCastTreeNode(providerNode, selected)
+    expect(castNodeCheckState(providerNode, selected)).toBe("checked")
+    expect(collectSelectedCastTargets(tree, selected)).toEqual([
+      {
+        kind: "voice",
+        voice: { engine: "provider", profileId: "model-1", voiceId: "v1" },
+        label: "Qwen/qwen3-tts: 云希",
+        gender: "male",
+      },
+      {
+        kind: "voice",
+        voice: { engine: "provider", profileId: "model-1", voiceId: "v2" },
+        label: "Qwen/qwen3-tts: 小樱",
+        gender: "female",
+      },
+    ])
+
+    // Toggle provider when checked -> unchecks all voices under provider
+    selected = toggleCastTreeNode(providerNode, selected)
+    expect(castNodeCheckState(providerNode, selected)).toBe("unchecked")
+    expect(collectSelectedCastTargets(tree, selected)).toEqual([])
+  })
+})
+
+describe("isStoryFrontMatter", () => {
+  it("recognizes metadata, synopsis, author bio, colophon and cast directory sections", () => {
+    expect(isStoryFrontMatter({ href: "Text/message.xhtml" })).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section001.xhtml", title: "简介" }),
+    ).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section001.xhtml", heading: "简 介" }),
+    ).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section002.xhtml", title: "作者介绍" }),
+    ).toBe(true)
+    expect(
+      isStoryFrontMatter({ href: "Text/Section005.xhtml", title: "角色介绍" }),
+    ).toBe(true)
+    expect(isStoryFrontMatter({ title: "Table of Contents" })).toBe(true)
+  })
+
+  it("does not misclassify narrative story chapters", () => {
+    expect(
+      isStoryFrontMatter({
+        href: "Text/Section007.xhtml",
+        title: "第一章 在边境上",
+      }),
+    ).toBe(false)
+    expect(
+      isStoryFrontMatter({
+        href: "Text/Section008.xhtml",
+        heading: "这是在宇宙历八〇〇年八月，伊谢尔伦共和政府成立三天后的事情。",
+      }),
+    ).toBe(false)
+    expect(
+      isStoryFrontMatter({
+        href: "Text/ch01.xhtml",
+        title: "Chapter 1: A Forecast of Rain",
+      }),
+    ).toBe(false)
+  })
 })

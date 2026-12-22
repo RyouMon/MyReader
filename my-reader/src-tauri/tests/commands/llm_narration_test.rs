@@ -30,10 +30,32 @@ fn server() -> Server {
                 let request: Value = serde_json::from_slice(&bytes).unwrap();
                 let messages = request.get("messages").or_else(|| request.get("input")).unwrap().as_array().unwrap();
                 let last = messages.last().unwrap()["content"].as_str().unwrap();
-                let output = if messages[0]["content"].as_str().unwrap().starts_with("You assign") {
+                let sys = messages[0]["content"].as_str().unwrap();
+                let output = if sys.starts_with("You assign") {
                     let input: Value = serde_json::from_str(last).unwrap();
                     json!({"segments":[{"from":"u0","through":format!("u{}", input["units"].as_array().unwrap().len() - 1),"characterId":"alice","delivery":"happy","parts":[]}]})
-                } else { json!({"ok":true}) };
+                } else if sys.starts_with("Assign each fictional character") {
+                    let input: Value = serde_json::from_str(last).unwrap();
+                    let assignments: Vec<Value> = input["characters"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|character| {
+                            json!({
+                                "id": character["id"],
+                                "targetId": "t0",
+                                "instructions": "清亮少年音，语速轻快"
+                            })
+                        })
+                        .collect();
+                    json!({"assignments": assignments})
+                } else if sys.contains("Extract named fictional characters") {
+                    let input: Value = serde_json::from_str(last).unwrap();
+                    let url = input["sources"][0]["url"].as_str().unwrap();
+                    json!({"characters":[{"name":"尤利安","nicknames":["敏兹"],"description":"14岁少年跟班","sourceUrl":url}]})
+                } else {
+                    json!({"ok":true})
+                };
                 warp::reply::json(&if request.get("input").is_some() { json!({"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":output.to_string()}]}]}) } else { json!({"choices":[{"finish_reason":"stop","message":{"content":output.to_string()}}]}) })
             });
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -262,4 +284,239 @@ fn cancelling_a_draft_before_start_prevents_work_without_cancelling_other_reques
     request["requestId"] = json!("another-draft");
     let error = invoke_err(&app, "draft_book_characters", request);
     assert!(!error.message.contains("NARRATION_CANCELLED"));
+}
+
+#[tokio::test]
+async fn archetype_voices_auto_cast_and_reading_plan_commands_work_end_to_end() {
+    let root = tempfile::tempdir().unwrap();
+    let db = create_calibre_db(root.path()).await;
+    db.execute_unprepared("INSERT INTO books (id, title, path) VALUES (9, 'Legend', 'Book9')")
+        .await
+        .unwrap();
+    let config = AppConfig {
+        libraries: vec![LibraryConfig {
+            id: "library".into(),
+            name: "Fixture".into(),
+            path: root.path().to_str().unwrap().into(),
+            source_type: Some("local".into()),
+            library_type: Default::default(),
+            data_source_id: None,
+            source_path: None,
+        }],
+        active_library_id: Some("library".into()),
+        ..Default::default()
+    };
+    let app = TestApp::with_config(config.clone());
+    seed_config_file(&app, &config);
+    let server = server();
+    let _: Value = invoke_ok(
+        &app,
+        "upsert_llm_profile",
+        json!({"input": input(&server.endpoint)}),
+    );
+    let _: Value = invoke_ok(
+        &app,
+        "upsert_tts_profile",
+        json!({"input": {
+            "profile": {
+                "id": "tts-arch",
+                "name": "Archetype TTS",
+                "kind": "openAiCompatible",
+                "endpoint": "https://tts.example/v1",
+                "model": "speech",
+                "options": {"kind": "openAiCompatible", "responseFormat": "mp3", "voices": ["youth-v", "narrator-v"]}
+            },
+            "credential": null,
+            "clearCredential": false
+        }}),
+    );
+
+    for slot in [
+        "childMale",
+        "childFemale",
+        "youthMale",
+        "youthFemale",
+        "adultMale",
+        "adultFemale",
+        "elderMale",
+        "elderFemale",
+    ] {
+        let updated: Value = invoke_ok(
+            &app,
+            "set_tts_archetype_voice",
+            json!({
+                "archetype": slot,
+                "voice": {"engine": "provider", "profileId": "tts-arch", "voiceId": "youth-v"}
+            }),
+        );
+        assert_eq!(
+            updated["archetypeVoices"][slot]["voiceId"],
+            json!("youth-v")
+        );
+    }
+    let cleared: Value = invoke_ok(
+        &app,
+        "set_tts_archetype_voice",
+        json!({"archetype": "elderFemale", "voice": null}),
+    );
+    assert!(cleared["archetypeVoices"].get("elderFemale").is_none());
+
+    let mut settings: Value = invoke_ok(
+        &app,
+        "get_book_narration",
+        json!({"libraryId": "library", "bookId": 9}),
+    );
+    settings["enabled"] = json!(true);
+    settings["characters"].as_array_mut().unwrap().push(json!({
+        "id": "alice",
+        "name": "Alice",
+        "nicknames": [],
+        "description": "commander",
+        "voice": {"engine": "provider", "profileId": "tts-arch", "voiceId": "narrator-v"},
+        "instructions": "calm",
+        "source": null
+    }));
+    let saved: Value = invoke_ok(
+        &app,
+        "save_book_narration",
+        json!({"libraryId": "library", "settings": settings}),
+    );
+
+    let drafted: Vec<Value> = invoke_ok(
+        &app,
+        "draft_book_characters",
+        json!({
+            "libraryId": "library",
+            "requestId": "draft-julian",
+            "onProgress": "__CHANNEL__:0",
+            "request": {
+                "book": {"bookId": 9, "title": "Legend", "authors": [], "language": "zh"},
+                "input": {"kind": "book", "passages": [{"title": "角色介绍", "text": "尤利安·敏兹：14岁少年"}]}
+            }
+        }),
+    );
+    assert_eq!(drafted.len(), 1);
+    assert_eq!(drafted[0]["name"], "尤利安");
+
+    let mut with_julian = saved;
+    with_julian["characters"]
+        .as_array_mut()
+        .unwrap()
+        .push(drafted[0].clone());
+    let _: Value = invoke_ok(
+        &app,
+        "save_book_narration",
+        json!({"libraryId": "library", "settings": with_julian}),
+    );
+
+    let cast: Value = invoke_ok(
+        &app,
+        "auto_cast_book_characters",
+        json!({
+            "libraryId": "library",
+            "requestId": "cast-julian",
+            "onProgress": "__CHANNEL__:0",
+            "request": {
+                "bookId": 9,
+                "language": "zh",
+                "targets": [
+                    {"kind": "archetype", "archetype": "youthMale"},
+                    {
+                        "kind": "voice",
+                        "voice": {"engine": "provider", "profileId": "tts-arch", "voiceId": "narrator-v"},
+                        "label": "Narrator V",
+                        "gender": "female"
+                    }
+                ]
+            }
+        }),
+    );
+    let julian = cast["characters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "尤利安")
+        .unwrap();
+    assert_eq!(julian["archetype"], "youthMale");
+    assert!(julian["voice"].is_null());
+    assert_eq!(julian["instructions"], "清亮少年音，语速轻快");
+    let julian_id = julian["id"].as_str().unwrap().to_owned();
+
+    let _: () = invoke_ok(
+        &app,
+        "analyze_book_narration",
+        json!({
+            "libraryId": "library",
+            "requestId": "analyze-9",
+            "onProgress": "__CHANNEL__:0",
+            "requests": [{
+                "bookId": 9,
+                "contentVersion": "v1",
+                "sourceKey": "ch1",
+                "position": 0.1,
+                "text": "请多指教。",
+                "before": "",
+                "after": ""
+            }]
+        }),
+    );
+    let plan: Vec<Value> = invoke_ok(
+        &app,
+        "get_book_reading_plan",
+        json!({
+            "libraryId": "library",
+            "bookId": 9,
+            "contentVersion": "v1",
+            "defaultVoice": {"engine": "system", "voiceId": ""}
+        }),
+    );
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0]["characterId"], "alice");
+    let entry_id = plan[0]["id"].as_str().unwrap().to_owned();
+
+    let _: () = invoke_ok(
+        &app,
+        "reassign_book_reading_plan_entry",
+        json!({
+            "libraryId": "library",
+            "bookId": 9,
+            "contentVersion": "v1",
+            "entryId": entry_id,
+            "characterId": julian_id
+        }),
+    );
+    let reassigned: Vec<Value> = invoke_ok(
+        &app,
+        "get_book_reading_plan",
+        json!({
+            "libraryId": "library",
+            "bookId": 9,
+            "contentVersion": "v1",
+            "defaultVoice": {"engine": "system", "voiceId": ""}
+        }),
+    );
+    assert_eq!(reassigned[0]["characterName"], "尤利安");
+    assert_eq!(reassigned[0]["speech"]["voice"]["voiceId"], "youth-v");
+
+    let _: () = invoke_ok(
+        &app,
+        "clear_book_reading_plan",
+        json!({
+            "libraryId": "library",
+            "bookId": 9,
+            "contentVersion": "v1",
+            "ids": []
+        }),
+    );
+    let empty_plan: Vec<Value> = invoke_ok(
+        &app,
+        "get_book_reading_plan",
+        json!({
+            "libraryId": "library",
+            "bookId": 9,
+            "contentVersion": "v1",
+            "defaultVoice": {"engine": "system", "voiceId": ""}
+        }),
+    );
+    assert!(empty_plan.is_empty());
 }

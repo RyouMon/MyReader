@@ -1,5 +1,9 @@
-import { publication, search, type Locator } from "@my-reader/readium"
-import { findCharacterIntroductions } from "./character-introductions"
+import { type Locator, publication, search } from "@my-reader/readium"
+import {
+  extractStoryPassages,
+  findBookCharacterPassages,
+  findCharacterIntroductions,
+} from "./character-introductions"
 
 jest.mock("@my-reader/readium", () => ({
   publication: { getSnapshot: jest.fn(), getContent: jest.fn() },
@@ -106,4 +110,174 @@ it("cancels an active native search when the page is left", async () => {
   ).rejects.toMatchObject({ name: "AbortError" })
   expect(search.cancel).toHaveBeenCalledWith("search")
   expect(publication.getContent).not.toHaveBeenCalled()
+})
+
+it("extracts up to three substantial story chapters prioritizing currentHref", async () => {
+  const longText = (prefix: string) =>
+    `${prefix}。${"陈默推开教室门，向林岚点了点头。".repeat(12)}`
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "ch1.xhtml", title: "第一章 初遇" },
+      { href: "ch3.xhtml", title: "第三章 重逢" },
+    ],
+    readingOrder: [
+      { href: "cover.xhtml", type: "application/xhtml+xml" },
+      { href: "ch1.xhtml", type: "application/xhtml+xml" },
+      { href: "ch2.xhtml", type: "application/xhtml+xml" },
+      { href: "ch3.xhtml", type: "application/xhtml+xml" },
+      { href: "ch4.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances:
+          loc?.href === "cover.xhtml"
+            ? [passage("cover.xhtml", "封面")]
+            : [passage(loc!.href, longText(loc!.href))],
+      }) as never,
+  )
+
+  const passages = await extractStoryPassages(
+    "book",
+    new AbortController().signal,
+    "ch3.xhtml",
+  )
+  expect(passages).toHaveLength(3)
+  expect(passages[0]).toMatchObject({ id: "ch3.xhtml", title: "第三章 重逢" })
+  expect(passages[1]).toMatchObject({ id: "ch1.xhtml", title: "第一章 初遇" })
+  expect(passages[2]).toMatchObject({ id: "ch2.xhtml" })
+})
+
+it("skips front matter, colophon, synopsis, author bio and cast directory to reach opening story chapters", async () => {
+  const prose = (label: string) =>
+    `${label}：${"尤里安坐在长板凳上回想着杨威利曾说的话，轻声叹气。".repeat(8)}`
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "Section001.xhtml", title: "简介" },
+      { href: "Section002.xhtml", title: "作者介绍" },
+      { href: "Section005.xhtml", title: "角色介绍" },
+      { href: "Section007.xhtml", title: "第一章 在边境上" },
+      { href: "Section010.xhtml", title: "第二章 夏末的蔷薇" },
+    ],
+    readingOrder: [
+      { href: "cover.xhtml", type: "application/xhtml+xml" },
+      { href: "title.xhtml", type: "application/xhtml+xml" },
+      { href: "message.xhtml", type: "application/xhtml+xml" },
+      { href: "logo.xhtml", type: "application/xhtml+xml" },
+      { href: "contents.xhtml", type: "application/xhtml+xml" },
+      { href: "Section001.xhtml", type: "application/xhtml+xml" },
+      { href: "Section002.xhtml", type: "application/xhtml+xml" },
+      { href: "Section003.xhtml", type: "application/xhtml+xml" },
+      { href: "Section004.xhtml", type: "application/xhtml+xml" },
+      { href: "Section005.xhtml", type: "application/xhtml+xml" },
+      { href: "Section006.xhtml", type: "application/xhtml+xml" },
+      { href: "Section007.xhtml", type: "application/xhtml+xml" },
+      { href: "Section008.xhtml", type: "application/xhtml+xml" },
+      { href: "Section010.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  const contentByHref: Record<string, string> = {
+    "cover.xhtml": "封面",
+    "title.xhtml": "银河英雄传说",
+    "message.xhtml": prose("制作信息"),
+    "logo.xhtml": "制作者",
+    "contents.xhtml": "目录",
+    "Section001.xhtml": prose("简 介"),
+    "Section002.xhtml": prose("作者介绍"),
+    "Section003.xhtml": "",
+    "Section004.xhtml": "我的征途是星辰大海",
+    "Section005.xhtml": prose("角色介绍"),
+    "Section006.xhtml": "第一章 在边境上",
+    "Section007.xhtml": prose("第一章 Ⅰ"),
+    "Section008.xhtml": prose("第一章 Ⅱ"),
+    "Section010.xhtml": prose("第二章 Ⅰ"),
+  }
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances: contentByHref[loc!.href]
+          ? [passage(loc!.href, contentByHref[loc!.href]!)]
+          : [],
+      }) as never,
+  )
+
+  const passages = await extractStoryPassages(
+    "book",
+    new AbortController().signal,
+    "Section005.xhtml",
+  )
+  expect(passages.map((item) => item.id)).toEqual([
+    "Section007.xhtml",
+    "Section008.xhtml",
+    "Section010.xhtml",
+  ])
+})
+
+it("unifies book passages by pre-selecting introductions and leaving additional story chapters unchecked", async () => {
+  const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [
+      { href: "cast.xhtml", title: "角色介绍" },
+      { href: "ch1.xhtml", title: "第一章" },
+    ],
+    readingOrder: [
+      { href: "cast.xhtml", type: "application/xhtml+xml" },
+      { href: "ch1.xhtml", type: "application/xhtml+xml" },
+    ],
+  } as never)
+  jest.mocked(publication.getContent).mockImplementation(
+    async (_id, loc) =>
+      ({
+        utterances:
+          loc?.href === "cast.xhtml"
+            ? [passage("cast.xhtml", "林岚：建筑设计师。")]
+            : [passage("ch1.xhtml", story)],
+      }) as never,
+  )
+
+  const passages = await findBookCharacterPassages(
+    "book",
+    new AbortController().signal,
+    "ch1.xhtml",
+  )
+  expect(passages).toEqual([
+    {
+      id: "cast.xhtml",
+      title: "角色介绍",
+      text: "林岚：建筑设计师。",
+      defaultSelected: true,
+    },
+    {
+      id: "ch1.xhtml",
+      title: "第一章",
+      text: story,
+      defaultSelected: false,
+    },
+  ])
+})
+
+it("pre-selects story chapters automatically when no character introduction exists", async () => {
+  const story = "林岚与陈默在站台相遇，低声交谈着雨夜的约定。".repeat(10)
+  jest.mocked(publication.getSnapshot).mockResolvedValue({
+    tableOfContents: [{ href: "ch1.xhtml", title: "第一章" }],
+    readingOrder: [{ href: "ch1.xhtml", type: "application/xhtml+xml" }],
+  } as never)
+  jest.mocked(publication.getContent).mockResolvedValue({
+    utterances: [passage("ch1.xhtml", story)],
+  } as never)
+
+  const passages = await findBookCharacterPassages(
+    "book",
+    new AbortController().signal,
+    "ch1.xhtml",
+  )
+  expect(passages).toEqual([
+    {
+      id: "ch1.xhtml",
+      title: "第一章",
+      text: story,
+      defaultSelected: true,
+    },
+  ])
 })

@@ -1,4 +1,8 @@
 import type { NarrationPlanEntry } from "@/src/services/core/narration"
+import {
+  narrationCharacterColor,
+  narrationPlanIndex,
+} from "@my-reader/tools/narration-plan"
 import { useReadingPlan } from "./tts/use-reading-plan"
 import { appendErrorDetail } from "@my-reader/i18n/mobile"
 import { showErrorAlert } from "@/src/constants/alert-with-status-bar"
@@ -669,6 +673,26 @@ export default function ReaderScreen() {
     playReadingPlanEntry,
     jumpToReadingPlanSource,
   )
+
+  const ttsNarrationStatus = useMemo(() => {
+    const entries = readingPlan.entries ?? []
+    const analyzing = Boolean(readingPlan.analyzing)
+    if (!analyzing && entries.length === 0) return undefined
+    const active = ttsState?.state === "playing" || ttsState?.state === "paused"
+    const idx =
+      active && ttsState?.locator
+        ? narrationPlanIndex(entries, ttsState.locator)
+        : -1
+    const entry = idx >= 0 ? entries[idx] : undefined
+    return {
+      analyzing,
+      speakerId: entry?.characterId,
+      speakerName: entry?.characterName,
+      speakerColor: entry
+        ? narrationCharacterColor(entry.characterId)
+        : undefined,
+    }
+  }, [readingPlan.analyzing, readingPlan.entries, ttsState])
 
   const handleTocSelect = useCallback(
     (item: ReaderTocItem) => {
@@ -1561,6 +1585,7 @@ export default function ReaderScreen() {
               remote={ttsRemote}
               viewportRelation={ttsViewportRelation}
               palette={chromePalette}
+              narrationStatus={ttsNarrationStatus}
               onExpand={handleExpandTts}
               onPlay={handlePlayTts}
               onPause={pauseTts}
@@ -1658,6 +1683,7 @@ export default function ReaderScreen() {
               palette={chromePalette}
               onConfigChange={handleTtsConfigChange}
               book={narrationBook}
+              currentHref={currentLocator?.href}
               readingPlan={readingPlan}
               onNarrationChange={stopTts}
             />

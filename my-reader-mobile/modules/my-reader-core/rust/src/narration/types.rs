@@ -29,6 +29,7 @@ pub struct BookCharacter {
     pub name: String,
     pub nicknames: Vec<String>,
     pub description: String,
+    pub archetype: Option<String>,
     pub voice: Option<NarrationVoice>,
     pub instructions: String,
     pub source: Option<CharacterSource>,
@@ -40,6 +41,7 @@ impl From<core::BookCharacter> for BookCharacter {
             name: value.name,
             nicknames: value.nicknames,
             description: value.description,
+            archetype: value.archetype.map(|value| value.as_str().into()),
             voice: value.voice.map(Into::into),
             instructions: value.instructions,
             source: value.source.map(Into::into),
@@ -54,6 +56,16 @@ impl TryFrom<BookCharacter> for core::BookCharacter {
             name: value.name,
             nicknames: value.nicknames,
             description: value.description,
+            archetype: value
+                .archetype
+                .as_deref()
+                .map(str::trim)
+                .filter(|raw| !raw.is_empty())
+                .map(|raw| {
+                    core::VoiceArchetype::parse(raw)
+                        .ok_or_else(|| CoreFfiError::Config("NARRATION_CHARACTER_INVALID".into()))
+                })
+                .transpose()?,
             voice: value.voice.map(TryInto::try_into).transpose()?,
             instructions: value.instructions,
             source: value.source.map(TryInto::try_into).transpose()?,
@@ -337,6 +349,61 @@ impl TryFrom<NarrationMergePlan> for core::NarrationMergePlan {
             revision: value.revision,
             choices: value
                 .choices
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum NarrationCastTarget {
+    Archetype {
+        archetype: String,
+    },
+    Voice {
+        voice: NarrationVoice,
+        label: String,
+        gender: Option<String>,
+    },
+}
+
+impl TryFrom<NarrationCastTarget> for core::NarrationCastTarget {
+    type Error = CoreFfiError;
+    fn try_from(value: NarrationCastTarget) -> Result<Self, Self::Error> {
+        Ok(match value {
+            NarrationCastTarget::Archetype { archetype } => Self::Archetype {
+                archetype: core::VoiceArchetype::parse(&archetype)
+                    .ok_or_else(|| CoreFfiError::Config("NARRATION_REQUEST_INVALID".into()))?,
+            },
+            NarrationCastTarget::Voice {
+                voice,
+                label,
+                gender,
+            } => Self::Voice {
+                voice: voice.try_into()?,
+                label,
+                gender,
+            },
+        })
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct NarrationAutoCastRequest {
+    pub book_id: f64,
+    pub language: String,
+    pub targets: Vec<NarrationCastTarget>,
+}
+
+impl TryFrom<NarrationAutoCastRequest> for core::NarrationAutoCastRequest {
+    type Error = CoreFfiError;
+    fn try_from(value: NarrationAutoCastRequest) -> Result<Self, Self::Error> {
+        Ok(Self {
+            book_id: required_i64(value.book_id, "bookId")?,
+            language: value.language,
+            targets: value
+                .targets
                 .into_iter()
                 .map(TryInto::try_into)
                 .collect::<Result<_, _>>()?,

@@ -44,6 +44,8 @@ export function TtsPreviewButton({
   onStart,
   onStop,
   colors,
+  buttonColors,
+  contentClassName,
   variant = "primary",
   size = "md",
   iconOnly = false,
@@ -53,6 +55,8 @@ export function TtsPreviewButton({
   onStart: () => void
   onStop: () => void
   colors?: Partial<ThemePalette>
+  buttonColors?: ButtonProps["colors"]
+  contentClassName?: string
   variant?: ButtonProps["variant"]
   size?: ButtonProps["size"]
   iconOnly?: boolean
@@ -85,6 +89,7 @@ export function TtsPreviewButton({
       title={title}
       variant={variant}
       size={size}
+      contentClassName={contentClassName}
       icon={{
         ios: state === "idle" ? "play" : "stop",
         android: state === "idle" ? "play-arrow" : "stop",
@@ -92,14 +97,15 @@ export function TtsPreviewButton({
       disabled={state === "idle" && !canPreview}
       onPress={state === "idle" ? onStart : onStop}
       colors={
-        variant === "primary"
+        buttonColors ??
+        (variant === "primary"
           ? {
               backgroundColor: palette.primary,
               borderColor: palette.primary,
               textColor: palette.primaryForeground,
               underlayColor: palette.secondary,
             }
-          : { textColor: palette.primary, underlayColor: palette.secondary }
+          : { textColor: palette.primary, underlayColor: palette.secondary })
       }
     />
   )

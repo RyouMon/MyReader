@@ -203,3 +203,368 @@ export function narrationSpeechForText<
       endUtf16: part.endUtf16 - offset,
     }))
 }
+
+export type NarrationWindowOptions = {
+  initialUnits?: number
+  initialChars?: number
+  backgroundUnits?: number
+  backgroundChars?: number
+}
+
+type NarrationWindowUnit = {
+  text?: string
+  plain?: string
+}
+
+function unitTextLength(unit: NarrationWindowUnit): number {
+  return (unit.text ?? unit.plain ?? "").length
+}
+
+function nextWindowEnd<T extends NarrationWindowUnit>(
+  units: readonly T[],
+  start: number,
+  maxUnits: number,
+  maxChars: number,
+): number {
+  let end = start
+  let chars = 0
+  while (end < units.length && end - start < maxUnits) {
+    const length = unitTextLength(units[end]!)
+    if (end > start && chars + length > maxChars) break
+    chars += length
+    end++
+  }
+  return end
+}
+
+/**
+ * Partition chapter units into a small startup window starting at `startIndex`
+ * for fast time-to-first-audio, followed by forward background windows.
+ */
+export function planNarrationWindows<T extends NarrationWindowUnit>(
+  units: readonly T[],
+  startIndex: number,
+  options: NarrationWindowOptions = {},
+): T[][] {
+  if (units.length === 0) return []
+  const start = Math.max(0, Math.min(startIndex, units.length - 1))
+  const initialUnits = Math.max(1, options.initialUnits ?? 10)
+  const initialChars = Math.max(1, options.initialChars ?? 2500)
+  const backgroundUnits = Math.max(1, options.backgroundUnits ?? 24)
+  const backgroundChars = Math.max(1, options.backgroundChars ?? 6000)
+
+  const windows: T[][] = []
+  let cursor = start
+  while (cursor < units.length) {
+    const isInitial = windows.length === 0
+    const end = nextWindowEnd(
+      units,
+      cursor,
+      isInitial ? initialUnits : backgroundUnits,
+      isInitial ? initialChars : backgroundChars,
+    )
+    windows.push(units.slice(cursor, end))
+    cursor = end
+  }
+  return windows
+}
+
+export const VOICE_ARCHETYPES = [
+  "childMale",
+  "childFemale",
+  "youthMale",
+  "youthFemale",
+  "adultMale",
+  "adultFemale",
+  "elderMale",
+  "elderFemale",
+] as const
+
+export type VoiceArchetype = (typeof VOICE_ARCHETYPES)[number]
+
+export type VoiceArchetypeAgeGroup = "child" | "youth" | "adult" | "elder"
+
+export const VOICE_ARCHETYPE_GROUPS: readonly {
+  ageGroup: VoiceArchetypeAgeGroup
+  archetypes: readonly [VoiceArchetype, VoiceArchetype]
+}[] = [
+  { ageGroup: "child", archetypes: ["childMale", "childFemale"] },
+  { ageGroup: "youth", archetypes: ["youthMale", "youthFemale"] },
+  { ageGroup: "adult", archetypes: ["adultMale", "adultFemale"] },
+  { ageGroup: "elder", archetypes: ["elderMale", "elderFemale"] },
+]
+
+export function isVoiceArchetype(value: unknown): value is VoiceArchetype {
+  return (
+    typeof value === "string" &&
+    (VOICE_ARCHETYPES as readonly string[]).includes(value)
+  )
+}
+
+export type CastTarget<V> =
+  | { kind: "archetype"; archetype: VoiceArchetype }
+  | {
+      kind: "voice"
+      voice: V
+      label: string
+      gender?: string | null
+    }
+
+export type CastTreeNode<V> = {
+  id: string
+  label: string
+  detail?: string
+  target?: CastTarget<V>
+  children?: CastTreeNode<V>[]
+}
+
+export type CastTreeProviderInput<V> = {
+  id: string
+  name: string
+  models: {
+    id: string
+    name: string
+    voices: {
+      id: string
+      label: string
+      voice: V
+      gender?: string | null
+    }[]
+  }[]
+}
+
+export function buildCastTargetTree<V>(input: {
+  archetypeLabel: string
+  ageGroupLabel: (group: VoiceArchetypeAgeGroup) => string
+  archetypeSlotLabel: (archetype: VoiceArchetype) => string
+  archetypeSlotDetail?: (archetype: VoiceArchetype) => string | undefined
+  providers: readonly CastTreeProviderInput<V>[]
+  systemLabel?: string
+  systemVoices?: readonly {
+    id: string
+    label: string
+    voice: V
+    gender?: string | null
+  }[]
+}): CastTreeNode<V>[] {
+  const nodes: CastTreeNode<V>[] = [
+    {
+      id: "group:archetypes",
+      label: input.archetypeLabel,
+      children: VOICE_ARCHETYPE_GROUPS.map((group) => ({
+        id: `age:${group.ageGroup}`,
+        label: input.ageGroupLabel(group.ageGroup),
+        children: group.archetypes.map((archetype) => ({
+          id: `archetype:${archetype}`,
+          label: input.archetypeSlotLabel(archetype),
+          detail: input.archetypeSlotDetail?.(archetype),
+          target: { kind: "archetype", archetype },
+        })),
+      })),
+    },
+  ]
+
+  for (const provider of input.providers) {
+    const modelNodes: CastTreeNode<V>[] = provider.models
+      .filter((model) => model.voices.length > 0)
+      .map((model) => ({
+        id: `model:${model.id}`,
+        label: model.name,
+        children: model.voices.map((item) => ({
+          id: `voice:provider:${model.id}:${item.id}`,
+          label: item.label,
+          target: {
+            kind: "voice" as const,
+            voice: item.voice,
+            label: `${provider.name}/${model.name}: ${item.label}`,
+            gender: item.gender ?? null,
+          },
+        })),
+      }))
+    if (modelNodes.length > 0) {
+      nodes.push({
+        id: `provider:${provider.id}`,
+        label: provider.name,
+        children: modelNodes,
+      })
+    }
+  }
+
+  if (
+    input.systemLabel &&
+    input.systemVoices &&
+    input.systemVoices.length > 0
+  ) {
+    nodes.push({
+      id: "group:system",
+      label: input.systemLabel,
+      children: input.systemVoices.map((item) => ({
+        id: `voice:system:${item.id}`,
+        label: item.label,
+        target: {
+          kind: "voice" as const,
+          voice: item.voice,
+          label: `${input.systemLabel}: ${item.label}`,
+          gender: item.gender ?? null,
+        },
+      })),
+    })
+  }
+
+  return nodes
+}
+
+export function defaultCastTreeSelection(): Set<string> {
+  return new Set(VOICE_ARCHETYPES.map((archetype) => `archetype:${archetype}`))
+}
+
+export function castTreeLeafIds<V>(node: CastTreeNode<V>): string[] {
+  if (!node.children || node.children.length === 0) {
+    return node.target ? [node.id] : []
+  }
+  return node.children.flatMap(castTreeLeafIds)
+}
+
+export type CastNodeCheckState = "checked" | "indeterminate" | "unchecked"
+
+export function castNodeCheckState<V>(
+  node: CastTreeNode<V>,
+  selectedLeafIds: ReadonlySet<string>,
+): CastNodeCheckState {
+  const leaves = castTreeLeafIds(node)
+  if (leaves.length === 0) return "unchecked"
+  let checkedCount = 0
+  for (const id of leaves) {
+    if (selectedLeafIds.has(id)) checkedCount += 1
+  }
+  if (checkedCount === 0) return "unchecked"
+  if (checkedCount === leaves.length) return "checked"
+  return "indeterminate"
+}
+
+export function toggleCastTreeNode<V>(
+  node: CastTreeNode<V>,
+  selectedLeafIds: ReadonlySet<string>,
+): Set<string> {
+  const leaves = castTreeLeafIds(node)
+  const next = new Set(selectedLeafIds)
+  const allChecked =
+    leaves.length > 0 && leaves.every((id) => selectedLeafIds.has(id))
+  for (const id of leaves) {
+    if (allChecked) next.delete(id)
+    else next.add(id)
+  }
+  return next
+}
+
+export function collectSelectedCastTargets<V>(
+  roots: readonly CastTreeNode<V>[],
+  selectedLeafIds: ReadonlySet<string>,
+): CastTarget<V>[] {
+  const result: CastTarget<V>[] = []
+  const seen = new Set<string>()
+  const visit = (node: CastTreeNode<V>) => {
+    if (node.target && selectedLeafIds.has(node.id) && !seen.has(node.id)) {
+      seen.add(node.id)
+      result.push(node.target)
+    }
+    for (const child of node.children ?? []) visit(child)
+  }
+  for (const root of roots) visit(root)
+  return result
+}
+
+const FRONT_MATTER_CJK_TERMS = [
+  "制作信息",
+  "制作者",
+  "制作说明",
+  "版权",
+  "版權",
+  "目录",
+  "目錄",
+  "封面",
+  "扉页",
+  "扉頁",
+  "书名页",
+  "書名頁",
+  "简介",
+  "簡介",
+  "内容简介",
+  "內容簡介",
+  "内容提要",
+  "作者介绍",
+  "作者介紹",
+  "作者简介",
+  "作者簡介",
+  "出版信息",
+  "出版说明",
+  "角色介绍",
+  "角色介紹",
+  "人物介绍",
+  "人物介紹",
+  "人物简介",
+  "人物簡介",
+  "登场人物",
+  "登場人物",
+  "人物紹介",
+  "奥付",
+  "目次",
+  "著者紹介",
+]
+
+const FRONT_MATTER_LATIN_PATTERN =
+  /^(?:cover|title\s*page|copyright|colophon|table\s+of\s+contents|contents|about\s+the\s+author|acknowledg(?:e)?ments|dedication|dramatis\s+personae|characters|cast|credits|imprint)$/i
+
+const FRONT_MATTER_BASENAMES = new Set([
+  "cover",
+  "title",
+  "titlepage",
+  "copyright",
+  "colophon",
+  "contents",
+  "toc",
+  "nav",
+  "message",
+  "logo",
+  "credits",
+  "imprint",
+  "about",
+  "author",
+  "cast",
+  "characters",
+])
+
+function isFrontMatterLabel(label: string | null | undefined): boolean {
+  const trimmed = label?.trim()
+  if (!trimmed || trimmed.length > 40) return false
+  if (FRONT_MATTER_LATIN_PATTERN.test(trimmed)) return true
+  const compact = trimmed.replace(/\s+/g, "")
+  return FRONT_MATTER_CJK_TERMS.some(
+    (term) => compact === term || compact.startsWith(term),
+  )
+}
+
+function isFrontMatterHref(href: string | null | undefined): boolean {
+  if (!href) return false
+  const path = href.split("#")[0]?.split("?")[0] ?? ""
+  const base = path.split("/").pop() ?? ""
+  const stem = base.replace(/\.[^.]+$/, "").toLowerCase()
+  return FRONT_MATTER_BASENAMES.has(stem)
+}
+
+/**
+ * Identify non-story front-matter sections (cover, colophon, TOC, synopsis,
+ * author bio, character directory) so story-chapter extraction skips them
+ * in favor of actual narrative prose.
+ */
+export function isStoryFrontMatter(section: {
+  title?: string | null
+  href?: string | null
+  heading?: string | null
+}): boolean {
+  return (
+    isFrontMatterHref(section.href) ||
+    isFrontMatterLabel(section.title) ||
+    isFrontMatterLabel(section.heading)
+  )
+}

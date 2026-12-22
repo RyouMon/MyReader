@@ -4,6 +4,72 @@ use serde::{Deserialize, Serialize};
 
 pub const TTS_CONFIG_SCHEMA_VERSION: u32 = 2;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VoiceArchetype {
+    ChildMale,
+    ChildFemale,
+    YouthMale,
+    YouthFemale,
+    AdultMale,
+    AdultFemale,
+    ElderMale,
+    ElderFemale,
+}
+
+impl VoiceArchetype {
+    pub const ALL: [Self; 8] = [
+        Self::ChildMale,
+        Self::ChildFemale,
+        Self::YouthMale,
+        Self::YouthFemale,
+        Self::AdultMale,
+        Self::AdultFemale,
+        Self::ElderMale,
+        Self::ElderFemale,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ChildMale => "childMale",
+            Self::ChildFemale => "childFemale",
+            Self::YouthMale => "youthMale",
+            Self::YouthFemale => "youthFemale",
+            Self::AdultMale => "adultMale",
+            Self::AdultFemale => "adultFemale",
+            Self::ElderMale => "elderMale",
+            Self::ElderFemale => "elderFemale",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "childMale" => Some(Self::ChildMale),
+            "childFemale" => Some(Self::ChildFemale),
+            "youthMale" => Some(Self::YouthMale),
+            "youthFemale" => Some(Self::YouthFemale),
+            "adultMale" => Some(Self::AdultMale),
+            "adultFemale" => Some(Self::AdultFemale),
+            "elderMale" => Some(Self::ElderMale),
+            "elderFemale" => Some(Self::ElderFemale),
+            _ => None,
+        }
+    }
+
+    pub const fn profile_hint(self) -> &'static str {
+        match self {
+            Self::ChildMale => "boy / male child (~0-12)",
+            Self::ChildFemale => "girl / female child (~0-12)",
+            Self::YouthMale => "teen / young male (~13-22)",
+            Self::YouthFemale => "teen / young female (~13-22)",
+            Self::AdultMale => "adult male (~23-55)",
+            Self::AdultFemale => "adult female (~23-55)",
+            Self::ElderMale => "elderly male (56+)",
+            Self::ElderFemale => "elderly female (56+)",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", from = "TtsConfigWire")]
 pub struct TtsConfig {
@@ -15,6 +81,8 @@ pub struct TtsConfig {
     pub providers: Vec<TtsProvider>,
     #[serde(default)]
     pub voice_by_language: BTreeMap<String, TtsVoiceRef>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub archetype_voices: BTreeMap<VoiceArchetype, TtsVoiceRef>,
     #[serde(default)]
     pub playback: TtsPlaybackPreferences,
 }
@@ -26,6 +94,7 @@ impl Default for TtsConfig {
             default_engine: TtsEngineSelection::System,
             providers: Vec::new(),
             voice_by_language: BTreeMap::new(),
+            archetype_voices: BTreeMap::new(),
             playback: TtsPlaybackPreferences::default(),
         }
     }
@@ -43,6 +112,8 @@ struct TtsConfigWire {
     default_engine: TtsEngineSelection,
     #[serde(default)]
     voice_by_language: BTreeMap<String, TtsVoiceRef>,
+    #[serde(default)]
+    archetype_voices: BTreeMap<VoiceArchetype, TtsVoiceRef>,
     #[serde(default)]
     playback: TtsPlaybackPreferences,
 }
@@ -64,6 +135,7 @@ impl From<TtsConfigWire> for TtsConfig {
             providers,
             default_engine: value.default_engine,
             voice_by_language: value.voice_by_language,
+            archetype_voices: value.archetype_voices,
             playback: value.playback,
         }
     }

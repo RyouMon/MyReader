@@ -267,4 +267,48 @@ describe("ReaderTtsControls", () => {
     fireEvent.click(screen.getByTestId("reader-tts-right-action"))
     expect(onReturnToPlaybackPosition).toHaveBeenCalledOnce()
   })
+
+  it("shows lightweight narration status while analyzing and the active character while playing", () => {
+    const { rerender } = render(
+      <ReaderTtsControls
+        session={session({
+          state: "loading",
+          narrationStatus: { analyzing: true },
+        })}
+        visible
+        settingsOpen={false}
+        viewportRelation={null}
+        onPlayFromCurrentPosition={vi.fn()}
+        onReturnToPlaybackPosition={vi.fn()}
+        onToggleSettings={vi.fn()}
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: "reader.tts.openControls" }),
+    )
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "narration.plan.analyzing",
+    )
+
+    rerender(
+      <ReaderTtsControls
+        session={session({
+          state: "playing",
+          narrationStatus: {
+            analyzing: false,
+            speakerId: "char-chen",
+            speakerName: "陈默",
+            speakerColor: "#C4622D",
+          },
+        })}
+        visible
+        settingsOpen={false}
+        viewportRelation={null}
+        onPlayFromCurrentPosition={vi.fn()}
+        onReturnToPlaybackPosition={vi.fn()}
+        onToggleSettings={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole("status")).toHaveTextContent("陈默")
+  })
 })

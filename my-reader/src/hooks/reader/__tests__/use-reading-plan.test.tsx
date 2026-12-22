@@ -94,3 +94,77 @@ it("streams chapter analysis, ignores cancelled output and resets after changing
   expect(result.current.progress).toBe("")
   expect(result.current.analyzing).toBe(false)
 })
+
+it("resolves ensureChapter after the initial startup window while continuing background windows, and persists showMarks", async () => {
+  localStorage.clear()
+  const resolvers: (() => void)[] = []
+  vi.mocked(api.analyzeBookNarration).mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        resolvers.push(resolve)
+      }),
+  )
+  const utterances = Array.from({ length: 15 }, (_, index) => ({
+    id: `u${index}`,
+    text: `第${index + 1}段对白内容。`,
+    locator: { href: "chapter.xhtml" },
+  }))
+  const options = {
+    libraryId: "library",
+    bookId: 1,
+    enabled: true,
+    resources: [],
+    utterances,
+    voice: { engine: "system", voiceId: "" },
+    navigatorRef: { current: null },
+    currentLocator: null,
+    stop: vi.fn(),
+    playEntry: vi.fn(),
+    navigate: vi.fn(),
+  } as unknown as Parameters<typeof useReadingPlan>[0]
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  const { result, unmount } = renderHook(() => useReadingPlan(options), {
+    wrapper,
+  })
+  await waitFor(() => expect(api.getBookReadingPlan).toHaveBeenCalled())
+
+  // Start playback mid-chapter (index 2): window 0 takes 10 units [2..11], window 1 takes [12..14].
+  let resolved = false
+  let startup!: Promise<void>
+  act(() => {
+    startup = result.current.ensureChapter(utterances[2] as never).then(() => {
+      resolved = true
+    })
+  })
+  await waitFor(() => expect(resolvers).toHaveLength(1))
+  expect(vi.mocked(api.analyzeBookNarration).mock.calls[0]?.[1]).toHaveLength(
+    10,
+  )
+
+  // Finishing window 0 unblocks playback immediately, and starts window 1 in background!
+  await act(async () => {
+    resolvers[0]!()
+    await startup
+  })
+  expect(resolved).toBe(true)
+  await waitFor(() => expect(resolvers).toHaveLength(2))
+  expect(vi.mocked(api.analyzeBookNarration).mock.calls[1]?.[1]).toHaveLength(3)
+
+  await act(async () => {
+    resolvers[1]!()
+  })
+  await waitFor(() => expect(result.current.analyzing).toBe(false))
+
+  // Persisting showMarks across remounts
+  act(() => result.current.setShown(true))
+  expect(result.current.shown).toBe(true)
+  unmount()
+
+  const remounted = renderHook(() => useReadingPlan(options), { wrapper })
+  expect(remounted.result.current.shown).toBe(true)
+})

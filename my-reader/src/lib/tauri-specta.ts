@@ -108,10 +108,12 @@ export const commands = {
 	importBookCharacters: (libraryId: string, request: CharacterImportRequestDto) => typedError<CharacterImportCandidateDto[], ErrorKind>(__TAURI_INVOKE("import_book_characters", { libraryId, request })),
 	searchBookCharacterSources: (libraryId: string, request: CharacterImportRequestDto) => typedError<CharacterSourceDto[], ErrorKind>(__TAURI_INVOKE("search_book_character_sources", { libraryId, request })),
 	draftBookCharacters: (libraryId: string, requestId: string, request: CharacterDraftRequestDto, onProgress: Channel<LlmStreamEventDto>) => typedError<BookCharacterDto[], ErrorKind>(__TAURI_INVOKE("draft_book_characters", { libraryId, requestId, request, onProgress })),
+	autoCastBookCharacters: (libraryId: string, requestId: string, request: NarrationAutoCastRequestDto, onProgress: Channel<LlmStreamEventDto>) => typedError<BookNarrationSettingsDto, ErrorKind>(__TAURI_INVOKE("auto_cast_book_characters", { libraryId, requestId, request, onProgress })),
 	prepareBookNarration: (libraryId: string, requestId: string, request: NarrationRequestDto, defaultVoice: TtsVoiceRefDto) => typedError<NarrationSpeechDto[], ErrorKind>(__TAURI_INVOKE("prepare_book_narration", { libraryId, requestId, request, defaultVoice })),
 	analyzeBookNarration: (libraryId: string, requestId: string, requests: NarrationRequestDto[], onProgress: Channel<LlmStreamEventDto>) => typedError<null, ErrorKind>(__TAURI_INVOKE("analyze_book_narration", { libraryId, requestId, requests, onProgress })),
 	getBookReadingPlan: (libraryId: string, bookId: number, contentVersion: string, defaultVoice: TtsVoiceRefDto) => typedError<NarrationPlanEntryDto[], ErrorKind>(__TAURI_INVOKE("get_book_reading_plan", { libraryId, bookId, contentVersion, defaultVoice })),
 	clearBookReadingPlan: (libraryId: string, bookId: number, contentVersion: string, ids: string[]) => typedError<null, ErrorKind>(__TAURI_INVOKE("clear_book_reading_plan", { libraryId, bookId, contentVersion, ids })),
+	reassignBookReadingPlanEntry: (libraryId: string, bookId: number, contentVersion: string, entryId: string, characterId: string) => typedError<null, ErrorKind>(__TAURI_INVOKE("reassign_book_reading_plan_entry", { libraryId, bookId, contentVersion, entryId, characterId })),
 	previewBookNarrationMerge: (libraryId: string, bookId: number, automatic: boolean) => typedError<NarrationMergePlanDto, ErrorKind>(__TAURI_INVOKE("preview_book_narration_merge", { libraryId, bookId, automatic })),
 	mergeBookNarration: (libraryId: string, bookId: number, plan: NarrationMergePlanDto) => typedError<BookNarrationSettingsDto, ErrorKind>(__TAURI_INVOKE("merge_book_narration", { libraryId, bookId, plan })),
 	listQwenTtsModels: (input: UpsertTtsProviderInput) => typedError<QwenTtsModelDto[], ErrorKind>(__TAURI_INVOKE("list_qwen_tts_models", { input })),
@@ -121,6 +123,7 @@ export const commands = {
 	setTtsDefaultEngine: (engine: TtsEngineSelectionDto) => typedError<TtsConfigDto, ErrorKind>(__TAURI_INVOKE("set_tts_default_engine", { engine })),
 	setTtsPlaybackPreferences: (playback: TtsPlaybackPreferencesDto) => typedError<TtsConfigDto, ErrorKind>(__TAURI_INVOKE("set_tts_playback_preferences", { playback })),
 	setTtsVoiceForLanguage: (language: string, voice: { engine: "system"; voiceId: string } | { engine: "provider"; profileId: string; voiceId: string } | null) => typedError<TtsConfigDto, ErrorKind>(__TAURI_INVOKE("set_tts_voice_for_language", { language, voice })),
+	setTtsArchetypeVoice: (archetype: VoiceArchetypeDto, voice: { engine: "system"; voiceId: string } | { engine: "provider"; profileId: string; voiceId: string } | null) => typedError<TtsConfigDto, ErrorKind>(__TAURI_INVOKE("set_tts_archetype_voice", { archetype, voice })),
 	getTtsProviderCapabilities: (profileId: string) => typedError<TtsProviderCapabilitiesDto, ErrorKind>(__TAURI_INVOKE("get_tts_provider_capabilities", { profileId })),
 	probeTtsProvider: (profileId: string) => typedError<TtsProviderCapabilitiesDto, ErrorKind>(__TAURI_INVOKE("probe_tts_provider", { profileId })),
 	testTtsProvider: (requestId: string, input: UpsertTtsProviderInput, text: string, voiceId: string) => typedError<TtsAudioArtifactDto_Serialize, ErrorKind>(__TAURI_INVOKE("test_tts_provider", { requestId, input, text, voiceId })),
@@ -159,6 +162,7 @@ export type BookCharacterDto = {
 	name: string,
 	nicknames: string[],
 	description: string,
+	archetype?: VoiceArchetypeDto | null,
 	voice: TtsVoiceRefDto | null,
 	instructions: string,
 	source: CharacterSourceDto | null,
@@ -409,6 +413,14 @@ export type LlmProviderDto = {
 };
 
 export type LlmStreamEventDto = { kind: "started" } | { kind: "reasoning"; delta: string } | { kind: "text"; delta: string };
+
+export type NarrationAutoCastRequestDto = {
+	bookId: number,
+	language?: string,
+	targets: NarrationCastTargetDto[],
+};
+
+export type NarrationCastTargetDto = { kind: "archetype"; archetype: VoiceArchetypeDto } | { kind: "voice"; voice: TtsVoiceRefDto; label: string; gender?: string | null };
 
 export type NarrationMergeChoiceDto = {
 	characterId: string,
@@ -682,6 +694,7 @@ export type TtsConfigDto = {
 	defaultEngine: TtsEngineSelectionDto,
 	profiles: TtsProviderProfileDto[],
 	voiceByLanguage: { [key in string]: TtsVoiceRefDto },
+	archetypeVoices?: Partial<{ [key in VoiceArchetypeDto]: TtsVoiceRefDto }> | null,
 	playback: TtsPlaybackPreferencesDto,
 };
 
@@ -807,6 +820,8 @@ export type UpsertTtsProviderInput = {
 	credential?: string | null,
 	clearCredential?: boolean,
 };
+
+export type VoiceArchetypeDto = "childMale" | "childFemale" | "youthMale" | "youthFemale" | "adultMale" | "adultFemale" | "elderMale" | "elderFemale";
 
 export type WebdavFolderEntry = {
 	name: string,

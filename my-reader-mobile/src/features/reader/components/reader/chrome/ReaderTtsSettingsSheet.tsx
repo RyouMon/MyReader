@@ -55,6 +55,7 @@ import {
 type ReaderTtsSettingsSheetProps = {
   readingPlan?: import("@/src/features/reader/tts/use-reading-plan").ReadingPlanController
   book?: NarrationBook
+  currentHref?: string
   onNarrationChange?: () => void
   language: string
   palette: ReaderChromePalette
@@ -128,6 +129,7 @@ const ReaderTtsSettingsSheet = forwardRef<
     onDismiss = NOOP,
     onConfigChange,
     book,
+    currentHref,
     onNarrationChange,
     readingPlan,
   },
@@ -147,7 +149,9 @@ const ReaderTtsSettingsSheet = forwardRef<
   )
   const [headerAction, setHeaderAction] = useState<ReactNode>(null)
   const containerRef = useRef<ReaderSettingsSheetRef>(null)
-  const openProvidersOnDismiss = useRef(false)
+  const pendingRouteOnDismiss = useRef<
+    "/tts-providers" | "/settings/llm-provider" | null
+  >(null)
   const canGoBack = Boolean(narrationView)
 
   const loadVoiceOptions = useCallback(async (nextConfig: MobileTtsConfig) => {
@@ -401,9 +405,10 @@ const ReaderTtsSettingsSheet = forwardRef<
     stopPreview()
     setPresented(false)
     onDismiss()
-    if (openProvidersOnDismiss.current) {
-      openProvidersOnDismiss.current = false
-      router.push("/tts-providers")
+    const target = pendingRouteOnDismiss.current
+    if (target) {
+      pendingRouteOnDismiss.current = null
+      router.push(target)
     }
   }, [onDismiss, stopPreview])
 
@@ -432,9 +437,15 @@ const ReaderTtsSettingsSheet = forwardRef<
               <BookNarrationSettings
                 readingPlan={readingPlan}
                 book={book}
+                currentHref={currentHref}
                 config={config}
                 palette={palette}
                 onChange={onNarrationChange}
+                onConfigureLlm={() => {
+                  stopPreview()
+                  pendingRouteOnDismiss.current = "/settings/llm-provider"
+                  containerRef.current?.dismiss()
+                }}
                 onSubviewChange={setNarrationView}
                 onHeaderActionChange={setHeaderAction}
                 readingVoice={{
@@ -483,7 +494,7 @@ const ReaderTtsSettingsSheet = forwardRef<
                   stopPreview={stopPreview}
                   openProviders={() => {
                     stopPreview()
-                    openProvidersOnDismiss.current = true
+                    pendingRouteOnDismiss.current = "/tts-providers"
                     containerRef.current?.dismiss()
                   }}
                 />

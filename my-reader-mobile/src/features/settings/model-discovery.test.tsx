@@ -319,4 +319,32 @@ describe("ModelDiscoveryScreen", () => {
     await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1))
     expect(onAdd).toHaveBeenLastCalledWith(["speech-hd", "model-8"])
   })
+
+  it("renders custom voice-picker labels when provided in session", () => {
+    const voices = Array.from({ length: 9 }, (_, i) => ({
+      id: `voice-${i}`,
+      label: `Voice ${i}`,
+    }))
+    openModelDiscovery({
+      title: "providerEditor.voices",
+      labels: {
+        searchPlaceholder: "providerEditor.searchVoices",
+        confirmLabel: "providerEditor.addSelectedVoices",
+        emptyLabel: "providerEditor.noNewVoices",
+        noMatchesLabel: "providerEditor.noMatchingVoices",
+      },
+      models: voices,
+      existing: [],
+      onAdd: jest.fn(),
+    })
+
+    render(<ModelDiscoveryScreen />)
+
+    const search = screen.getByLabelText("providerEditor.searchVoices")
+    expect(
+      screen.getByRole("button", { name: "providerEditor.addSelectedVoices" }),
+    ).toBeTruthy()
+    fireEvent.changeText(search, "nope")
+    expect(screen.getByText("providerEditor.noMatchingVoices")).toBeTruthy()
+  })
 })

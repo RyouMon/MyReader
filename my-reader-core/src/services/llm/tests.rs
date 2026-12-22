@@ -463,3 +463,151 @@ async fn schema_fallback_does_not_retry_other_errors_or_hide_retry_failures() {
         assert_eq!(server.await.unwrap().len(), expected_requests);
     }
 }
+
+#[tokio::test]
+async fn list_models_works_with_empty_name_and_model_and_complete_strips_json_fences() {
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        // 1. GET /models
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut buf = [0u8; 4096];
+        let _ = stream.read(&mut buf).await.unwrap();
+        let models_body = r#"{"data":[{"id":"gpt-4o-mini"},{"id":"deepseek-chat"}]}"#;
+        stream
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{models_body}",
+                    models_body.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+        // 2. POST /chat/completions returning fenced JSON
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut bytes = Vec::new();
+        loop {
+            let mut chunk = [0u8; 4096];
+            let count = stream.read(&mut chunk).await.unwrap();
+            assert!(count > 0);
+            bytes.extend_from_slice(&chunk[..count]);
+            if bytes.windows(4).any(|w| w == b"\r\n\r\n") {
+                break;
+            }
+        }
+        let fenced = serde_json::json!({
+            "choices":[{"finish_reason":"stop","message":{"content":"```json\n{\"ok\":true}\n```"}}]
+        })
+        .to_string();
+        stream
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{fenced}",
+                    fenced.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    });
+
+    let mut draft = profile();
+    draft.id = String::new();
+    draft.name = String::new();
+    draft.model = String::new();
+    draft.endpoint = endpoint.clone();
+    let models = LlmService::list_models(&draft, Some("secret"))
+        .await
+        .unwrap();
+    assert_eq!(models, vec!["deepseek-chat", "gpt-4o-mini"]);
+
+    draft.id = "fixture".into();
+    draft.name = "Fixture".into();
+    draft.model = "deepseek-chat".into();
+    LlmService::probe(&draft, Some("secret")).await.unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn falls_back_past_response_format_when_adapter_rejects_grammar_with_500() {
+    use serde_json::json;
+    let grammar_err = json!({
+        "error": {
+            "code": 500,
+            "message": "rpc error: code = InvalidArgument desc = arbitrary GBNF / response_format grammar is not supported by this adapter"
+        }
+    });
+    let success = json!({
+        "choices": [{
+            "finish_reason": "stop",
+            "message": {"content": "<think>checking</think>\n```json\n{\"ok\":true}\n```"}
+        }]
+    });
+    let (model, server) = inference_server(vec![
+        (500, grammar_err.clone()),
+        (500, grammar_err),
+        (200, success),
+    ])
+    .await;
+    let messages = [crate::models::LlmMessage {
+        role: "user".into(),
+        content: "Return ok=true.".into(),
+    }];
+    let schema = json!({"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false});
+    let result = llm::complete(&model, Some("test-key"), &messages, schema)
+        .await
+        .unwrap();
+    assert_eq!(result, json!({"ok":true}));
+    let requests = server.await.unwrap();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[0]["response_format"]["type"], "json_schema");
+    assert_eq!(requests[1]["response_format"]["type"], "json_object");
+    assert!(requests[2].get("response_format").is_none());
+}
+
+#[tokio::test]
+async fn embeds_json_schema_in_initial_prompt_and_handles_chinese_gateway_errors() {
+    use serde_json::json;
+    let chinese_err = json!({"code": 10003, "message": "response_format 参数不支持 json_schema"});
+    let success = json!({
+        "choices": [{
+            "finish_reason": "stop",
+            "message": {"content": "{\"ok\":true}"}
+        }]
+    });
+    let (model, server) = inference_server(vec![(400, chinese_err), (200, success)]).await;
+    let messages = [
+        crate::models::LlmMessage {
+            role: "system".into(),
+            content: "Extract characters.".into(),
+        },
+        crate::models::LlmMessage {
+            role: "user".into(),
+            content: "input".into(),
+        },
+    ];
+    let schema = json!({"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false});
+    let result = llm::complete(&model, Some("test-key"), &messages, schema.clone())
+        .await
+        .unwrap();
+    assert_eq!(result, json!({"ok":true}));
+    let requests = server.await.unwrap();
+    assert_eq!(requests.len(), 2);
+    // Schema is embedded directly in the first request so gateways that silently ignore
+    // response_format still produce the exact expected JSON keys.
+    assert_eq!(requests[0]["messages"].as_array().unwrap().len(), 2);
+    let first_system = requests[0]["messages"][0]["content"].as_str().unwrap();
+    assert!(first_system.starts_with("Extract characters."));
+    assert!(first_system.contains(&schema.to_string()));
+    // Fallback does not duplicate the system prompt.
+    assert_eq!(requests[1]["messages"], requests[0]["messages"]);
+    assert_eq!(
+        requests[1]["response_format"],
+        json!({"type":"json_object"})
+    );
+}

@@ -38,7 +38,8 @@ impl NarrationRepository<'_> {
         for row in rows {
             let mut settings: BookNarrationSettings =
                 serde_json::from_str(&row.try_get::<String>("", "settings_json")?)?;
-            if reset_characters(&mut settings.characters, removed) {
+            let changed = reset_characters(&mut settings.characters, removed);
+            if changed {
                 settings.revision = settings.revision.saturating_add(1);
                 super::scopes::write_scope(&transaction, &settings).await?;
                 transaction.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,

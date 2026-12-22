@@ -222,6 +222,13 @@ fn merge_character(target: &mut BookCharacter, incoming: &BookCharacter, prefer_
     }
     if prefer_incoming {
         target.voice = incoming.voice.clone();
+        target.archetype = if target.voice.is_some() {
+            None
+        } else {
+            incoming.archetype
+        };
         target.instructions = incoming.instructions.clone();
+    } else if target.voice.is_none() && target.archetype.is_none() {
+        target.archetype = incoming.archetype;
     }
 }
