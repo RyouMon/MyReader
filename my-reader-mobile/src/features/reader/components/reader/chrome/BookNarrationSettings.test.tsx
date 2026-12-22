@@ -1,3 +1,4 @@
+import type { Library } from "@my-reader/tools/types/library"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   fireEvent,
@@ -12,15 +13,17 @@ import {
   TextInput as mockTextInput,
   View as mockView,
 } from "react-native"
-import type { Library } from "@my-reader/tools/types/library"
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
+import type { BookCharacter } from "@/src/services/core/narration"
 import type { MobileTtsConfig } from "@/src/services/core/tts"
 import { BookNarrationSettings } from "./BookNarrationSettings"
-import type { BookCharacter } from "@/src/services/core/narration"
 
 const mockSave = jest.fn()
+const mockAutoCast = jest.fn()
+const mockCancelAutoCast = jest.fn()
 const mockListVoices = jest.fn()
 let mockAliceVoice: BookCharacter["voice"]
+let mockAliceArchetype: BookCharacter["archetype"]
 let mockExtraCharacters: BookCharacter[] = []
 jest.mock("@/src/domain/llm/use-book-narration", () => ({
   useBookNarration: () => ({
@@ -43,6 +46,7 @@ jest.mock("@/src/domain/llm/use-book-narration", () => ({
             nicknames: [],
             description: "年轻女性",
             instructions: "Softly",
+            archetype: mockAliceArchetype,
             voice: mockAliceVoice,
           },
           ...mockExtraCharacters,
@@ -50,6 +54,13 @@ jest.mock("@/src/domain/llm/use-book-narration", () => ({
       },
     },
     save: { mutate: mockSave },
+    autoCast: {
+      mutate: mockAutoCast,
+      isPending: false,
+      error: null,
+    },
+    autoCastProgress: "",
+    cancelAutoCast: mockCancelAutoCast,
     importCharacters: {},
     previewMerge: {},
     merge: {},
@@ -181,6 +192,7 @@ const config: MobileTtsConfig = {
 beforeEach(() => {
   jest.clearAllMocks()
   mockAliceVoice = undefined
+  mockAliceArchetype = undefined
   mockExtraCharacters = []
   mockListVoices.mockResolvedValue([{ id: "A", language: "zh" }])
 })
@@ -374,12 +386,13 @@ it("previews the inherited reader voice with draft instructions and cancels with
   expect(screen.getByRole("button", { name: "Alice" })).toBeTruthy()
 })
 
-it("auto-assigns voices for unvoiced roles and shows an unsupported-instructions hint for non-instruct models", async () => {
+it("opens tree multi-select auto-cast with default archetypes and shows an unsupported-instructions hint for non-instruct models", async () => {
   mockAliceVoice = undefined
   mockListVoices.mockResolvedValue([
     { id: "A", language: "zh" },
     { id: "B", language: "zh" },
   ])
+  mockAutoCast.mockImplementation((_req, opts) => opts?.onSuccess?.())
   mount({
     ...config,
     profiles: [
@@ -402,26 +415,35 @@ it("auto-assigns voices for unvoiced roles and shows an unsupported-instructions
   fireEvent.press(
     await screen.findByRole("button", { name: "narration.autoAssignVoices" }),
   )
-  await waitFor(() => expect(mockSave).toHaveBeenCalled())
-  const saved = mockSave.mock.calls[0]![0] as {
-    characters: BookCharacter[]
-  }
-  expect(saved.characters[1]!.voice).toEqual({
-    engine: "provider",
-    profileId: "one",
-    voiceId: "B",
-  })
+  expect(
+    await screen.findByRole("checkbox", { name: "narration.archetype" }),
+  ).toBeChecked()
+  fireEvent.press(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  )
+  expect(mockAutoCast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      bookId: 1,
+      language: "zh",
+      targets: expect.arrayContaining([
+        { kind: "archetype", archetype: "youthFemale" },
+        { kind: "archetype", archetype: "adultMale" },
+      ]),
+    }),
+    expect.any(Object),
+  )
 
-  // Open Alice and switch provider to MiniMax: shows unsupported instructions hint
-  fireEvent.press(screen.getByRole("button", { name: "Alice" }))
+  // Returned to list -> open Alice and switch provider to MiniMax: shows unsupported instructions hint
+  fireEvent.press(await screen.findByRole("button", { name: "Alice" }))
   fireEvent.press(screen.getByTestId("narration.provider-mm"))
   expect(
     await screen.findByText("narration.instructionsUnsupported"),
   ).toBeTruthy()
 })
 
-it("groups characters into 3 tiers on mobile and targets auto-cast to main cast plus supporting voice pool", async () => {
+it("displays flat character roster without per-book tiers, supports concrete provider tree selection, and maps a character to a global archetype", async () => {
   mockAliceVoice = undefined
+  mockAliceArchetype = "youthFemale"
   mockExtraCharacters = [
     {
       id: "bob",
@@ -439,58 +461,64 @@ it("groups characters into 3 tiers on mobile and targets auto-cast to main cast 
     },
   ]
   mockListVoices.mockResolvedValue([
-    { id: "A", language: "zh" },
     { id: "F1", language: "zh", gender: "female" },
-    { id: "F2", language: "zh", gender: "female" },
     { id: "M1", language: "zh", gender: "male" },
   ])
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-        })
-      }
-    >
-      <BookNarrationSettings
-        book={{
-          library: { id: "library" } as Library,
-          bookId: 1,
-          title: "Book",
-          authors: [],
-          language: "zh",
-          publicationId: "pub-1",
-        }}
-        config={config}
-        readingVoice={{ engine: "provider", profileId: "one", voiceId: "A" }}
-        palette={{} as ReaderChromePalette}
-      />
-    </QueryClientProvider>,
-  )
+  mockAutoCast.mockImplementation((_req, opts) => opts?.onSuccess?.())
+  mount()
 
   fireEvent.press(screen.getByRole("button", { name: "narration.edit" }))
-  expect(await screen.findByText("narration.supportingVoices")).toBeTruthy()
+  // All characters are visible in a single clean flat list; archetype badge shown for Alice.
   expect(screen.getByText("Alice")).toBeTruthy()
-  // Minor (Bob) and absent (Ghost) are collapsed by default.
-  expect(screen.queryByText("Bob")).toBeNull()
-  expect(screen.queryByText("Ghost")).toBeNull()
+  expect(screen.getByText("Bob")).toBeTruthy()
+  expect(screen.getByText("Ghost")).toBeTruthy()
+  expect(screen.getByText(/narration\.archetypes\.youthFemale/)).toBeTruthy()
 
+  // Open auto-cast tree, uncheck archetypes root, check provider "one", and cast.
   fireEvent.press(
     screen.getByRole("button", { name: "narration.autoAssignVoices" }),
   )
-  await waitFor(() => expect(mockSave).toHaveBeenCalled())
-  const saved = mockSave.mock.calls[0]![0] as {
-    characters: BookCharacter[]
-    supportingVoices?: {
-      male?: { voiceId: string }
-      female?: { voiceId: string }
-    }
-  }
-  expect(saved.characters.find((c) => c.id === "alice")?.voice?.voiceId).toBe(
-    "F1",
+  fireEvent.press(
+    await screen.findByRole("checkbox", { name: "narration.archetype" }),
   )
-  expect(saved.characters.find((c) => c.id === "bob")?.voice).toBeUndefined()
-  expect(saved.characters.find((c) => c.id === "ghost")?.voice).toBeUndefined()
-  expect(saved.supportingVoices?.male?.voiceId).toBe("M1")
-  expect(saved.supportingVoices?.female?.voiceId).toBe("F2")
+  expect(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  ).toBeDisabled()
+  fireEvent.press(await screen.findByRole("checkbox", { name: "one" }))
+  fireEvent.press(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  )
+  expect(mockAutoCast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      targets: [
+        expect.objectContaining({
+          kind: "voice",
+          voice: { engine: "provider", profileId: "one", voiceId: "F1" },
+        }),
+        expect.objectContaining({
+          kind: "voice",
+          voice: { engine: "provider", profileId: "one", voiceId: "M1" },
+        }),
+      ],
+    }),
+    expect.any(Object),
+  )
+
+  // Manually map Bob to global archetype "youthMale"
+  fireEvent.press(await screen.findByRole("button", { name: "Bob" }))
+  fireEvent.press(screen.getByTestId("narration.provider-archetype"))
+  fireEvent.press(screen.getByTestId("narration.archetype-youthMale"))
+  fireEvent.press(screen.getByRole("button", { name: "llm.save" }))
+  expect(mockSave).toHaveBeenCalledWith(
+    expect.objectContaining({
+      characters: expect.arrayContaining([
+        expect.objectContaining({
+          id: "bob",
+          archetype: "youthMale",
+          voice: undefined,
+        }),
+      ]),
+    }),
+    expect.any(Object),
+  )
 })

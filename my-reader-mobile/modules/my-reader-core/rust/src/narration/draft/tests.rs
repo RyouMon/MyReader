@@ -113,6 +113,7 @@ async fn streaming_draft_preserves_duplicate_identity_without_saving_and_emits_p
         name: "陳默".into(),
         nicknames: vec![],
         description: "Original".into(),
+        archetype: None,
         voice: None,
         instructions: "gentle".into(),
         source: None,

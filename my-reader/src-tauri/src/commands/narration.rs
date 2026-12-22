@@ -263,6 +263,46 @@ pub async fn draft_book_characters<R: tauri::Runtime>(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn auto_cast_book_characters<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    coordinator: State<'_, crate::commands::tts::TtsSynthesisCoordinator>,
+    library_id: String,
+    request_id: String,
+    request: NarrationAutoCastRequestDto,
+    on_progress: Channel<LlmStreamEventDto>,
+) -> Result<BookNarrationSettingsDto, AppError> {
+    let Some(mut cancelled) = coordinator.start(&request_id) else {
+        return Err(AppError::Config("NARRATION_CANCELLED".into()));
+    };
+    let work = async {
+        let (root, config) = paths(&app, &state, &library_id)?;
+        resolve_settings(&app, &state, &library_id, request.book_id).await?;
+        let credential = selected_credential(&config)?;
+        let progress = |event| {
+            let _ = on_progress.send(LlmStreamEventDto::from(event));
+        };
+        Ok(NarrationService::auto_cast_characters_with_progress(
+            &root,
+            &config,
+            request.into(),
+            Some(&credential),
+            Some(&progress),
+        )
+        .await?
+        .into())
+    };
+    let result = tokio::select! {
+        biased;
+        _ = &mut cancelled => Err(AppError::Config("NARRATION_CANCELLED".into())),
+        result = work => result,
+    };
+    coordinator.finish(&request_id);
+    result
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn prepare_book_narration<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,

@@ -269,472 +269,209 @@ export function planNarrationWindows<T extends NarrationWindowUnit>(
   return windows
 }
 
-export type AutoCastVoiceCandidate<V> = {
-  key: string
-  voice: V
-  name?: string | null
-  gender?: string | null
-}
-
-type VoiceGender = "female" | "male"
-
-const FEMALE_HINT =
-  /(?:女|她|少女|女性|女士|女孩|母亲|妈妈|姐姐|妹妹|妻子|公主|皇后|夫人|阿姨|奶奶|少妇|御姐|萝莉|\b(?:female|woman|girl|mother|sister|wife|princess|queen|lady|she|her)\b)/iu
-const MALE_HINT =
-  /(?:男|他|少年|男性|男士|男孩|父亲|爸爸|哥哥|弟弟|丈夫|王子|国王|先生|大叔|爷爷|老头|壮汉|\b(?:male|man|boy|father|brother|husband|prince|king|gentleman|he|him)\b)/iu
-
-function normalizeGender(value?: string | null): VoiceGender | null {
-  const lower = value?.trim().toLowerCase() ?? ""
-  if (!lower) return null
-  if (lower === "female" || lower === "f" || lower === "woman") return "female"
-  if (lower === "male" || lower === "m" || lower === "man") return "male"
-  return null
-}
-
-function inferGenderHint(text?: string | null): VoiceGender | null {
-  const value = text?.trim()
-  if (!value) return null
-  const female = FEMALE_HINT.test(value)
-  const male = MALE_HINT.test(value)
-  if (female === male) return null
-  return female ? "female" : "male"
-}
-
-function candidateGender<V>(
-  candidate: AutoCastVoiceCandidate<V>,
-): VoiceGender | null {
-  return (
-    normalizeGender(candidate.gender) ?? inferGenderHint(candidate.name ?? "")
-  )
-}
-
-function pickBestCandidate<V>(
-  pool: readonly AutoCastVoiceCandidate<V>[],
-  usage: Map<string, number>,
-  desiredGender: VoiceGender | null,
-): AutoCastVoiceCandidate<V> {
-  const genderMatches = desiredGender
-    ? pool.filter((item) => candidateGender(item) === desiredGender)
-    : []
-  const candidates = genderMatches.length > 0 ? genderMatches : pool
-  let best = candidates[0]!
-  let bestUsage = usage.get(best.key) ?? 0
-  for (const item of candidates.slice(1)) {
-    const count = usage.get(item.key) ?? 0
-    if (count < bestUsage) {
-      best = item
-      bestUsage = count
-    }
-  }
-  return best
-}
-
-/**
- * Assign distinct voices to unvoiced non-narrator characters.
- * Preserves existing voice assignments and avoids reusing the narrator voice
- * whenever other candidate voices exist.
- */
-export function autoAssignCharacterVoices<
-  V,
-  T extends {
-    id: string
-    name: string
-    description?: string
-    voice?: V | null
-  },
->(
-  characters: readonly T[],
-  candidates: readonly AutoCastVoiceCandidate<V>[],
-  options: {
-    narratorVoiceKey?: string | null
-    getVoiceKey?: (voice: V | null | undefined) => string | null | undefined
-    eligibleIds?: ReadonlySet<string>
-  } = {},
-): { characters: T[]; assignedCount: number } {
-  const unique: AutoCastVoiceCandidate<V>[] = []
-  const seen = new Set<string>()
-  for (const item of candidates) {
-    if (!item.key || seen.has(item.key)) continue
-    seen.add(item.key)
-    unique.push(item)
-  }
-  if (unique.length === 0) {
-    return { characters: [...characters], assignedCount: 0 }
-  }
-
-  const nonNarrator = options.narratorVoiceKey
-    ? unique.filter((item) => item.key !== options.narratorVoiceKey)
-    : unique
-  const pool = nonNarrator.length > 0 ? nonNarrator : unique
-
-  const usage = new Map<string, number>()
-  for (const character of characters) {
-    const existingKey = options.getVoiceKey?.(character.voice)
-    if (existingKey) usage.set(existingKey, (usage.get(existingKey) ?? 0) + 1)
-  }
-
-  let assignedCount = 0
-  const updated = characters.map((character) => {
-    if (
-      character.id === "narrator" ||
-      character.voice != null ||
-      (options.eligibleIds && !options.eligibleIds.has(character.id))
-    ) {
-      return character
-    }
-    const desired = inferGenderHint(character.description)
-    const chosen = pickBestCandidate(pool, usage, desired)
-    usage.set(chosen.key, (usage.get(chosen.key) ?? 0) + 1)
-    assignedCount += 1
-    return { ...character, voice: chosen.voice }
-  })
-  return { characters: updated, assignedCount }
-}
-
-/**
- * Pick fallback supporting voices (male & female) for minor/unvoiced roles.
- * Preserves existing bindings and prefers voices distinct from narrator and main cast.
- */
-export function pickSupportingVoices<V>(
-  candidates: readonly AutoCastVoiceCandidate<V>[],
-  options: {
-    narratorVoiceKey?: string | null
-    usedVoiceKeys?: ReadonlySet<string>
-    existing?: { male?: V | null; female?: V | null } | null
-  } = {},
-): { male: V | null; female: V | null; changed: boolean } {
-  const existingMale: V | null = options.existing?.male ?? null
-  const existingFemale: V | null = options.existing?.female ?? null
-  if (existingMale != null && existingFemale != null) {
-    return { male: existingMale, female: existingFemale, changed: false }
-  }
-  const unique: AutoCastVoiceCandidate<V>[] = []
-  const seen = new Set<string>()
-  for (const item of candidates) {
-    if (!item.key || seen.has(item.key)) continue
-    seen.add(item.key)
-    unique.push(item)
-  }
-  if (unique.length === 0) {
-    return { male: existingMale, female: existingFemale, changed: false }
-  }
-  const nonNarrator = options.narratorVoiceKey
-    ? unique.filter((item) => item.key !== options.narratorVoiceKey)
-    : unique
-  const pool = nonNarrator.length > 0 ? nonNarrator : unique
-  const usage = new Map<string, number>()
-  for (const key of options.usedVoiceKeys ?? []) {
-    usage.set(key, (usage.get(key) ?? 0) + 1)
-  }
-  let male = existingMale
-  let female = existingFemale
-  let changed = false
-  if (male == null) {
-    const chosen = pickBestCandidate(pool, usage, "male")
-    male = chosen.voice
-    usage.set(chosen.key, (usage.get(chosen.key) ?? 0) + 2)
-    changed = true
-  }
-  if (female == null) {
-    const chosen = pickBestCandidate(pool, usage, "female")
-    female = chosen.voice
-    changed = true
-  }
-  return { male, female, changed }
-}
-
-export const MAIN_CHARACTER_MIN_MENTIONS = 5
-
-const NAME_SEGMENT_SPLIT = /[·‧・]/
-const PURE_CJK_TRANSLIT_TERM = /^[\u4e00-\u9fff]{3,}$/u
-const TRANSLITERATION_GROUPS = [
-  "利里莉丽理立力黎",
-  "希西席熙昔",
-  "杰洁捷结",
-  "达德塔特",
-  "兹茨斯丝思司",
-  "玛马麻",
-  "弗佛福夫",
-  "维威薇韦伟",
-  "尼妮泥",
-  "莎沙萨",
-  "尔耳而",
-  "克格科",
-  "蒂迪第",
-  "亚雅阿",
-  "鲁卢路陆",
-  "洛罗萝",
-  "贝培佩",
-  "伦仑林",
-  "曼蒙门",
-  "莱赖雷",
+export const VOICE_ARCHETYPES = [
+  "childMale",
+  "childFemale",
+  "youthMale",
+  "youthFemale",
+  "adultMale",
+  "adultFemale",
+  "elderMale",
+  "elderFemale",
 ] as const
 
-const TRANSLITERATION_ALTS: ReadonlyMap<string, string> = (() => {
-  const buckets = new Map<string, Set<string>>()
-  for (const group of TRANSLITERATION_GROUPS) {
-    for (const ch of group) {
-      let set = buckets.get(ch)
-      if (!set) {
-        set = new Set()
-        buckets.set(ch, set)
-      }
-      for (const peer of group) {
-        if (peer !== ch) set.add(peer)
-      }
-    }
-  }
-  const map = new Map<string, string>()
-  for (const [ch, set] of buckets) {
-    if (set.size > 0) map.set(ch, [...set].join(""))
-  }
-  return map
-})()
+export type VoiceArchetype = (typeof VOICE_ARCHETYPES)[number]
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}
+export type VoiceArchetypeAgeGroup = "child" | "youth" | "adult" | "elder"
 
-function splitNameSegments(fullName: string): string[] {
-  return fullName
-    .split(NAME_SEGMENT_SPLIT)
-    .map((part) => part.trim())
-    .filter((part) => part.length >= 2)
-}
+export const VOICE_ARCHETYPE_GROUPS: readonly {
+  ageGroup: VoiceArchetypeAgeGroup
+  archetypes: readonly [VoiceArchetype, VoiceArchetype]
+}[] = [
+  { ageGroup: "child", archetypes: ["childMale", "childFemale"] },
+  { ageGroup: "youth", archetypes: ["youthMale", "youthFemale"] },
+  { ageGroup: "adult", archetypes: ["adultMale", "adultFemale"] },
+  { ageGroup: "elder", archetypes: ["elderMale", "elderFemale"] },
+]
 
-function derivedNameSegments(fullName: string): string[] {
-  const parts = fullName
-    .split(NAME_SEGMENT_SPLIT)
-    .map((part) => part.trim())
-    .filter(Boolean)
-  if (parts.length <= 1) return []
-  const result: string[] = []
-  const first = parts[0]!
-  const last = parts[parts.length - 1]!
-  if (first.length >= 2 && first !== fullName) result.push(first)
-  if (last.length >= 2 && last !== fullName && last !== first) result.push(last)
-  return result
-}
-
-function collectSharedSegments(characters: readonly { name: string }[]): {
-  shared: Set<string>
-  ownedTerms: Set<string>
-} {
-  const freq = new Map<string, number>()
-  const ownedTerms = new Set<string>()
-  for (const character of characters) {
-    const full = character.name.trim()
-    if (full) ownedTerms.add(full)
-    for (const seg of new Set(splitNameSegments(full))) {
-      freq.set(seg, (freq.get(seg) ?? 0) + 1)
-      ownedTerms.add(seg)
-    }
-  }
-  const shared = new Set<string>()
-  for (const [seg, count] of freq) {
-    if (count > 1) shared.add(seg)
-  }
-  return { shared, ownedTerms }
-}
-
-function characterSearchTerms(
-  character: { name: string; nicknames?: readonly string[] },
-  sharedSegments?: ReadonlySet<string>,
-): string[] {
-  const terms = new Set<string>()
-  const fullName = character.name.trim()
-  if (fullName.length >= 1) terms.add(fullName)
-  for (const segment of derivedNameSegments(fullName)) {
-    if (!sharedSegments?.has(segment)) terms.add(segment)
-  }
-  for (const nickname of character.nicknames ?? []) {
-    const trimmed = nickname.trim()
-    if (trimmed.length >= 2) terms.add(trimmed)
-  }
-  return [...terms].sort((a, b) => b.length - a.length)
-}
-
-function discoverTransliterationVariant(
-  term: string,
-  storyText: string,
-  ownedTerms?: ReadonlySet<string>,
-): string | null {
-  if (!PURE_CJK_TRANSLIT_TERM.test(term)) return null
-  const patterns: string[] = []
-  for (let i = 0; i < term.length; i += 1) {
-    const alts = TRANSLITERATION_ALTS.get(term[i]!)
-    if (!alts) continue
-    patterns.push(
-      `${escapeRegex(term.slice(0, i))}[${escapeRegex(alts)}]${escapeRegex(term.slice(i + 1))}`,
-    )
-  }
-  if (patterns.length === 0) return null
-  const regex = new RegExp(patterns.join("|"), "gu")
-  const counts = new Map<string, number>()
-  let match = regex.exec(storyText)
-  while (match !== null) {
-    const hit = match[0]
-    if (!ownedTerms?.has(hit)) {
-      counts.set(hit, (counts.get(hit) ?? 0) + 1)
-    }
-    match = regex.exec(storyText)
-  }
-  let best: string | null = null
-  let bestCount = 0
-  for (const [hit, count] of counts) {
-    if (count > bestCount) {
-      best = hit
-      bestCount = count
-    }
-  }
-  return best
-}
-
-function countMentionsWithContext(
-  character: { name: string; nicknames?: readonly string[] },
-  storyText: string,
-  sharedSegments?: ReadonlySet<string>,
-  ownedTerms?: ReadonlySet<string>,
-): number {
-  if (!storyText) return 0
-  const baseTerms = characterSearchTerms(character, sharedSegments)
-  if (baseTerms.length === 0) return 0
-  const terms = new Set(baseTerms)
-  const fullName = character.name.trim()
-  for (const term of baseTerms) {
-    if (term.length >= 3 && !storyText.includes(term)) {
-      const variant = discoverTransliterationVariant(
-        term,
-        storyText,
-        ownedTerms,
-      )
-      if (variant) {
-        terms.add(variant)
-        if (fullName.includes(term) && fullName !== term) {
-          terms.add(fullName.replace(term, variant))
-        }
-      }
-    }
-  }
-  const ordered = [...terms].sort((a, b) => b.length - a.length)
-  const pattern = ordered
-    .map((term) =>
-      /^[A-Za-z0-9\s'-]+$/.test(term)
-        ? `\\b${escapeRegex(term)}\\b`
-        : escapeRegex(term).replace(/[·‧・]/g, "[·‧・]"),
-    )
-    .join("|")
-  const regex = new RegExp(pattern, "giu")
-  let count = 0
-  while (regex.exec(storyText) !== null) count += 1
-  return count
-}
-
-/** Count non-overlapping appearances of a character's names/nicknames in book prose. */
-export function countCharacterMentions(
-  character: { name: string; nicknames?: readonly string[] },
-  storyText: string,
-): number {
-  return countMentionsWithContext(character, storyText)
-}
-
-export function countBookCharacterMentions<
-  T extends { id?: string; name: string; nicknames?: readonly string[] },
->(characters: readonly T[], storyText: string): Map<string, number> {
-  const { shared, ownedTerms } = collectSharedSegments(characters)
-  const counts = new Map<string, number>()
-  for (const character of characters) {
-    const key = character.id || character.name
-    if (key === "narrator") continue
-    counts.set(
-      key,
-      countMentionsWithContext(character, storyText, shared, ownedTerms),
-    )
-  }
-  return counts
-}
-
-export function countCharacterListMentions(
-  characters: readonly { name: string; nicknames?: readonly string[] }[],
-  storyText: string,
-): number[] {
-  const { shared, ownedTerms } = collectSharedSegments(characters)
-  return characters.map((character) =>
-    countMentionsWithContext(character, storyText, shared, ownedTerms),
+export function isVoiceArchetype(value: unknown): value is VoiceArchetype {
+  return (
+    typeof value === "string" &&
+    (VOICE_ARCHETYPES as readonly string[]).includes(value)
   )
 }
 
-/**
- * Default-select newly discovered candidates that actually appear in the current
- * book's prose when mention counts are available (falling back to all new
- * candidates when none match). Existing characters (`id` truthy) stay unchecked.
- */
-export function defaultCandidateSelection(
-  candidates: readonly { id?: string | null }[],
-  mentionCounts?: readonly number[] | null,
-): Set<number> {
-  const newIndices = candidates.flatMap((candidate, index) =>
-    candidate.id ? [] : [index],
-  )
-  if (!mentionCounts) return new Set(newIndices)
-  const presentIndices = newIndices.filter(
-    (index) => (mentionCounts[index] ?? 0) > 0,
-  )
-  return new Set(presentIndices.length > 0 ? presentIndices : newIndices)
+export type CastTarget<V> =
+  | { kind: "archetype"; archetype: VoiceArchetype }
+  | {
+      kind: "voice"
+      voice: V
+      label: string
+      gender?: string | null
+    }
+
+export type CastTreeNode<V> = {
+  id: string
+  label: string
+  detail?: string
+  target?: CastTarget<V>
+  children?: CastTreeNode<V>[]
 }
 
-export type ClassifiedBookCharacters<T> = {
-  narrator: T | null
-  main: T[]
-  minor: T[]
-  absent: T[]
-}
-
-/**
- * Partition a book/series roster into narrator, active main cast, minor cameos,
- * and characters absent from the current book. Characters with explicit voices
- * always stay in `main` so manual assignments remain directly visible.
- */
-export function classifyBookCharacters<
-  T extends {
+export type CastTreeProviderInput<V> = {
+  id: string
+  name: string
+  models: {
     id: string
     name: string
-    voice?: unknown
-  },
->(
-  characters: readonly T[],
-  mentions: ReadonlyMap<string, number> | null,
-  minMainMentions = MAIN_CHARACTER_MIN_MENTIONS,
-): ClassifiedBookCharacters<T> {
-  let narrator: T | null = null
-  const main: T[] = []
-  const minor: T[] = []
-  const absent: T[] = []
-  for (const character of characters) {
-    if (character.id === "narrator") {
-      narrator = character
-      continue
-    }
-    if (!mentions) {
-      main.push(character)
-      continue
-    }
-    const count = mentions.get(character.id) ?? 0
-    if (character.voice != null || count >= minMainMentions) {
-      main.push(character)
-    } else if (count > 0) {
-      minor.push(character)
-    } else {
-      absent.push(character)
+    voices: {
+      id: string
+      label: string
+      voice: V
+      gender?: string | null
+    }[]
+  }[]
+}
+
+export function buildCastTargetTree<V>(input: {
+  archetypeLabel: string
+  ageGroupLabel: (group: VoiceArchetypeAgeGroup) => string
+  archetypeSlotLabel: (archetype: VoiceArchetype) => string
+  archetypeSlotDetail?: (archetype: VoiceArchetype) => string | undefined
+  providers: readonly CastTreeProviderInput<V>[]
+  systemLabel?: string
+  systemVoices?: readonly {
+    id: string
+    label: string
+    voice: V
+    gender?: string | null
+  }[]
+}): CastTreeNode<V>[] {
+  const nodes: CastTreeNode<V>[] = [
+    {
+      id: "group:archetypes",
+      label: input.archetypeLabel,
+      children: VOICE_ARCHETYPE_GROUPS.map((group) => ({
+        id: `age:${group.ageGroup}`,
+        label: input.ageGroupLabel(group.ageGroup),
+        children: group.archetypes.map((archetype) => ({
+          id: `archetype:${archetype}`,
+          label: input.archetypeSlotLabel(archetype),
+          detail: input.archetypeSlotDetail?.(archetype),
+          target: { kind: "archetype", archetype },
+        })),
+      })),
+    },
+  ]
+
+  for (const provider of input.providers) {
+    const modelNodes: CastTreeNode<V>[] = provider.models
+      .filter((model) => model.voices.length > 0)
+      .map((model) => ({
+        id: `model:${model.id}`,
+        label: model.name,
+        children: model.voices.map((item) => ({
+          id: `voice:provider:${model.id}:${item.id}`,
+          label: item.label,
+          target: {
+            kind: "voice" as const,
+            voice: item.voice,
+            label: `${provider.name}/${model.name}: ${item.label}`,
+            gender: item.gender ?? null,
+          },
+        })),
+      }))
+    if (modelNodes.length > 0) {
+      nodes.push({
+        id: `provider:${provider.id}`,
+        label: provider.name,
+        children: modelNodes,
+      })
     }
   }
-  if (mentions) {
-    const byMentionsDesc = (a: T, b: T) =>
-      (mentions.get(b.id) ?? 0) - (mentions.get(a.id) ?? 0)
-    main.sort(byMentionsDesc)
-    minor.sort(byMentionsDesc)
+
+  if (
+    input.systemLabel &&
+    input.systemVoices &&
+    input.systemVoices.length > 0
+  ) {
+    nodes.push({
+      id: "group:system",
+      label: input.systemLabel,
+      children: input.systemVoices.map((item) => ({
+        id: `voice:system:${item.id}`,
+        label: item.label,
+        target: {
+          kind: "voice" as const,
+          voice: item.voice,
+          label: `${input.systemLabel}: ${item.label}`,
+          gender: item.gender ?? null,
+        },
+      })),
+    })
   }
-  return { narrator, main, minor, absent }
+
+  return nodes
+}
+
+export function defaultCastTreeSelection(): Set<string> {
+  return new Set(VOICE_ARCHETYPES.map((archetype) => `archetype:${archetype}`))
+}
+
+export function castTreeLeafIds<V>(node: CastTreeNode<V>): string[] {
+  if (!node.children || node.children.length === 0) {
+    return node.target ? [node.id] : []
+  }
+  return node.children.flatMap(castTreeLeafIds)
+}
+
+export type CastNodeCheckState = "checked" | "indeterminate" | "unchecked"
+
+export function castNodeCheckState<V>(
+  node: CastTreeNode<V>,
+  selectedLeafIds: ReadonlySet<string>,
+): CastNodeCheckState {
+  const leaves = castTreeLeafIds(node)
+  if (leaves.length === 0) return "unchecked"
+  let checkedCount = 0
+  for (const id of leaves) {
+    if (selectedLeafIds.has(id)) checkedCount += 1
+  }
+  if (checkedCount === 0) return "unchecked"
+  if (checkedCount === leaves.length) return "checked"
+  return "indeterminate"
+}
+
+export function toggleCastTreeNode<V>(
+  node: CastTreeNode<V>,
+  selectedLeafIds: ReadonlySet<string>,
+): Set<string> {
+  const leaves = castTreeLeafIds(node)
+  const next = new Set(selectedLeafIds)
+  const allChecked =
+    leaves.length > 0 && leaves.every((id) => selectedLeafIds.has(id))
+  for (const id of leaves) {
+    if (allChecked) next.delete(id)
+    else next.add(id)
+  }
+  return next
+}
+
+export function collectSelectedCastTargets<V>(
+  roots: readonly CastTreeNode<V>[],
+  selectedLeafIds: ReadonlySet<string>,
+): CastTarget<V>[] {
+  const result: CastTarget<V>[] = []
+  const seen = new Set<string>()
+  const visit = (node: CastTreeNode<V>) => {
+    if (node.target && selectedLeafIds.has(node.id) && !seen.has(node.id)) {
+      seen.add(node.id)
+      result.push(node.target)
+    }
+    for (const child of node.children ?? []) visit(child)
+  }
+  for (const root of roots) visit(root)
+  return result
 }
 
 const FRONT_MATTER_CJK_TERMS = [

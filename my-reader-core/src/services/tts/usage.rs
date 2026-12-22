@@ -35,26 +35,6 @@ impl TtsService {
                 .tts_settings()
                 .await?
             {
-                for (label, voice) in [
-                    ("supporting:male", settings.supporting_voices.male),
-                    ("supporting:female", settings.supporting_voices.female),
-                ] {
-                    if let Some(TtsVoiceRef::Provider {
-                        profile_id,
-                        voice_id,
-                    }) = voice.filter(|v| removed.iter().any(|item| item.matches(v)))
-                    {
-                        usages.push(TtsSelectionUsage {
-                            profile_id,
-                            voice_id: Some(voice_id),
-                            language: None,
-                            library_name: Some(name.clone()),
-                            scope_name: settings.scope_name.clone(),
-                            book_id: Some(settings.book_id),
-                            character_name: Some(label.to_owned()),
-                        });
-                    }
-                }
                 let mut groups = vec![(settings.scope_name.clone(), settings.characters)];
                 groups.extend(
                     settings
@@ -181,6 +161,25 @@ fn global_usages(config: &TtsConfig, removed: &[RemovedTtsSelection]) -> Vec<Tts
                     scope_name: None,
                     book_id: None,
                     character_name: None,
+                });
+            }
+        }
+    }
+    for (archetype, voice) in &config.archetype_voices {
+        if removed.iter().any(|item| item.matches(voice)) {
+            if let TtsVoiceRef::Provider {
+                profile_id,
+                voice_id,
+            } = voice
+            {
+                usages.push(TtsSelectionUsage {
+                    profile_id: profile_id.clone(),
+                    voice_id: Some(voice_id.clone()),
+                    language: None,
+                    library_name: None,
+                    scope_name: None,
+                    book_id: None,
+                    character_name: Some(format!("archetype:{}", archetype.as_str())),
                 });
             }
         }

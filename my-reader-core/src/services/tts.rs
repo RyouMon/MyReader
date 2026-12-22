@@ -218,6 +218,22 @@ impl TtsService {
         Ok(state.tts)
     }
 
+    pub fn set_archetype_voice(
+        config_path: &Path,
+        archetype: crate::models::VoiceArchetype,
+        voice: Option<TtsVoiceRef>,
+    ) -> Result<TtsConfig, CoreError> {
+        let state = ConfigService::mutate_config(config_path, move |state| {
+            if let Some(voice) = voice {
+                state.tts.archetype_voices.insert(archetype, voice);
+            } else {
+                state.tts.archetype_voices.remove(&archetype);
+            }
+            Ok(())
+        })?;
+        Ok(state.tts)
+    }
+
     pub fn provider_capabilities(
         config_path: &Path,
         profile_id: &str,
@@ -554,7 +570,7 @@ fn reconcile_selections(config: &mut TtsConfig, previous: &[TtsProviderProfile])
             config.default_engine = TtsEngineSelection::System;
         }
     }
-    config.voice_by_language.retain(|_, voice| {
+    let keep_voice = |voice: &TtsVoiceRef| {
         if removed.iter().any(|item| item.matches(voice)) {
             return false;
         }
@@ -575,7 +591,11 @@ fn reconcile_selections(config: &mut TtsConfig, previous: &[TtsProviderProfile])
                             .iter()
                             .any(|old| old.id == profile.id && old.model == profile.model))
             })
-    });
+    };
+    config
+        .voice_by_language
+        .retain(|_, voice| keep_voice(voice));
+    config.archetype_voices.retain(|_, voice| keep_voice(voice));
 }
 
 fn find_profile(config: &TtsConfig, profile_id: &str) -> Result<TtsProviderProfile, CoreError> {

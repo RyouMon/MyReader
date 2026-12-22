@@ -1,13 +1,14 @@
 import type { Library } from "@my-reader/tools/types/library"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  getBookNarration,
-  saveBookNarration,
-  previewBookNarrationMerge,
-  mergeBookNarration,
   type BookNarrationSettings,
+  getBookNarration,
+  mergeBookNarration,
   type NarrationMergePlan,
+  previewBookNarrationMerge,
+  saveBookNarration,
 } from "@/src/services/core/narration"
+import { useCharacterAutoCast } from "./use-character-auto-cast"
 
 export function useBookNarration(
   library: Library | null,
@@ -42,5 +43,18 @@ export function useBookNarration(
       mergeBookNarration(library!, bookId, plan),
     onSuccess: update,
   })
-  return { query, save, previewMerge, merge }
+  const { autoCast, autoCastProgress, cancelAutoCast } = useCharacterAutoCast(
+    library,
+    bookId,
+    update,
+  )
+  return {
+    query,
+    save,
+    autoCast,
+    autoCastProgress,
+    cancelAutoCast,
+    previewMerge,
+    merge,
+  }
 }

@@ -19,8 +19,6 @@ pub(super) async fn reconcile(
                 .flat_map(|source| &source.characters),
         )
         .filter_map(|character| character.voice.as_ref())
-        .chain(settings.supporting_voices.male.as_ref())
-        .chain(settings.supporting_voices.female.as_ref())
         .filter_map(|voice| match voice {
             TtsVoiceRef::Provider { profile_id, .. }
                 if !profiles.iter().any(|profile| &profile.id == profile_id) =>

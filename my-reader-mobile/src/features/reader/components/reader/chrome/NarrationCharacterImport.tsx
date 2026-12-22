@@ -1,31 +1,27 @@
-import {
-  countCharacterListMentions,
-  defaultCandidateSelection,
-} from "@my-reader/tools/narration-plan"
-import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { type ReactNode, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Linking } from "react-native"
 import { Button } from "@/src/components"
 import { StreamingStatusLine } from "@/src/components/streaming-status-line"
 import { StatusBadge } from "@/src/components/ui/status-badge"
 import {
-  readerFormColors,
   type ReaderChromePalette,
+  readerFormColors,
 } from "@/src/design/reader-chrome-palette"
 import { useThemePalette } from "@/src/design/tokens"
 import { useCharacterDraft } from "@/src/domain/llm/use-character-draft"
+import {
+  type CharacterIntroduction,
+  findBookCharacterPassages,
+} from "@/src/features/reader/lib/character-introductions"
+import { errorMessage } from "@/src/i18n/error-message"
 import type {
   BookCharacter,
   CharacterDraftInput,
-  CharacterSource,
   CharacterPassage,
+  CharacterSource,
 } from "@/src/services/core/narration"
-import { errorMessage } from "@/src/i18n/error-message"
-import {
-  findBookCharacterPassages,
-  type CharacterIntroduction,
-} from "@/src/features/reader/lib/character-introductions"
 import { Text, View } from "@/tw"
 import type { NarrationBook } from "./BookNarrationSettings"
 import { ReaderChoiceRow } from "./ReaderChoiceRow"
@@ -38,7 +34,6 @@ export type CharacterImportMode = "book" | "encyclopedia"
 export function NarrationCharacterImport({
   book,
   currentHref,
-  storyCorpus,
   mode,
   palette,
   saving,
@@ -49,7 +44,6 @@ export function NarrationCharacterImport({
 }: {
   book: NarrationBook
   currentHref?: string
-  storyCorpus?: string
   mode: CharacterImportMode
   palette: ReaderChromePalette
   saving: boolean
@@ -145,22 +139,16 @@ export function NarrationCharacterImport({
   const failure =
     draftCharacters.error ?? searchSources.error ?? introductions.error
   const message = importError(error, failure)
-  const mentionCounts = useMemo(
-    () =>
-      candidates && storyCorpus
-        ? countCharacterListMentions(candidates, storyCorpus)
-        : null,
-    [candidates, storyCorpus],
-  )
   const extract = () => {
     if (!input) return
     draftCharacters.mutate(input, {
       onSuccess: (values) => {
         setCandidates(values)
-        const counts = storyCorpus
-          ? countCharacterListMentions(values, storyCorpus)
-          : null
-        setSelected(defaultCandidateSelection(values, counts))
+        setSelected(
+          new Set(
+            values.flatMap((candidate, index) => (candidate.id ? [] : [index])),
+          ),
+        )
       },
     })
   }
@@ -196,7 +184,6 @@ export function NarrationCharacterImport({
       {candidates ? (
         <CharacterCandidates
           candidates={candidates}
-          mentionCounts={mentionCounts}
           selected={selected}
           disabled={saving}
           palette={palette}
@@ -249,14 +236,12 @@ function draftInput(
 
 function CharacterCandidates({
   candidates,
-  mentionCounts,
   selected,
   disabled,
   palette,
   onToggle,
 }: {
   candidates: BookCharacter[]
-  mentionCounts: number[] | null
   selected: Set<number>
   disabled: boolean
   palette: ReaderChromePalette
@@ -271,55 +256,35 @@ function CharacterCandidates({
           {t("narration.noCandidates")}
         </Text>
       ) : null}
-      {candidates.map((candidate, index) => {
-        const count = mentionCounts?.[index]
-        const presenceBadge =
-          count !== undefined ? (
-            <StatusBadge
-              label={
-                count > 0
-                  ? t("narration.mentionsCount", { count })
-                  : t("narration.notInBook")
-              }
-              emphasized={false}
-              colors={formColors}
-            />
-          ) : null
-        return (
-          <ReaderChoiceRow
-            key={`${candidate.name}:${index}`}
-            title={candidate.name}
-            label={
-              candidate.id
-                ? t("narration.replaceCharacter", { name: candidate.name })
-                : candidate.name
-            }
-            badge={
-              candidate.id || presenceBadge ? (
-                <View className="flex-row flex-wrap items-center gap-1.5">
-                  {candidate.id ? (
-                    <StatusBadge
-                      label={t(
-                        selected.has(index)
-                          ? "narration.willReplace"
-                          : "narration.alreadyExists",
-                      )}
-                      emphasized={selected.has(index)}
-                      colors={formColors}
-                    />
-                  ) : null}
-                  {presenceBadge}
-                </View>
-              ) : null
-            }
-            detail={candidate.description}
-            selected={selected.has(index)}
-            disabled={disabled}
-            palette={palette}
-            onPress={() => onToggle(index)}
-          />
-        )
-      })}
+      {candidates.map((candidate, index) => (
+        <ReaderChoiceRow
+          key={`${candidate.name}:${index}`}
+          title={candidate.name}
+          label={
+            candidate.id
+              ? t("narration.replaceCharacter", { name: candidate.name })
+              : candidate.name
+          }
+          badge={
+            candidate.id ? (
+              <StatusBadge
+                label={t(
+                  selected.has(index)
+                    ? "narration.willReplace"
+                    : "narration.alreadyExists",
+                )}
+                emphasized={selected.has(index)}
+                colors={formColors}
+              />
+            ) : null
+          }
+          detail={candidate.description}
+          selected={selected.has(index)}
+          disabled={disabled}
+          palette={palette}
+          onPress={() => onToggle(index)}
+        />
+      ))}
     </View>
   )
 }

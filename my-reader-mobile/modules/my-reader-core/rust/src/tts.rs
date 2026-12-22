@@ -7,7 +7,7 @@ use my_reader_core::{
         TtsConfig as CoreTtsConfig, TtsEngineSelection, TtsPlaybackPreferences,
         TtsProviderCapabilities as CoreProviderCapabilities, TtsProviderKind, TtsProviderOptions,
         TtsProviderProfile as CoreProviderProfile, TtsSynthesisRequest as CoreSynthesisRequest,
-        TtsVoice as CoreVoice, TtsVoiceRef,
+        TtsVoice as CoreVoice, TtsVoiceRef, VoiceArchetype,
     },
 };
 
@@ -22,6 +22,7 @@ pub struct TtsConfig {
     pub default_engine: TtsEngine,
     pub profiles: Vec<TtsProviderProfile>,
     pub voices: Vec<TtsLanguageVoice>,
+    pub archetype_voices: Option<Vec<TtsArchetypeVoice>>,
     pub playback: TtsPlayback,
 }
 
@@ -139,6 +140,14 @@ pub async fn tts_save_provider(
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct TtsLanguageVoice {
     pub language: String,
+    pub engine: String,
+    pub profile_id: Option<String>,
+    pub voice_id: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct TtsArchetypeVoice {
+    pub archetype: String,
     pub engine: String,
     pub profile_id: Option<String>,
     pub voice_id: String,
@@ -334,6 +343,22 @@ pub async fn tts_set_voice(
 }
 
 #[uniffi::export(async_runtime = "tokio")]
+pub async fn tts_set_archetype_voice(
+    config_path: String,
+    archetype: String,
+    voice: Option<TtsArchetypeVoice>,
+) -> Result<TtsConfig, CoreFfiError> {
+    let parsed = VoiceArchetype::parse(&archetype)
+        .ok_or_else(|| invalid(format!("Unsupported TTS voice archetype: {archetype}")))?;
+    let voice = voice.map(TryInto::try_into).transpose()?;
+    Ok(
+        TtsService::set_archetype_voice(Path::new(&config_path), parsed, voice)
+            .map_err(CoreFfiError::from_core)?
+            .into(),
+    )
+}
+
+#[uniffi::export(async_runtime = "tokio")]
 pub async fn tts_provider_capabilities(
     config_path: String,
     profile_id: String,
@@ -462,6 +487,13 @@ impl From<CoreTtsConfig> for TtsConfig {
                 .into_iter()
                 .map(|(language, voice)| TtsLanguageVoice::from_core(language, voice))
                 .collect(),
+            archetype_voices: Some(
+                value
+                    .archetype_voices
+                    .into_iter()
+                    .map(|(archetype, voice)| TtsArchetypeVoice::from_core(archetype, voice))
+                    .collect(),
+            ),
             playback: value.playback.into(),
         }
     }
@@ -577,6 +609,45 @@ impl TryFrom<TtsLanguageVoice> for TtsVoiceRef {
     type Error = CoreFfiError;
 
     fn try_from(value: TtsLanguageVoice) -> Result<Self, Self::Error> {
+        match value.engine.as_str() {
+            "system" => Ok(Self::System {
+                voice_id: value.voice_id,
+            }),
+            "provider" => Ok(Self::Provider {
+                profile_id: required(value.profile_id, "profileId")?,
+                voice_id: value.voice_id,
+            }),
+            engine => Err(invalid(format!("Unsupported TTS voice engine: {engine}"))),
+        }
+    }
+}
+
+impl TtsArchetypeVoice {
+    fn from_core(archetype: VoiceArchetype, voice: TtsVoiceRef) -> Self {
+        match voice {
+            TtsVoiceRef::System { voice_id } => Self {
+                archetype: archetype.as_str().into(),
+                engine: "system".into(),
+                profile_id: None,
+                voice_id,
+            },
+            TtsVoiceRef::Provider {
+                profile_id,
+                voice_id,
+            } => Self {
+                archetype: archetype.as_str().into(),
+                engine: "provider".into(),
+                profile_id: Some(profile_id),
+                voice_id,
+            },
+        }
+    }
+}
+
+impl TryFrom<TtsArchetypeVoice> for TtsVoiceRef {
+    type Error = CoreFfiError;
+
+    fn try_from(value: TtsArchetypeVoice) -> Result<Self, Self::Error> {
         match value.engine.as_str() {
             "system" => Ok(Self::System {
                 voice_id: value.voice_id,

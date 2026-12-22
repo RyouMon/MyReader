@@ -131,14 +131,28 @@
     "instructionsUnsupported": "Le moteur ou modèle sélectionné ne prend pas en charge les instructions de lecture.",
     "extract": "Extraire les personnages",
     "extracting": "Extraction…",
-    "supportingVoices": "Voix secondaires",
-    "supportingMale": "Rôle secondaire masculin",
-    "supportingFemale": "Rôle secondaire féminin",
-    "supportingPool": "Pool secondaire",
-    "minorCharacters": "Rôles secondaires ({{count}})",
-    "absentCharacters": "Absent de ce livre ({{count}})",
-    "mentionsCount": "{{count}} mentions dans ce livre",
-    "notInBook": "Absent de ce livre"
+    "archetypesTitle": "Voix génériques des personnages",
+    "archetypesDescription": "Configurez des voix globales par âge et genre pour associer les personnages d’un livre à l’autre.",
+    "archetype": "Voix générique",
+    "archetypeAgeGroups": {
+      "child": "Enfant",
+      "youth": "Jeune",
+      "adult": "Adulte",
+      "elder": "Aîné"
+    },
+    "archetypes": {
+      "childMale": "Garçon",
+      "childFemale": "Fille",
+      "youthMale": "Jeune homme",
+      "youthFemale": "Jeune femme",
+      "adultMale": "Homme adulte",
+      "adultFemale": "Femme adulte",
+      "elderMale": "Homme âgé",
+      "elderFemale": "Femme âgée"
+    },
+    "autoCastHint": "Sélectionnez les voix génériques ou les voix de fournisseurs à utiliser. Les personnages associés aux voix génériques reçoivent automatiquement des instructions de lecture.",
+    "autoCastStart": "Lancer l’attribution",
+    "autoCasting": "Attribution des voix et instructions…"
   },
   "appUpdates": {
     "title": "Mises à jour de l’application",

@@ -1,8 +1,8 @@
-import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import {
   tts as readiumTts,
   type TtsVoice as SystemTtsVoice,
 } from "@my-reader/readium"
+import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useFocusEffect } from "expo-router"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -32,6 +32,7 @@ import {
   type TtsVoice,
 } from "@/src/services/core/tts"
 import { View } from "@/tw"
+import { TtsArchetypeVoicesSection } from "./tts-archetype-voices"
 
 const DEFAULT_VOICE_LANGUAGE = "und"
 const PREVIEW_LANGUAGE = "en"
@@ -210,14 +211,17 @@ export default function TtsSettingsScreen() {
     ]
   }, [availableVoices, previewLanguage, selectedProfile, selectedVoiceId, t])
 
-  const refreshVoices = useCallback(async () => {
-    if (!config) return
+  const refreshVoices = useCallback(async (): Promise<SystemTtsVoice[]> => {
+    if (!config) return []
     setVoicesLoading(true)
     try {
-      setVoices(await readiumTts.getSystemVoices())
+      const loaded = await readiumTts.getSystemVoices()
+      setVoices(loaded)
+      return loaded
     } catch (error) {
       setVoices([])
       showErrorAlert(t("settings.tts.voiceLoadFailed"), errorMessage(error))
+      return []
     } finally {
       setVoicesLoading(false)
     }
@@ -377,6 +381,13 @@ export default function TtsSettingsScreen() {
         step={0.1}
         formatValue={(value) => `${Number(value.toFixed(1))}`}
         onChange={(pitch) => void persistPlayback({ pitch })}
+      />
+      <TtsArchetypeVoicesSection
+        config={config}
+        systemVoices={voices}
+        previewLanguage={previewLanguage}
+        onRefreshSystemVoices={refreshVoices}
+        onConfigChange={setConfig}
       />
     </Screen>
   )

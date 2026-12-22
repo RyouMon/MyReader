@@ -1,34 +1,35 @@
-import { useQuery } from "@tanstack/react-query"
+import type { Library } from "@my-reader/tools/types/library"
+import type { TFunction } from "i18next"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { Library } from "@my-reader/tools/types/library"
 import { Button } from "@/src/components"
-import { type ReaderChromePalette } from "@/src/design/reader-chrome-palette"
+import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
+import { useThemePalette } from "@/src/design/tokens"
 import { useBookNarration } from "@/src/domain/llm/use-book-narration"
-import { extractBookStoryCorpus } from "@/src/features/reader/lib/character-introductions"
+import type { ReadingPlanController } from "@/src/features/reader/tts/use-reading-plan"
+import { errorMessage } from "@/src/i18n/error-message"
 import type {
   BookCharacter,
   NarrationMergePlan,
   NarrationVoice,
-  SupportingVoices,
 } from "@/src/services/core/narration"
 import type { MobileTtsConfig } from "@/src/services/core/tts"
-import { errorMessage } from "@/src/i18n/error-message"
 import { Text } from "@/tw"
-import { ReaderSheetPage } from "./ReaderSheetPage"
-import { NarrationCharacterList } from "./NarrationCharacterList"
-import { NarrationSettingsEntry } from "./NarrationSettingsEntry"
-import { useThemePalette } from "@/src/design/tokens"
-import type { TFunction } from "i18next"
+import { NarrationAutoCast } from "./NarrationAutoCast"
 import { NarrationCharacterEditor } from "./NarrationCharacterEditor"
 import {
-  NarrationCharacterImport,
   type CharacterImportMode,
+  NarrationCharacterImport,
 } from "./NarrationCharacterImport"
+import {
+  NarrationCharacterList,
+  useMobileVoiceFormatter,
+} from "./NarrationCharacterList"
 import { NarrationMergeEditor } from "./NarrationMergeEditor"
 import { NarrationReadingPlan } from "./NarrationReadingPlan"
-import type { ReadingPlanController } from "@/src/features/reader/tts/use-reading-plan"
+import { NarrationSettingsEntry } from "./NarrationSettingsEntry"
 import { ReaderChoiceRow } from "./ReaderChoiceRow"
+import { ReaderSheetPage } from "./ReaderSheetPage"
 
 export type NarrationSubview = { title: string; onBack: () => void }
 export type NarrationBook = {
@@ -55,9 +56,8 @@ type Props = {
 }
 
 type CharacterView =
-  | { kind: "settings" | "list" | "plan" }
+  | { kind: "settings" | "list" | "plan" | "autocast" }
   | { kind: "edit"; character: BookCharacter }
-  | { kind: "supporting"; slot: "male" | "female" }
   | { kind: "import"; mode: CharacterImportMode }
   | { kind: "merge"; plan: NarrationMergePlan }
 
@@ -88,25 +88,28 @@ function BookNarrationContent({
 }: Omit<Props, "book"> & { book: NarrationBook }) {
   const { t } = useTranslation()
   const theme = useThemePalette()
-  const { query, save, previewMerge, merge } = useBookNarration(
-    book.library,
-    book.bookId,
-  )
+  const {
+    query,
+    save,
+    autoCast,
+    autoCastProgress,
+    cancelAutoCast,
+    previewMerge,
+    merge,
+  } = useBookNarration(book.library, book.bookId)
   const [view, setView] = useState<CharacterView>({ kind: "settings" })
-  const storyCorpusQuery = useQuery({
-    queryKey: ["book-story-corpus", book.publicationId],
-    queryFn: ({ signal }) =>
-      extractBookStoryCorpus(book.publicationId!, signal),
-    enabled: Boolean(book.publicationId) && view.kind !== "settings",
-    staleTime: Infinity,
-    retry: false,
-  })
-  const storyCorpus = storyCorpusQuery.data
+  const settings = query.data
+  const { formatVoice, describeCharacterVoice } = useMobileVoiceFormatter(
+    settings?.characters ?? [],
+    config,
+  )
+
   const goBack = useCallback(() => {
+    if (view.kind === "autocast") cancelAutoCast()
     setView({
       kind: view.kind === "list" || view.kind === "plan" ? "settings" : "list",
     })
-  }, [view.kind])
+  }, [view.kind, cancelAutoCast])
   const title = viewTitle(view, t)
   useEffect(() => {
     onSubviewChange?.(
@@ -115,7 +118,6 @@ function BookNarrationContent({
     return () => onSubviewChange?.(null)
   }, [view.kind, title, goBack, onSubviewChange])
 
-  const settings = query.data
   const failure = save.error ?? previewMerge.error ?? merge.error ?? query.error
   const error = failure ? errorMessage(failure) : undefined
   const errorNode = error ? (
@@ -130,12 +132,9 @@ function BookNarrationContent({
         {children}
       </ReaderSheetPage>
     )
-  const commit = (
-    characters: BookCharacter[],
-    supportingVoices: SupportingVoices | undefined = settings.supportingVoices,
-  ) =>
+  const commit = (characters: BookCharacter[]) =>
     save.mutate(
-      { ...settings, characters, supportingVoices },
+      { ...settings, characters },
       {
         onSuccess: () => {
           setView({ kind: "list" })
@@ -175,32 +174,21 @@ function BookNarrationContent({
       </NarrationSettingsEntry>
     )
 
-  if (view.kind === "supporting")
+  if (view.kind === "autocast")
     return (
-      <NarrationCharacterEditor
-        voiceOnly
-        character={{
-          id: `supporting:${view.slot}`,
-          name: viewTitle(view, t),
-          nicknames: [],
-          description: "",
-          voice: settings.supportingVoices?.[view.slot],
-          instructions: "",
-        }}
+      <NarrationAutoCast
+        book={book}
         config={config}
-        readingVoice={readingVoice}
-        language={book.language}
         palette={palette}
-        saving={save.isPending}
-        error={error}
+        autoCast={autoCast}
+        autoCastProgress={autoCastProgress}
+        cancelAutoCast={cancelAutoCast}
+        formatVoice={formatVoice}
+        onDone={() => {
+          setView({ kind: "list" })
+          onChange?.()
+        }}
         onCancel={goBack}
-        onSave={(value) =>
-          commit(settings.characters, {
-            male: settings.supportingVoices?.male,
-            female: settings.supportingVoices?.female,
-            [view.slot]: value.voice,
-          })
-        }
       />
     )
 
@@ -232,7 +220,6 @@ function BookNarrationContent({
       <NarrationCharacterImport
         book={book}
         currentHref={currentHref}
-        storyCorpus={storyCorpus}
         mode={view.mode}
         palette={palette}
         saving={save.isPending}
@@ -315,33 +302,23 @@ function BookNarrationContent({
 
   return (
     <NarrationCharacterList
-      config={config}
-      readingVoice={readingVoice}
       characters={settings.characters}
-      supportingVoices={settings.supportingVoices}
-      storyCorpus={storyCorpus}
       palette={palette}
       busy={busy}
       hasPublication={Boolean(book.publicationId)}
       errorNode={errorNode}
+      describeCharacterVoice={describeCharacterVoice}
       onEdit={(character) => setView({ kind: "edit", character })}
-      onEditSupporting={(slot) => setView({ kind: "supporting", slot })}
       onImport={(mode) => setView({ kind: "import", mode })}
       onDelete={commit}
-      onAutoAssign={commit}
+      onOpenAutoCast={() => setView({ kind: "autocast" })}
     />
   )
 }
 
 function viewTitle(view: CharacterView, t: TFunction) {
   if (view.kind === "plan") return t("narration.plan.title")
-  if (view.kind === "supporting") {
-    return t(
-      view.slot === "male"
-        ? "narration.supportingMale"
-        : "narration.supportingFemale",
-    )
-  }
+  if (view.kind === "autocast") return t("narration.autoAssignVoices")
   if (view.kind === "edit")
     return view.character.id === "narrator"
       ? t("narration.narrator")

@@ -412,6 +412,10 @@ uniffi_my_reader_core_ffi_fn_func_narration_resolve_settings(
 uniffi_my_reader_core_ffi_fn_func_narration_save_settings(RustBuffer root,
                                                           RustBuffer settings);
 /*handle*/ uint64_t
+uniffi_my_reader_core_ffi_fn_func_narration_auto_cast_characters(
+    RustBuffer root, RustBuffer config_path, RustBuffer request,
+    RustBuffer credential, uint64_t progress);
+/*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_narration_draft_characters(
     RustBuffer root, RustBuffer config_path, RustBuffer book, RustBuffer input,
     RustBuffer credential, uint64_t progress);
@@ -571,6 +575,8 @@ uniffi_my_reader_core_ffi_fn_func_tts_remove_profile(RustBuffer config_path,
 /*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_tts_save_provider(RustBuffer config_path,
                                                     RustBuffer provider);
+/*handle*/ uint64_t uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice(
+    RustBuffer config_path, RustBuffer archetype, RustBuffer voice);
 /*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_tts_set_default_engine(RustBuffer config_path,
                                                          RustBuffer engine);
@@ -836,6 +842,8 @@ uint16_t
 uniffi_my_reader_core_ffi_checksum_func_narration_reassign_reading_plan_entry();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_resolve_settings();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_save_settings();
+uint16_t
+uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_draft_characters();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_narration_search_sources();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_publication_prepare();
@@ -894,6 +902,7 @@ uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_provider_capabilities();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_qwen_models();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_remove_profile();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_save_provider();
+uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_voice();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_set_default_engine();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_set_playback();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_set_voice();
@@ -3976,6 +3985,20 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                 ->cpp_uniffi_my_reader_core_ffi_fn_func_narration_save_settings(
                     rt, thisVal, args, count);
           });
+  props["ubrn_uniffi_my_reader_core_ffi_fn_func_narration_auto_cast_"
+        "characters"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt,
+                                    "ubrn_uniffi_my_reader_core_ffi_fn_func_"
+                                    "narration_auto_cast_characters"),
+          5,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_fn_func_narration_auto_cast_characters(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_narration_draft_characters"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -4634,6 +4657,19 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                  const jsi::Value *args, size_t count) -> jsi::Value {
             return this
                 ->cpp_uniffi_my_reader_core_ffi_fn_func_tts_save_provider(
+                    rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt,
+              "ubrn_uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice"),
+          3,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice(
                     rt, thisVal, args, count);
           });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_tts_set_default_engine"] =
@@ -6602,6 +6638,20 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                 ->cpp_uniffi_my_reader_core_ffi_checksum_func_narration_save_settings(
                     rt, thisVal, args, count);
           });
+  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_"
+        "characters"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt,
+                                    "ubrn_uniffi_my_reader_core_ffi_checksum_"
+                                    "func_narration_auto_cast_characters"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_draft_"
         "characters"] =
       jsi::Function::createFromHostFunction(
@@ -7310,6 +7360,20 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                  const jsi::Value *args, size_t count) -> jsi::Value {
             return this
                 ->cpp_uniffi_my_reader_core_ffi_checksum_func_tts_save_provider(
+                    rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_"
+        "voice"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt,
+                                    "ubrn_uniffi_my_reader_core_ffi_checksum_"
+                                    "func_tts_set_archetype_voice"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_voice(
                     rt, thisVal, args, count);
           });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_set_default_engine"] =
@@ -9160,6 +9224,24 @@ jsi::Value NativeMyReaderCoreFfi::
                                                          value);
 }
 jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_fn_func_narration_auto_cast_characters(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value = uniffi_my_reader_core_ffi_fn_func_narration_auto_cast_characters(
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[0]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[1]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[2]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[3]),
+      uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[4]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
+jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_fn_func_narration_draft_characters(
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
@@ -10060,6 +10142,21 @@ NativeMyReaderCoreFfi::cpp_uniffi_my_reader_core_ffi_fn_func_tts_save_provider(
                                                                args[0]),
       uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
                                                                args[1]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
+jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value = uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice(
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[0]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[1]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[2]));
 
   return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
                                                          value);
@@ -11632,6 +11729,15 @@ jsi::Value NativeMyReaderCoreFfi::
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value =
+      uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_checksum_func_narration_draft_characters(
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
@@ -12090,6 +12196,15 @@ jsi::Value NativeMyReaderCoreFfi::
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
   auto value = uniffi_my_reader_core_ffi_checksum_func_tts_save_provider();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_voice(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value =
+      uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_voice();
 
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }

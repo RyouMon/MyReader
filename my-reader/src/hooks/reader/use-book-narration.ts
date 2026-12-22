@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect } from "react"
 import { listen } from "@tauri-apps/api/event"
+import { useEffect } from "react"
 import { api } from "@/lib/tauri-api"
 import type {
   BookNarrationSettingsDto,
@@ -11,6 +11,7 @@ import {
   notifyTtsConfigChanged,
   TTS_CONFIG_CHANGED_EVENT,
 } from "@/lib/tts/events"
+import { useCharacterAutoCast } from "./use-character-auto-cast"
 import { useCharacterDraft } from "./use-character-draft"
 
 export function useBookNarration(
@@ -64,6 +65,11 @@ export function useBookNarration(
     libraryId,
     bookId,
   )
+  const { autoCast, autoCastProgress, cancelAutoCast } = useCharacterAutoCast(
+    libraryId,
+    bookId,
+    update,
+  )
   const previewMerge = useMutation({
     mutationFn: (automatic: boolean) =>
       api.previewBookNarrationMerge(libraryId!, bookId, automatic),
@@ -80,6 +86,9 @@ export function useBookNarration(
     draftCharacters,
     draftProgress,
     cancelDraft,
+    autoCast,
+    autoCastProgress,
+    cancelAutoCast,
     previewMerge,
     merge,
   }

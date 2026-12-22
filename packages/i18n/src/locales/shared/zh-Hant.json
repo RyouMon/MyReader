@@ -131,14 +131,28 @@
     "instructionsUnsupported": "目前引擎或模型不支援朗讀指令，已填寫內容不會生效。",
     "extract": "提取人物",
     "extracting": "正在提取…",
-    "supportingVoices": "配角通用音色",
-    "supportingMale": "通用男配",
-    "supportingFemale": "通用女配",
-    "supportingPool": "配角通用音色",
-    "minorCharacters": "本書客串（{{count}}）",
-    "absentCharacters": "本書未出場（{{count}}）",
-    "mentionsCount": "本書出現 {{count}} 次",
-    "notInBook": "本書未出場"
+    "archetypesTitle": "通用角色配音",
+    "archetypesDescription": "依年齡與性別設定全域通用音色，角色預設映射至通用配音，無需逐本書重複選角。",
+    "archetype": "通用配音",
+    "archetypeAgeGroups": {
+      "child": "兒童",
+      "youth": "青少年",
+      "adult": "成人",
+      "elder": "老人"
+    },
+    "archetypes": {
+      "childMale": "男童",
+      "childFemale": "女童",
+      "youthMale": "少年",
+      "youthFemale": "少女",
+      "adultMale": "成年男",
+      "adultFemale": "成年女",
+      "elderMale": "老年男",
+      "elderFemale": "老年女"
+    },
+    "autoCastHint": "勾選可用於本次智慧分配的通用配音或具體供應商音色。使用通用配音的角色會自動產生朗讀指令。",
+    "autoCastStart": "開始分配",
+    "autoCasting": "正在智慧分配音色與指令…"
   },
   "appUpdates": {
     "title": "應用程式更新",

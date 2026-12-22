@@ -4244,6 +4244,66 @@ export async function narrationAnalyzeBatch(
   }
 }
 
+export async function narrationAutoCastCharacters(
+  root: string,
+  configPath: string,
+  request: NarrationAutoCastRequest,
+  credential: LlmCredential | undefined,
+  progress: NarrationDraftProgress,
+  asyncOpts_?: { signal: AbortSignal },
+): Promise<BookNarrationSettings> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_narration_auto_cast_characters(
+          FfiConverterString.lower(root, nativeModule().rustbuffer_alloc),
+          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
+          FfiConverterTypeNarrationAutoCastRequest.lower(
+            request,
+            nativeModule().rustbuffer_alloc,
+          ),
+          FfiConverterOptionalTypeLlmCredential.lower(
+            credential,
+            nativeModule().rustbuffer_alloc,
+          ),
+          FfiConverterTypeNarrationDraftProgress.lower(
+            progress,
+            nativeModule().rustbuffer_alloc,
+          ),
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_poll_rust_buffer,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_cancel_rust_buffer,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_complete_rust_buffer,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterTypeBookNarrationSettings.lift.bind(
+        FfiConverterTypeBookNarrationSettings,
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
+        FfiConverterTypeCoreFfiError,
+      ),
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
 export async function narrationCancel(
   root: string,
   bookId: number,
@@ -7394,6 +7454,56 @@ export async function ttsSaveProvider(
   }
 }
 
+export async function ttsSetArchetypeVoice(
+  configPath: string,
+  archetype: string,
+  voice: TtsArchetypeVoice | undefined,
+  asyncOpts_?: { signal: AbortSignal },
+): Promise<TtsConfig> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_tts_set_archetype_voice(
+          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
+          FfiConverterString.lower(archetype, nativeModule().rustbuffer_alloc),
+          FfiConverterOptionalTypeTtsArchetypeVoice.lower(
+            voice,
+            nativeModule().rustbuffer_alloc,
+          ),
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_poll_rust_buffer,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_cancel_rust_buffer,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_complete_rust_buffer,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
+      // Async returns always go through the JS-side converter: the
+      // FFI symbol returns the future handle (u64), and the user-level
+      // RustBuffer comes back via the shared `rust_future_complete_*`
+      // export. The bytes the runtime hands back must be deserialized
+      // here using the per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
+        FfiConverterTypeTtsConfig,
+      ),
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
+        FfiConverterTypeCoreFfiError,
+      ),
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
 export async function ttsSetDefaultEngine(
   configPath: string,
   engine: TtsEngine,
@@ -8309,6 +8419,7 @@ export type BookCharacter = {
   name: string;
   nicknames: Array<string>;
   description: string;
+  archetype?: string;
   voice?: NarrationVoice;
   instructions: string;
   source?: CharacterSource;
@@ -8340,6 +8451,7 @@ const FfiConverterTypeBookCharacter = (() => {
         name: FfiConverterString.read(from),
         nicknames: FfiConverterSequenceString.read(from),
         description: FfiConverterString.read(from),
+        archetype: FfiConverterOptionalString.read(from),
         voice: FfiConverterOptionalTypeNarrationVoice.read(from),
         instructions: FfiConverterString.read(from),
         source: FfiConverterOptionalTypeCharacterSource.read(from),
@@ -8350,6 +8462,7 @@ const FfiConverterTypeBookCharacter = (() => {
       FfiConverterString.write(value.name, into);
       FfiConverterSequenceString.write(value.nicknames, into);
       FfiConverterString.write(value.description, into);
+      FfiConverterOptionalString.write(value.archetype, into);
       FfiConverterOptionalTypeNarrationVoice.write(value.voice, into);
       FfiConverterString.write(value.instructions, into);
       FfiConverterOptionalTypeCharacterSource.write(value.source, into);
@@ -8360,6 +8473,7 @@ const FfiConverterTypeBookCharacter = (() => {
         FfiConverterString.allocationSize(value.name) +
         FfiConverterSequenceString.allocationSize(value.nicknames) +
         FfiConverterString.allocationSize(value.description) +
+        FfiConverterOptionalString.allocationSize(value.archetype) +
         FfiConverterOptionalTypeNarrationVoice.allocationSize(value.voice) +
         FfiConverterString.allocationSize(value.instructions) +
         FfiConverterOptionalTypeCharacterSource.allocationSize(value.source)
@@ -9013,51 +9127,6 @@ const FfiConverterTypeNarrationMergeSource = (() => {
   return new FFIConverter();
 })();
 
-export type SupportingVoices = {
-  male?: NarrationVoice;
-  female?: NarrationVoice;
-};
-
-/**
- * Generated factory for {@link SupportingVoices} record objects.
- */
-export const SupportingVoices = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<SupportingVoices, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<SupportingVoices>,
-  });
-})();
-
-const FfiConverterTypeSupportingVoices = (() => {
-  type TypeName = SupportingVoices;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        male: FfiConverterOptionalTypeNarrationVoice.read(from),
-        female: FfiConverterOptionalTypeNarrationVoice.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterOptionalTypeNarrationVoice.write(value.male, into);
-      FfiConverterOptionalTypeNarrationVoice.write(value.female, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterOptionalTypeNarrationVoice.allocationSize(value.male) +
-        FfiConverterOptionalTypeNarrationVoice.allocationSize(value.female)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 export type BookNarrationSettings = {
   bookId: number;
   scopeId: string;
@@ -9067,7 +9136,6 @@ export type BookNarrationSettings = {
   revision: number;
   identityRevision: number;
   characters: Array<BookCharacter>;
-  supportingVoices?: SupportingVoices;
 };
 
 /**
@@ -9101,7 +9169,6 @@ const FfiConverterTypeBookNarrationSettings = (() => {
         revision: FfiConverterUInt32.read(from),
         identityRevision: FfiConverterUInt32.read(from),
         characters: FfiConverterSequenceTypeBookCharacter.read(from),
-        supportingVoices: FfiConverterOptionalTypeSupportingVoices.read(from),
       };
     }
     write(value: TypeName, into: RustBuffer): void {
@@ -9116,10 +9183,6 @@ const FfiConverterTypeBookNarrationSettings = (() => {
       FfiConverterUInt32.write(value.revision, into);
       FfiConverterUInt32.write(value.identityRevision, into);
       FfiConverterSequenceTypeBookCharacter.write(value.characters, into);
-      FfiConverterOptionalTypeSupportingVoices.write(
-        value.supportingVoices,
-        into,
-      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9132,10 +9195,7 @@ const FfiConverterTypeBookNarrationSettings = (() => {
         FfiConverterBool.allocationSize(value.enabled) +
         FfiConverterUInt32.allocationSize(value.revision) +
         FfiConverterUInt32.allocationSize(value.identityRevision) +
-        FfiConverterSequenceTypeBookCharacter.allocationSize(value.characters) +
-        FfiConverterOptionalTypeSupportingVoices.allocationSize(
-          value.supportingVoices,
-        )
+        FfiConverterSequenceTypeBookCharacter.allocationSize(value.characters)
       );
     }
   }
@@ -10930,6 +10990,209 @@ const FfiConverterTypeManagedLocalLibraryRequest = (() => {
   return new FFIConverter();
 })();
 
+// Enum: NarrationCastTarget
+export enum NarrationCastTarget_Tags {
+  Archetype = "Archetype",
+  Voice = "Voice",
+}
+export const NarrationCastTarget = (() => {
+  type Archetype__interface = {
+    tag: NarrationCastTarget_Tags.Archetype;
+    inner: Readonly<{ archetype: string }>;
+  };
+  class Archetype_ extends UniffiEnum implements Archetype__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = "NarrationCastTarget";
+    readonly tag = NarrationCastTarget_Tags.Archetype;
+    readonly inner: Readonly<{ archetype: string }>;
+    constructor(inner: { archetype: string }) {
+      super("NarrationCastTarget", "Archetype");
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: { archetype: string }): Archetype_ {
+      return new Archetype_(inner);
+    }
+
+    static instanceOf(obj: any): obj is Archetype_ {
+      return obj.tag === NarrationCastTarget_Tags.Archetype;
+    }
+  }
+
+  type Voice__interface = {
+    tag: NarrationCastTarget_Tags.Voice;
+    inner: Readonly<{ voice: NarrationVoice; label: string; gender?: string }>;
+  };
+  class Voice_ extends UniffiEnum implements Voice__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = "NarrationCastTarget";
+    readonly tag = NarrationCastTarget_Tags.Voice;
+    readonly inner: Readonly<{
+      voice: NarrationVoice;
+      label: string;
+      gender?: string;
+    }>;
+    constructor(inner: {
+      voice: NarrationVoice;
+      label: string;
+      gender?: string;
+    }) {
+      super("NarrationCastTarget", "Voice");
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: {
+      voice: NarrationVoice;
+      label: string;
+      gender?: string;
+    }): Voice_ {
+      return new Voice_(inner);
+    }
+
+    static instanceOf(obj: any): obj is Voice_ {
+      return obj.tag === NarrationCastTarget_Tags.Voice;
+    }
+  }
+
+  function instanceOf(obj: any): obj is NarrationCastTarget {
+    return obj[uniffiTypeNameSymbol] === "NarrationCastTarget";
+  }
+
+  return Object.freeze({
+    instanceOf,
+    Archetype: Archetype_,
+    Voice: Voice_,
+  });
+})();
+export type NarrationCastTarget = InstanceType<
+  (typeof NarrationCastTarget)["Archetype" | "Voice"]
+>;
+
+// FfiConverter for enum NarrationCastTarget
+const FfiConverterTypeNarrationCastTarget = (() => {
+  const ordinalConverter = FfiConverterInt32;
+  type TypeName = NarrationCastTarget;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      switch (ordinalConverter.read(from)) {
+        case 1:
+          return new NarrationCastTarget.Archetype({
+            archetype: FfiConverterString.read(from),
+          });
+        case 2:
+          return new NarrationCastTarget.Voice({
+            voice: FfiConverterTypeNarrationVoice.read(from),
+            label: FfiConverterString.read(from),
+            gender: FfiConverterOptionalString.read(from),
+          });
+        default:
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      switch (value.tag) {
+        case NarrationCastTarget_Tags.Archetype: {
+          ordinalConverter.write(1, into);
+          const inner = value.inner;
+          FfiConverterString.write(inner.archetype, into);
+          return;
+        }
+        case NarrationCastTarget_Tags.Voice: {
+          ordinalConverter.write(2, into);
+          const inner = value.inner;
+          FfiConverterTypeNarrationVoice.write(inner.voice, into);
+          FfiConverterString.write(inner.label, into);
+          FfiConverterOptionalString.write(inner.gender, into);
+          return;
+        }
+        default:
+          // Throwing from here means that NarrationCastTarget_Tags hasn't matched an ordinal.
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+    allocationSize(value: TypeName): number {
+      switch (value.tag) {
+        case NarrationCastTarget_Tags.Archetype: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(1);
+          size += FfiConverterString.allocationSize(inner.archetype);
+          return size;
+        }
+        case NarrationCastTarget_Tags.Voice: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(2);
+          size += FfiConverterTypeNarrationVoice.allocationSize(inner.voice);
+          size += FfiConverterString.allocationSize(inner.label);
+          size += FfiConverterOptionalString.allocationSize(inner.gender);
+          return size;
+        }
+        default:
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+  }
+  return new FFIConverter();
+})();
+
+export type NarrationAutoCastRequest = {
+  bookId: number;
+  language: string;
+  targets: Array<NarrationCastTarget>;
+};
+
+/**
+ * Generated factory for {@link NarrationAutoCastRequest} record objects.
+ */
+export const NarrationAutoCastRequest = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<
+      NarrationAutoCastRequest,
+      ReturnType<typeof defaults>
+    >(defaults);
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () =>
+      Object.freeze(defaults()) as Partial<NarrationAutoCastRequest>,
+  });
+})();
+
+const FfiConverterTypeNarrationAutoCastRequest = (() => {
+  type TypeName = NarrationAutoCastRequest;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        bookId: FfiConverterFloat64.read(from),
+        language: FfiConverterString.read(from),
+        targets: FfiConverterSequenceTypeNarrationCastTarget.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterFloat64.write(value.bookId, into);
+      FfiConverterString.write(value.language, into);
+      FfiConverterSequenceTypeNarrationCastTarget.write(value.targets, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterFloat64.allocationSize(value.bookId) +
+        FfiConverterString.allocationSize(value.language) +
+        FfiConverterSequenceTypeNarrationCastTarget.allocationSize(
+          value.targets,
+        )
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type NarrationMergeChoice = {
   characterId: string;
   targetCharacterId?: string;
@@ -12493,6 +12756,59 @@ const FfiConverterTypeSyncTaskProgress = (() => {
   return new FFIConverter();
 })();
 
+export type TtsArchetypeVoice = {
+  archetype: string;
+  engine: string;
+  profileId?: string;
+  voiceId: string;
+};
+
+/**
+ * Generated factory for {@link TtsArchetypeVoice} record objects.
+ */
+export const TtsArchetypeVoice = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<TtsArchetypeVoice, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<TtsArchetypeVoice>,
+  });
+})();
+
+const FfiConverterTypeTtsArchetypeVoice = (() => {
+  type TypeName = TtsArchetypeVoice;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    read(from: RustBuffer): TypeName {
+      return {
+        archetype: FfiConverterString.read(from),
+        engine: FfiConverterString.read(from),
+        profileId: FfiConverterOptionalString.read(from),
+        voiceId: FfiConverterString.read(from),
+      };
+    }
+    write(value: TypeName, into: RustBuffer): void {
+      FfiConverterString.write(value.archetype, into);
+      FfiConverterString.write(value.engine, into);
+      FfiConverterOptionalString.write(value.profileId, into);
+      FfiConverterString.write(value.voiceId, into);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.archetype) +
+        FfiConverterString.allocationSize(value.engine) +
+        FfiConverterOptionalString.allocationSize(value.profileId) +
+        FfiConverterString.allocationSize(value.voiceId)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type TtsTiming = {
   startUtf16: number;
   endUtf16: number;
@@ -12981,6 +13297,7 @@ export type TtsConfig = {
   defaultEngine: TtsEngine;
   profiles: Array<TtsProviderProfile>;
   voices: Array<TtsLanguageVoice>;
+  archetypeVoices?: Array<TtsArchetypeVoice>;
   playback: TtsPlayback;
 };
 
@@ -13009,6 +13326,8 @@ const FfiConverterTypeTtsConfig = (() => {
         defaultEngine: FfiConverterTypeTtsEngine.read(from),
         profiles: FfiConverterSequenceTypeTtsProviderProfile.read(from),
         voices: FfiConverterSequenceTypeTtsLanguageVoice.read(from),
+        archetypeVoices:
+          FfiConverterOptionalSequenceTypeTtsArchetypeVoice.read(from),
         playback: FfiConverterTypeTtsPlayback.read(from),
       };
     }
@@ -13018,6 +13337,10 @@ const FfiConverterTypeTtsConfig = (() => {
       FfiConverterTypeTtsEngine.write(value.defaultEngine, into);
       FfiConverterSequenceTypeTtsProviderProfile.write(value.profiles, into);
       FfiConverterSequenceTypeTtsLanguageVoice.write(value.voices, into);
+      FfiConverterOptionalSequenceTypeTtsArchetypeVoice.write(
+        value.archetypeVoices,
+        into,
+      );
       FfiConverterTypeTtsPlayback.write(value.playback, into);
     }
     allocationSize(value: TypeName): number {
@@ -13029,6 +13352,9 @@ const FfiConverterTypeTtsConfig = (() => {
           value.profiles,
         ) +
         FfiConverterSequenceTypeTtsLanguageVoice.allocationSize(value.voices) +
+        FfiConverterOptionalSequenceTypeTtsArchetypeVoice.allocationSize(
+          value.archetypeVoices,
+        ) +
         FfiConverterTypeTtsPlayback.allocationSize(value.playback)
       );
     }
@@ -14372,11 +14698,6 @@ const FfiConverterSequenceTypeNarrationMergeSource = new FfiConverterArray(
   FfiConverterTypeNarrationMergeSource,
 );
 
-// FfiConverter for SupportingVoices | undefined
-const FfiConverterOptionalTypeSupportingVoices = new FfiConverterOptional(
-  FfiConverterTypeSupportingVoices,
-);
-
 // FfiConverter for Array<CatalogCover>
 const FfiConverterSequenceTypeCatalogCover = new FfiConverterArray(
   FfiConverterTypeCatalogCover,
@@ -14416,6 +14737,11 @@ const FfiConverterSequenceTypeLlmProvider = new FfiConverterArray(
 // FfiConverter for Array<LlmProviderProfile>
 const FfiConverterSequenceTypeLlmProviderProfile = new FfiConverterArray(
   FfiConverterTypeLlmProviderProfile,
+);
+
+// FfiConverter for Array<NarrationCastTarget>
+const FfiConverterSequenceTypeNarrationCastTarget = new FfiConverterArray(
+  FfiConverterTypeNarrationCastTarget,
 );
 
 // FfiConverter for Array<NarrationMergeChoice>
@@ -14493,6 +14819,15 @@ const FfiConverterSequenceTypeTtsProviderProfile = new FfiConverterArray(
 const FfiConverterSequenceTypeTtsLanguageVoice = new FfiConverterArray(
   FfiConverterTypeTtsLanguageVoice,
 );
+
+// FfiConverter for Array<TtsArchetypeVoice>
+const FfiConverterSequenceTypeTtsArchetypeVoice = new FfiConverterArray(
+  FfiConverterTypeTtsArchetypeVoice,
+);
+
+// FfiConverter for Array<TtsArchetypeVoice> | undefined
+const FfiConverterOptionalSequenceTypeTtsArchetypeVoice =
+  new FfiConverterOptional(FfiConverterSequenceTypeTtsArchetypeVoice);
 
 // FfiConverter for Array<CharacterPassage>
 const FfiConverterSequenceTypeCharacterPassage = new FfiConverterArray(
@@ -14647,6 +14982,11 @@ const FfiConverterSequenceTypeTtsSelectionUsage = new FfiConverterArray(
 // FfiConverter for Array<QwenTtsModel>
 const FfiConverterSequenceTypeQwenTtsModel = new FfiConverterArray(
   FfiConverterTypeQwenTtsModel,
+);
+
+// FfiConverter for TtsArchetypeVoice | undefined
+const FfiConverterOptionalTypeTtsArchetypeVoice = new FfiConverterOptional(
+  FfiConverterTypeTtsArchetypeVoice,
 );
 
 // FfiConverter for TtsLanguageVoice | undefined
@@ -15405,6 +15745,14 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
+    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters() !==
+    1624
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      "uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters",
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_cancel() !==
     64419
   ) {
@@ -15933,6 +16281,14 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
+    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_voice() !==
+    16297
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      "uniffi_my_reader_core_ffi_checksum_func_tts_set_archetype_voice",
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_set_default_engine() !==
     34752
   ) {
@@ -16035,6 +16391,8 @@ export default Object.freeze({
     FfiConverterTypeLocalLibraryRequest,
     FfiConverterTypeManagedLocalLibraryRequest,
     FfiConverterTypeMyReaderSyncReport,
+    FfiConverterTypeNarrationAutoCastRequest,
+    FfiConverterTypeNarrationCastTarget,
     FfiConverterTypeNarrationMergeChoice,
     FfiConverterTypeNarrationMergePlan,
     FfiConverterTypeNarrationMergeSource,
@@ -16064,12 +16422,12 @@ export default Object.freeze({
     FfiConverterTypeSecurityScopedBookmark,
     FfiConverterTypeSidecarSyncMode,
     FfiConverterTypeSidecarSyncReport,
-    FfiConverterTypeSupportingVoices,
     FfiConverterTypeSyncExecution,
     FfiConverterTypeSyncFailureKind,
     FfiConverterTypeSyncTaskProgress,
     FfiConverterTypeSyncTiming,
     FfiConverterTypeSyncedReadingPosition,
+    FfiConverterTypeTtsArchetypeVoice,
     FfiConverterTypeTtsAudioArtifact,
     FfiConverterTypeTtsConfig,
     FfiConverterTypeTtsEngine,

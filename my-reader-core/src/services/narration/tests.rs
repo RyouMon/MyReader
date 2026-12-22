@@ -150,6 +150,41 @@ async fn fixture() -> Fixture {
                         .unwrap();
                         let existing = input["existing"].as_array().unwrap();
                         json!({"matches":input["incoming"].as_array().unwrap().iter().map(|incoming| json!({"characterId":incoming["id"],"targetCharacterId":existing.iter().find(|character| character["name"] == incoming["name"]).map(|character| character["id"].clone())})).collect::<Vec<_>>()})
+                    } else if system.starts_with("Assign each") {
+                        let input: Value = serde_json::from_str(
+                            messages.last().unwrap()["content"].as_str().unwrap(),
+                        )
+                        .unwrap();
+                        let targets = input["targets"].as_array().unwrap();
+                        let assignments: Vec<Value> = input["characters"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .enumerate()
+                            .map(|(index, character)| {
+                                let desc = character["description"].as_str().unwrap_or_default();
+                                let matched = targets
+                                    .iter()
+                                    .find(|target| {
+                                        if desc.contains("少女") {
+                                            target["archetype"] == "youthFemale"
+                                        } else if desc.contains("老人") {
+                                            target["archetype"] == "elderMale"
+                                        } else if desc.contains("少年") {
+                                            target["archetype"] == "youthMale"
+                                        } else {
+                                            false
+                                        }
+                                    })
+                                    .unwrap_or_else(|| &targets[index % targets.len()]);
+                                json!({
+                                    "id": character["id"],
+                                    "targetId": matched["id"],
+                                    "instructions": format!("语调鲜明·{}", character["name"].as_str().unwrap_or_default()),
+                                })
+                            })
+                            .collect();
+                        json!({"assignments": assignments})
                     } else if system.starts_with("You assign") {
                         let input: Value = serde_json::from_str(
                             messages.last().unwrap()["content"].as_str().unwrap(),
@@ -224,6 +259,7 @@ async fn setup(root: &Path) -> BookNarrationSettings {
         name: "陈默".into(),
         nicknames: vec!["老陈".into()],
         description: "A teacher".into(),
+        archetype: None,
         voice: Some(TtsVoiceRef::Provider {
             profile_id: "voice-provider".into(),
             voice_id: "A".into(),
@@ -635,6 +671,7 @@ async fn voice_and_roster_edits_preserve_historical_plans_while_new_units_use_up
         name: "林岚".into(),
         nicknames: vec![],
         description: "New supporting role".into(),
+        archetype: None,
         voice: None,
         instructions: String::new(),
         source: None,

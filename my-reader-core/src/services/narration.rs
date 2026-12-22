@@ -1,3 +1,4 @@
+mod cast;
 mod compact;
 mod draft;
 mod import;
@@ -78,8 +79,10 @@ impl NarrationService {
     ) -> Result<Vec<crate::models::NarrationSpeech>, CoreError> {
         let plan = Self::plan(root, config_path, request.clone(), credential).await?;
         let settings = Self::get_settings(root, request.book_id).await?;
+        let tts_config = super::tts::TtsService::get_config(config_path)?;
         Ok(reading_plan::resolve(
-            &super::tts::TtsService::get_config(config_path)?.profiles(),
+            &tts_config.profiles(),
+            &tts_config.archetype_voices,
             &request,
             &plan,
             &settings,
@@ -268,6 +271,9 @@ fn validate_settings(settings: &mut BookNarrationSettings) -> Result<(), CoreErr
                 .any(|nickname| nickname.len() > 200)
         {
             return Err(error("CHARACTER_INVALID"));
+        }
+        if character.id == NARRATOR_ID || character.voice.is_some() {
+            character.archetype = None;
         }
         if let Some(source) = &character.source {
             let url = url::Url::parse(&source.url).map_err(|_| error("SOURCE_INVALID"))?;
@@ -517,7 +523,10 @@ fn prune_roster_for_batch<'a>(
     }
     if non_narrator_count < ROSTER_PRUNE_MIN_CAST {
         for (index, character) in settings.characters.iter().enumerate() {
-            if included[index] || character.id == NARRATOR_ID || character.voice.is_none() {
+            if included[index]
+                || character.id == NARRATOR_ID
+                || (character.voice.is_none() && character.archetype.is_none())
+            {
                 continue;
             }
             included[index] = true;

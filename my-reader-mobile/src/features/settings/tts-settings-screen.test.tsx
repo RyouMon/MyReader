@@ -225,6 +225,8 @@ jest.mock("@/src/design/tokens", () => ({
 
 jest.mock("@/src/services/core/tts", () => ({
   getTtsConfig: jest.fn().mockResolvedValue(mockProviderConfig),
+  listTtsVoices: jest.fn().mockResolvedValue([]),
+  setTtsArchetypeVoice: jest.fn(),
   setTtsDefaultEngine: jest.fn(),
   setTtsPlayback: jest.fn(),
   setTtsVoice: jest.fn(),

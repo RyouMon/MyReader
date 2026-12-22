@@ -1,25 +1,21 @@
-import {
-  countCharacterListMentions,
-  defaultCandidateSelection,
-} from "@my-reader/tools/narration-plan"
-import { useEffect, useMemo, useRef, useState } from "react"
-import { useTranslation } from "react-i18next"
 import { Check, List, ListChecks, Loader2, Search, X } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { CollapsibleSection } from "@/components/common/CollapsibleSection"
+import { FormTextField } from "@/components/common/FormTextField"
+import { StreamingStatusLine } from "@/components/common/StreamingStatusLine"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
 import { FieldError } from "@/components/ui/field"
-import { FormTextField } from "@/components/common/FormTextField"
-import { CollapsibleSection } from "@/components/common/CollapsibleSection"
-import { StreamingStatusLine } from "@/components/common/StreamingStatusLine"
 import { useBookNarration } from "@/hooks/reader/use-book-narration"
 import { errorMessage } from "@/lib/error-presentation"
+import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
 import type {
   BookCharacterDto,
   CharacterDraftInputDto,
   CharacterSourceDto,
 } from "@/lib/tauri-specta"
-import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
 import type { NarrationBook } from "./BookNarrationSettings"
 
 export type CharacterImportMode = "book" | "encyclopedia"
@@ -29,14 +25,12 @@ export function CharacterImportPanel({
   book,
   mode,
   findIntroductions,
-  storyCorpus,
   saving,
   onImport,
 }: {
   book: NarrationBook
   mode: CharacterImportMode
   findIntroductions?: () => Promise<CharacterIntroduction[]>
-  storyCorpus?: string
   saving: boolean
   onImport: (characters: BookCharacterDto[]) => void
 }) {
@@ -56,7 +50,6 @@ export function CharacterImportPanel({
       {candidates ? (
         <CharacterCandidates
           candidates={candidates}
-          storyCorpus={storyCorpus}
           saving={saving}
           onRevise={() => setCandidates(null)}
           onImport={onImport}
@@ -126,25 +119,21 @@ function ImportModeBody({
 
 function CharacterCandidates({
   candidates,
-  storyCorpus,
   saving,
   onRevise,
   onImport,
 }: {
   candidates: BookCharacterDto[]
-  storyCorpus?: string
   saving: boolean
   onRevise: () => void
   onImport: (characters: BookCharacterDto[]) => void
 }) {
   const { t } = useTranslation()
-  const mentionCounts = useMemo(
+  const [selected, setSelected] = useState(
     () =>
-      storyCorpus ? countCharacterListMentions(candidates, storyCorpus) : null,
-    [candidates, storyCorpus],
-  )
-  const [selected, setSelected] = useState(() =>
-    defaultCandidateSelection(candidates, mentionCounts),
+      new Set(
+        candidates.flatMap((candidate, index) => (candidate.id ? [] : [index])),
+      ),
   )
   const allSelected =
     candidates.length > 0 && selected.size === candidates.length
@@ -199,15 +188,6 @@ function CharacterCandidates({
                       ? "narration.willReplace"
                       : "narration.alreadyExists",
                   )}
-                </Badge>
-              ) : null}
-              {mentionCounts !== null ? (
-                <Badge variant="outline">
-                  {mentionCounts[index]! > 0
-                    ? t("narration.mentionsCount", {
-                        count: mentionCounts[index]!,
-                      })
-                    : t("narration.notInBook")}
                 </Badge>
               ) : null}
             </span>

@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
+
 use super::*;
 use crate::models::{
-    NarrationPlanEntry, NarrationSpeech, SupportingVoices, TtsProviderProfile, TtsVoiceRef,
+    NarrationPlanEntry, NarrationSpeech, TtsProviderProfile, TtsVoiceRef, VoiceArchetype,
 };
 
 impl NarrationService {
@@ -160,13 +162,15 @@ impl NarrationService {
         let session = repository.session(book_id, content_version).await?;
         let profile = LlmService::selected_profile(config_path)?;
         let mut result = Vec::new();
-        let profiles = super::super::tts::TtsService::get_config(config_path)?.profiles();
+        let tts_config = super::super::tts::TtsService::get_config(config_path)?;
+        let profiles = tts_config.profiles();
         for entry in repository.entries(&session, &settings).await? {
             if entry.cache_key != cache_key(&entry.request, &profile, &settings.scope_id)? {
                 continue;
             }
             result.extend(resolve(
                 &profiles,
+                &tts_config.archetype_voices,
                 &entry.request,
                 &entry.plan,
                 &settings,
@@ -323,6 +327,7 @@ async fn analyze_with_split(
 
 pub(super) fn resolve(
     profiles: &[TtsProviderProfile],
+    archetype_voices: &BTreeMap<VoiceArchetype, TtsVoiceRef>,
     request: &NarrationRequest,
     plan: &NarrationPlan,
     settings: &BookNarrationSettings,
@@ -343,12 +348,7 @@ pub(super) fn resolve(
             .find(|c| c.id == segment.character_id)
             .unwrap_or(narrator);
         // Role settings sync across devices; an unavailable local model inherits the reader voice.
-        let voice = resolve_character_voice(
-            profiles,
-            character,
-            &settings.supporting_voices,
-            default_voice,
-        );
+        let voice = resolve_character_voice(profiles, archetype_voices, character, default_voice);
         let instructions = [character.instructions.as_str(), segment.delivery.as_str()]
             .into_iter()
             .filter(|v| !v.trim().is_empty())
@@ -415,60 +415,6 @@ pub(super) fn resolve(
     Ok(result)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CharacterGender {
-    Male,
-    Female,
-}
-
-const FEMALE_CJK_HINTS: &[&str] = &[
-    "女", "她", "少女", "女性", "女士", "女孩", "母亲", "妈妈", "姐姐", "妹妹", "妻子", "公主",
-    "皇后", "夫人", "阿姨", "奶奶", "少妇", "御姐", "萝莉",
-];
-const MALE_CJK_HINTS: &[&str] = &[
-    "男", "他", "少年", "男性", "男士", "男孩", "父亲", "爸爸", "哥哥", "弟弟", "丈夫", "王子",
-    "国王", "先生", "大叔", "爷爷", "老头", "壮汉",
-];
-const FEMALE_ASCII_HINTS: &[&str] = &[
-    "female", "woman", "girl", "mother", "sister", "wife", "princess", "queen", "lady", "she",
-    "her",
-];
-const MALE_ASCII_HINTS: &[&str] = &[
-    "male",
-    "man",
-    "boy",
-    "father",
-    "brother",
-    "husband",
-    "prince",
-    "king",
-    "gentleman",
-    "he",
-    "him",
-];
-
-fn infer_character_gender(character: &BookCharacter) -> Option<CharacterGender> {
-    let combined = format!("{} {}", character.description, character.instructions);
-    let trimmed = combined.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let lower = trimmed.to_lowercase();
-    let female = FEMALE_CJK_HINTS.iter().any(|hint| trimmed.contains(hint))
-        || FEMALE_ASCII_HINTS
-            .iter()
-            .any(|hint| contains_ascii_word(&lower, hint));
-    let male = MALE_CJK_HINTS.iter().any(|hint| trimmed.contains(hint))
-        || MALE_ASCII_HINTS
-            .iter()
-            .any(|hint| contains_ascii_word(&lower, hint));
-    match (male, female) {
-        (true, false) => Some(CharacterGender::Male),
-        (false, true) => Some(CharacterGender::Female),
-        _ => None,
-    }
-}
-
 fn is_voice_available(profiles: &[TtsProviderProfile], voice: &TtsVoiceRef) -> bool {
     match voice {
         TtsVoiceRef::Provider { profile_id, .. } => {
@@ -478,19 +424,10 @@ fn is_voice_available(profiles: &[TtsProviderProfile], voice: &TtsVoiceRef) -> b
     }
 }
 
-fn stable_parity(id: &str) -> usize {
-    let mut hash: u32 = 2166136261;
-    for byte in id.as_bytes() {
-        hash ^= u32::from(*byte);
-        hash = hash.wrapping_mul(16777619);
-    }
-    (hash as usize) & 1
-}
-
 fn resolve_character_voice<'a>(
     profiles: &[TtsProviderProfile],
+    archetype_voices: &'a BTreeMap<VoiceArchetype, TtsVoiceRef>,
     character: &'a BookCharacter,
-    supporting: &'a SupportingVoices,
     default_voice: &'a TtsVoiceRef,
 ) -> &'a TtsVoiceRef {
     if let Some(voice) = character.voice.as_ref() {
@@ -500,32 +437,16 @@ fn resolve_character_voice<'a>(
             default_voice
         };
     }
-    if character.id == NARRATOR_ID {
-        return default_voice;
-    }
-    let male = supporting
-        .male
-        .as_ref()
-        .filter(|voice| is_voice_available(profiles, voice));
-    let female = supporting
-        .female
-        .as_ref()
-        .filter(|voice| is_voice_available(profiles, voice));
-    match (infer_character_gender(character), male, female) {
-        (Some(CharacterGender::Female), _, Some(voice)) => voice,
-        (Some(CharacterGender::Female), Some(voice), None) => voice,
-        (Some(CharacterGender::Male), Some(voice), _) => voice,
-        (Some(CharacterGender::Male), None, Some(voice)) => voice,
-        (None, Some(male_voice), Some(female_voice)) => {
-            if stable_parity(&character.id) == 0 {
-                male_voice
-            } else {
-                female_voice
-            }
+    if character.id != NARRATOR_ID {
+        if let Some(voice) = character
+            .archetype
+            .and_then(|archetype| archetype_voices.get(&archetype))
+            .filter(|voice| is_voice_available(profiles, voice))
+        {
+            return voice;
         }
-        (None, Some(voice), None) | (None, None, Some(voice)) => voice,
-        (_, None, None) => default_voice,
     }
+    default_voice
 }
 
 fn split_text(mut text: &str, limit: usize) -> Vec<&str> {

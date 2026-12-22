@@ -1,37 +1,37 @@
 import { narrationCharacterSummary } from "@my-reader/tools/llm-providers"
+import type { TFunction } from "i18next"
+import { ChevronRight } from "lucide-react"
 import {
+  type CSSProperties,
+  type ReactNode,
   useCallback,
   useEffect,
   useState,
-  type CSSProperties,
-  type ReactNode,
 } from "react"
-import { ChevronRight } from "lucide-react"
-import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { FieldError } from "@/components/ui/field"
 import { FormSwitch } from "@/components/common/FormSwitch"
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogHeader,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import { useBookNarration } from "@/hooks/reader/use-book-narration"
-import { api } from "@/lib/tauri-api"
-import { errorMessage } from "@/lib/error-presentation"
-import type { TtsConfigDto, TtsVoiceRefDto } from "@/lib/tauri-specta"
-import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
-import { NarrationCharacterList } from "./NarrationCharacterList"
-import { NarrationReadingPlan } from "./NarrationReadingPlan"
-import type { ReadingPlanController } from "@/hooks/reader/use-reading-plan"
 import {
   READER_SETTINGS_CONTENT_CLASS,
   ReaderSidePanelScrollArea,
 } from "@/components/reader/shared/ReaderSidePanelChrome"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { FieldError } from "@/components/ui/field"
+import { useBookNarration } from "@/hooks/reader/use-book-narration"
+import type { ReadingPlanController } from "@/hooks/reader/use-reading-plan"
+import { errorMessage } from "@/lib/error-presentation"
+import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
+import { api } from "@/lib/tauri-api"
+import type { TtsConfigDto, TtsVoiceRefDto } from "@/lib/tauri-specta"
+import { NarrationCharacterList } from "./NarrationCharacterList"
+import { NarrationReadingPlan } from "./NarrationReadingPlan"
 
 export type NarrationSubview = { title: string; onBack: () => void }
 
@@ -74,7 +74,7 @@ function rememberConsentedLlm(profileId: string) {
 }
 
 function formatCastLabel(
-  characters: readonly { id: string; voice?: unknown }[],
+  characters: readonly { id: string; voice?: unknown; archetype?: unknown }[],
   t: TFunction,
 ): string {
   const summary = narrationCharacterSummary(characters)
@@ -214,13 +214,11 @@ export function BookNarrationSettings({
   onSubviewChange,
   onConfigureLlm,
   findIntroductions,
-  storyCorpus,
   children,
   readingPlan,
 }: {
   book: NarrationBook
   findIntroductions?: () => Promise<CharacterIntroduction[]>
-  storyCorpus?: string
   config: TtsConfigDto
   readingVoice: TtsVoiceRefDto
   themeStyle?: CSSProperties
@@ -230,10 +228,15 @@ export function BookNarrationSettings({
   readingPlan?: ReadingPlanController
 }) {
   const { t } = useTranslation()
-  const { query, save, previewMerge, merge } = useBookNarration(
-    book.libraryId,
-    book.bookId,
-  )
+  const {
+    query,
+    save,
+    autoCast,
+    autoCastProgress,
+    cancelAutoCast,
+    previewMerge,
+    merge,
+  } = useBookNarration(book.libraryId, book.bookId)
   const [pendingLlm, setPendingLlm] = useState<{
     id: string
     label?: string
@@ -311,8 +314,10 @@ export function BookNarrationSettings({
         themeStyle={themeStyle}
         settings={settings}
         save={save}
+        autoCast={autoCast}
+        autoCastProgress={autoCastProgress}
+        cancelAutoCast={cancelAutoCast}
         findIntroductions={findIntroductions}
-        storyCorpus={storyCorpus}
         previewMerge={previewMerge}
         merge={merge}
         error={error ? errorMessage(error) : undefined}

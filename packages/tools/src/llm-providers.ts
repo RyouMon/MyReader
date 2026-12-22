@@ -43,14 +43,18 @@ export type NarrationCharacterSummary = {
 }
 
 export function narrationCharacterSummary(
-  characters: readonly { id: string; voice?: unknown }[],
+  characters: readonly {
+    id: string
+    voice?: unknown
+    archetype?: unknown
+  }[],
 ): NarrationCharacterSummary {
   let count = 0
   let unvoicedCount = 0
   for (const character of characters) {
     if (character.id === "narrator") continue
     count++
-    if (!character.voice) unvoicedCount++
+    if (!character.voice && !character.archetype) unvoicedCount++
   }
   return { count, unvoicedCount }
 }

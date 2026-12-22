@@ -467,9 +467,16 @@ fn adjacent_delivery_runs_merge_without_crossing_characters_or_instructions() {
             segment
         })
         .collect();
-    let entries =
-        super::super::reading_plan::resolve(&[], &source, &plan, &settings, &voice(), "key")
-            .unwrap();
+    let entries = super::super::reading_plan::resolve(
+        &[],
+        &std::collections::BTreeMap::new(),
+        &source,
+        &plan,
+        &settings,
+        &voice(),
+        "key",
+    )
+    .unwrap();
     assert_eq!(entries.len(), 3);
     assert_eq!(entries[0].speech.text, "第一句。第二句。");
     assert_eq!(entries[0].speech.end_utf16, 8);
@@ -492,6 +499,7 @@ fn compact_output_matches_anchor_in_remaining_suffix_after_prior_boundary() {
         name: "陈默".into(),
         nicknames: vec![],
         description: "Teacher".into(),
+        archetype: None,
         voice: None,
         instructions: String::new(),
         source: None,
@@ -697,6 +705,7 @@ fn compact_output_separates_narration_outside_dialogue_quotes_from_character_spe
         name: "林岚".into(),
         nicknames: vec![],
         description: "Architect".into(),
+        archetype: None,
         voice: None,
         instructions: String::new(),
         source: None,
@@ -706,6 +715,7 @@ fn compact_output_separates_narration_outside_dialogue_quotes_from_character_spe
         name: "陈默".into(),
         nicknames: vec![],
         description: "Photographer".into(),
+        archetype: None,
         voice: None,
         instructions: String::new(),
         source: None,
@@ -815,6 +825,7 @@ fn compact_output_preserves_pure_dialogue_monologue_and_narrator_scare_quotes() 
         name: "林岚".into(),
         nicknames: vec![],
         description: "Architect".into(),
+        archetype: None,
         voice: None,
         instructions: String::new(),
         source: None,
@@ -910,6 +921,11 @@ fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
                 Vec::new()
             },
             description: String::new(),
+            archetype: if idx == 4 {
+                Some(crate::models::VoiceArchetype::YouthMale)
+            } else {
+                None
+            },
             voice: if idx <= 3 {
                 Some(TtsVoiceRef::System {
                     voice_id: format!("v-{idx}"),
@@ -955,11 +971,12 @@ fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
     assert!(ids.contains(&"char-1"), "voiced cast padded in");
     assert!(ids.contains(&"char-2"));
     assert!(ids.contains(&"char-3"));
+    assert!(ids.contains(&"char-4"), "archetype-mapped cast padded in");
     assert!(
         !ids.contains(&"char-29"),
         "absent unvoiced character pruned"
     );
-    assert!(ids.len() < 12);
+    assert!(ids.len() <= 12);
 
     // Small rosters (<= 20) are never pruned.
     settings.characters.truncate(15);
@@ -968,50 +985,56 @@ fn prune_roster_for_batch_trims_large_series_roster_to_active_cast() {
 }
 
 #[test]
-fn resolve_uses_supporting_voices_by_gender_without_overriding_narrator_or_explicit_voices() {
-    use crate::models::SupportingVoices;
+fn resolve_maps_character_archetypes_to_global_voices_without_overriding_narrator_or_explicit_voices(
+) {
+    use std::collections::BTreeMap;
+
+    use crate::models::VoiceArchetype;
 
     let mut settings = BookNarrationSettings::new(42);
     let default_voice = TtsVoiceRef::System {
         voice_id: "default-reader".into(),
     };
-    let male_pool = TtsVoiceRef::System {
-        voice_id: "pool-male".into(),
+    let youth_female_voice = TtsVoiceRef::System {
+        voice_id: "global-youth-female".into(),
     };
-    let female_pool = TtsVoiceRef::System {
-        voice_id: "pool-female".into(),
+    let elder_male_voice = TtsVoiceRef::System {
+        voice_id: "global-elder-male".into(),
     };
     let dedicated = TtsVoiceRef::System {
         voice_id: "lead-voice".into(),
     };
-    settings.supporting_voices = SupportingVoices {
-        male: Some(male_pool.clone()),
-        female: Some(female_pool.clone()),
-    };
+    let mut archetype_voices = BTreeMap::new();
+    archetype_voices.insert(VoiceArchetype::YouthFemale, youth_female_voice.clone());
+    archetype_voices.insert(VoiceArchetype::ElderMale, elder_male_voice.clone());
+
     settings.characters.extend([
         BookCharacter {
-            id: "minor-female".into(),
+            id: "minor-youth-female".into(),
             name: "希尔德".into(),
             nicknames: vec![],
-            description: "温柔聪慧的年轻女性幕僚".into(),
+            description: "年轻聪慧的少女幕僚".into(),
+            archetype: Some(VoiceArchetype::YouthFemale),
             voice: None,
-            instructions: String::new(),
+            instructions: "清亮理性".into(),
             source: None,
         },
         BookCharacter {
-            id: "minor-male".into(),
-            name: "先寇布".into(),
+            id: "minor-elder-male".into(),
+            name: "梅尔卡兹".into(),
             nicknames: vec![],
-            description: "豪爽的男军官".into(),
+            description: "沉稳宿将老人".into(),
+            archetype: Some(VoiceArchetype::ElderMale),
             voice: None,
-            instructions: String::new(),
+            instructions: "低沉威严".into(),
             source: None,
         },
         BookCharacter {
-            id: "minor-neutral".into(),
-            name: "传令兵".into(),
+            id: "unconfigured-archetype".into(),
+            name: "小男孩".into(),
             nicknames: vec![],
-            description: "舰桥通信员".into(),
+            description: "男童".into(),
+            archetype: Some(VoiceArchetype::ChildMale),
             voice: None,
             instructions: String::new(),
             source: None,
@@ -1020,19 +1043,20 @@ fn resolve_uses_supporting_voices_by_gender_without_overriding_narrator_or_expli
             id: "main-lead".into(),
             name: "主角".into(),
             nicknames: vec![],
-            description: "少女".into(),
+            description: "青年".into(),
+            archetype: Some(VoiceArchetype::YouthMale),
             voice: Some(dedicated.clone()),
             instructions: String::new(),
             source: None,
         },
     ]);
 
-    let make_plan = |id: &str| NarrationPlan {
+    let make_plan = |id: &str, delivery: &str| NarrationPlan {
         segments: vec![NarrationSegment {
             start_utf16: 0,
             end_utf16: 4,
             character_id: id.into(),
-            delivery: String::new(),
+            delivery: delivery.into(),
         }],
         fallback: false,
     };
@@ -1042,8 +1066,9 @@ fn resolve_uses_supporting_voices_by_gender_without_overriding_narrator_or_expli
     let resolve_fn = crate::services::narration::reading_plan::resolve;
     let narrator_res = resolve_fn(
         &[],
+        &archetype_voices,
         &source,
-        &make_plan(NARRATOR_ID),
+        &make_plan(NARRATOR_ID, ""),
         &settings,
         &default_voice,
         "k",
@@ -1051,43 +1076,49 @@ fn resolve_uses_supporting_voices_by_gender_without_overriding_narrator_or_expli
     .unwrap();
     assert_eq!(narrator_res[0].speech.voice, default_voice);
 
-    let female_res = resolve_fn(
+    let youth_res = resolve_fn(
         &[],
+        &archetype_voices,
         &source,
-        &make_plan("minor-female"),
+        &make_plan("minor-youth-female", "克制"),
         &settings,
         &default_voice,
         "k",
     )
     .unwrap();
-    assert_eq!(female_res[0].speech.voice, female_pool);
+    assert_eq!(youth_res[0].speech.voice, youth_female_voice);
+    assert_eq!(youth_res[0].speech.instructions, "清亮理性\n克制");
 
-    let male_res = resolve_fn(
+    let elder_res = resolve_fn(
         &[],
+        &archetype_voices,
         &source,
-        &make_plan("minor-male"),
+        &make_plan("minor-elder-male", ""),
         &settings,
         &default_voice,
         "k",
     )
     .unwrap();
-    assert_eq!(male_res[0].speech.voice, male_pool);
+    assert_eq!(elder_res[0].speech.voice, elder_male_voice);
+    assert_eq!(elder_res[0].speech.instructions, "低沉威严");
 
-    let neutral_res = resolve_fn(
+    let unconfigured_res = resolve_fn(
         &[],
+        &archetype_voices,
         &source,
-        &make_plan("minor-neutral"),
+        &make_plan("unconfigured-archetype", ""),
         &settings,
         &default_voice,
         "k",
     )
     .unwrap();
-    assert!(neutral_res[0].speech.voice == male_pool || neutral_res[0].speech.voice == female_pool);
+    assert_eq!(unconfigured_res[0].speech.voice, default_voice);
 
     let lead_res = resolve_fn(
         &[],
+        &archetype_voices,
         &source,
-        &make_plan("main-lead"),
+        &make_plan("main-lead", ""),
         &settings,
         &default_voice,
         "k",
@@ -1095,22 +1126,169 @@ fn resolve_uses_supporting_voices_by_gender_without_overriding_narrator_or_expli
     .unwrap();
     assert_eq!(lead_res[0].speech.voice, dedicated);
 
-    // Unavailable supporting provider falls back cleanly to default voice.
-    settings.supporting_voices = SupportingVoices {
-        male: Some(TtsVoiceRef::Provider {
+    // Unavailable archetype provider falls back cleanly to default voice.
+    archetype_voices.insert(
+        VoiceArchetype::ElderMale,
+        TtsVoiceRef::Provider {
             profile_id: "missing-provider".into(),
             voice_id: "v1".into(),
-        }),
-        female: None,
-    };
+        },
+    );
     let fallback_res = resolve_fn(
         &[],
+        &archetype_voices,
         &source,
-        &make_plan("minor-male"),
+        &make_plan("minor-elder-male", ""),
         &settings,
         &default_voice,
         "k",
     )
     .unwrap();
     assert_eq!(fallback_res[0].speech.voice, default_voice);
+}
+
+#[tokio::test]
+async fn auto_cast_characters_assigns_within_selected_tree_targets_and_writes_instructions() {
+    use crate::models::{
+        LlmStreamEvent, NarrationAutoCastRequest, NarrationCastTarget, VoiceArchetype,
+    };
+
+    let root = tempfile::tempdir().unwrap();
+    let config = root.path().join("config.json");
+    let server = fixture().await;
+    let mut settings = setup(root.path()).await;
+    let preserved_voice = settings.characters[1].voice.clone();
+    let preserved_instructions = settings.characters[1].instructions.clone();
+
+    settings.characters.extend([
+        BookCharacter {
+            id: "char-julian".into(),
+            name: "尤利安".into(),
+            nicknames: vec![],
+            description: "机敏好学的少年养子".into(),
+            archetype: None,
+            voice: None,
+            instructions: String::new(),
+            source: None,
+        },
+        BookCharacter {
+            id: "char-hilde".into(),
+            name: "希尔德".into(),
+            nicknames: vec![],
+            description: "冷静聪慧的贵族少女".into(),
+            archetype: None,
+            voice: None,
+            instructions: String::new(),
+            source: None,
+        },
+        BookCharacter {
+            id: "char-merkatz".into(),
+            name: "梅尔卡兹".into(),
+            nicknames: vec![],
+            description: "经验丰富的帝国老将老人".into(),
+            archetype: None,
+            voice: None,
+            instructions: String::new(),
+            source: None,
+        },
+    ]);
+    let initial = NarrationService::save_settings(root.path(), settings)
+        .await
+        .unwrap();
+    LlmService::upsert_profile(&config, profile(server.endpoint.clone())).unwrap();
+
+    // 1. Cast within global archetypes: writes archetype + personalized instructions, preserves char-chen.
+    let events = std::sync::Mutex::new(Vec::new());
+    let progress = |event: LlmStreamEvent| events.lock().unwrap().push(event);
+    let updated = NarrationService::auto_cast_characters_with_progress(
+        root.path(),
+        &config,
+        NarrationAutoCastRequest {
+            book_id: 42,
+            language: "zh-CN".into(),
+            targets: vec![
+                NarrationCastTarget::Archetype {
+                    archetype: VoiceArchetype::YouthMale,
+                },
+                NarrationCastTarget::Archetype {
+                    archetype: VoiceArchetype::YouthFemale,
+                },
+                NarrationCastTarget::Archetype {
+                    archetype: VoiceArchetype::ElderMale,
+                },
+            ],
+        },
+        None,
+        Some(&progress),
+    )
+    .await
+    .unwrap();
+    assert!(events
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|event| matches!(event, LlmStreamEvent::Started)));
+    assert_eq!(updated.identity_revision, initial.identity_revision);
+    assert_eq!(updated.characters[1].voice, preserved_voice);
+    assert_eq!(updated.characters[1].instructions, preserved_instructions);
+
+    let julian = updated
+        .characters
+        .iter()
+        .find(|c| c.id == "char-julian")
+        .unwrap();
+    assert_eq!(julian.archetype, Some(VoiceArchetype::YouthMale));
+    assert_eq!(julian.voice, None);
+    assert!(julian.instructions.contains("尤利安"));
+
+    let hilde = updated
+        .characters
+        .iter()
+        .find(|c| c.id == "char-hilde")
+        .unwrap();
+    assert_eq!(hilde.archetype, Some(VoiceArchetype::YouthFemale));
+    assert!(hilde.instructions.contains("希尔德"));
+
+    let merkatz = updated
+        .characters
+        .iter()
+        .find(|c| c.id == "char-merkatz")
+        .unwrap();
+    assert_eq!(merkatz.archetype, Some(VoiceArchetype::ElderMale));
+
+    // 2. Re-cast when user selects concrete provider/system voices in tree: maps to concrete voices and clears archetype.
+    let v1 = TtsVoiceRef::System {
+        voice_id: "sys-1".into(),
+    };
+    let v2 = TtsVoiceRef::System {
+        voice_id: "sys-2".into(),
+    };
+    let recast = NarrationService::auto_cast_characters(
+        root.path(),
+        &config,
+        NarrationAutoCastRequest {
+            book_id: 42,
+            language: "zh-CN".into(),
+            targets: vec![
+                NarrationCastTarget::Voice {
+                    voice: v1.clone(),
+                    label: "System · Voice 1".into(),
+                    gender: Some("male".into()),
+                },
+                NarrationCastTarget::Voice {
+                    voice: v2.clone(),
+                    label: "System · Voice 2".into(),
+                    gender: Some("female".into()),
+                },
+            ],
+        },
+        None,
+    )
+    .await
+    .unwrap();
+    for id in ["char-julian", "char-hilde", "char-merkatz"] {
+        let ch = recast.characters.iter().find(|c| c.id == id).unwrap();
+        assert_eq!(ch.archetype, None);
+        assert!(ch.voice == Some(v1.clone()) || ch.voice == Some(v2.clone()));
+    }
 }

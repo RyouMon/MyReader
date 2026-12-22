@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { api } from "@/lib/tauri-api"
 import type { BookCharacterDto, LlmStreamEventDto } from "@/lib/tauri-specta"
 import { CharacterImportPanel } from "../CharacterImportPanel"
+
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn().mockResolvedValue(() => {}),
 }))
@@ -29,10 +30,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-async function mount(
-  onImport: (characters: BookCharacterDto[]) => void,
-  storyCorpus?: string,
-) {
+async function mount(onImport: (characters: BookCharacterDto[]) => void) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <CharacterImportPanel
@@ -44,7 +42,6 @@ async function mount(
           language: "zh",
         }}
         mode="book"
-        storyCorpus={storyCorpus}
         findIntroductions={async () => [
           {
             id: "cast.xhtml",
@@ -171,44 +168,6 @@ it("selects every candidate including existing names and can clear the selection
     screen.getByRole("button", { name: "narration.importSelected" }),
   )
   expect(onImport).toHaveBeenCalledWith(candidates)
-})
-
-it("pre-selects only candidates appearing in the current book corpus and shows presence badges", async () => {
-  const candidates: BookCharacterDto[] = [
-    {
-      id: "",
-      name: "莱因哈特·冯·罗严克拉姆",
-      nicknames: [],
-      description: "银河帝国元帅",
-      source: null,
-      voice: null,
-      instructions: "",
-    },
-    {
-      id: "",
-      name: "鲁道夫·冯·高登巴姆",
-      nicknames: [],
-      description: "初代皇帝",
-      source: null,
-      voice: null,
-      instructions: "",
-    },
-  ]
-  vi.mocked(api.draftBookCharacters).mockResolvedValueOnce(candidates)
-  const onImport = vi.fn()
-  await mount(onImport, "莱因哈特命令舰队前进。莱因哈特沉思片刻。")
-  const reinhard = await screen.findByRole("checkbox", {
-    name: "莱因哈特·冯·罗严克拉姆",
-  })
-  const rudolf = screen.getByRole("checkbox", { name: "鲁道夫·冯·高登巴姆" })
-  expect(reinhard).toBeChecked()
-  expect(rudolf).not.toBeChecked()
-  expect(screen.getByText("narration.mentionsCount")).toBeVisible()
-  expect(screen.getByText("narration.notInBook")).toBeVisible()
-  fireEvent.click(
-    screen.getByRole("button", { name: "narration.importSelected" }),
-  )
-  expect(onImport).toHaveBeenCalledExactlyOnceWith([candidates[0]])
 })
 
 it("cancels extracting without accepting its result and retains the passage selection for retry", async () => {

@@ -131,14 +131,28 @@
     "instructionsUnsupported": "선택한 엔진 또는 모델은 낭독 지침을 지원하지 않습니다.",
     "extract": "인물 추출",
     "extracting": "추출 중…",
-    "supportingVoices": "조연 공용 음성",
-    "supportingMale": "공용 남성 조연",
-    "supportingFemale": "공용 여성 조연",
-    "supportingPool": "조연 공용 음성",
-    "minorCharacters": "단역 ({{count}})",
-    "absentCharacters": "이 책에 미등장 ({{count}})",
-    "mentionsCount": "이 책에 {{count}}회 등장",
-    "notInBook": "이 책에 미등장"
+    "archetypesTitle": "범용 캐릭터 음성",
+    "archetypesDescription": "연령과 성별별 전역 범용 음성을 설정하여 책마다 다시 설정하지 않고 인물을 매핑합니다.",
+    "archetype": "범용 음성",
+    "archetypeAgeGroups": {
+      "child": "어린이",
+      "youth": "청소년",
+      "adult": "성인",
+      "elder": "노인"
+    },
+    "archetypes": {
+      "childMale": "남아",
+      "childFemale": "여아",
+      "youthMale": "소년",
+      "youthFemale": "소녀",
+      "adultMale": "성인 남성",
+      "adultFemale": "성인 여성",
+      "elderMale": "노년 남성",
+      "elderFemale": "노년 여성"
+    },
+    "autoCastHint": "자동 배정에 사용할 범용 음성 또는 제공자 음성을 선택하세요. 범용 음성을 사용하는 인물에게는 낭독 지침이 자동 생성됩니다.",
+    "autoCastStart": "배정 시작",
+    "autoCasting": "음성 및 낭독 지침 배정 중…"
   },
   "appUpdates": {
     "title": "앱 업데이트",

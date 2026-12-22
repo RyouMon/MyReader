@@ -1,27 +1,30 @@
+import type { CastTarget } from "@my-reader/tools/narration-plan"
 import type { Library } from "@my-reader/tools/types/library"
 import {
-  narrationResolveSettings,
-  narrationSaveSettings,
-  narrationImport,
-  narrationPrepare,
-  narrationAnalyzeBatch,
-  narrationReadingPlan,
-  narrationClearReadingPlan,
-  narrationReassignReadingPlanEntry,
-  narrationPreviewMerge,
-  narrationMergeSettings,
-  narrationSearchSources,
-  narrationDraftCharacters,
-  CharacterDraftInput as NativeDraftInput,
-  type CharacterSource,
-  type CharacterPassage,
   type BookNarrationSettings,
   type CharacterImportRequest,
+  type CharacterPassage,
+  type CharacterSource,
+  type NarrationMergePlan,
   type NarrationRequest,
   type NarrationVoice,
-  type NarrationMergePlan,
+  NarrationCastTarget as NativeCastTarget,
+  CharacterDraftInput as NativeDraftInput,
+  narrationAnalyzeBatch,
+  narrationAutoCastCharacters,
+  narrationClearReadingPlan,
+  narrationDraftCharacters,
+  narrationImport,
+  narrationMergeSettings,
+  narrationPrepare,
+  narrationPreviewMerge,
+  narrationReadingPlan,
+  narrationReassignReadingPlanEntry,
+  narrationResolveSettings,
+  narrationSaveSettings,
+  narrationSearchSources,
 } from "my-reader-core"
-import { librarySidecarRootUri, libraryRootUri } from "../fs/library-paths"
+import { libraryRootUri, librarySidecarRootUri } from "../fs/library-paths"
 import { toNativeFilesystemPath } from "../fs/path"
 import { appConfigPath } from "./app-config"
 import { selectedLlmCredential } from "./llm"
@@ -81,14 +84,13 @@ export async function prepareBookNarration(
   )
 }
 export type {
-  NarrationPlanEntry,
-  BookNarrationSettings,
   BookCharacter,
-  NarrationVoice,
-  SupportingVoices,
-  NarrationMergePlan,
-  CharacterSource,
+  BookNarrationSettings,
   CharacterPassage,
+  CharacterSource,
+  NarrationMergePlan,
+  NarrationPlanEntry,
+  NarrationVoice,
 } from "my-reader-core"
 
 export async function analyzeBookNarration(
@@ -198,6 +200,43 @@ export async function draftBookCharacters(
     appConfigPath,
     book,
     nativeInput,
+    credential,
+    { onProgress },
+    { signal },
+  )
+}
+
+export async function autoCastBookCharacters(
+  library: Library,
+  request: {
+    bookId: number
+    language: string
+    targets: CastTarget<NarrationVoice>[]
+  },
+  onProgress: (kind: string, delta: string) => void,
+  signal: AbortSignal,
+) {
+  await getBookNarration(library, request.bookId)
+  assertActive(signal)
+  const credential = await selectedLlmCredential()
+  assertActive(signal)
+  const nativeTargets = request.targets.map((target) =>
+    target.kind === "archetype"
+      ? new NativeCastTarget.Archetype({ archetype: target.archetype })
+      : new NativeCastTarget.Voice({
+          voice: target.voice,
+          label: target.label,
+          gender: target.gender ?? undefined,
+        }),
+  )
+  return narrationAutoCastCharacters(
+    root(library),
+    appConfigPath,
+    {
+      bookId: request.bookId,
+      language: request.language,
+      targets: nativeTargets,
+    },
     credential,
     { onProgress },
     { signal },

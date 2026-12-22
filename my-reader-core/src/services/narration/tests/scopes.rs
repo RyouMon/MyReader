@@ -108,6 +108,7 @@ async fn second_config(root: &Path) -> BookNarrationSettings {
         name: "林岚".into(),
         nicknames: vec![],
         description: "Traveler".into(),
+        archetype: None,
         voice: None,
         instructions: "calm".into(),
         source: None,

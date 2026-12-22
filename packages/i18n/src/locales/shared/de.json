@@ -131,14 +131,28 @@
     "instructionsUnsupported": "Die gewählte Engine oder das Modell unterstützt keine Leseanweisungen.",
     "extract": "Figuren extrahieren",
     "extracting": "Wird extrahiert…",
-    "supportingVoices": "Nebenrollen-Stimmen",
-    "supportingMale": "Nebenrolle männlich",
-    "supportingFemale": "Nebenrolle weiblich",
-    "supportingPool": "Nebenrollen-Pool",
-    "minorCharacters": "Nebenrollen ({{count}})",
-    "absentCharacters": "Nicht in diesem Buch ({{count}})",
-    "mentionsCount": "{{count}}× in diesem Buch",
-    "notInBook": "Nicht in diesem Buch"
+    "archetypesTitle": "Allgemeine Rollenstimmen",
+    "archetypesDescription": "Globale Stimmen nach Alter und Geschlecht konfigurieren, damit Figuren buchübergreifend allgemeinen Stimmen zugeordnet werden.",
+    "archetype": "Allgemeine Stimme",
+    "archetypeAgeGroups": {
+      "child": "Kind",
+      "youth": "Jugend",
+      "adult": "Erwachsen",
+      "elder": "Senior"
+    },
+    "archetypes": {
+      "childMale": "Junge",
+      "childFemale": "Mädchen",
+      "youthMale": "Jugendlicher",
+      "youthFemale": "Jugendliche",
+      "adultMale": "Erwachsener Mann",
+      "adultFemale": "Erwachsene Frau",
+      "elderMale": "Älterer Mann",
+      "elderFemale": "Ältere Frau"
+    },
+    "autoCastHint": "Wählen Sie allgemeine Stimmen oder bestimmte Anbieter-Stimmen aus. Figuren mit allgemeinen Stimmen erhalten automatisch Leseanweisungen.",
+    "autoCastStart": "Zuweisung starten",
+    "autoCasting": "Stimmen und Anweisungen werden zugewiesen…"
   },
   "appUpdates": {
     "title": "App-Updates",

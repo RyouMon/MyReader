@@ -1,21 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { Settings2 } from "lucide-react"
+import { type ComponentProps, useState } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { ReaderSidePanelHeader } from "@/components/reader/shared/ReaderSidePanelChrome"
+import type { BookNarrationSettingsDto, TtsConfigDto } from "@/lib/tauri-specta"
 import {
   BookNarrationSettings,
   type NarrationSubview,
 } from "../BookNarrationSettings"
-import { useState, type ComponentProps } from "react"
-import { Settings2 } from "lucide-react"
-import { ReaderSidePanelHeader } from "@/components/reader/shared/ReaderSidePanelChrome"
-import type { BookNarrationSettingsDto, TtsConfigDto } from "@/lib/tauri-specta"
 
 const mocks = vi.hoisted(() => ({
   getBookNarration: vi.fn(),
   saveBookNarration: vi.fn(),
   searchBookCharacterSources: vi.fn(),
   draftBookCharacters: vi.fn(),
+  autoCastBookCharacters: vi.fn(),
   previewBookNarrationMerge: vi.fn(),
   mergeBookNarration: vi.fn(),
   getLlmConfig: vi.fn(),
@@ -963,7 +964,7 @@ it("offers a direct configure-LLM action when no default LLM is configured, skip
   expect(screen.getByLabelText("narration.searchQuery")).toBeVisible()
 })
 
-it("auto-assigns distinct voices to unvoiced characters, extracts from story chapters, and hints unsupported instructions", async () => {
+it("auto-casts characters via tree multi-select directory, extracts from story chapters, and hints unsupported instructions", async () => {
   const user = userEvent.setup()
   const unvoicedSettings: BookNarrationSettingsDto = {
     ...settings,
@@ -989,6 +990,14 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
   const multiVoiceConfig: TtsConfigDto = {
     ...config,
     defaultEngine: { kind: "provider", profileId: "one" },
+    archetypeVoices: {
+      youthFemale: {
+        engine: "provider",
+        profileId: "one",
+        voiceId: "female-v",
+      },
+      adultMale: { engine: "provider", profileId: "one", voiceId: "male-v" },
+    },
     profiles: [
       {
         ...config.profiles[0]!,
@@ -1014,7 +1023,8 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
       },
     ],
   }
-  mocks.getBookNarration.mockResolvedValue(unvoicedSettings)
+  let currentSettings = unvoicedSettings
+  mocks.getBookNarration.mockImplementation(async () => currentSettings)
   mocks.listTtsVoices.mockImplementation(async (profileId: string) =>
     profileId === "one"
       ? [
@@ -1024,7 +1034,30 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
         ]
       : [{ id: "mm-v", name: "MM", language: "zh", gender: null }],
   )
-  mocks.saveBookNarration.mockImplementation(async (_lib, next) => next)
+  mocks.autoCastBookCharacters.mockImplementation(async () => {
+    currentSettings = {
+      ...currentSettings,
+      revision: currentSettings.revision + 1,
+      characters: [
+        currentSettings.characters[0]!,
+        {
+          ...currentSettings.characters[1]!,
+          archetype: "youthFemale",
+          instructions: "清亮坚定的少女音",
+        },
+        {
+          ...currentSettings.characters[2]!,
+          archetype: "adultMale",
+          instructions: "沉稳平和的成年男声",
+        },
+      ],
+    }
+    return currentSettings
+  })
+  mocks.saveBookNarration.mockImplementation(async (_lib, next) => {
+    currentSettings = next
+    return next
+  })
 
   const findBookPassages = vi.fn().mockResolvedValue([
     {
@@ -1063,23 +1096,35 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
 
   await openCharacters()
 
-  // 1. Auto-assign voices assigns distinct non-narrator voices
+  // 1. Auto-assign opens the tree multi-select directory with all 8 archetypes pre-selected
   await user.click(
     await screen.findByRole("button", { name: "narration.autoAssignVoices" }),
   )
-  await waitFor(() => expect(mocks.saveBookNarration).toHaveBeenCalled())
-  const saved = mocks.saveBookNarration.mock
-    .calls[0]![1] as BookNarrationSettingsDto
-  expect(saved.characters[1]!.voice).toEqual({
-    engine: "provider",
-    profileId: "one",
-    voiceId: "female-v",
-  })
-  expect(saved.characters[2]!.voice).toEqual({
-    engine: "provider",
-    profileId: "one",
-    voiceId: "male-v",
-  })
+  expect(
+    await screen.findByRole("checkbox", { name: "narration.archetype" }),
+  ).toBeChecked()
+  await user.click(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  )
+  await waitFor(() => expect(mocks.autoCastBookCharacters).toHaveBeenCalled())
+  expect(mocks.autoCastBookCharacters).toHaveBeenCalledWith(
+    "library",
+    expect.objectContaining({
+      bookId: 42,
+      language: "zh",
+      targets: expect.arrayContaining([
+        { kind: "archetype", archetype: "youthFemale" },
+        { kind: "archetype", archetype: "adultMale" },
+      ]),
+    }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+
+  // Returned to flat character list displaying archetype labels
+  expect(
+    await screen.findByText(/narration\.archetypes\.youthFemale/),
+  ).toBeVisible()
 
   // 2. Unified book extraction pre-selects introductions while offering story chapters unchecked
   mocks.draftBookCharacters.mockResolvedValue([])
@@ -1096,6 +1141,9 @@ it("auto-assigns distinct voices to unvoiced characters, extracts from story cha
   // 3. Unsupported instructions hint when editing a character using MiniMax
   await user.click(screen.getByRole("button", { name: "common.back" }))
   await user.click(screen.getByRole("button", { name: /^林岚/ }))
+  expect(
+    screen.getByRole("combobox", { name: "narration.provider" }),
+  ).toHaveTextContent("narration.archetype")
   await user.click(screen.getByRole("combobox", { name: "narration.provider" }))
   await user.click(
     await screen.findByRole("option", { name: "MiniMax/speech-2.8-turbo" }),
@@ -1150,103 +1198,108 @@ it("clears the missing-LLM notice when returning to the reader after configuring
   ).not.toBeInTheDocument()
 })
 
-it("groups characters into 3 tiers, targets auto-cast to main cast plus supporting pool, and edits supporting voices", async () => {
+it("allows selecting a concrete provider subtree in auto-cast and manually mapping a character to a global archetype", async () => {
   const user = userEvent.setup()
-  const multiVoiceConfig: TtsConfigDto = {
-    ...config,
-    profiles: [
-      {
-        ...config.profiles[0]!,
-        id: "one",
-      },
-    ],
-  }
-  const tieredSettings: BookNarrationSettingsDto = {
+  const castSettings: BookNarrationSettingsDto = {
     ...settings,
     enabled: true,
-    supportingVoices: { male: null, female: null },
     characters: [
       settings.characters[0]!,
       {
-        id: "c-main",
-        name: "莱因哈特",
+        id: "c-julian",
+        name: "尤利安",
         nicknames: [],
-        description: "年轻男统帅",
-        voice: null,
-        instructions: "",
-        source: null,
-      },
-      {
-        id: "c-minor",
-        name: "安斯巴哈",
-        nicknames: [],
-        description: "帝国男军官",
-        voice: null,
-        instructions: "",
-        source: null,
-      },
-      {
-        id: "c-absent",
-        name: "鲁道夫",
-        nicknames: [],
-        description: "初代皇帝",
+        description: "少年养子",
+        archetype: null,
         voice: null,
         instructions: "",
         source: null,
       },
     ],
   }
-  mocks.getBookNarration.mockResolvedValue(tieredSettings)
+  mocks.getBookNarration.mockResolvedValue(castSettings)
   mocks.listTtsVoices.mockResolvedValue([
-    { id: "narrator-v", name: "Narrator", language: "zh-CN", gender: null },
     { id: "male-1", name: "Male 1", language: "zh-CN", gender: "male" },
-    { id: "male-2", name: "Male 2", language: "zh-CN", gender: "male" },
     { id: "female-1", name: "Female 1", language: "zh-CN", gender: "female" },
   ])
+  mocks.autoCastBookCharacters.mockImplementation(async (_lib, req) => ({
+    ...castSettings,
+    revision: castSettings.revision + 1,
+    characters: [
+      castSettings.characters[0]!,
+      {
+        ...castSettings.characters[1]!,
+        voice: req.targets[0]?.kind === "voice" ? req.targets[0].voice : null,
+      },
+    ],
+  }))
   mocks.saveBookNarration.mockImplementation(async (_lib, next) => next)
 
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <SettingsFixture
-        book={book}
-        config={multiVoiceConfig}
-        readingVoice={{
-          engine: "provider",
-          profileId: "one",
-          voiceId: "narrator-v",
-        }}
-        storyCorpus={`${"莱因哈特沉声命令。".repeat(6)}安斯巴哈只出现一次。`}
-      />
-    </QueryClientProvider>,
-  )
-
+  mount()
   await openCharacters()
-  // Main character is immediately visible; minor and absent are collapsed behind tier sections.
-  expect(await screen.findByText("莱因哈特")).toBeVisible()
-  expect(screen.queryByText("安斯巴哈")).not.toBeInTheDocument()
-  expect(screen.queryByText("鲁道夫")).not.toBeInTheDocument()
-  expect(screen.getByText("narration.supportingVoices")).toBeVisible()
+  expect(await screen.findByText("尤利安")).toBeVisible()
 
-  // Targeted auto-cast assigns ONLY main character and populates supportingVoices pool.
+  // Open auto-cast tree, uncheck archetypes root, check provider "one" subtree, and run auto-cast.
   await user.click(
     screen.getByRole("button", { name: "narration.autoAssignVoices" }),
   )
-  await waitFor(() => expect(mocks.saveBookNarration).toHaveBeenCalled())
-  const saved = mocks.saveBookNarration.mock
-    .calls[0]![1] as BookNarrationSettingsDto
-  expect(saved.characters.find((c) => c.id === "c-main")?.voice).toEqual({
-    engine: "provider",
-    profileId: "one",
-    voiceId: "male-1",
-  })
-  expect(saved.characters.find((c) => c.id === "c-minor")?.voice).toBeNull()
-  expect(saved.characters.find((c) => c.id === "c-absent")?.voice).toBeNull()
-  expect(saved.supportingVoices).toEqual({
-    male: { engine: "provider", profileId: "one", voiceId: "male-2" },
-    female: { engine: "provider", profileId: "one", voiceId: "female-1" },
-  })
+  await user.click(
+    await screen.findByRole("checkbox", { name: "narration.archetype" }),
+  )
+  expect(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  ).toBeDisabled()
+  await user.click(screen.getByRole("checkbox", { name: "one" }))
+  await user.click(
+    screen.getByRole("button", { name: "narration.autoCastStart" }),
+  )
+  await waitFor(() => expect(mocks.autoCastBookCharacters).toHaveBeenCalled())
+  expect(mocks.autoCastBookCharacters).toHaveBeenCalledWith(
+    "library",
+    expect.objectContaining({
+      targets: [
+        expect.objectContaining({
+          kind: "voice",
+          voice: { engine: "provider", profileId: "one", voiceId: "male-1" },
+        }),
+        expect.objectContaining({
+          kind: "voice",
+          voice: { engine: "provider", profileId: "one", voiceId: "female-1" },
+        }),
+      ],
+    }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+
+  // Manually map character to global archetype "youthMale"
+  await user.click(await screen.findByRole("button", { name: /^尤利安/ }))
+  const comboboxes = screen.getAllByRole("combobox")
+  await user.click(comboboxes[0]!)
+  await user.click(
+    await screen.findByRole("option", { name: "narration.archetype" }),
+  )
+  await user.click(
+    screen.getByRole("combobox", { name: "narration.archetype" }),
+  )
+  await user.click(
+    await screen.findByRole("option", {
+      name: "narration.archetypes.youthMale",
+    }),
+  )
+  await user.click(screen.getByRole("button", { name: "common.save" }))
+  await waitFor(() =>
+    expect(mocks.saveBookNarration).toHaveBeenCalledWith(
+      "library",
+      expect.objectContaining({
+        characters: expect.arrayContaining([
+          expect.objectContaining({
+            id: "c-julian",
+            archetype: "youthMale",
+            voice: null,
+          }),
+        ]),
+      }),
+    ),
+  )
 })

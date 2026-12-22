@@ -131,14 +131,28 @@
     "instructionsUnsupported": "El motor o modelo seleccionado no admite instrucciones de lectura.",
     "extract": "Extraer personajes",
     "extracting": "Extrayendo…",
-    "supportingVoices": "Voces secundarias",
-    "supportingMale": "Secundario masculino",
-    "supportingFemale": "Secundaria femenina",
-    "supportingPool": "Grupo secundario",
-    "minorCharacters": "Papeles menores ({{count}})",
-    "absentCharacters": "No aparece en este libro ({{count}})",
-    "mentionsCount": "{{count}} menciones en este libro",
-    "notInBook": "No aparece en este libro"
+    "archetypesTitle": "Voces genéricas de personajes",
+    "archetypesDescription": "Configura voces globales por edad y género para asignar personajes sin repetir la configuración en cada libro.",
+    "archetype": "Voz genérica",
+    "archetypeAgeGroups": {
+      "child": "Infantil",
+      "youth": "Juvenil",
+      "adult": "Adulto",
+      "elder": "Mayor"
+    },
+    "archetypes": {
+      "childMale": "Niño",
+      "childFemale": "Niña",
+      "youthMale": "Joven masculino",
+      "youthFemale": "Joven femenina",
+      "adultMale": "Hombre adulto",
+      "adultFemale": "Mujer adulta",
+      "elderMale": "Hombre mayor",
+      "elderFemale": "Mujer mayor"
+    },
+    "autoCastHint": "Selecciona voces genéricas o voces específicas del proveedor. Los personajes con voz genérica reciben instrucciones de lectura automáticamente.",
+    "autoCastStart": "Iniciar asignación",
+    "autoCasting": "Asignando voces e instrucciones…"
   },
   "appUpdates": {
     "title": "Actualizaciones de la aplicación",

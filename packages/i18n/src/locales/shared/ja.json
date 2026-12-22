@@ -131,14 +131,28 @@
     "instructionsUnsupported": "選択中のエンジンまたはモデルは朗読指示に対応していません。",
     "extract": "人物を抽出",
     "extracting": "抽出中…",
-    "supportingVoices": "脇役用の共通音声",
-    "supportingMale": "共通男性（脇役）",
-    "supportingFemale": "共通女性（脇役）",
-    "supportingPool": "脇役用共通音声",
-    "minorCharacters": "少し登場（{{count}}）",
-    "absentCharacters": "本書に未登場（{{count}}）",
-    "mentionsCount": "本書に {{count}} 回登場",
-    "notInBook": "本書に未登場"
+    "archetypesTitle": "汎用キャラクター音声",
+    "archetypesDescription": "年齢と性別ごとのグローバル汎用音声を設定し、本ごとに再設定せずキャラクターを割り当てます。",
+    "archetype": "汎用音声",
+    "archetypeAgeGroups": {
+      "child": "子ども",
+      "youth": "青少年",
+      "adult": "成人",
+      "elder": "老人"
+    },
+    "archetypes": {
+      "childMale": "男児",
+      "childFemale": "女児",
+      "youthMale": "少年",
+      "youthFemale": "少女",
+      "adultMale": "成人男性",
+      "adultFemale": "成人女性",
+      "elderMale": "高齢男性",
+      "elderFemale": "高齢女性"
+    },
+    "autoCastHint": "自動割り当てに使う汎用音声またはプロバイダー音声を選択してください。汎用音声を使う人物には朗読指示が自動作成されます。",
+    "autoCastStart": "割り当てを開始",
+    "autoCasting": "音声と朗読指示を割り当て中…"
   },
   "appUpdates": {
     "title": "アプリの更新",

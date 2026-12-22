@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import type { Library } from "@my-reader/tools/types/library"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   act,
@@ -7,13 +7,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native"
-import type { Library } from "@my-reader/tools/types/library"
+import { type ReactNode, useState } from "react"
+import { readerChromePalette } from "@/src/design/reader-chrome-palette"
 import {
+  type BookCharacter,
   draftBookCharacters,
   searchBookCharacterSources,
-  type BookCharacter,
 } from "@/src/services/core/narration"
-import { readerChromePalette } from "@/src/design/reader-chrome-palette"
 import { NarrationCharacterImport } from "./NarrationCharacterImport"
 
 jest.mock("@/src/services/core/narration", () => ({
@@ -260,78 +260,4 @@ it("pre-selects discovered book introductions while leaving extra story chapters
   })
   fireEvent.press(revise)
   expect(screen.getByRole("checkbox", { name: "人物表" })).toBeTruthy()
-})
-
-it("pre-selects only candidates appearing in the current book corpus and shows presence badges", async () => {
-  const { findBookCharacterPassages } = jest.requireMock(
-    "@/src/features/reader/lib/character-introductions",
-  ) as { findBookCharacterPassages: jest.Mock }
-  findBookCharacterPassages.mockResolvedValue([
-    {
-      id: "cast.xhtml",
-      title: "角色介绍",
-      text: "莱因哈特、鲁道夫。",
-      defaultSelected: true,
-    },
-  ])
-  const extracted: BookCharacter[] = [
-    {
-      id: "",
-      name: "莱因哈特·冯·罗严克拉姆",
-      nicknames: [],
-      description: "年轻元帅",
-      instructions: "",
-    },
-    {
-      id: "",
-      name: "鲁道夫·冯·高登巴姆",
-      nicknames: [],
-      description: "初代皇帝",
-      instructions: "",
-    },
-  ]
-  jest.mocked(draftBookCharacters).mockResolvedValueOnce(extracted)
-  const onImport = jest.fn()
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false, gcTime: Infinity },
-    },
-  })
-  render(
-    <QueryClientProvider client={client}>
-      <NarrationCharacterImport
-        book={{
-          library: { id: "library" } as Library,
-          bookId: 1,
-          title: "Book",
-          authors: [],
-          language: "zh",
-          publicationId: "pub-1",
-        }}
-        storyCorpus="莱因哈特凝视星海。莱因哈特下达进攻指令。"
-        mode="book"
-        palette={palette}
-        saving={false}
-        onCancel={jest.fn()}
-        onImport={onImport}
-      />
-    </QueryClientProvider>,
-  )
-  await screen.findByRole("checkbox", { name: "角色介绍" })
-  await act(async () =>
-    fireEvent.press(screen.getByRole("button", { name: "narration.extract" })),
-  )
-  expect(
-    await screen.findByRole("checkbox", { name: "莱因哈特·冯·罗严克拉姆" }),
-  ).toBeChecked()
-  expect(
-    screen.getByRole("checkbox", { name: "鲁道夫·冯·高登巴姆" }),
-  ).not.toBeChecked()
-  expect(screen.getByText("narration.mentionsCount")).toBeTruthy()
-  expect(screen.getByText("narration.notInBook")).toBeTruthy()
-  fireEvent.press(
-    screen.getByRole("button", { name: "narration.importSelected" }),
-  )
-  expect(onImport).toHaveBeenCalledWith([extracted[0]])
 })

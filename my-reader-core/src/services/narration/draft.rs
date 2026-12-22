@@ -151,6 +151,7 @@ pub(super) async fn draft(
         name: candidate.name,
         nicknames: candidate.nicknames,
         description: candidate.description,
+        archetype: None,
         voice: None,
         instructions: String::new(),
         source: sourced.then_some(candidate.source),

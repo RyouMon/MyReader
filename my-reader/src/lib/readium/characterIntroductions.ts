@@ -4,8 +4,8 @@ import {
   type ReaderLocator,
   type ReaderTocItem,
 } from "@my-reader/tools/reader-toc"
-import type { EpubSearchService } from "./epubSearch"
 import type { EpubTextResource } from "./epubContentLocators"
+import type { EpubSearchService } from "./epubSearch"
 
 const INTRODUCTION_TERMS = [
   "人物介绍",
@@ -179,7 +179,6 @@ function introductionText(
 const MIN_STORY_PASSAGE_CHARS = 120
 const MAX_STORY_PASSAGE_CHARS = 12_000
 const MAX_STORY_PASSAGES = 3
-const MAX_STORY_CORPUS_CHARS = 600_000
 
 function resourcePlainText(
   html: string,
@@ -203,35 +202,6 @@ function resourcePlainText(
     .trim()
     .slice(0, maxChars)
   return { heading, text }
-}
-
-/**
- * Concatenate plain text from all non-front-matter story sections of the book
- * for fast local character-presence scanning (0 LLM tokens).
- */
-export function extractBookStoryCorpus(
-  resources: EpubTextResource[],
-  toc: ReaderTocItem[],
-): string {
-  const parts: string[] = []
-  const seen = new Set<string>()
-  let total = 0
-  for (const resource of resources) {
-    if (seen.has(resource.href)) continue
-    seen.add(resource.href)
-    const remaining = MAX_STORY_CORPUS_CHARS - total
-    if (remaining <= 0) break
-    const { heading, text } = resourcePlainText(resource.html, remaining)
-    if (!text) continue
-    const tocMatch = toc.find(
-      (item) => item.href && hrefRoughlyMatches(resource.href, item.href),
-    )
-    const title = tocMatch?.label?.trim() || resource.title?.trim() || heading
-    if (isStoryFrontMatter({ href: resource.href, title, heading })) continue
-    parts.push(text)
-    total += text.length
-  }
-  return parts.join("\n\n")
 }
 
 /**
