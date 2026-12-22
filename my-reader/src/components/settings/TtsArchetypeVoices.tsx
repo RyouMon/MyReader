@@ -4,9 +4,10 @@ import {
 } from "@my-reader/tools/narration-plan"
 import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { FormSelect, FormSelectItem } from "@/components/common/FormSelect"
+import { GroupList, GroupListItem } from "@/components/common/GroupList"
 import { SectionHeader } from "@/components/common/SectionHeader"
 import { VoiceSelect } from "@/components/common/VoiceSelect"
 import { useTtsPreviewPlayer } from "@/hooks/useTtsPreviewPlayer"
@@ -41,20 +42,20 @@ export function TtsArchetypeVoices({
   return (
     <section
       aria-label={t("narration.archetypesTitle")}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3"
     >
       <SectionHeader
         title={t("narration.archetypesTitle")}
         description={t("narration.archetypesDescription")}
       />
-      {VOICE_ARCHETYPE_GROUPS.map((group) => (
-        <div key={group.ageGroup} className="flex flex-col gap-3">
-          <p className="text-xs font-medium text-muted-foreground">
-            {archetypeAgeGroupLabel(group.ageGroup, t)}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+      <GroupList>
+        {VOICE_ARCHETYPE_GROUPS.map((group) => (
+          <Fragment key={group.ageGroup}>
+            <div className="border-b border-border/70 bg-muted/40 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+              {archetypeAgeGroupLabel(group.ageGroup, t)}
+            </div>
             {group.archetypes.map((slot) => (
-              <ArchetypeSlotField
+              <ArchetypeSlotRow
                 key={slot}
                 slot={slot}
                 config={config}
@@ -65,14 +66,14 @@ export function TtsArchetypeVoices({
                 onError={onError}
               />
             ))}
-          </div>
-        </div>
-      ))}
+          </Fragment>
+        ))}
+      </GroupList>
     </section>
   )
 }
 
-function ArchetypeSlotField({
+function ArchetypeSlotRow({
   slot,
   config,
   saving,
@@ -191,46 +192,58 @@ function ArchetypeSlotField({
         ),
       }))
 
+  const slotLabel = archetypeLabel(slot, t)
+
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-      <FormSelect
-        id={`tts-archetype-engine-${slot}`}
-        label={archetypeLabel(slot, t)}
-        labelMode="external"
-        value={engineValue}
-        disabled={saving || busy}
-        onValueChange={handleEngineChange}
-      >
-        <FormSelectItem value="default">
-          {t("narration.defaultModel")}
-        </FormSelectItem>
-        <FormSelectItem value="system">{t("narration.system")}</FormSelectItem>
-        {config.profiles.map((profile) => (
-          <FormSelectItem key={profile.id} value={profile.id}>
-            {`${profile.name}/${profile.model}`}
+    <GroupListItem className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+      <span className="min-w-20 text-sm font-medium text-foreground">
+        {slotLabel}
+      </span>
+      <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <FormSelect
+          id={`tts-archetype-engine-${slot}`}
+          label={slotLabel}
+          labelMode="hidden"
+          value={engineValue}
+          disabled={saving || busy}
+          onValueChange={handleEngineChange}
+          className="w-48"
+        >
+          <FormSelectItem value="default">
+            {t("narration.defaultModel")}
           </FormSelectItem>
-        ))}
-      </FormSelect>
-      {engineValue !== "default" ? (
-        <VoiceSelect
-          id={`tts-archetype-voice-${slot}`}
-          label={t("narration.voice")}
-          value={currentVoiceId}
-          disabled={saving || busy || voiceOptions.length === 0}
-          previewVoiceId={previewVoiceId}
-          onPreview={(id) => void preview(id)}
-          onStopPreview={stopPreview}
-          options={voiceOptions}
-          onValueChange={(voiceId) => {
-            if (!voiceId) return
-            void persist(
-              providerId
-                ? { engine: "provider", profileId: providerId, voiceId }
-                : { engine: "system", voiceId },
-            )
-          }}
-        />
-      ) : null}
-    </div>
+          <FormSelectItem value="system">
+            {t("narration.system")}
+          </FormSelectItem>
+          {config.profiles.map((profile) => (
+            <FormSelectItem key={profile.id} value={profile.id}>
+              {`${profile.name}/${profile.model}`}
+            </FormSelectItem>
+          ))}
+        </FormSelect>
+        {engineValue !== "default" ? (
+          <VoiceSelect
+            id={`tts-archetype-voice-${slot}`}
+            label={`${slotLabel} · ${t("narration.voice")}`}
+            labelMode="hidden"
+            value={currentVoiceId}
+            disabled={saving || busy || voiceOptions.length === 0}
+            previewVoiceId={previewVoiceId}
+            onPreview={(id) => void preview(id)}
+            onStopPreview={stopPreview}
+            options={voiceOptions}
+            className="w-56"
+            onValueChange={(voiceId) => {
+              if (!voiceId) return
+              void persist(
+                providerId
+                  ? { engine: "provider", profileId: providerId, voiceId }
+                  : { engine: "system", voiceId },
+              )
+            }}
+          />
+        ) : null}
+      </div>
+    </GroupListItem>
   )
 }

@@ -6,15 +6,17 @@ import { ttsVoiceLabel } from "@my-reader/tools/tts-voice-names"
 import { useFocusEffect } from "expo-router"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { ActivityIndicator } from "react-native"
+import { ActivityIndicator, StyleSheet } from "react-native"
 
 import {
-  FormSelect,
   FormSlider,
   type ListMenuAction,
+  ListMenuRow,
   Screen,
+  SectionCard,
+  SectionLabel,
 } from "@/src/components"
-import { TtsPreviewControls } from "@/src/components/tts-preview-controls"
+import { TtsPreviewButton } from "@/src/components/tts-preview-controls"
 import { VoiceSelect } from "@/src/components/ui/voice-select"
 import { showErrorAlert } from "@/src/constants/alert-with-status-bar"
 import { ttsMaximumPlaybackSpeed } from "@/src/constants/tts"
@@ -31,7 +33,7 @@ import {
   type TtsPlayback,
   type TtsVoice,
 } from "@/src/services/core/tts"
-import { View } from "@/tw"
+import { Text, View } from "@/tw"
 import { TtsArchetypeVoicesSection } from "./tts-archetype-voices"
 
 const DEFAULT_VOICE_LANGUAGE = "und"
@@ -54,6 +56,63 @@ function voiceLabel(
     undefined,
     voice?.language,
     locale,
+  )
+}
+
+function TtsPlaybackSection({
+  playback,
+  selectedProfile,
+  onPersistPlayback,
+}: {
+  playback: TtsPlayback
+  selectedProfile: MobileTtsConfig["profiles"][number] | undefined
+  onPersistPlayback: (patch: Partial<TtsPlayback>) => Promise<void>
+}) {
+  const { t } = useTranslation()
+  const palette = useThemePalette()
+  const maxSpeed = ttsMaximumPlaybackSpeed(selectedProfile)
+  return (
+    <View className="gap-3">
+      <SectionLabel>{t("settings.tts.playbackSection")}</SectionLabel>
+      <SectionCard>
+        <View
+          className="py-3.5"
+          style={{
+            borderBottomColor: palette.borderStrong,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+          }}
+        >
+          <FormSlider
+            label={t("settings.tts.defaultSpeed")}
+            value={Math.min(playback.speed, maxSpeed)}
+            min={0.5}
+            max={maxSpeed}
+            step={0.1}
+            formatValue={(value) => `${Number(value.toFixed(1))}×`}
+            onChange={(speed) => void onPersistPlayback({ speed })}
+          />
+        </View>
+        <View className="py-3.5">
+          <FormSlider
+            label={t("settings.tts.defaultPitch")}
+            value={playback.pitch}
+            min={0.5}
+            max={2}
+            step={0.1}
+            formatValue={(value) => `${Number(value.toFixed(1))}`}
+            onChange={(pitch) => void onPersistPlayback({ pitch })}
+          />
+        </View>
+      </SectionCard>
+      {selectedProfile ? (
+        <Text
+          className="px-4 text-xs leading-5"
+          style={{ color: palette.textMuted }}
+        >
+          {t("settings.tts.pitchProviderHint")}
+        </Text>
+      ) : null}
+    </View>
   )
 }
 
@@ -322,66 +381,72 @@ export default function TtsSettingsScreen() {
 
   return (
     <Screen>
-      <TtsPreviewControls
-        state={previewState}
-        onStart={() => void preview()}
-        onStop={stopPreview}
+      <SectionCard>
+        <ListMenuRow
+          title={t("settings.tts.engine")}
+          titleWeight="normal"
+          value={selectedEngineLabel}
+          actions={engineActions}
+          isAnchoredToRight
+          onPressAction={handleEngineAction}
+        />
+        <VoiceSelect
+          triggerVariant="row"
+          label={t("settings.tts.voice")}
+          value={selectedVoiceLabel}
+          actions={voiceActions}
+          previewVoiceId={
+            previewVoiceId === null
+              ? null
+              : previewVoiceId
+                ? `voice:${encodeURIComponent(previewVoiceId)}`
+                : "voice:automatic"
+          }
+          onPreview={(id) => {
+            const voiceId =
+              id === "voice:automatic"
+                ? ""
+                : decodeURIComponent(id.slice("voice:".length))
+            void preview(
+              voiceId,
+              availableVoices.find((voice) => voice.id === voiceId)?.language,
+            )
+          }}
+          onStopPreview={stopPreview}
+          onSelect={(id) =>
+            void handleVoiceAction({ nativeEvent: { event: id } })
+          }
+        />
+        <View className="flex-row items-center justify-between gap-3 px-4 py-3">
+          <Text
+            className="flex-1 text-sm leading-5"
+            style={{ color: palette.textMuted }}
+          >
+            {t("settings.tts.previewText")}
+          </Text>
+          <TtsPreviewButton
+            state={previewState}
+            variant="secondary"
+            size="sm"
+            contentClassName="min-h-11 px-3.5 py-2"
+            buttonColors={{
+              backgroundColor: palette.backgroundSecondary,
+              borderColor: palette.border,
+              textColor: palette.primary,
+              underlayColor: palette.border,
+            }}
+            onStart={() => void preview()}
+            onStop={stopPreview}
+          />
+        </View>
+      </SectionCard>
+
+      <TtsPlaybackSection
+        playback={config.playback}
+        selectedProfile={selectedProfile}
+        onPersistPlayback={persistPlayback}
       />
-      <FormSelect
-        label={t("settings.tts.engine")}
-        labelMode="external"
-        value={selectedEngineLabel}
-        actions={engineActions}
-        onSelect={(id) => handleEngineAction({ nativeEvent: { event: id } })}
-      />
-      <VoiceSelect
-        label={t("settings.tts.voice")}
-        labelMode="external"
-        value={selectedVoiceLabel}
-        actions={voiceActions}
-        previewVoiceId={
-          previewVoiceId === null
-            ? null
-            : previewVoiceId
-              ? `voice:${encodeURIComponent(previewVoiceId)}`
-              : "voice:automatic"
-        }
-        onPreview={(id) => {
-          const voiceId =
-            id === "voice:automatic"
-              ? ""
-              : decodeURIComponent(id.slice("voice:".length))
-          void preview(
-            voiceId,
-            availableVoices.find((voice) => voice.id === voiceId)?.language,
-          )
-        }}
-        onStopPreview={stopPreview}
-        onSelect={(id) =>
-          void handleVoiceAction({ nativeEvent: { event: id } })
-        }
-      />
-      <FormSlider
-        label={t("settings.tts.defaultSpeed")}
-        value={Math.min(
-          config.playback.speed,
-          ttsMaximumPlaybackSpeed(selectedProfile),
-        )}
-        min={0.5}
-        max={ttsMaximumPlaybackSpeed(selectedProfile)}
-        step={0.1}
-        formatValue={(value) => `${Number(value.toFixed(1))}×`}
-        onChange={(speed) => void persistPlayback({ speed })}
-      />
-      <FormSlider
-        label={t("settings.tts.defaultPitch")}
-        value={config.playback.pitch}
-        min={0.5}
-        max={2}
-        step={0.1}
-        formatValue={(value) => `${Number(value.toFixed(1))}`}
-        onChange={(pitch) => void persistPlayback({ pitch })}
-      />
+
       <TtsArchetypeVoicesSection
         config={config}
         systemVoices={voices}

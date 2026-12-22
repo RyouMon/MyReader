@@ -1,6 +1,12 @@
 import { type ComponentProps, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { FlatList, Keyboard, useWindowDimensions } from "react-native"
+import {
+  FlatList,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+} from "react-native"
 import { TouchableRipple } from "react-native-paper"
 import { useThemePalette } from "@/src/design/tokens"
 import { Text, View } from "@/tw"
@@ -23,8 +29,14 @@ export function VoiceSelect({
   onPreview,
   onStopPreview,
   disabled,
+  triggerVariant = "field",
+  isLast,
   ...field
-}: ComponentProps<typeof FormSelect> & VoiceSelectPreviewProps) {
+}: ComponentProps<typeof FormSelect> &
+  VoiceSelectPreviewProps & {
+    triggerVariant?: "field" | "row"
+    isLast?: boolean
+  }) {
   const { t } = useTranslation()
   const palette = { ...useThemePalette(), ...field.colors }
   const voices = actions.filter(
@@ -34,6 +46,11 @@ export function VoiceSelect({
   const [visible, setVisible] = useState(false)
   const window = useWindowDimensions()
   const [contentHeight, setContentHeight] = useState(window.height * 0.5)
+  const unavailable = Boolean(disabled) || voices.length === 0
+  const open = () => {
+    Keyboard.dismiss()
+    setVisible(true)
+  }
   const close = () => {
     onStopPreview()
     setVisible(false)
@@ -44,14 +61,44 @@ export function VoiceSelect({
       onDismiss={close}
       backgroundColor={palette.surface}
       trigger={
-        <FormSelectTrigger
-          {...field}
-          disabled={disabled || voices.length === 0}
-          onPress={() => {
-            Keyboard.dismiss()
-            setVisible(true)
-          }}
-        />
+        triggerVariant === "row" ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={field.label}
+            accessibilityValue={{ text: field.value }}
+            accessibilityState={{ disabled: unavailable }}
+            disabled={unavailable}
+            onPress={open}
+            style={({ pressed }) => ({
+              width: "100%",
+              backgroundColor: pressed
+                ? palette.backgroundSecondary
+                : palette.surface,
+              opacity: unavailable ? 0.55 : 1,
+            })}
+          >
+            <View
+              className="flex-row items-center justify-between gap-3 px-4 py-4"
+              style={{
+                borderBottomColor: palette.borderStrong,
+                borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+              }}
+            >
+              <Text className="text-base" style={{ color: palette.text }}>
+                {field.label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                className="shrink text-base"
+                style={{ color: palette.textMuted, flexShrink: 1 }}
+              >
+                {field.value}
+              </Text>
+            </View>
+          </Pressable>
+        ) : (
+          <FormSelectTrigger {...field} disabled={unavailable} onPress={open} />
+        )
       }
     >
       {(width) => (
