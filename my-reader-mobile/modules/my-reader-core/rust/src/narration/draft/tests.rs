@@ -155,3 +155,138 @@ async fn streaming_draft_preserves_duplicate_identity_without_saving_and_emits_p
         .iter()
         .any(|(kind, text)| kind == "text" && text.contains("陈默")));
 }
+
+#[tokio::test]
+async fn auto_cast_assigns_archetypes_and_instructions_over_mobile_ffi() {
+    use crate::narration::{
+        types::{NarrationAutoCastRequest, NarrationCastTarget},
+        NarrationVoice,
+    };
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut bytes = Vec::new();
+        loop {
+            let mut chunk = [0; 4096];
+            let count = stream.read(&mut chunk).await.unwrap();
+            assert_ne!(count, 0);
+            bytes.extend_from_slice(&chunk[..count]);
+            if let Some(end) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
+                if serde_json::from_slice::<serde_json::Value>(&bytes[end + 4..]).is_ok() {
+                    break;
+                }
+            }
+        }
+        let content = json!({
+            "assignments": [
+                {"id": "julian", "targetId": "t0", "instructions": "清亮温和少年音"}
+            ]
+        })
+        .to_string();
+        let text =
+            json!({"choices":[{"index":0,"delta":{"content":content},"finish_reason":"stop"}]});
+        let body = format!("data: {text}\n\ndata: [DONE]\n\n");
+        stream
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    });
+
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.json");
+    LlmService::upsert_profile(
+        &config,
+        core::LlmProviderProfile {
+            id: "test".into(),
+            name: "Test".into(),
+            protocol: core::LlmProtocol::ChatCompletions,
+            endpoint,
+            model: "fixture".into(),
+            credential_reference: None,
+            context_window: 32768,
+            max_output_tokens: None,
+            revision: 0,
+        },
+    )
+    .unwrap();
+    let mut settings = NarrationService::get_settings(directory.path(), 7)
+        .await
+        .unwrap();
+    settings.enabled = true;
+    settings.characters.push(core::BookCharacter {
+        id: "julian".into(),
+        name: "尤利安".into(),
+        nicknames: vec![],
+        description: "14岁少年".into(),
+        archetype: None,
+        voice: None,
+        instructions: String::new(),
+        source: None,
+    });
+    NarrationService::save_settings(directory.path(), settings)
+        .await
+        .unwrap();
+
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let bad = narration_auto_cast_characters(
+        directory.path().to_str().unwrap().into(),
+        config.to_str().unwrap().into(),
+        NarrationAutoCastRequest {
+            book_id: 7.0,
+            language: "zh".into(),
+            targets: vec![NarrationCastTarget::Archetype {
+                archetype: "invalidSlot".into(),
+            }],
+        },
+        None,
+        Box::new(Progress(events.clone())),
+    )
+    .await
+    .unwrap_err();
+    assert!(bad.to_string().contains("NARRATION_REQUEST_INVALID"));
+
+    let updated = narration_auto_cast_characters(
+        directory.path().to_str().unwrap().into(),
+        config.to_str().unwrap().into(),
+        NarrationAutoCastRequest {
+            book_id: 7.0,
+            language: "zh".into(),
+            targets: vec![
+                NarrationCastTarget::Archetype {
+                    archetype: "youthMale".into(),
+                },
+                NarrationCastTarget::Voice {
+                    voice: NarrationVoice {
+                        engine: "system".into(),
+                        profile_id: None,
+                        voice_id: "tingting".into(),
+                    },
+                    label: "Tingting".into(),
+                    gender: Some("female".into()),
+                },
+            ],
+        },
+        None,
+        Box::new(Progress(events.clone())),
+    )
+    .await
+    .unwrap();
+    server.await.unwrap();
+
+    let julian = updated
+        .characters
+        .iter()
+        .find(|character| character.id == "julian")
+        .unwrap();
+    assert_eq!(julian.archetype.as_deref(), Some("youthMale"));
+    assert!(julian.voice.is_none());
+    assert_eq!(julian.instructions, "清亮温和少年音");
+}

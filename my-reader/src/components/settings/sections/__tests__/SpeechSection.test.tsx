@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   getTtsConfig: vi.fn(),
   getTtsChangeUsage: vi.fn().mockResolvedValue([]),
   setTtsPlaybackPreferences: vi.fn(),
+  setTtsArchetypeVoice: vi.fn(),
+  listTtsVoices: vi.fn().mockResolvedValue([]),
   discoverTtsModels: vi.fn(),
   discoverTtsVoices: vi.fn(),
   listQwenTtsModels: vi.fn(),
@@ -47,6 +49,8 @@ vi.mock("@/lib/tauri-api", () => ({
     getTtsConfig: mocks.getTtsConfig,
     getTtsChangeUsage: mocks.getTtsChangeUsage,
     setTtsPlaybackPreferences: mocks.setTtsPlaybackPreferences,
+    setTtsArchetypeVoice: mocks.setTtsArchetypeVoice,
+    listTtsVoices: mocks.listTtsVoices,
     discoverTtsModels: mocks.discoverTtsModels,
     discoverTtsVoices: mocks.discoverTtsVoices,
     listQwenTtsModels: mocks.listQwenTtsModels,
@@ -1211,4 +1215,84 @@ it("shows inline credential field errors instead of generic errors when model di
   )
   expect(voiceInput).toHaveAttribute("aria-invalid", "false")
   expect(dialog.queryByText(/TTS_CREDENTIAL_REQUIRED/)).not.toBeInTheDocument()
+})
+
+it("binds, switches, and resets global voice archetype slots in SpeechSection", async () => {
+  let currentConfig: TtsConfigDto = {
+    ...config,
+    profiles: [
+      {
+        id: "p1",
+        name: "LocalAI",
+        kind: "openAiCompatible",
+        model: "qwen3-tts",
+        endpoint: "https://tts.example.com/v1",
+        hasCredential: false,
+        revision: 1,
+        voiceNames: { v1: "少年A", v2: "少年B" },
+        options: {
+          kind: "openAiCompatible",
+          responseFormat: "mp3",
+          voices: ["v1", "v2"],
+        },
+      },
+    ],
+    archetypeVoices: {},
+  }
+  mocks.getTtsConfig.mockImplementation(async () => currentConfig)
+  mocks.listTtsVoices.mockResolvedValue([
+    { id: "v1", name: "少年A", language: "zh", gender: "male" },
+    { id: "v2", name: "少年B", language: "zh", gender: "male" },
+  ])
+  mocks.setTtsArchetypeVoice.mockImplementation(
+    async (
+      slot: keyof NonNullable<TtsConfigDto["archetypeVoices"]>,
+      voice:
+        | NonNullable<TtsConfigDto["archetypeVoices"]>[keyof NonNullable<
+            TtsConfigDto["archetypeVoices"]
+          >]
+        | null,
+    ) => {
+      const next = { ...(currentConfig.archetypeVoices ?? {}) }
+      if (voice) next[slot] = voice
+      else delete next[slot]
+      currentConfig = { ...currentConfig, archetypeVoices: next }
+      return currentConfig
+    },
+  )
+
+  const user = userEvent.setup()
+  render(<SpeechSection />)
+
+  const engineSelect = await screen.findByRole("combobox", { name: "少年" })
+  await user.click(engineSelect)
+  await user.click(
+    await screen.findByRole("option", { name: "LocalAI/qwen3-tts" }),
+  )
+  await waitFor(() =>
+    expect(mocks.setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", {
+      engine: "provider",
+      profileId: "p1",
+      voiceId: "v1",
+    }),
+  )
+
+  const voiceSelect = await screen.findByRole("combobox", {
+    name: "少年 · 音色",
+  })
+  await user.click(voiceSelect)
+  await user.click(await screen.findByRole("option", { name: /少年B/ }))
+  await waitFor(() =>
+    expect(mocks.setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", {
+      engine: "provider",
+      profileId: "p1",
+      voiceId: "v2",
+    }),
+  )
+
+  await user.click(screen.getByRole("combobox", { name: "少年" }))
+  await user.click(await screen.findByRole("option", { name: "默认" }))
+  await waitFor(() =>
+    expect(mocks.setTtsArchetypeVoice).toHaveBeenCalledWith("youthMale", null),
+  )
 })

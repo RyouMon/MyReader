@@ -924,6 +924,148 @@ mod tests {
             assert_eq!(provider_kind(parsed), kind);
         }
     }
+
+    #[tokio::test]
+    async fn archetype_voices_and_voice_profile_discovery_round_trip_over_ffi() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.json");
+        let path_str = path.to_string_lossy().into_owned();
+        let provider = serde_json::from_value(serde_json::json!({
+            "id": "p1",
+            "name": "Local AI",
+            "kind": "openAiCompatible",
+            "endpoint": "https://example.com/v1",
+            "modelScopedVoices": false,
+            "voices": ["v-youth"],
+            "models": [{"id": "m1", "model": "qwen-tts", "revision": 1, "responseFormat": "mp3", "voices": []}]
+        }))
+        .unwrap();
+        TtsService::upsert_provider(&path, provider).unwrap();
+
+        for slot in VoiceArchetype::ALL {
+            assert_eq!(VoiceArchetype::parse(slot.as_str()), Some(slot));
+            assert!(!slot.profile_hint().is_empty());
+        }
+
+        let updated = tts_set_archetype_voice(
+            path_str.clone(),
+            "youthMale".into(),
+            Some(TtsArchetypeVoice {
+                archetype: "youthMale".into(),
+                engine: "provider".into(),
+                profile_id: Some("m1".into()),
+                voice_id: "v-youth".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            updated.archetype_voices.as_ref().unwrap()[0].voice_id,
+            "v-youth"
+        );
+
+        let sys_updated = tts_set_archetype_voice(
+            path_str.clone(),
+            "elderFemale".into(),
+            Some(TtsArchetypeVoice {
+                archetype: "elderFemale".into(),
+                engine: "system".into(),
+                profile_id: None,
+                voice_id: "com.apple.tingting".into(),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sys_updated.archetype_voices.as_ref().unwrap().len(), 2);
+
+        let usages = tts_change_usage(path_str.clone(), "p1".into(), vec![])
+            .await
+            .unwrap();
+        assert_eq!(usages.len(), 1);
+        assert_eq!(
+            usages[0].character_name.as_deref(),
+            Some("archetype:youthMale")
+        );
+
+        let cleared = tts_set_archetype_voice(path_str.clone(), "youthMale".into(), None)
+            .await
+            .unwrap();
+        assert_eq!(cleared.archetype_voices.as_ref().unwrap().len(), 1);
+
+        assert!(
+            tts_set_archetype_voice(path_str.clone(), "invalidSlot".into(), None)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("Unsupported TTS voice archetype")
+        );
+        assert!(tts_set_archetype_voice(
+            path_str,
+            "youthMale".into(),
+            Some(TtsArchetypeVoice {
+                archetype: "youthMale".into(),
+                engine: "bogus".into(),
+                profile_id: None,
+                voice_id: "v".into(),
+            }),
+        )
+        .await
+        .unwrap_err()
+        .to_string()
+        .contains("Unsupported TTS voice engine"));
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).await.unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let is_profiles = req.contains("/api/voice-profiles");
+                let (status, body) = if is_profiles {
+                    (
+                        "200 OK",
+                        r#"{"data":[{"id":"1","voice":"localai://voice-profiles/1","name":"少年音","language":"zh"}]}"#,
+                    )
+                } else {
+                    ("404 Not Found", "{}")
+                };
+                let resp = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(resp.as_bytes()).await.unwrap();
+                if is_profiles {
+                    break;
+                }
+            }
+        });
+        let discovered = tts_discover_voices(
+            TtsProviderProfile {
+                id: "local".into(),
+                name: "Local".into(),
+                kind: "openAiCompatible".into(),
+                endpoint: format!("http://{addr}/v1"),
+                model: Some("qwen3-tts".into()),
+                credential_reference: None,
+                response_format: Some("mp3".into()),
+                instructions: None,
+                voices: vec![],
+                voice_names: None,
+                revision: 1.0,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        server.await.unwrap();
+        assert_eq!(discovered.len(), 1);
+        assert_eq!(discovered[0].id, "localai://voice-profiles/1");
+        assert_eq!(discovered[0].name.as_deref(), Some("少年音"));
+    }
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
