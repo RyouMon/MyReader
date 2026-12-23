@@ -6,6 +6,25 @@ All notable changes to MyReader are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.24.1] - 2026-12-22
+
+### Added
+
+- Added 8 global age-by-gender voice archetype slots (`childMale`, `childFemale`, `youthMale`, `youthFemale`, `adultMale`, `adultFemale`, `elderMale`, `elderFemale`) for multi-character narration so characters can map either to a global archetype or a concrete voice, with automatic TTS reading instructions generated for archetype-cast roles ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+- Added a tree multi-select provider, model, and voice catalog for batch character auto-casting alongside chapter reading plan inspection and reassignment on desktop and mobile ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+- Added `/api/voice-profiles` fallback voice discovery for OpenAI-compatible TTS servers ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+
+### Changed
+
+- Redesigned mobile and desktop TTS settings and provider navigation into grouped section cards for engine selection, default voice, global archetype bindings, and playback controls, with a dedicated archetype voice picker sheet and live per-voice preview ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+- Unified book character extraction, preserved historical chapter reading plans by default, and added sliding-window streaming analysis for faster multi-character playback startup ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+- Migrated CI quality gates, E2E suites, and release automation to self-hosted Gitea Actions while mirroring only `main` and stable release tags to GitHub ([#1](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/1)).
+
+### Fixed
+
+- Split quoted dialogue precisely from surrounding narration so only spoken lines use character voices while narrative clauses stay with the narrator, and improved character matching for single surnames and CJK transliteration variants ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+- Embedded JSON schemas in prompts and added automatic fallback when LLM endpoints reject `response_format`, preventing character extraction and reading-plan failures ([#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)).
+
 ## [0.24.0] - 2026-11-30
 
 ### Added

@@ -5,6 +5,25 @@
 MyReader 的重要变更均记录于此。
 格式基于 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [Semantic Versioning](https://semver.org/)。
 
+## [0.24.1] - 2026-12-22
+
+### Added
+
+- 多角色朗读新增全局 8 槽位年龄 × 性别通用音色配置（男童、女童、少年、少女、成年男、成年女、老年男、老年女，`通配 -> 音色`），支持角色绑定至通用音色或具体模型音色（`人物 -> 通配/音色`），并在智能分配通用音色时自动生成区分度朗读指令（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+- 智能分配角色音色新增供应商 / 模型 / 音色树状多选目录，支持按范围批量分配并支持随时查看、微调或重分配章节朗读计划（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+- OpenAI 兼容 TTS 服务新增 `/api/voice-profiles` 自定义音色自动发现回退支持（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+
+### Changed
+
+- 重构移动端与桌面端朗读（TTS）设置及供应商导航布局，采用原生分组卡片收纳朗读引擎、默认音色、全局通用配音及语速音调控制，并提供独立的通用音色选择弹层与实时试听（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+- 统一书籍人物提取流程并默认保留历史章节朗读计划，采用滑窗流式分析加快多角色朗读起播响应（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+- 将持续集成、端到端测试与多平台发布流水线迁移至自托管 Gitea Actions，GitHub 仓库仅镜像 `main` 主分支与正式版本标签（[#1](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/1)）。
+
+### Fixed
+
+- 精确切分角色对话引号内外文本，确保仅引号内台词使用角色音色而引号外叙述归属旁白，并增强单姓与中日韩译名变体的人物出场匹配准确度（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+- 为不支持 `response_format` JSON Schema 的大模型服务补充提示词内嵌 Schema 与自动降级重试，避免人物提取与朗读规划报错（[#2](https://gitea.mini.ryoumon.fun/public/MyReader/pulls/2)）。
+
 ## [0.24.0] - 2026-11-30
 
 ### Added
