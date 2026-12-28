@@ -196,18 +196,15 @@ function useEscapeClosesPanels(
   }, [panelsOpen, onClosePanels])
 }
 
-function resolveOpenReaderPanelSides(
+export function resolveOpenReaderPanelSides(
   topBar: ReaderChromeShellProps["topBar"],
   panelsOpen: boolean,
 ) {
   const leftPanelOpen = Boolean(
-    topBar.tocOpen ||
-      topBar.bookmarksOpen ||
-      topBar.annotationsOpen ||
-      topBar.searchOpen,
+    topBar.tocOpen || topBar.bookmarksOpen || topBar.annotationsOpen,
   )
   const rightPanelOpen = Boolean(
-    panelsOpen && (!leftPanelOpen || topBar.settingsOpen),
+    topBar.searchOpen || topBar.settingsOpen || (panelsOpen && !leftPanelOpen),
   )
   return { leftPanelOpen, rightPanelOpen }
 }
