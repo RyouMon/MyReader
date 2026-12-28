@@ -325,6 +325,7 @@ function SidebarSheet({
         data-sidebar="sidebar"
         data-slot="sidebar"
         data-mobile="true"
+        showCloseButton={false}
         className={cn(
           "h-auto w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground",
           isWindowsPlatform() ? "top-8" : "top-11"
