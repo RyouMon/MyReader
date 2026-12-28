@@ -687,5 +687,8 @@
     "refresh": "Обновить",
     "retry": "Повторить",
     "more": "Ещё"
+  },
+  "homeDeck": {
+    "bookDetails": "О книге"
   }
 }

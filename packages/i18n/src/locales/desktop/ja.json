@@ -669,5 +669,8 @@
     "refresh": "更新",
     "retry": "再試行",
     "more": "その他"
+  },
+  "homeDeck": {
+    "bookDetails": "書籍の詳細"
   }
 }

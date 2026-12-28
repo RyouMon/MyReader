@@ -669,5 +669,8 @@
     "refresh": "새로 고침",
     "retry": "다시 시도",
     "more": "더 보기"
+  },
+  "homeDeck": {
+    "bookDetails": "도서 상세"
   }
 }

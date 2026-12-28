@@ -666,6 +666,9 @@ export const desktopZhCN = {
       createNotSupported: "当前环境不支持创建数据源",
       editNotSupported: "桌面端暂不支持修改数据源，请删除后重新添加。",
     },
+    homeDeck: {
+      bookDetails: "书籍详情",
+    },
     common: {
       add: "添加",
       confirm: "确认",

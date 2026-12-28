@@ -663,5 +663,8 @@
     "refresh": "重新整理",
     "retry": "重試",
     "more": "更多"
+  },
+  "homeDeck": {
+    "bookDetails": "書籍詳情"
   }
 }

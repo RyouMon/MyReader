@@ -681,5 +681,8 @@
     "refresh": "Atualizar",
     "retry": "Tentar novamente",
     "more": "Mais"
+  },
+  "homeDeck": {
+    "bookDetails": "Detalhes do livro"
   }
 }

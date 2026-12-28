@@ -701,6 +701,9 @@ export const desktopEn = {
       editNotSupported:
         "Editing data sources is not yet supported on desktop. Delete and re-add instead.",
     },
+    homeDeck: {
+      bookDetails: "Book details",
+    },
     common: {
       add: "Add",
       confirm: "Confirm",
