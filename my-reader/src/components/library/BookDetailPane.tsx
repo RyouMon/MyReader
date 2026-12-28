@@ -288,7 +288,7 @@ export default function BookDetailPane({
       onBackToList()
       return
     }
-    navigate({ to: "/" })
+    void navigate({ to: "/", replace: true })
   }, [navigate, onBackToList])
 
   const handleOpenMetadataEditor = useCallback(() => {
@@ -500,8 +500,9 @@ export default function BookDetailPane({
             libraryId={activeLibraryId}
             libraryName={activeLibrary?.name ?? null}
             onOpenBook={(id) =>
-              navigate({
+              void navigate({
                 to: "/book/$bookId",
+                replace: true,
                 search: true,
                 params: { bookId: String(id) },
               })

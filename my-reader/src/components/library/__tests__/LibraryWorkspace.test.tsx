@@ -14,6 +14,9 @@ import LibraryWorkspace from "../LibraryWorkspace"
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  canGoBack: vi.fn(() => false),
+  historyBack: vi.fn(),
+  locationSearch: {} as Record<string, unknown>,
   paginated: vi.fn(),
   favorites: vi.fn(),
   special: vi.fn(),
@@ -27,8 +30,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
-  useLocation: () => ({ search: {} }),
-  useRouter: () => ({ history: { canGoBack: () => false } }),
+  useLocation: () => ({ search: mocks.locationSearch }),
+  useRouter: () => ({
+    history: {
+      canGoBack: mocks.canGoBack,
+      back: mocks.historyBack,
+    },
+  }),
 }))
 vi.mock("@/hooks/queries/useCatalogNavigation", () => ({
   useCatalogNavigation: () => ({
@@ -90,6 +98,7 @@ vi.mock("../BookGrid", () => ({
   LibrarySkeletonGrid: () => <div>加载书库</div>,
   default: function BookGridMock({
     books,
+    onRead,
     onDeleteBook,
   }: ComponentProps<typeof BookGrid>) {
     const [value, setValue] = useState("")
@@ -101,13 +110,15 @@ vi.mock("../BookGrid", () => ({
           onChange={(event) => setValue(event.target.value)}
         />
         {Array.from(books.values(), (book) => (
-          <button
-            key={book.id}
-            type="button"
-            onClick={() => onDeleteBook?.(book)}
-          >
-            {book.title}
-          </button>
+          <div key={book.id}>
+            <button
+              type="button"
+              onClick={() => onRead?.(book)}
+            >{`打开:${book.title}`}</button>
+            <button type="button" onClick={() => onDeleteBook?.(book)}>
+              {book.title}
+            </button>
+          </div>
         ))}
       </div>
     )
@@ -155,6 +166,8 @@ function renderWorkspace(activeBookId: string | null = null) {
 describe("LibraryWorkspace", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.canGoBack.mockReturnValue(false)
+    mocks.locationSearch = {}
     mocks.windowSizeClass.mockReturnValue("large")
     mocks.deleteBook.mockResolvedValue(undefined)
     mocks.paginated.mockReturnValue(collectionResult(book.title))
@@ -239,10 +252,69 @@ describe("LibraryWorkspace", () => {
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: "/book/$bookId",
       params: { bookId: "42" },
+      replace: true,
       search: { catalog: undefined },
     })
     act(() => useLibraryUiStore.setState({ activeLibraryId: "lib-2" }))
     expect(screen.queryByTestId("book-detail-open")).toBeNull()
+  })
+
+  it("closes the side panel and exits fullscreen directly to the list instead of stepping back to previous books", async () => {
+    const user = userEvent.setup()
+    const activeCatalog = {
+      tokens: [{ kind: "tags" as const, value: "小说" }],
+      collection: "all" as const,
+      query: "",
+      sort: "title" as const,
+    }
+    mocks.canGoBack.mockReturnValue(true)
+    mocks.locationSearch = { catalog: activeCatalog }
+
+    const view = renderWorkspace("1")
+    await user.click(screen.getByRole("button", { name: `打开:${book.title}` }))
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: "/book/$bookId",
+      params: { bookId: "42" },
+      replace: true,
+      search: { catalog: activeCatalog },
+    })
+
+    view.rerender(
+      <LibraryWorkspace
+        activeBookId="42"
+        onAddLibrary={vi.fn()}
+        sidebar={null}
+        settings={null}
+      />,
+    )
+
+    // Collapse button in split mode must go straight to list, never history.back()
+    await user.click(screen.getByTestId("book-detail-close"))
+    expect(mocks.historyBack).not.toHaveBeenCalled()
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: "/",
+      replace: true,
+      search: { catalog: activeCatalog },
+    })
+
+    // Back button in fullscreen mode must also go straight to list, never history.back()
+    act(() => useAppUiStore.setState({ detailFullScreen: true }))
+    view.rerender(
+      <LibraryWorkspace
+        activeBookId="42"
+        onAddLibrary={vi.fn()}
+        sidebar={null}
+        settings={null}
+      />,
+    )
+    mocks.navigate.mockClear()
+    await user.click(screen.getByTestId("book-detail-back"))
+    expect(mocks.historyBack).not.toHaveBeenCalled()
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/",
+      replace: true,
+      search: { catalog: activeCatalog },
+    })
   })
 
   it("keeps back navigation and omits full-screen in a compact window", async () => {

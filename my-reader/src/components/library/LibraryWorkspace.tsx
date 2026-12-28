@@ -516,7 +516,6 @@ export default function LibraryWorkspace({
     setSearchQuery,
     setSortBy,
     browseFacet,
-    back: handleBackToList,
     onBack,
     setTokens,
     emptySearch,
@@ -686,6 +685,14 @@ export default function LibraryWorkspace({
     onSync: handleRefresh,
   })
 
+  const handleBackToList = useCallback(() => {
+    void navigate({
+      to: "/",
+      replace: true,
+      search: { catalog },
+    })
+  }, [catalog, navigate])
+
   function handleOpenReader(book: CalibreBook) {
     void openReader({
       bookId: book.id,
@@ -695,9 +702,10 @@ export default function LibraryWorkspace({
   }
 
   function handleOpenDetail(book: CalibreBook) {
-    navigate({
+    void navigate({
       to: "/book/$bookId",
       params: { bookId: String(book.id) },
+      replace: true,
       search: { catalog },
     })
   }
@@ -707,9 +715,10 @@ export default function LibraryWorkspace({
       setClosedDetail({ bookId: activeBookId, libraryId: activeLibraryId })
       handleBackToList()
     } else if (closedDetail?.libraryId === activeLibraryId) {
-      navigate({
+      void navigate({
         to: "/book/$bookId",
         params: { bookId: closedDetail.bookId },
+        replace: true,
         search: { catalog },
       })
     }

@@ -247,7 +247,7 @@ describe("BookDetailPane", () => {
         name: i18n.t("bookDetail.backToLibrary"),
       }),
     )
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" })
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/", replace: true })
     expect(mocks.api.getBookDetail).toHaveBeenCalledOnce()
   })
 
