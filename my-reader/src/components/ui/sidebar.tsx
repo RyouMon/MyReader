@@ -46,6 +46,7 @@ type SidebarContextProps = {
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+const SidebarSheetContext = React.createContext(false)
 
 function useSidebar() {
   const context = React.useContext(SidebarContext)
@@ -349,7 +350,9 @@ function SidebarSheet({
           <SheetTitle>Sidebar</SheetTitle>
           <SheetDescription>Displays the mobile sidebar.</SheetDescription>
         </SheetHeader>
-        <div className="flex h-full w-full flex-col">{children}</div>
+        <SidebarSheetContext.Provider value={true}>
+          <div className="flex h-full w-full flex-col">{children}</div>
+        </SidebarSheetContext.Provider>
       </SheetContent>
     </Sheet>
   )
@@ -626,7 +629,9 @@ const SidebarMenuButton = React.forwardRef<
     ref,
   ) => {
     const Comp = asChild ? Slot.Root : "button"
-    const { isMobile, state } = useSidebar()
+    const { isMobile, openMobile, forceCollapsed, state } = useSidebar()
+    const inSheet = React.useContext(SidebarSheetContext)
+    const isOverlayMode = isMobile || forceCollapsed
 
     const button = (
       <Comp
@@ -640,7 +645,7 @@ const SidebarMenuButton = React.forwardRef<
       />
     )
 
-    if (!tooltip) {
+    if (!tooltip || inSheet) {
       return button
     }
 
@@ -656,7 +661,7 @@ const SidebarMenuButton = React.forwardRef<
         <TooltipContent
           side="right"
           align="center"
-          hidden={state !== "collapsed" || isMobile}
+          hidden={isOverlayMode ? openMobile : state !== "collapsed"}
           {...tooltip}
         />
       </Tooltip>
