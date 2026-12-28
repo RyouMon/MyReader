@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 use oauth2::basic::{
     BasicErrorResponse, BasicRevocationErrorResponse, BasicTokenIntrospectionResponse,
@@ -14,7 +14,7 @@ use oauth2::{
     TokenUrl,
 };
 use serde::{Deserialize, Serialize};
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::Mutex;
 
 use tracing::{info, warn};
 
@@ -317,12 +317,12 @@ impl OnedriveTokenManager {
         auth_url: &str,
         token_url: &str,
     ) -> Result<String, AppError> {
-        if let Some(token) = self.cached_access_token(data_source_id).await {
+        if let Some(token) = self.cached_access_token(data_source_id) {
             return Ok(token);
         }
 
         let _refresh_guard = self.refresh_lock.lock().await;
-        if let Some(token) = self.cached_access_token(data_source_id).await {
+        if let Some(token) = self.cached_access_token(data_source_id) {
             return Ok(token);
         }
 
@@ -336,11 +336,22 @@ impl OnedriveTokenManager {
         .await
     }
 
-    async fn cached_access_token(&self, data_source_id: &str) -> Option<String> {
-        let cache = self.cache.read().await;
+    fn cached_access_token(&self, data_source_id: &str) -> Option<String> {
+        let cache = self
+            .cache
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cache.get(data_source_id).and_then(|cached| {
             (cached.expires_at > std::time::Instant::now()).then(|| cached.access_token.clone())
         })
+    }
+
+    pub fn invalidate(&self, data_source_id: &str) {
+        let mut cache = self
+            .cache
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cache.remove(data_source_id);
     }
 
     /// Refresh the access token using the stored refresh token.
@@ -404,7 +415,10 @@ impl OnedriveTokenManager {
             std::time::Instant::now() + std::time::Duration::from_secs(expires_in as u64);
 
         {
-            let mut cache = self.cache.write().await;
+            let mut cache = self
+                .cache
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             cache.insert(
                 data_source_id.to_string(),
                 CachedToken {
@@ -743,7 +757,10 @@ impl OnedriveTokenManager {
         access_token: &str,
         expires_at: std::time::Instant,
     ) {
-        let mut cache = self.cache.write().await;
+        let mut cache = self
+            .cache
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cache.insert(
             data_source_id.to_string(),
             CachedToken {

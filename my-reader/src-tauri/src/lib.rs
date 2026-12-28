@@ -24,6 +24,8 @@ pub use error::AppError;
 use std::collections::HashMap;
 
 use log::LevelFilter;
+#[cfg(target_os = "macos")]
+use tauri::Emitter;
 use tauri::Manager;
 use time::{macros::format_description, OffsetDateTime};
 use tokio::sync::RwLock;
@@ -105,6 +107,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::progress::set_reading_progress::<tauri::Wry>,
             commands::progress::list_reading_position_candidates::<tauri::Wry>,
             commands::reading_statistics::add_reading_session_interval::<tauri::Wry>,
+            commands::reading_statistics::get_reading_statistics::<tauri::Wry>,
             commands::annotation::list_reader_annotations::<tauri::Wry>,
             commands::annotation::add_reader_annotation::<tauri::Wry>,
             commands::annotation::update_reader_annotation::<tauri::Wry>,
@@ -249,30 +252,12 @@ pub fn run() -> Result<(), tauri::Error> {
         .manage(DownloadService::new())
         .manage(services::app_update_service::DesktopAppUpdater::default())
         .manage(commands::tts::TtsSynthesisCoordinator::default())
-        .setup(|app| {
-            info!("Start to initialize application.");
-            let config_path = config::config_path(&app.path().app_data_dir()?);
-            let config = config::load_config(&config_path).unwrap_or_default();
-            *app.state::<AppState>()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = config.clone();
-            if let Err(e) = asset_scope::sync_for_reader_libraries(app.handle(), &config.libraries)
-            {
-                error!(
-                    "Failed to extend asset protocol scope for reader file access. error: {}",
-                    e
-                );
-            }
-            let scheduler =
-                SidecarSyncScheduler::start(app.handle().clone(), app.path().app_data_dir()?);
-            app.manage(scheduler.clone());
-            scheduler.recover_pending_work();
-            let book_transfers =
-                BookTransferScheduler::start(app.handle().clone(), app.path().app_data_dir()?);
-            app.manage(book_transfers.clone());
-            book_transfers.request_all();
-            info!("Success to initialize application.");
-            Ok(())
+        .setup(initialize_application)
+        .on_menu_event(|app, event| {
+            #[cfg(target_os = "macos")]
+            handle_macos_menu_event(app, event.id().as_ref());
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
         })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Focused(true)) {
@@ -288,4 +273,118 @@ pub fn run() -> Result<(), tauri::Error> {
         .register_asynchronous_uri_scheme_protocol("bookfile", protocols::bookfile_handler)
         .invoke_handler(specta_builder.invoke_handler())
         .run(tauri::generate_context!())
+}
+
+fn initialize_application(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    info!("Start to initialize application.");
+    let app_data_dir = app.path().app_data_dir()?;
+    let config_path = config::config_path(&app_data_dir);
+    let config = config::load_config(&config_path).unwrap_or_default();
+    *app.state::<AppState>()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = config.clone();
+    if let Err(e) = asset_scope::sync_for_reader_libraries(app.handle(), &config.libraries) {
+        error!(
+            "Failed to extend asset protocol scope for reader file access. error: {}",
+            e
+        );
+    }
+    let scheduler = SidecarSyncScheduler::start(app.handle().clone(), app_data_dir.clone());
+    app.manage(scheduler.clone());
+    scheduler.recover_pending_work();
+    let book_transfers = BookTransferScheduler::start(app.handle().clone(), app_data_dir);
+    app.manage(book_transfers.clone());
+    book_transfers.request_all();
+    install_platform_app_menu(app.handle());
+    info!("Success to initialize application.");
+    Ok(())
+}
+
+fn install_platform_app_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    #[cfg(target_os = "macos")]
+    if let Err(err) = install_macos_app_menu(app) {
+        error!("Failed to install macOS app menu: {}", err);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+#[cfg(target_os = "macos")]
+fn install_macos_app_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+
+    let settings_item = MenuItemBuilder::with_id("menu.settings", "Settings…")
+        .accelerator("CmdOrCtrl+,")
+        .build(app)?;
+    let import_item = MenuItemBuilder::with_id("menu.import", "Import Book…")
+        .accelerator("CmdOrCtrl+O")
+        .build(app)?;
+    let sync_item = MenuItemBuilder::with_id("menu.sync", "Sync Library")
+        .accelerator("CmdOrCtrl+R")
+        .build(app)?;
+    let search_item = MenuItemBuilder::with_id("menu.search", "Find…")
+        .accelerator("CmdOrCtrl+F")
+        .build(app)?;
+
+    let app_submenu = SubmenuBuilder::new(app, "MyReader")
+        .item(&PredefinedMenuItem::about(
+            app,
+            Some("About MyReader"),
+            None,
+        )?)
+        .separator()
+        .item(&settings_item)
+        .separator()
+        .item(&PredefinedMenuItem::services(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::hide(app, None)?)
+        .item(&PredefinedMenuItem::hide_others(app, None)?)
+        .item(&PredefinedMenuItem::show_all(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::quit(app, None)?)
+        .build()?;
+
+    let file_submenu = SubmenuBuilder::new(app, "File")
+        .item(&import_item)
+        .item(&sync_item)
+        .separator()
+        .item(&PredefinedMenuItem::close_window(app, None)?)
+        .build()?;
+
+    let edit_submenu = SubmenuBuilder::new(app, "Edit")
+        .item(&PredefinedMenuItem::undo(app, None)?)
+        .item(&PredefinedMenuItem::redo(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::cut(app, None)?)
+        .item(&PredefinedMenuItem::copy(app, None)?)
+        .item(&PredefinedMenuItem::paste(app, None)?)
+        .item(&PredefinedMenuItem::select_all(app, None)?)
+        .separator()
+        .item(&search_item)
+        .build()?;
+
+    let window_submenu = SubmenuBuilder::new(app, "Window")
+        .item(&PredefinedMenuItem::minimize(app, None)?)
+        .item(&PredefinedMenuItem::maximize(app, None)?)
+        .separator()
+        .item(&PredefinedMenuItem::fullscreen(app, None)?)
+        .build()?;
+
+    let menu = MenuBuilder::new(app)
+        .items(&[&app_submenu, &file_submenu, &edit_submenu, &window_submenu])
+        .build()?;
+    app.set_menu(menu)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn handle_macos_menu_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, menu_id: &str) {
+    let action = match menu_id {
+        "menu.settings" => "settings",
+        "menu.import" => "import",
+        "menu.sync" => "sync",
+        "menu.search" => "search",
+        _ => return,
+    };
+    let _ = app.emit("app-menu-action", action);
 }

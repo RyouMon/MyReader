@@ -24,8 +24,11 @@ export type ButtonVariant =
   | "danger"
 export type ButtonSize = "sm" | "md" | "lg"
 export type HeaderCloseButtonProps = {
-  fallbackRoute?: Href
+  color?: string
   dismissTo?: boolean
+  fallbackRoute?: Href
+  label?: string
+  onPress?: () => void
 }
 
 type ButtonColorOverrides = {
@@ -59,7 +62,10 @@ const SIZE_CLASS: Record<
   { content: string; text: string; gap: number }
 > = {
   sm: {
-    content: "min-h-9 px-3 py-1.5",
+    content:
+      Platform.OS === "android"
+        ? "min-h-12 px-3.5 py-2"
+        : "min-h-11 px-3.5 py-1.5",
     gap: 6,
     text: "text-sm",
   },
@@ -234,6 +240,7 @@ export function IconButton({
 }) {
   const palette = { ...useThemePalette(), ...colors }
   const color = tone === "neutral" ? palette.textMuted : palette[tone]
+  const buttonDim = Platform.OS === "android" ? 48 : size === "sm" ? 44 : 48
   return (
     <Button
       accessibilityLabel={label}
@@ -246,11 +253,11 @@ export function IconButton({
         underlayColor: palette.backgroundSecondary,
       }}
       style={{
-        width: size === "sm" ? 44 : 48,
-        height: size === "sm" ? 44 : 48,
+        width: buttonDim,
+        height: buttonDim,
         justifyContent: "center",
       }}
-      contentClassName={size === "sm" ? "min-h-11" : "min-h-12"}
+      contentClassName={buttonDim === 44 ? "min-h-11" : "min-h-12"}
     >
       {loading ? (
         <ActivityIndicator color={color} />
@@ -265,17 +272,19 @@ export function IconButton({
  * Renders the primary action button with theme-aware colors.
  */
 export function PrimaryButton({
+  className,
   title,
   onPress,
   disabled,
 }: {
+  className?: string
   disabled?: boolean
   title: string
   onPress?: () => void
 }) {
   return (
     <Button
-      className="flex-1"
+      className={cx("w-full", className)}
       disabled={disabled}
       onPress={onPress}
       title={title}
@@ -288,17 +297,19 @@ export function PrimaryButton({
  * Renders the secondary action button with the shared button treatment.
  */
 export function SecondaryButton({
+  className,
   title,
   onPress,
   disabled,
 }: {
+  className?: string
   disabled?: boolean
   title: string
   onPress?: () => void
 }) {
   return (
     <Button
-      className="flex-1"
+      className={cx("w-full", className)}
       disabled={disabled}
       onPress={onPress}
       title={title}
@@ -389,19 +400,34 @@ export function FilterChip({
  * Reuses the same modal-close behavior and icon across stack headers.
  */
 export function HeaderCloseButton({
-  fallbackRoute = "/",
+  color,
   dismissTo,
+  fallbackRoute = "/",
+  label,
+  onPress,
 }: HeaderCloseButtonProps) {
   const { t } = useTranslation()
   const palette = useThemePalette()
+  const iconColor = color ?? palette.text
+  const touchSize = Platform.OS === "android" ? 48 : 44
 
   return (
     <Pressable
       hitSlop={8}
       testID="header-close-button"
-      accessibilityLabel={t("common.close")}
+      accessibilityLabel={label ?? t("common.close")}
       accessibilityRole="button"
+      style={{
+        minWidth: touchSize,
+        minHeight: touchSize,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
       onPress={() => {
+        if (onPress) {
+          onPress()
+          return
+        }
         if (dismissTo) {
           router.dismissTo(fallbackRoute)
           return
@@ -414,9 +440,9 @@ export function HeaderCloseButton({
       }}
     >
       {Platform.OS === "ios" ? (
-        <SymbolView name="xmark" weight="semibold" tintColor={palette.text} />
+        <SymbolView name="xmark" weight="semibold" tintColor={iconColor} />
       ) : (
-        <MaterialIcons name="close" size={24} color={palette.text} />
+        <MaterialIcons name="close" size={24} color={iconColor} />
       )}
     </Pressable>
   )

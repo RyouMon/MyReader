@@ -9,6 +9,7 @@ export function useReaderWheelPageTurn(
   enabled: boolean,
   onPrevious: () => void,
   onNext: () => void,
+  isRtl = false,
 ): (event: WheelEvent) => void {
   const gestureRef = useRef(createWheelPageTurnState())
 
@@ -25,8 +26,7 @@ export function useReaderWheelPageTurn(
         event.metaKey ||
         event.altKey ||
         event.shiftKey ||
-        event.deltaY === 0 ||
-        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        (event.deltaX === 0 && event.deltaY === 0)
       )
         return
 
@@ -55,9 +55,11 @@ export function useReaderWheelPageTurn(
         },
       )
       if (!turn) return
-      if (turn.direction > 0) onNext()
+      const direction =
+        turn.axis === "x" && isRtl ? -turn.direction : turn.direction
+      if (direction > 0) onNext()
       else onPrevious()
     },
-    [containerRef, enabled, onNext, onPrevious],
+    [containerRef, enabled, isRtl, onNext, onPrevious],
   )
 }

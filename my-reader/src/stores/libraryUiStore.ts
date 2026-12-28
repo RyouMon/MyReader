@@ -6,9 +6,11 @@ import type { LibrarySortOption } from "@/types/libraryUi"
 type LibraryUiState = {
   activeLibraryId: string | null
   activeCollectionId: BuiltInBookCollectionId
+  homeActive: boolean
   librarySearchQuery: string
   librarySortBy: LibrarySortOption
   setActiveCollectionId: (collectionId: BuiltInBookCollectionId) => void
+  setHomeActive: (homeActive: boolean) => void
   setLibrarySearchQuery: (query: string) => void
   setLibrarySortBy: (sortBy: LibrarySortOption) => void
   switchLibrary: (id: string) => Promise<void>
@@ -18,10 +20,14 @@ type LibraryUiState = {
 export const useLibraryUiStore = create<LibraryUiState>()((set) => ({
   activeLibraryId: null,
   activeCollectionId: "all",
+  homeActive: false,
   librarySearchQuery: "",
   librarySortBy: "recent",
 
-  setActiveCollectionId: (activeCollectionId) => set({ activeCollectionId }),
+  setActiveCollectionId: (activeCollectionId) =>
+    set({ activeCollectionId, homeActive: false }),
+
+  setHomeActive: (homeActive) => set({ homeActive }),
 
   setLibrarySearchQuery: (query) => set({ librarySearchQuery: query }),
 

@@ -448,6 +448,14 @@ export const demoCommands = {
     ),
   listReadingProgress: () => ok<ReadingProgressDto[]>(demoProgressRows),
   setReadingProgress: () => ok<null>(null),
+  addReadingSessionInterval: () => ok<null>(null),
+  getReadingStatistics: () =>
+    ok({
+      days: {},
+      totalDurationSeconds: 0,
+      longestStreakDays: 0,
+      completedBooks: 0,
+    }),
   listReaderBookmarks: (
     libraryId: string | null,
     bookId: number,

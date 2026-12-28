@@ -51,7 +51,7 @@ export const Text = (
 ) => {
   return cssElement(
     RNText,
-    { maxFontSizeMultiplier: 1.3, ...props },
+    { maxFontSizeMultiplier: 1.8, ...props },
     styleMapping,
   )
 }
@@ -59,7 +59,7 @@ Text.displayName = "CSS(Text)"
 
 const scrollViewMapping = {
   className: "style",
-  contentContainerClassName: "contentContainerStyle",
+  contentContainerClassName: "cssContentContainerStyle",
 } as const
 
 type ScrollViewCssProps = React.ComponentProps<typeof RNScrollView> & {
@@ -67,8 +67,29 @@ type ScrollViewCssProps = React.ComponentProps<typeof RNScrollView> & {
   contentContainerClassName?: string
 }
 
-const RNScrollViewForCss =
-  RNScrollView as React.ComponentType<ScrollViewCssProps>
+const RNScrollViewForCss = React.forwardRef<
+  RNScrollView,
+  ScrollViewCssProps & {
+    cssContentContainerStyle?: React.ComponentProps<
+      typeof RNScrollView
+    >["contentContainerStyle"]
+  }
+>(function RNScrollViewForCss(
+  { contentContainerStyle, cssContentContainerStyle, ...rest },
+  ref,
+) {
+  const mergedContentContainerStyle =
+    cssContentContainerStyle && contentContainerStyle
+      ? [cssContentContainerStyle, contentContainerStyle]
+      : (cssContentContainerStyle ?? contentContainerStyle)
+  return (
+    <RNScrollView
+      ref={ref}
+      {...rest}
+      contentContainerStyle={mergedContentContainerStyle}
+    />
+  )
+})
 
 export const ScrollView = React.forwardRef<RNScrollView, ScrollViewCssProps>(
   function ScrollView(props, ref) {
@@ -91,14 +112,34 @@ export const TextInput = (
 }
 TextInput.displayName = "CSS(TextInput)"
 
-const AnimatedScrollViewForCss = Animated.ScrollView as React.ComponentType<
+const AnimatedScrollViewBase = Animated.ScrollView as React.ComponentType<
   Record<string, unknown>
 >
 
+const AnimatedScrollViewForCss = React.forwardRef<
+  Animated.ScrollView,
+  Record<string, unknown>
+>(function AnimatedScrollViewForCss(
+  { contentContainerStyle, cssContentContainerStyle, ...rest },
+  ref,
+) {
+  const mergedContentContainerStyle =
+    cssContentContainerStyle && contentContainerStyle
+      ? [cssContentContainerStyle, contentContainerStyle]
+      : (cssContentContainerStyle ?? contentContainerStyle)
+  return (
+    <AnimatedScrollViewBase
+      ref={ref}
+      {...rest}
+      contentContainerStyle={mergedContentContainerStyle}
+    />
+  )
+})
+
 const animatedScrollViewMapping = {
   className: "style",
-  contentClassName: "contentContainerStyle",
-  contentContainerClassName: "contentContainerStyle",
+  contentClassName: "cssContentContainerStyle",
+  contentContainerClassName: "cssContentContainerStyle",
 } as const
 
 type AnimatedScrollViewProps = React.ComponentProps<

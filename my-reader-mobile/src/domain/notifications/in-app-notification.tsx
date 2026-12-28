@@ -1,14 +1,16 @@
-import { StyleSheet, Text, View } from "react-native"
+import { StyleSheet, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+
+import { Text } from "@/tw"
 
 type InAppNotificationKind = "success" | "error" | "warning" | "info"
 
-// Fixed light-palette colors — intentionally not theme-aware so backgrounds
-// remain legible (high contrast) in both light and dark mode.
+// WCAG AA (>= 5.3:1 vs #FAF5EF) floating semantic capsule fills in both light and dark modes.
 const BACKGROUND: Record<InAppNotificationKind, string> = {
-  success: "#3A7D5A",
-  error: "#B53A2F",
-  warning: "#C4922D",
-  info: "#D97757",
+  success: "#255E42",
+  error: "#9E382B",
+  warning: "#7A5306",
+  info: "#8C4715",
 }
 
 interface InAppNotificationProps {
@@ -22,8 +24,17 @@ export function InAppNotification({
   description,
   kind = "info",
 }: InAppNotificationProps) {
+  const insets = useSafeAreaInsets()
   return (
-    <View style={[styles.card, { backgroundColor: BACKGROUND[kind] }]}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: BACKGROUND[kind],
+          marginTop: Math.max(insets.top, 8) + 8,
+        },
+      ]}
+    >
       {!!title && <Text style={styles.title}>{title}</Text>}
       {!!description && (
         <Text selectable style={styles.description}>
@@ -36,11 +47,12 @@ export function InAppNotification({
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: 12,
-    marginTop: 8,
+    alignSelf: "center",
+    width: "92%",
+    maxWidth: 460,
     borderRadius: 14,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 11,
     shadowColor: "#000",
     shadowOpacity: 0.18,
     shadowRadius: 14,
@@ -50,11 +62,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#FFFFFF",
+    color: "#FAF5EF",
   },
   description: {
     fontSize: 13,
     marginTop: 2,
-    color: "rgba(255, 255, 255, 0.85)",
+    color: "rgba(250, 245, 239, 0.9)",
   },
 })

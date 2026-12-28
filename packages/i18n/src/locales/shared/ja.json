@@ -262,7 +262,14 @@
     },
     "readingProgress": "読書の進捗",
     "retry": "再試行",
-    "synopsis": "あらすじ"
+    "synopsis": "あらすじ",
+    "authorSort": "著者ソート",
+    "synopsisLabel": "あらすじ",
+    "tagsLabel": "タグ",
+    "tagsPlaceholder": "複数のタグはカンマで区切ります",
+    "seriesLabel": "シリーズ",
+    "seriesIndexLabel": "シリーズ番号",
+    "publisherLabel": "出版社"
   },
   "bookRow": {
     "unread": "未読"
@@ -365,7 +372,10 @@
       "notoSansSc": "Noto Sans SC",
       "notoSerifSc": "Noto Serif SC",
       "sans": "サンズ",
-      "serif": "セリフ"
+      "serif": "セリフ",
+      "openDyslexic": "OpenDyslexic",
+      "accessibleDfa": "AccessibleDfA",
+      "iaWriterDuospace": "iA Writer Duospace"
     },
     "navigation": "目次",
     "themes": {
@@ -378,7 +388,13 @@
     }
   },
   "settings": {
-    "title": "設定"
+    "title": "設定",
+    "about": {
+      "title": "このアプリについて",
+      "versionLabel": "バージョン",
+      "license": "オープンソースライセンス",
+      "licenseValue": "MIT License"
+    }
   },
   "syncStatus": {
     "title": "同期状況",
@@ -512,5 +528,43 @@
     "creating": "作成中…",
     "invalid": "/ や \\ を含まないフォルダ名を入力してください。",
     "exists": "同名のファイルまたはフォルダが既に存在します。"
+  },
+  "home": {
+    "title": "ホーム",
+    "continueReading": "読書を続ける",
+    "noCover": "カバーなし",
+    "currentLibrary": "ライブラリ: {{name}} · {{count}} 冊",
+    "viewBooks": "本を見る",
+    "reading": "読書",
+    "recentReading": "最近の読書",
+    "recentAdded": "最近追加した書籍",
+    "bookCount": "{{count}} 冊",
+    "readingStats": {
+      "title": "読書統計",
+      "streak": "連続読書日数",
+      "totalDuration": "合計時間",
+      "completed": "読了",
+      "dayUnit": "d",
+      "hourUnit": "h",
+      "bookUnit": "冊",
+      "year": "{{year}}",
+      "previousYear": "前年",
+      "nextYear": "来年",
+      "noRecord": "記録なし",
+      "readingMinutes": "{{count}} 分を読み取り",
+      "weekdays": {
+        "mon": "月",
+        "wed": "水",
+        "fri": "金曜日"
+      },
+      "bookUnit_other": "冊"
+    },
+    "noReadingHistory": {
+      "title": "読書履歴はまだありません",
+      "detail": "ライブラリから本を選んで読み始めてください。",
+      "action": "ライブラリを開く"
+    },
+    "currentLibrary_other": "ライブラリ: {{name}} · {{count}} 冊",
+    "bookCount_other": "{{count}} 冊"
   }
 }

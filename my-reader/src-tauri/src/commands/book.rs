@@ -261,6 +261,21 @@ pub fn request_book_upload(
     BookService::request_book_upload(&config, &scheduler, &library_id, &book_uuid)
 }
 
+#[derive(Debug, Clone, Default, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BookMetadataPatchInput {
+    #[serde(default)]
+    pub comment: Option<Option<String>>,
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub series: Option<Option<String>>,
+    #[serde(default)]
+    pub series_index: Option<Option<f64>>,
+    #[serde(default)]
+    pub publisher: Option<Option<String>>,
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn update_book_metadata<R: tauri::Runtime>(
@@ -270,8 +285,10 @@ pub async fn update_book_metadata<R: tauri::Runtime>(
     book_id: i64,
     title: String,
     authors: Vec<String>,
+    patch: Option<BookMetadataPatchInput>,
 ) -> Result<BookEntry, AppError> {
     let (app_data_dir, library) = resolve_library(&app, &state, library_id.as_deref())?;
+    let patch = patch.unwrap_or_default();
     let result = BookService::update_local_book_metadata(
         &crate::config::config_path(&app_data_dir),
         &library,
@@ -280,6 +297,11 @@ pub async fn update_book_metadata<R: tauri::Runtime>(
             book_id,
             title,
             authors,
+            comment: patch.comment,
+            tags: patch.tags,
+            series: patch.series,
+            series_index: patch.series_index,
+            publisher: patch.publisher,
             recorded_at_ms: common::unix_epoch_millis(),
         },
     )

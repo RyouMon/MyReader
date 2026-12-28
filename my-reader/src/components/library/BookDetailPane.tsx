@@ -31,6 +31,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { FormScrollArea } from "@/components/common/FormScrollArea"
 import { FormTextField } from "@/components/common/FormTextField"
 import { SaveButton } from "@/components/common/SaveButton"
 import {
@@ -120,6 +121,11 @@ export default function BookDetailPane({
   const [metadataDialogOpen, setMetadataDialogOpen] = useState(false)
   const [draftTitle, setDraftTitle] = useState("")
   const [draftAuthors, setDraftAuthors] = useState("")
+  const [draftComment, setDraftComment] = useState("")
+  const [draftTags, setDraftTags] = useState("")
+  const [draftSeries, setDraftSeries] = useState("")
+  const [draftSeriesIndex, setDraftSeriesIndex] = useState("")
+  const [draftPublisher, setDraftPublisher] = useState("")
   const [savingMetadata, setSavingMetadata] = useState(false)
   const [detailHeroElement, setDetailHeroElement] =
     useState<HTMLDivElement | null>(null)
@@ -289,6 +295,15 @@ export default function BookDetailPane({
     if (!book) return
     setDraftTitle(book.title)
     setDraftAuthors(book.authors.join(", "))
+    setDraftComment(book.comment ?? "")
+    setDraftTags((book.tags ?? []).join(", "))
+    setDraftSeries(book.series ?? "")
+    setDraftSeriesIndex(
+      typeof book.seriesIndex === "number" && Number.isFinite(book.seriesIndex)
+        ? String(book.seriesIndex)
+        : "",
+    )
+    setDraftPublisher(book.publisher ?? "")
     setMetadataDialogOpen(true)
   }, [book])
 
@@ -301,6 +316,25 @@ export default function BookDetailPane({
       .filter(Boolean)
     if (!title || authors.length === 0) return
 
+    const trimmedSeries = draftSeries.trim()
+    const trimmedSeriesIndex = draftSeriesIndex.trim()
+    const parsedSeriesIndex =
+      trimmedSeries && trimmedSeriesIndex.length > 0
+        ? Number(trimmedSeriesIndex)
+        : null
+    if (
+      parsedSeriesIndex !== null &&
+      (!Number.isFinite(parsedSeriesIndex) || parsedSeriesIndex < 0)
+    ) {
+      return
+    }
+    const tags = draftTags
+      .split(/[,，]/)
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+    const comment = draftComment.trim()
+    const publisher = draftPublisher.trim()
+
     setSavingMetadata(true)
     try {
       const updated = await api.updateBookMetadata(
@@ -308,6 +342,16 @@ export default function BookDetailPane({
         book.id,
         title,
         authors,
+        {
+          comment: comment.length > 0 ? comment : null,
+          tags,
+          series: trimmedSeries.length > 0 ? trimmedSeries : null,
+          seriesIndex:
+            trimmedSeries.length > 0 && parsedSeriesIndex !== null
+              ? parsedSeriesIndex
+              : null,
+          publisher: publisher.length > 0 ? publisher : null,
+        },
       )
       setBook((current) => (current ? { ...current, ...updated } : current))
       setMetadataDialogOpen(false)
@@ -323,6 +367,11 @@ export default function BookDetailPane({
     activeLibraryId,
     book,
     draftAuthors,
+    draftComment,
+    draftPublisher,
+    draftSeries,
+    draftSeriesIndex,
+    draftTags,
     draftTitle,
     onLibraryChanged,
     savingMetadata,
@@ -468,6 +517,16 @@ export default function BookDetailPane({
           setDraftTitle={setDraftTitle}
           draftAuthors={draftAuthors}
           setDraftAuthors={setDraftAuthors}
+          draftComment={draftComment}
+          setDraftComment={setDraftComment}
+          draftTags={draftTags}
+          setDraftTags={setDraftTags}
+          draftSeries={draftSeries}
+          setDraftSeries={setDraftSeries}
+          draftSeriesIndex={draftSeriesIndex}
+          setDraftSeriesIndex={setDraftSeriesIndex}
+          draftPublisher={draftPublisher}
+          setDraftPublisher={setDraftPublisher}
           savingMetadata={savingMetadata}
           onSave={handleSaveMetadata}
         />
@@ -483,6 +542,16 @@ function BookMetadataDialog({
   setDraftTitle,
   draftAuthors,
   setDraftAuthors,
+  draftComment,
+  setDraftComment,
+  draftTags,
+  setDraftTags,
+  draftSeries,
+  setDraftSeries,
+  draftSeriesIndex,
+  setDraftSeriesIndex,
+  draftPublisher,
+  setDraftPublisher,
   savingMetadata,
   onSave,
 }: {
@@ -492,35 +561,95 @@ function BookMetadataDialog({
   setDraftTitle: (value: string) => void
   draftAuthors: string
   setDraftAuthors: (value: string) => void
+  draftComment: string
+  setDraftComment: (value: string) => void
+  draftTags: string
+  setDraftTags: (value: string) => void
+  draftSeries: string
+  setDraftSeries: (value: string) => void
+  draftSeriesIndex: string
+  setDraftSeriesIndex: (value: string) => void
+  draftPublisher: string
+  setDraftPublisher: (value: string) => void
   savingMetadata: boolean
   onSave: () => Promise<void>
 }) {
   const { t } = useTranslation()
+  const seriesIndexInvalid =
+    draftSeries.trim().length > 0 &&
+    draftSeriesIndex.trim().length > 0 &&
+    (!Number.isFinite(Number(draftSeriesIndex.trim())) ||
+      Number(draftSeriesIndex.trim()) < 0)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("bookDetail.editMetadataTitle")}</DialogTitle>
           <DialogDescription>{t("bookMore.editMetadata")}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
-          <FormTextField
-            id="book-title"
-            value={draftTitle}
-            disabled={savingMetadata}
-            onChange={(event) => setDraftTitle(event.target.value)}
-            label={t("bookDetail.titleLabel")}
-          />
-          <FormTextField
-            id="book-authors"
-            value={draftAuthors}
-            placeholder={t("bookDetail.authorsPlaceholder")}
-            disabled={savingMetadata}
-            onChange={(event) => setDraftAuthors(event.target.value)}
-            label={t("bookDetail.authorsLabel")}
-          />
-        </div>
-        <DialogFooter>
+        <FormScrollArea className="-mx-1 min-h-0 flex-1 px-1">
+          <div className="grid gap-4 py-1">
+            <FormTextField
+              id="book-title"
+              value={draftTitle}
+              disabled={savingMetadata}
+              onChange={(event) => setDraftTitle(event.target.value)}
+              label={t("bookDetail.titleLabel")}
+            />
+            <FormTextField
+              id="book-authors"
+              value={draftAuthors}
+              placeholder={t("bookDetail.authorsPlaceholder")}
+              disabled={savingMetadata}
+              onChange={(event) => setDraftAuthors(event.target.value)}
+              label={t("bookDetail.authorsLabel")}
+            />
+            <FormTextField
+              id="book-synopsis"
+              multiline
+              minRows={3}
+              maxRows={6}
+              value={draftComment}
+              disabled={savingMetadata}
+              onChange={(event) => setDraftComment(event.target.value)}
+              label={t("bookDetail.synopsisLabel")}
+            />
+            <FormTextField
+              id="book-tags"
+              value={draftTags}
+              placeholder={t("bookDetail.tagsPlaceholder")}
+              disabled={savingMetadata}
+              onChange={(event) => setDraftTags(event.target.value)}
+              label={t("bookDetail.tagsLabel")}
+            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_7.5rem]">
+              <FormTextField
+                id="book-series"
+                value={draftSeries}
+                disabled={savingMetadata}
+                onChange={(event) => setDraftSeries(event.target.value)}
+                label={t("bookDetail.seriesLabel")}
+              />
+              <FormTextField
+                id="book-series-index"
+                inputMode="decimal"
+                value={draftSeriesIndex}
+                disabled={savingMetadata || !draftSeries.trim()}
+                onChange={(event) => setDraftSeriesIndex(event.target.value)}
+                label={t("bookDetail.seriesIndexLabel")}
+              />
+            </div>
+            <FormTextField
+              id="book-publisher"
+              value={draftPublisher}
+              disabled={savingMetadata}
+              onChange={(event) => setDraftPublisher(event.target.value)}
+              label={t("bookDetail.publisherLabel")}
+            />
+          </div>
+        </FormScrollArea>
+        <DialogFooter className="shrink-0">
           <Button
             type="button"
             variant="outline"
@@ -533,6 +662,7 @@ function BookMetadataDialog({
             type="button"
             saving={savingMetadata}
             disabled={
+              seriesIndexInvalid ||
               !draftTitle.trim() ||
               !draftAuthors
                 .split(/[,，]/)

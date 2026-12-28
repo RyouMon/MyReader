@@ -237,6 +237,44 @@ class NarrationPlaybackTest {
   }
 
   @Test
+  fun pausing_multi_segment_narration_resumes_at_interrupted_segment_without_resynthesizing() {
+    val players = mutableListOf<MediaPlayer>()
+    ShadowMediaPlayer.setCreateListener { player, _ -> players += player }
+    ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource("/fixture.wav"), ShadowMediaPlayer.MediaInfo(1000, 0))
+    val requests = mutableListOf<RemoteTtsSynthesisRequest>()
+    val events = Events()
+    val engine = engine(requests)
+    engine.setListener(events)
+    engine.speak(TtsEngine.RequestId("source-1"), "她说：你好", null)
+    engine.complete(
+      TtsSynthesisCompletionRecord(
+        requestId = requests.single().requestId,
+        segments = listOf(segment("她说：", 0, 3), segment("你好", 3, 5)),
+      ),
+    )
+    shadowOf(Looper.getMainLooper()).idle()
+    // Complete segment 0 so segment 1 starts playing, then pause.
+    shadowOf(players[0]).invokeCompletionListener()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(2, players.size)
+    assertEquals(listOf(0 until 3, 3 until 5), events.ranges)
+
+    engine.markPausing()
+    engine.stop()
+    assertEquals(1, requests.size)
+
+    // Resuming the same utterance text should replay from segment 1 instead of segment 0 or re-requesting synthesis.
+    engine.speak(TtsEngine.RequestId("source-2"), "她说：你好", null)
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(1, requests.size)
+    assertEquals(3, players.size)
+    assertEquals(listOf(0 until 3, 3 until 5, 3 until 5), events.ranges)
+    shadowOf(players[2]).invokeCompletionListener()
+    assertEquals(listOf("start", "interrupted", "start", "done"), events.events)
+    engine.close()
+  }
+
+  @Test
   fun rejects_a_segment_that_rewrites_original_text() {
     val requests = mutableListOf<RemoteTtsSynthesisRequest>()
     val events = Events()

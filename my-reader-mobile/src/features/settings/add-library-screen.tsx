@@ -416,15 +416,7 @@ export function CreateLibraryScreen() {
 
   const { options, toolbar } = useScreenHeader({
     title: t("addLibraryFlow.create.title"),
-    back: "hidden",
-    left: [
-      {
-        label: t("back"),
-        onPress: () => router.back(),
-        iosSfSymbol: "chevron.left",
-        iconOnly: true,
-      },
-    ],
+    backTitle: t("back"),
     right: [
       createSaveAction({
         label: saving ? t("addLibrary.creating") : t("addLibrary.create"),

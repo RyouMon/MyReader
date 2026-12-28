@@ -77,6 +77,7 @@ export function useDataSourceActions() {
   ): Promise<DataSource> {
     const stored = await prepareAppDataSourceForUpsert({
       ...ds,
+      createdAt: ds.createdAt ?? Date.now(),
       ...deriveCredentialFlags(secrets),
     })
 

@@ -594,6 +594,30 @@ async fn complete_pending_upload(
 ) -> Result<(), CoreError> {
     if !catalog_exists {
         let timestamp = library::metadata::catalog_timestamp(pending.recorded_at_ms)?;
+        let analysis = if final_path.is_file() {
+            crate::services::publication_analysis::analyze_publication_metadata(
+                final_path,
+                &pending.format,
+            )
+            .await
+        } else {
+            Default::default()
+        };
+        let effective_series_index = analysis
+            .series_index
+            .or_else(|| analysis.series.as_ref().map(|_| 1.0));
+        let series_index_text = effective_series_index.and_then(|value| {
+            if !value.is_finite() {
+                None
+            } else if value.fract() == 0.0
+                && value >= (i64::MIN as f64)
+                && value <= (i64::MAX as f64)
+            {
+                Some(format!("{}", value as i64))
+            } else {
+                Some(value.to_string())
+            }
+        });
         execute_local_database_command(
             database_path,
             identity,
@@ -614,6 +638,12 @@ async fn complete_pending_upload(
                         timestamp: timestamp.clone(),
                         last_modified: timestamp,
                         deleted: false,
+                        comment: analysis.description,
+                        tags: analysis.tags,
+                        series: analysis.series,
+                        series_index: series_index_text,
+                        publisher: analysis.publisher,
+                        languages: analysis.languages,
                     },
                     recorded_at: pending.recorded_at_ms,
                 },

@@ -156,6 +156,7 @@ function getReadBookWindowContent(
     downloadProgress,
     bookPayload,
     handleErrorClose,
+    handleRetryLoad,
     handleRetryDownload,
     handleCancelDownload,
   } = source
@@ -163,6 +164,8 @@ function getReadBookWindowContent(
     return renderWindowState(
       <ReadBookError
         message={fetchError}
+        retryLabel={t("common.retry")}
+        onRetry={handleRetryLoad}
         actionLabel={
           isTauri() ? t("reader.closeWindow") : t("reader.backToDetail")
         }
@@ -586,6 +589,7 @@ function ReadBookLoading({ message }: { message: string }) {
         aria-live="polite"
       >
         <Loader2 className="size-8 animate-spin" aria-hidden />
+        <span className="text-sm text-reader-chrome-muted">{message}</span>
       </div>
     </div>
   )
@@ -649,16 +653,22 @@ function ReadBookDownloading({
   )
 }
 
-function ReadBookError({
+export function ReadBookError({
   message,
   actionLabel,
   onAction,
+  retryLabel,
+  onRetry,
 }: {
   message: string
   actionLabel: string
   onAction: () => void
+  retryLabel?: string
+  onRetry?: () => void
 }) {
   const { t } = useTranslation()
+  const [summary, ...diagnosticParts] = message.split("\n\n")
+  const diagnostic = diagnosticParts.join("\n\n").trim()
   return (
     <div
       className="flex min-h-0 w-full flex-1 items-center justify-center bg-reader-bg p-6 text-reader-fg"
@@ -676,10 +686,24 @@ function ReadBookError({
             {t("reader.loadFailed")}
           </EmptyTitle>
           <EmptyDescription className="select-text whitespace-pre-wrap break-words text-reader-chrome-muted">
-            {message}
+            {summary}
           </EmptyDescription>
+          {diagnostic ? (
+            <p className="mt-1 select-text whitespace-pre-wrap break-words rounded-md bg-[var(--reader-chrome-segment-idle)] px-3 py-1.5 font-mono text-xs text-reader-chrome-muted">
+              {diagnostic}
+            </p>
+          ) : null}
         </EmptyHeader>
-        <EmptyContent>
+        <EmptyContent className="flex w-full flex-col gap-2">
+          {onRetry && retryLabel ? (
+            <button
+              type="button"
+              className={READER_STATE_ACTION_CLASS}
+              onClick={onRetry}
+            >
+              {retryLabel}
+            </button>
+          ) : null}
           <button
             type="button"
             className={READER_STATE_ACTION_CLASS}

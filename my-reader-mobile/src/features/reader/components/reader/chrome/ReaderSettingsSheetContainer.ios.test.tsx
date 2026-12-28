@@ -195,15 +195,12 @@ describe("ReaderSettingsSheetContainer on iOS", () => {
 
     act(() => ref.current?.present())
 
-    expect(screen.getByTestId("ipad-settings-native-sheet").props).toEqual(
-      expect.objectContaining({
-        backgroundStyle: { backgroundColor: "#F7F3EC" },
-        enableDynamicSizing: false,
-        enablePanDownToClose: true,
-        index: 0,
-        snapPoints: ["100%"],
-      }),
-    )
+    const sheetProps = screen.getByTestId("ipad-settings-native-sheet").props
+    expect(sheetProps.backgroundStyle).toEqual({ backgroundColor: "#F7F3EC" })
+    expect(sheetProps.enableDynamicSizing).toBe(false)
+    expect(sheetProps.enablePanDownToClose).toBe(true)
+    expect(sheetProps.index).toBe(0)
+    expect(sheetProps.snapPoints).toEqual(["58%", "88%"])
     expect(screen.queryByTestId("ios-settings-native-sheet")).toBeNull()
 
     act(() => ref.current?.dismiss())

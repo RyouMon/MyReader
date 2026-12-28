@@ -1,9 +1,16 @@
 import type { CatalogToken } from "@my-reader/tools/catalog-navigation"
+import { libraryTypeOf } from "@my-reader/tools/types/library"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import Feather from "@expo/vector-icons/Feather"
 import MaterialIcons from "@expo/vector-icons/MaterialIcons"
-import { router, Stack, useLocalSearchParams, useSegments } from "expo-router"
+import {
+  router,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useSegments,
+} from "expo-router"
 import { useHeaderHeight } from "expo-router/react-navigation"
 import { useTranslation } from "react-i18next"
 import {
@@ -87,6 +94,84 @@ function detailScreenLayout(
   }
 }
 
+function buildDetailRightActions(opts: {
+  hasDetail: boolean
+  canEditMetadata: boolean
+  isFavorite: boolean
+  editLabel: string
+  favoriteLabel: string
+  headerForeground: string
+  primaryColor: string
+  headerButtonBackground: string | undefined
+  headerButtonRipple: string | undefined
+  onEdit: () => void
+  onToggleFavorite: () => void
+}): ScreenHeaderAction[] | undefined {
+  if (!opts.hasDetail) return undefined
+  const actions: ScreenHeaderAction[] = []
+  if (opts.canEditMetadata) {
+    actions.push({
+      label: opts.editLabel,
+      onPress: opts.onEdit,
+      icon: <Feather name="edit-2" size={19} color={opts.headerForeground} />,
+      iosSfSymbol: "pencil",
+      iconOnly: true,
+      color: opts.headerForeground,
+      backgroundColor: opts.headerButtonBackground,
+      rippleColor: opts.headerButtonRipple,
+    })
+  }
+  const starColor = opts.isFavorite ? opts.primaryColor : opts.headerForeground
+  actions.push({
+    label: opts.favoriteLabel,
+    onPress: opts.onToggleFavorite,
+    icon: (
+      <MaterialIcons
+        name={opts.isFavorite ? "star" : "star-border"}
+        size={22}
+        color={starColor}
+      />
+    ),
+    iosSfSymbol: opts.isFavorite ? "star.fill" : "star",
+    iconOnly: true,
+    color: starColor,
+    backgroundColor: opts.headerButtonBackground,
+    rippleColor: opts.headerButtonRipple,
+  })
+  return actions
+}
+
+function resolveSelectedBookFormat(
+  currentId: string | null,
+  selectedFormatById: Record<string, string | null | undefined>,
+  preferredFormat: string | null | undefined,
+): string | null {
+  if (!currentId) return null
+  return selectedFormatById[currentId] ?? preferredFormat ?? null
+}
+
+function buildLeftHeaderActions(
+  backLabel: string,
+  handleGoBack: () => void,
+  headerForeground: string,
+  headerButtonBackground: string | undefined,
+  headerButtonRipple: string | undefined,
+): ScreenHeaderAction[] | undefined {
+  if (Platform.OS === "ios") return undefined
+  return [
+    {
+      label: backLabel,
+      onPress: handleGoBack,
+      icon: <Feather name="arrow-left" size={20} color={headerForeground} />,
+      iosSfSymbol: "chevron.left",
+      iconOnly: true,
+      color: headerForeground,
+      backgroundColor: headerButtonBackground,
+      rippleColor: headerButtonRipple,
+    },
+  ]
+}
+
 export default function BookDetailScreen() {
   const { t } = useTranslation()
   const { id, libraryId } = useLocalSearchParams<{
@@ -116,6 +201,7 @@ export default function BookDetailScreen() {
   const [detailReloadIndex, setDetailReloadIndex] = useState(0)
   const detailCacheRef = useRef(detailCache)
   const loadingIdsRef = useRef(new Set<string>())
+  const reloadOnFocusRef = useRef(false)
   const detailCoverRef = useRef<RNView>(null)
   const { selectedFormatById, setBookReadingFormat } =
     useBookReadingFormat(activeLibrary)
@@ -139,9 +225,10 @@ export default function BookDetailScreen() {
   useEffect(() => {
     if (!activeLibrary || !currentId) return
     let cancelled = false
+    const loadingIds = loadingIdsRef.current
 
     const cacheEntry = detailCacheRef.current[currentId]
-    if (cacheEntry || loadingIdsRef.current.has(currentId)) {
+    if ((cacheEntry && !cacheEntry.loading) || loadingIds.has(currentId)) {
       return
     }
 
@@ -158,7 +245,7 @@ export default function BookDetailScreen() {
       return
     }
 
-    loadingIdsRef.current.add(currentId)
+    loadingIds.add(currentId)
     setDetailCache((prev) => ({
       ...prev,
       [currentId]: {
@@ -179,9 +266,6 @@ export default function BookDetailScreen() {
             loading: false,
           },
         }))
-        if (next) {
-          // Format selection is loaded from persisted preferences; do not override on detail load.
-        }
       })
       .catch(() => {
         if (cancelled) return
@@ -195,11 +279,14 @@ export default function BookDetailScreen() {
         }))
       })
       .finally(() => {
-        loadingIdsRef.current.delete(currentId)
+        if (!cancelled) {
+          loadingIds.delete(currentId)
+        }
       })
 
     return () => {
       cancelled = true
+      loadingIds.delete(currentId)
     }
   }, [activeLibrary, currentId, detailReloadIndex])
 
@@ -225,6 +312,29 @@ export default function BookDetailScreen() {
     setDetailReloadIndex((value) => value + 1)
   }, [currentId])
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!reloadOnFocusRef.current) return
+      reloadOnFocusRef.current = false
+      handleRetryDetail()
+    }, [handleRetryDetail]),
+  )
+
+  const canEditMetadata = Boolean(
+    activeLibrary && libraryTypeOf(activeLibrary) === "myreader" && currentId,
+  )
+
+  const handleEditMetadata = useCallback(() => {
+    if (!currentId || !canEditMetadata) return
+    reloadOnFocusRef.current = true
+    router.push({
+      pathname: (segments[0] === "book"
+        ? "/book/edit"
+        : "/library-book/edit") as "/library-book/edit",
+      params: { id: currentId },
+    })
+  }, [canEditMetadata, currentId, segments])
+
   const detailColors = useMemo(
     () => getDetailColors(palette, colorScheme),
     [palette, colorScheme],
@@ -246,24 +356,15 @@ export default function BookDetailScreen() {
     contentTopInset,
   } = detailScreenLayout(detailAvailableWidth, headerHeight, palette)
 
-  const leftActions = useMemo<ScreenHeaderAction[] | undefined>(
+  const leftActions = useMemo(
     () =>
-      Platform.OS === "ios"
-        ? undefined
-        : [
-            {
-              label: t("bookDetail.back"),
-              onPress: handleGoBack,
-              icon: (
-                <Feather name="arrow-left" size={20} color={headerForeground} />
-              ),
-              iosSfSymbol: "chevron.left",
-              iconOnly: true,
-              color: headerForeground,
-              backgroundColor: headerButtonBackground,
-              rippleColor: headerButtonRipple,
-            },
-          ],
+      buildLeftHeaderActions(
+        t("bookDetail.back"),
+        handleGoBack,
+        headerForeground,
+        headerButtonBackground,
+        headerButtonRipple,
+      ),
     [
       handleGoBack,
       headerButtonBackground,
@@ -273,36 +374,34 @@ export default function BookDetailScreen() {
     ],
   )
 
-  const rightActions = useMemo<ScreenHeaderAction[] | undefined>(() => {
-    if (!currentDetail) return undefined
-    return [
-      {
-        label: t("bookDetail.favorite"),
-        onPress: handleToggleFavorite,
-        icon: (
-          <MaterialIcons
-            name={isCurrentFavorite ? "star" : "star-border"}
-            size={22}
-            color={isCurrentFavorite ? palette.primary : headerForeground}
-          />
-        ),
-        iosSfSymbol: isCurrentFavorite ? "star.fill" : "star",
-        iconOnly: true,
-        color: isCurrentFavorite ? palette.primary : headerForeground,
-        backgroundColor: headerButtonBackground,
-        rippleColor: headerButtonRipple,
-      },
-    ]
-  }, [
-    currentDetail,
-    handleToggleFavorite,
-    headerButtonBackground,
-    headerButtonRipple,
-    headerForeground,
-    isCurrentFavorite,
-    palette.primary,
-    t,
-  ])
+  const rightActions = useMemo(
+    () =>
+      buildDetailRightActions({
+        hasDetail: Boolean(currentDetail),
+        canEditMetadata,
+        isFavorite: isCurrentFavorite,
+        editLabel: t("bookEdit.title"),
+        favoriteLabel: t("bookDetail.favorite"),
+        headerForeground,
+        primaryColor: palette.primary,
+        headerButtonBackground,
+        headerButtonRipple,
+        onEdit: handleEditMetadata,
+        onToggleFavorite: handleToggleFavorite,
+      }),
+    [
+      canEditMetadata,
+      currentDetail,
+      handleEditMetadata,
+      handleToggleFavorite,
+      headerButtonBackground,
+      headerButtonRipple,
+      headerForeground,
+      isCurrentFavorite,
+      palette.primary,
+      t,
+    ],
+  )
 
   const { options: baseOptions, toolbar } = useScreenHeader({
     title: t("bookDetail.title"),
@@ -442,9 +541,11 @@ export default function BookDetailScreen() {
     [currentDetail, detailCoverBorderRadius],
   )
 
-  const selectedFormat = currentId
-    ? (selectedFormatById[currentId] ?? currentDetail?.preferredFormat ?? null)
-    : null
+  const selectedFormat = resolveSelectedBookFormat(
+    currentId,
+    selectedFormatById,
+    currentDetail?.preferredFormat,
+  )
 
   if (!currentId) {
     return (

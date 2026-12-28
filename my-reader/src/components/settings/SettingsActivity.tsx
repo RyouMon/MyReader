@@ -38,7 +38,9 @@ export default function SettingsActivity({
         {activeSection === "dataSources" && <DataSourcesSection />}
         {(activeSection === "aiProviders" ||
           activeSection === "ttsProviders" ||
-          activeSection === "llm") && <AiProvidersSection />}
+          activeSection === "llm") && (
+          <AiProvidersSection focusSubsection={activeSection} />
+        )}
         {activeSection === "speech" && <SpeechSection />}
         {activeSection === "appearance" && <AppearanceSection />}
         {activeSection === "about" && <AboutSection />}

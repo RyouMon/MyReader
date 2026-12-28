@@ -12,50 +12,6 @@
     "library": "Biblioteca",
     "settings": "Ajustes"
   },
-  "home": {
-    "title": "Inicio",
-    "continueReading": "Continuar leyendo",
-    "noCover": "Sin cobertura",
-    "currentLibrary": "Biblioteca: {{name}} · {{count}} libros",
-    "viewBooks": "Ver libros",
-    "reading": "Lectura",
-    "recentReading": "Lectura reciente",
-    "recentAdded": "Añadidos recientemente",
-    "bookCount": "{{count}} libros",
-    "readingStats": {
-      "title": "Estadísticas de lectura",
-      "streak": "Días de lectura consecutivos",
-      "totalDuration": "Tiempo Total",
-      "completed": "Terminado",
-      "dayUnit": "d",
-      "hourUnit": "h",
-      "bookUnit": " libros",
-      "year": "{{year}}",
-      "previousYear": "Año anterior",
-      "nextYear": "El año que viene",
-      "noRecord": "Sin registro",
-      "readingMinutes": "Leer {{count}} min",
-      "weekdays": {
-        "mon": "lunes",
-        "wed": "Miércoles",
-        "fri": "Viernes"
-      },
-      "bookUnit_one": " libro",
-      "bookUnit_other": " libros",
-      "bookUnit_many": " libros"
-    },
-    "noReadingHistory": {
-      "title": "Aún no hay historial de lectura",
-      "detail": "Elige un libro de tu biblioteca para comenzar a leer.",
-      "action": "Abrir biblioteca"
-    },
-    "currentLibrary_one": "Biblioteca: {{name}} · {{count}} libro",
-    "currentLibrary_other": "Biblioteca: {{name}} · {{count}} libros",
-    "currentLibrary_many": "Biblioteca: {{name}} · {{count}} libros",
-    "bookCount_one": "{{count}} libro",
-    "bookCount_other": "{{count}} libros",
-    "bookCount_many": "{{count}} libros"
-  },
   "library": {
     "allLibraries": "Todas las bibliotecas",
     "importingBook": "Importando…",
@@ -385,7 +341,7 @@
       "notePlaceholder": "Escribe un pensamiento (opcional)",
       "editNoteHint": "Toque para editar la nota",
       "deleteTitle": "¿Eliminar resaltado?",
-      "deleteMessage": "El resaltado y su nota se eliminarán de este dispositivo.",
+      "deleteMessage": "Este resaltado y su nota se eliminarán, y se quitarán de los dispositivos conectados tras sincronizar.",
       "colors": {
         "yellow": "Ámbar",
         "orange": "Terracota",
@@ -460,12 +416,12 @@
     "themeSepia": "Sepia",
     "themeGreen": "Verde",
     "themeOcean": "Océano",
-    "themeContrast1": "HC1",
+    "themeContrast1": "Alto contraste 1",
     "themeNight": "Noche",
-    "themeContrast2": "HC2",
+    "themeContrast2": "Alto contraste 2",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "Alto contraste 1",
+      "contrast2": "Alto contraste 2"
     },
     "layoutScroll": "Desplazarse",
     "layoutPaginate": "Paginar",
@@ -481,13 +437,11 @@
       "lxgwWenkai": "LXGW WenKai",
       "oldStyle": "Estilo antiguo",
       "modern": "Serif moderno",
-      "humanist": "Humanista Sans",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "Escritor de IA"
+      "humanist": "Humanista Sans"
     },
     "moreActions": "Más acciones",
-    "closeReader": "Cerrar lector"
+    "closeReader": "Cerrar lector",
+    "column2": "Siempre 2 columnas"
   },
   "bookDetail": {
     "title": "Detalles del libro",
@@ -503,7 +457,6 @@
     "bookTitle": "Título",
     "titleSort": "Orden de título",
     "authors": "Autores",
-    "authorSort": "Ordenar por autor",
     "pubDate": "Fecha de publicación",
     "language": "Idioma",
     "publisher": "Editor",
@@ -809,7 +762,7 @@
     "defaultFormat": "Formato de lectura predeterminado: {{format}}",
     "deleteDownload": "Eliminar archivo descargado",
     "share": "Compartir",
-    "editMetadata": "Editar Título y Autores",
+    "editMetadata": "Editar información del libro",
     "deleteBook": "Eliminar libro",
     "deleteConfirmTitle": "Eliminar libro",
     "deleteConfirmDetail": "¿Eliminar “{{title}}” y su archivo de libro de esta biblioteca?",
@@ -1004,12 +957,12 @@
       "addFailed": "Error al agregar",
       "updateFailed": "Error al guardar",
       "connectionFailed": "La prueba de conexión falló",
-      "clientIdLabel": "Google OAuth Client ID",
-      "clientIdPlaceholder": "Use the client ID registered for this app",
-      "appKeyLabel": "Dropbox App Key",
-      "appKeyPlaceholder": "Paste the Dropbox App Key",
-      "appKeyRequired": "Enter the Dropbox App Key.",
-      "openDropboxConsole": "Dropbox App Console",
+      "clientIdLabel": "ID de cliente OAuth de Google",
+      "clientIdPlaceholder": "Usa el ID de cliente registrado para esta aplicación",
+      "appKeyLabel": "Clave de aplicación de Dropbox",
+      "appKeyPlaceholder": "Pega la clave de aplicación de Dropbox",
+      "appKeyRequired": "Introduce la clave de aplicación de Dropbox.",
+      "openDropboxConsole": "Consola de aplicaciones de Dropbox",
       "rootPathLabel": "Ruta raíz (opcional)",
       "nameLabel": "Nombre",
       "endpointLabel": "Punto final",
@@ -1024,7 +977,7 @@
       "regionRequired": "Introduce una región S3.",
       "accessKeyRequired": "Introduce un ID de clave de acceso.",
       "secretKeyRequired": "Introduce una clave de acceso secreta.",
-      "appKeyHint": "Create a Dropbox app and paste its App Key here. The redirect URI is configured by the app."
+      "appKeyHint": "Crea una aplicación en Dropbox y pega aquí su clave. El URI de redirección lo configura la aplicación."
     },
     "browser": {
       "title": "Seleccione Biblioteca {{provider}}",

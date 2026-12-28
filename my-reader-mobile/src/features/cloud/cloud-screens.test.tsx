@@ -82,8 +82,42 @@ jest.mock("@/src/components", () => {
         React.createElement(Text, null, detail),
         action,
       ),
-    FormTextField: ({ label, ...props }: { label: string }) =>
-      React.createElement(TextInput, { accessibilityLabel: label, ...props }),
+    FormTextField: ({
+      label,
+      error,
+      errorText,
+      ...props
+    }: {
+      label: string
+      error?: string
+      errorText?: string
+    }) =>
+      React.createElement(
+        View,
+        null,
+        React.createElement(TextInput, { accessibilityLabel: label, ...props }),
+        (error ?? errorText)
+          ? React.createElement(Text, null, error ?? errorText)
+          : null,
+      ),
+    FormPasswordField: ({
+      label,
+      error,
+      errorText,
+      ...props
+    }: {
+      label: string
+      error?: string
+      errorText?: string
+    }) =>
+      React.createElement(
+        View,
+        null,
+        React.createElement(TextInput, { accessibilityLabel: label, ...props }),
+        (error ?? errorText)
+          ? React.createElement(Text, null, error ?? errorText)
+          : null,
+      ),
     FormSwitch: ({ label, ...props }: { label: string }) =>
       React.createElement(Switch, { accessibilityLabel: label, ...props }),
     PrimaryButton: Button,
@@ -349,7 +383,10 @@ describe("cloud source screens", () => {
   it("keeps a cancelled login on the form without saving", async () => {
     mockAuthenticate.mockResolvedValue(null)
     render(<CloudAddDataSourceScreen provider="gdrive" />)
-    await headerAction("cloud.form.save")
+    expect(mockHeader.right).toEqual([])
+    await act(async () => {
+      fireEvent.press(screen.getByText("cloud.form.signIn"))
+    })
     expect(mockCreate).not.toHaveBeenCalled()
     expect(router.back).not.toHaveBeenCalled()
   })
@@ -357,13 +394,17 @@ describe("cloud source screens", () => {
   it("blocks persistence when provider access fails and permits retry", async () => {
     mockTestConnection.mockResolvedValueOnce({ ok: false, message: "denied" })
     render(<CloudAddDataSourceScreen provider="dropbox" />)
-    await headerAction("cloud.form.save")
+    await act(async () => {
+      fireEvent.press(screen.getByText("cloud.form.signIn"))
+    })
     expect(showErrorAlert).toHaveBeenCalledWith(
       "cloud.form.connectionFailed",
       expect.stringContaining("denied"),
     )
     expect(mockCreate).not.toHaveBeenCalled()
-    await headerAction("cloud.form.save")
+    await act(async () => {
+      fireEvent.press(screen.getByText("cloud.form.signIn"))
+    })
     expect(mockCreate).toHaveBeenCalledTimes(1)
     expect(router.dismissTo).toHaveBeenCalledWith("/settings/data-sources")
   })
@@ -371,7 +412,9 @@ describe("cloud source screens", () => {
   it("surfaces persistence errors without leaving the form", async () => {
     mockCreate.mockRejectedValueOnce(new Error("disk full"))
     render(<CloudAddDataSourceScreen provider="gdrive" />)
-    await headerAction("cloud.form.save")
+    await act(async () => {
+      fireEvent.press(screen.getByText("cloud.form.signIn"))
+    })
     expect(showErrorAlert).toHaveBeenCalledWith(
       "cloud.form.addFailed",
       expect.stringContaining("disk full"),
@@ -490,7 +533,9 @@ describe("cloud source screens", () => {
     if (outcome === "failed")
       mockDelete.mockRejectedValue(new Error("delete failed"))
     render(<CloudDataSourceDetailScreen provider="s3" />)
-    await headerAction("cloud.delete.action")
+    await act(async () => {
+      fireEvent.press(screen.getByText("cloud.delete.action"))
+    })
     expect(mockDelete).not.toHaveBeenCalled()
     const buttons = jest.mocked(showAlertWithStatusBarRestore).mock
       .calls[0]?.[2]

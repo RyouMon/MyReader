@@ -12,53 +12,6 @@
     "library": "Библиотека",
     "settings": "Настройки"
   },
-  "home": {
-    "title": "Главная",
-    "continueReading": "Продолжить чтение",
-    "noCover": "Без крышки",
-    "currentLibrary": "Библиотека: {{name}} · {{count}} книги",
-    "viewBooks": "Просмотр книг",
-    "reading": "Чтение",
-    "recentReading": "Недавнее прочтение",
-    "recentAdded": "Недавно добавленные",
-    "bookCount": "{{count}} книги",
-    "readingStats": {
-      "title": "Статистика чтения",
-      "streak": "Дней чтения подряд",
-      "totalDuration": "Общее время",
-      "completed": "Прочитано",
-      "dayUnit": "д",
-      "hourUnit": "ч",
-      "bookUnit": " книги",
-      "year": "{{year}}",
-      "previousYear": "Предыдущий год",
-      "nextYear": "В следующем году",
-      "noRecord": "Нет записи",
-      "readingMinutes": "Чтение {{count}} мин.",
-      "weekdays": {
-        "mon": "Пн",
-        "wed": "Ср.",
-        "fri": "Пт"
-      },
-      "bookUnit_one": " книга",
-      "bookUnit_few": " книги",
-      "bookUnit_many": " книг",
-      "bookUnit_other": " книги"
-    },
-    "noReadingHistory": {
-      "title": "Пока нет истории чтения",
-      "detail": "Выберите книгу из своей библиотеки, чтобы начать читать.",
-      "action": "Открыть библиотеку"
-    },
-    "currentLibrary_one": "Библиотека: {{name}} · {{count}} книга",
-    "currentLibrary_few": "Библиотека: {{name}} · {{count}} книги",
-    "currentLibrary_many": "Библиотека: {{name}} · {{count}} книг",
-    "currentLibrary_other": "Библиотека: {{name}} · {{count}} книги",
-    "bookCount_one": "{{count}} книга",
-    "bookCount_few": "{{count}} книги",
-    "bookCount_many": "{{count}} книг",
-    "bookCount_other": "{{count}} книги"
-  },
   "library": {
     "allLibraries": "Все библиотеки",
     "importingBook": "Импорт…",
@@ -394,7 +347,7 @@
       "notePlaceholder": "Напишите мысль (необязательно)",
       "editNoteHint": "Нажмите, чтобы отредактировать заметку",
       "deleteTitle": "Удалить выделение?",
-      "deleteMessage": "Выделение и примечание к нему будут удалены с этого устройства.",
+      "deleteMessage": "Это выделение и заметка будут удалены, а после синхронизации исчезнут и на подключённых устройствах.",
       "colors": {
         "yellow": "Янтарь",
         "orange": "Терракота",
@@ -470,12 +423,12 @@
     "themeSepia": "Сепия",
     "themeGreen": "Зеленый",
     "themeOcean": "Океан",
-    "themeContrast1": "HC1",
+    "themeContrast1": "Высокий контраст 1",
     "themeNight": "Ночь",
-    "themeContrast2": "HC2",
+    "themeContrast2": "Высокий контраст 2",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "Высокий контраст 1",
+      "contrast2": "Высокий контраст 2"
     },
     "layoutScroll": "Прокрутка",
     "layoutPaginate": "Разбивка на страницы",
@@ -491,13 +444,11 @@
       "lxgwWenkai": "LXGW WenKai",
       "oldStyle": "Старый стиль",
       "modern": "Современный шрифт с засечками",
-      "humanist": "Гуманист Санс",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "IA-писатель"
+      "humanist": "Гуманист Санс"
     },
     "moreActions": "Дополнительные действия",
-    "closeReader": "Закрыть программу чтения"
+    "closeReader": "Закрыть программу чтения",
+    "column2": "Всегда 2 колонки"
   },
   "bookDetail": {
     "title": "Подробности о книге",
@@ -513,7 +464,6 @@
     "bookTitle": "Название",
     "titleSort": "Сортировка по названию",
     "authors": "Авторы",
-    "authorSort": "Сортировка по автору",
     "pubDate": "Дата публикации",
     "language": "Язык",
     "publisher": "Издатель",
@@ -820,7 +770,7 @@
     "defaultFormat": "Формат чтения по умолчанию: {{format}}",
     "deleteDownload": "Удалить загруженный файл",
     "share": "Поделиться",
-    "editMetadata": "Редактировать название и авторов",
+    "editMetadata": "Изменить информацию о книге",
     "deleteBook": "Удалить книгу",
     "deleteConfirmTitle": "Удалить книгу",
     "deleteConfirmDetail": "Удалить «{{title}}» и его файл книги из этой библиотеки?",
@@ -1015,12 +965,12 @@
       "addFailed": "Не удалось добавить",
       "updateFailed": "Не удалось сохранить",
       "connectionFailed": "Проверка соединения не удалась",
-      "clientIdLabel": "Google OAuth Client ID",
-      "clientIdPlaceholder": "Use the client ID registered for this app",
-      "appKeyLabel": "Dropbox App Key",
-      "appKeyPlaceholder": "Paste the Dropbox App Key",
-      "appKeyRequired": "Enter the Dropbox App Key.",
-      "openDropboxConsole": "Dropbox App Console",
+      "clientIdLabel": "Идентификатор клиента Google OAuth",
+      "clientIdPlaceholder": "Используйте идентификатор клиента, зарегистрированный для приложения",
+      "appKeyLabel": "Ключ приложения Dropbox",
+      "appKeyPlaceholder": "Вставьте ключ приложения Dropbox",
+      "appKeyRequired": "Введите ключ приложения Dropbox.",
+      "openDropboxConsole": "Консоль приложений Dropbox",
       "rootPathLabel": "Корневой путь (необязательно)",
       "nameLabel": "Имя",
       "endpointLabel": "Конечная точка",
@@ -1035,7 +985,7 @@
       "regionRequired": "Введите регион S3.",
       "accessKeyRequired": "Введите ID ключа доступа.",
       "secretKeyRequired": "Введите секретный ключ доступа.",
-      "appKeyHint": "Create a Dropbox app and paste its App Key here. The redirect URI is configured by the app."
+      "appKeyHint": "Создайте приложение Dropbox и вставьте сюда его ключ. URI перенаправления настраивается приложением."
     },
     "browser": {
       "title": "Выберите библиотеку {{provider}}",

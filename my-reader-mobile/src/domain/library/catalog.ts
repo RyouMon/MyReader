@@ -385,9 +385,20 @@ export async function importBookIntoLibrary(
   })
 }
 
+export type UpdateBookMetadataInput = {
+  bookId: number
+  title: string
+  authors: string[]
+  comment?: string
+  tags?: string[]
+  series?: string
+  seriesIndex?: number
+  publisher?: string
+}
+
 export async function updateBookMetadataInLibrary(
   library: Library,
-  input: { bookId: number; title: string; authors: string[] },
+  input: UpdateBookMetadataInput,
 ): Promise<CalibreBook> {
   return withLocalLibraryContentRoot(library, (libraryRootUri) =>
     updateLocalBookMetadataThroughCore(

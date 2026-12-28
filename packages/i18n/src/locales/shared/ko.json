@@ -262,7 +262,14 @@
     },
     "readingProgress": "독서 진행률",
     "retry": "다시 시도",
-    "synopsis": "개요"
+    "synopsis": "개요",
+    "authorSort": "저자 정렬",
+    "synopsisLabel": "줄거리",
+    "tagsLabel": "태그",
+    "tagsPlaceholder": "여러 태그는 쉼표로 구분하세요",
+    "seriesLabel": "시리즈",
+    "seriesIndexLabel": "시리즈 번호",
+    "publisherLabel": "출판사"
   },
   "bookRow": {
     "unread": "읽지 않음"
@@ -365,7 +372,10 @@
       "notoSansSc": "Noto Sans SC",
       "notoSerifSc": "Noto Serif SC",
       "sans": "샌즈",
-      "serif": "세리프"
+      "serif": "세리프",
+      "openDyslexic": "OpenDyslexic",
+      "accessibleDfa": "AccessibleDfA",
+      "iaWriterDuospace": "iA Writer Duospace"
     },
     "navigation": "목차",
     "themes": {
@@ -378,7 +388,13 @@
     }
   },
   "settings": {
-    "title": "설정"
+    "title": "설정",
+    "about": {
+      "title": "앱 정보",
+      "versionLabel": "버전",
+      "license": "오픈소스 라이선스",
+      "licenseValue": "MIT License"
+    }
   },
   "syncStatus": {
     "title": "동기화 상태",
@@ -512,5 +528,43 @@
     "creating": "만드는 중…",
     "invalid": "/ 또는 \\ 없이 폴더 이름 하나를 입력하세요.",
     "exists": "같은 이름의 파일 또는 폴더가 이미 있습니다."
+  },
+  "home": {
+    "title": "홈",
+    "continueReading": "계속 읽기",
+    "noCover": "커버 없음",
+    "currentLibrary": "서재: {{name}} · {{count}}권",
+    "viewBooks": "도서 보기",
+    "reading": "읽기",
+    "recentReading": "최근 독서",
+    "recentAdded": "최근 추가한 책",
+    "bookCount": "{{count}}권",
+    "readingStats": {
+      "title": "독서 통계",
+      "streak": "연속 독서 일수",
+      "totalDuration": "총 시간",
+      "completed": "완독",
+      "dayUnit": "디",
+      "hourUnit": "h",
+      "bookUnit": "권",
+      "year": "{{year}}",
+      "previousYear": "전년도",
+      "nextYear": "내년",
+      "noRecord": "기록 없음",
+      "readingMinutes": "{{count}}분 읽기",
+      "weekdays": {
+        "mon": "월",
+        "wed": "수요일",
+        "fri": "금요일"
+      },
+      "bookUnit_other": "권"
+    },
+    "noReadingHistory": {
+      "title": "아직 읽은 기록이 없습니다.",
+      "detail": "읽기를 시작하려면 서재에서 책을 선택하세요.",
+      "action": "서재 열기"
+    },
+    "currentLibrary_other": "서재: {{name}} · {{count}}권",
+    "bookCount_other": "{{count}}권"
   }
 }

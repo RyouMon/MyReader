@@ -23,7 +23,14 @@ import {
 } from "@shopify/flash-list"
 import { router, Stack, useIsFocused } from "expo-router"
 import { useTranslation } from "react-i18next"
-import { Dimensions, PixelRatio, View, useWindowDimensions } from "react-native"
+import {
+  Dimensions,
+  PixelRatio,
+  Platform,
+  View,
+  useWindowDimensions,
+} from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import type { BuiltInBookCollectionId } from "@my-reader/tools/types/book-collection"
 import { libraryTypeOf } from "@my-reader/tools/types/library"
 
@@ -57,6 +64,7 @@ import { useThemePalette } from "@/src/design/tokens"
 
 import { EmptyState, PrimaryButton, Screen } from "@/src/components"
 import { importBookFromPicker } from "@/src/domain/library/hooks/library-actions"
+import { useSyncLibrary } from "@/src/domain/sync/hooks/use-sync-library"
 import { useBookReadingFormat } from "@/src/domain/library/hooks/use-book-reading-format"
 import { useFavoriteBooks } from "@/src/domain/library/hooks/use-favorite-books"
 import { useRecentlyReadBooks } from "@/src/domain/library/hooks/use-recently-read-books"
@@ -96,6 +104,7 @@ import {
   resolveFullscreenGridCoverThumbnailSizes,
   resolveLibraryGridCardWidth,
   resolveLibraryGridColumns,
+  useMeasuredGridWidth,
 } from "@/src/features/library/utils/cover-thumbnail-profiles"
 import { buildLibraryBookCellMetaById } from "@/src/features/library/utils/library-book-cell-meta"
 import { resolveLibraryScreenVariant } from "@/src/features/library/utils/resolve-library-screen-variant"
@@ -322,12 +331,18 @@ export default function LibraryScreen({
 }: LibraryScreenProps) {
   const { t } = useTranslation()
   const palette = useThemePalette()
+  const insets = useSafeAreaInsets()
   const isLibraryFocused = useIsFocused()
   const { height, width } = useWindowDimensions()
   const screenBounds = Dimensions.get("screen")
   const pixelRatio = PixelRatio.get()
-  const gridColumns = resolveLibraryGridColumns(width)
-  const cardWidth = resolveLibraryGridCardWidth(width, gridColumns)
+  const viewMode = useAppStore((s) => s.libraryViewMode)
+  const setViewMode = useAppStore((s) => s.setLibraryViewMode)
+  const isGridView = viewMode === "grid"
+  const { availableWidth: availableGridWidth, onInnerRowLayout } =
+    useMeasuredGridWidth(width, insets.left, insets.right, isGridView)
+  const gridColumns = resolveLibraryGridColumns(availableGridWidth)
+  const cardWidth = resolveLibraryGridCardWidth(availableGridWidth, gridColumns)
   const coverThumbnailGridSizes = useMemo(
     () =>
       resolveFullscreenGridCoverThumbnailSizes({
@@ -350,8 +365,6 @@ export default function LibraryScreen({
   } = useBooks(activeLibraryId)
   const { data: pendingBookImports = [] } =
     usePendingBookImports(activeLibraryId)
-  const viewMode = useAppStore((s) => s.libraryViewMode)
-  const setViewMode = useAppStore((s) => s.setLibraryViewMode)
   const libraryPerformanceProfilerEnabled = useAppStore(
     (s) => s.settings.libraryPerformanceProfilerEnabled,
   )
@@ -363,11 +376,17 @@ export default function LibraryScreen({
   )
   const { query, setQuery, debouncedQuery } = useSearchQuery(effectiveLibraryId)
   const listRef = useRef<FlashListRef<BookItem>>(null)
+  const setTokensRef = useRef<(next: CatalogToken[]) => void>(() => {})
+  const handleSearchClose = useCallback(() => {
+    setQuery("")
+    setTokensRef.current(initialTokens)
+    onSearchClose?.()
+  }, [initialTokens, onSearchClose, setQuery])
   const searchPresentation = useCatalogSearchPresentation(
     effectiveLibraryId,
     initialSearchOpen,
     () => listRef.current?.scrollToOffset({ offset: 0, animated: false }),
-    onSearchClose,
+    handleSearchClose,
   )
   const [sortBy, setSortBy] = useState<SortOption>(() =>
     defaultSortOptionForCollection(collectionId),
@@ -392,7 +411,7 @@ export default function LibraryScreen({
     error: catalogBooksError,
     refetch: refetchAllBooks,
   })
-  const isGridView = viewMode === "grid"
+  setTokensRef.current = setTokens
   const listDrawDistance = getLibraryListDrawDistance(isGridView, cardWidth)
 
   const [openMenuBookId, setOpenMenuBookId] = useState<string | null>(null)
@@ -491,6 +510,18 @@ export default function LibraryScreen({
   const isManagedLibrary =
     selectedLibrary !== null && libraryTypeOf(selectedLibrary) === "myreader"
   const selectedLibraryId = selectedLibrary?.id
+  const { syncNow } = useSyncLibrary()
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const handleRefresh = useCallback(() => {
+    setIsRefreshing(true)
+    const task =
+      isRemote && selectedLibraryId
+        ? syncNow(selectedLibraryId, { showFailureAlert: false })
+            .catch(() => undefined)
+            .then(() => refetchBooks())
+        : Promise.resolve(refetchBooks())
+    void task.finally(() => setIsRefreshing(false))
+  }, [isRemote, refetchBooks, selectedLibraryId, syncNow])
   const [coverThumbnailDisplayBookIds, setCoverThumbnailDisplayBookIds] =
     useState<Set<string>>(() => new Set())
   const [coverThumbnailGenerationBookIds, setCoverThumbnailGenerationBookIds] =
@@ -1001,14 +1032,17 @@ export default function LibraryScreen({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       ListHeaderComponent={
-        searchPresentation.isOpen ? (
-          <View
-            style={
-              isGridView
+        <View
+          onLayout={onInnerRowLayout}
+          style={
+            searchPresentation.isOpen
+              ? isGridView
                 ? LIBRARY_GRID_CELL_CONTAINER_STYLE
                 : { paddingHorizontal: LIBRARY_LIST_PADDING_X }
-            }
-          >
+              : undefined
+          }
+        >
+          {searchPresentation.isOpen ? (
             <CatalogTokenField
               tokens={tokens}
               onTokensChange={setTokens}
@@ -1016,8 +1050,8 @@ export default function LibraryScreen({
               query={query}
               onQueryChange={setQuery}
             />
-          </View>
-        ) : null
+          ) : null}
+        </View>
       }
       extraData={flashListExtraData}
       numColumns={isGridView ? gridColumns : 1}
@@ -1029,6 +1063,7 @@ export default function LibraryScreen({
       contentContainerStyle={libraryContentContainerStyle(
         isGridView,
         searchPresentation.isOpen,
+        insets.bottom,
       )}
       ItemSeparatorComponent={isGridView ? SeparatorGrid : SeparatorList}
       drawDistance={listDrawDistance}
@@ -1063,6 +1098,8 @@ export default function LibraryScreen({
       onTouchEnd={scheduleScrollQuietThumbnailWorkResume}
       onTouchStart={handleScrollActive}
       scrollEventThrottle={LIBRARY_LIST_SCROLL_EVENT_THROTTLE_MS}
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
       onViewableItemsChanged={handleViewableItemsChanged}
       onLoad={handleFlashListLoad}
       renderItem={renderItem}
@@ -1087,6 +1124,7 @@ export default function LibraryScreen({
 function libraryContentContainerStyle(
   isGridView: boolean,
   searchOpen: boolean,
+  bottomInset: number,
 ) {
   return {
     flexGrow: 1,
@@ -1094,7 +1132,10 @@ function libraryContentContainerStyle(
       ? LIBRARY_GRID_PADDING_X - LIBRARY_GRID_CARD_GAP / 2
       : 0,
     paddingTop: searchOpen ? 0 : 16,
-    paddingBottom: 40,
+    paddingBottom: Math.max(
+      40,
+      bottomInset + (Platform.OS === "ios" ? 88 : 48),
+    ),
   }
 }
 

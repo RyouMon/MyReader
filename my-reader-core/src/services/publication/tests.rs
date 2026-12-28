@@ -44,6 +44,7 @@ async fn source_format_and_anchors_survive_cache_rebuilds() {
         manifest["metadata"]["conformsTo"][0],
         "https://readium.org/webpub-manifest/profiles/epub"
     );
+    assert_eq!(manifest["metadata"]["language"], "en");
     assert!(manifest["metadata"]["identifier"]
         .as_str()
         .unwrap()
@@ -89,11 +90,15 @@ async fn decodes_utf16_and_legacy_chinese_text_from_archives() {
         fs::write(&source, data).unwrap();
         let result = prepare(&source, format, &cache).await.unwrap();
         assert!(result.parser_url.is_none());
-        assert!(
-            fs::read_to_string(result.directory.join("chapter-0000.xhtml"))
-                .unwrap()
-                .contains(title)
-        );
+        let mut archive =
+            ZipArchive::new(fs::File::open(result.directory.join("book.webpub")).unwrap()).unwrap();
+        let manifest: Value =
+            serde_json::from_reader(archive.by_name("manifest.json").unwrap()).unwrap();
+        assert_eq!(manifest["metadata"]["language"], "zh-CN");
+        let chapter_xhtml =
+            fs::read_to_string(result.directory.join("chapter-0000.xhtml")).unwrap();
+        assert!(chapter_xhtml.contains(title));
+        assert!(chapter_xhtml.contains("lang=\"zh-CN\""));
     }
 }
 

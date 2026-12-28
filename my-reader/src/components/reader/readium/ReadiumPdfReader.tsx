@@ -4,7 +4,7 @@ import { pdfPageImages } from "@/lib/reader-image"
 import { useReaderNavigationHistory } from "@/hooks/reader/useReaderNavigationHistory"
 import { errorMessage } from "@/lib/error-presentation"
 import type { Locator } from "@readium/shared"
-import { Settings } from "lucide-react"
+import { Minus, Plus, Settings } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "@/components/AppThemeProvider"
@@ -51,7 +51,7 @@ import {
   spreadIndexForPage,
 } from "@/lib/readium/fixedLayoutPagination"
 import { resolveFixedBackgroundColor } from "@/lib/readium/fixedLayoutPreferences"
-import { PdfNavigator } from "@/lib/readium/PdfNavigator"
+import { type PdfOutlineItem, PdfNavigator } from "@/lib/readium/PdfNavigator"
 import { useAppUiStore } from "@/stores/appUiStore"
 
 export type ReadiumPdfReaderProps = {
@@ -78,6 +78,439 @@ function usePdfLayout(landscape: boolean) {
     navigationMode === "horizontal" &&
     (spreadMode === "double" || (spreadMode === "auto" && landscape))
   return { navigationMode, direction, backgroundColor, doublePage }
+}
+
+function resolveActivePdfOutlineItem(
+  outlineItems: PdfOutlineItem[],
+  pageNum: number,
+): PdfOutlineItem | null {
+  if (outlineItems.length === 0) return null
+  let best: PdfOutlineItem | null = null
+  for (const item of outlineItems) {
+    if (
+      item.pageNumber <= pageNum &&
+      (!best || item.pageNumber >= best.pageNumber)
+    ) {
+      best = item
+    }
+  }
+  return best ?? outlineItems[0] ?? null
+}
+
+function PdfZoomControls({
+  chromeVisible,
+  currentZoomScale,
+  onZoomOut,
+  onZoomReset,
+  onZoomIn,
+}: {
+  chromeVisible: boolean
+  currentZoomScale: number
+  onZoomOut: () => void
+  onZoomReset: () => void
+  onZoomIn: () => void
+}) {
+  return (
+    <div className="flex items-center gap-1" data-reader-window-no-drag="true">
+      <button
+        type="button"
+        className="reader-chrome-icon-btn"
+        data-chrome-visible={chromeVisible ? "true" : "false"}
+        data-shape="circle"
+        disabled={currentZoomScale <= 1.01}
+        aria-label="Zoom out"
+        title="Zoom out (⌘-)"
+        onClick={onZoomOut}
+      >
+        <Minus className="size-[15px]" />
+      </button>
+      <button
+        type="button"
+        className="h-8 min-w-12 rounded-full px-2 text-xs font-medium tabular-nums text-reader-chrome-fg/90 transition-colors hover:bg-[var(--reader-chrome-hover)] disabled:opacity-60"
+        disabled={Math.abs(currentZoomScale - 1) < 0.01}
+        aria-label="Reset zoom"
+        title="Reset zoom (⌘0)"
+        onClick={onZoomReset}
+      >
+        {Math.round(currentZoomScale * 100)}%
+      </button>
+      <button
+        type="button"
+        className="reader-chrome-icon-btn"
+        data-chrome-visible={chromeVisible ? "true" : "false"}
+        data-shape="circle"
+        disabled={currentZoomScale >= 3.99}
+        aria-label="Zoom in"
+        title="Zoom in (⌘+)"
+        onClick={onZoomIn}
+      >
+        <Plus className="size-[15px]" />
+      </button>
+    </div>
+  )
+}
+
+function usePdfZoomShortcuts(
+  enabled: boolean,
+  onZoomIn: () => void,
+  onZoomOut: () => void,
+  onZoomReset: () => void,
+) {
+  useEffect(() => {
+    if (!enabled) return
+    const handleZoomKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      if (event.key === "=" || event.key === "+") {
+        event.preventDefault()
+        onZoomIn()
+      } else if (event.key === "-") {
+        event.preventDefault()
+        onZoomOut()
+      } else if (event.key === "0") {
+        event.preventDefault()
+        onZoomReset()
+      }
+    }
+    window.addEventListener("keydown", handleZoomKey)
+    return () => window.removeEventListener("keydown", handleZoomKey)
+  }, [enabled, onZoomIn, onZoomOut, onZoomReset])
+}
+
+function buildPdfTocRows(
+  outlineItems: PdfOutlineItem[],
+  totalPages: number,
+  formatPageTitle: (page: number) => string,
+): ReadiumTocRow[] {
+  if (outlineItems.length > 0) {
+    return outlineItems.map((item) => ({
+      key: item.key,
+      depth: item.depth,
+      title: item.title,
+      href: `page-${item.pageNumber}`,
+      type: "application/pdf",
+    }))
+  }
+  if (totalPages < 1) return []
+  return Array.from({ length: totalPages }, (_, index) => ({
+    key: `page-${index + 1}`,
+    depth: 0,
+    title: formatPageTitle(index + 1),
+    href: `page-${index + 1}`,
+    type: "application/pdf",
+  }))
+}
+
+function PdfErrorChrome({
+  readerRootRef,
+  showChrome,
+  scheduleChromeHide,
+  backgroundColor,
+  bookTitle,
+  initError,
+}: {
+  readerRootRef: ReturnType<typeof useReadingChrome>["readerRootRef"]
+  showChrome: () => void
+  scheduleChromeHide: () => void
+  backgroundColor: string
+  bookTitle: string
+  initError: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <ReaderChromeShell
+      readerRootRef={readerRootRef}
+      chromeVisible
+      showChrome={showChrome}
+      scheduleChromeHide={scheduleChromeHide}
+      readerMode="fixed-layout"
+      readerBackgroundColor={backgroundColor}
+      topBar={{
+        bookTitle,
+        chapterTitle: "",
+        bookmarked: false,
+        showReaderActions: false,
+        onToggleToc: () => {},
+        onToggleBookmark: () => {},
+        onToggleSettings: () => {},
+      }}
+      tocPanel={null}
+      settingsPanel={null}
+      main={
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center bg-reader-bg p-8 text-center text-reader-fg">
+          <div className="flex max-w-md flex-col items-center gap-4">
+            <p className="font-medium text-destructive">
+              {t("reader.loadFailed")}
+            </p>
+            <p className="select-text whitespace-pre-wrap break-words text-sm text-reader-chrome-muted">
+              {initError}
+            </p>
+            <button
+              type="button"
+              className="h-9 rounded-md border border-reader-chrome-border bg-[var(--reader-chrome-action-surface)] px-5 text-sm font-medium text-[var(--reader-chrome-action-text)] transition-colors hover:bg-[var(--reader-chrome-hover)]"
+              onClick={() => window.location.reload()}
+            >
+              {t("common.retry")}
+            </button>
+          </div>
+        </div>
+      }
+    />
+  )
+}
+
+function PdfSurfaceCanvas({
+  containerRef,
+  backgroundColor,
+  readiumNavReady,
+  navigationMode,
+  horizontalScrollerRef,
+  spreads,
+  currentSpreadIndex,
+  direction,
+  zoomed,
+  goToSpread,
+  verticalScrollRef,
+  onVerticalScroll,
+  totalPages,
+  pageNum,
+}: {
+  containerRef: React.RefObject<HTMLDivElement>
+  backgroundColor: string
+  readiumNavReady: boolean
+  navigationMode: "horizontal" | "vertical"
+  horizontalScrollerRef: React.RefObject<HTMLDivElement>
+  spreads: ReturnType<typeof buildFixedLayoutSpreads>
+  currentSpreadIndex: number
+  direction: "ltr" | "rtl"
+  zoomed: boolean
+  goToSpread: (index: number) => void
+  verticalScrollRef: React.RefObject<HTMLDivElement>
+  onVerticalScroll: () => void
+  totalPages: number
+  pageNum: number
+}) {
+  const { t } = useTranslation()
+  return (
+    <div
+      data-reader-share-surface
+      ref={containerRef}
+      className="relative flex min-h-0 min-w-0 flex-1 basis-0 flex-col items-center justify-center overflow-hidden"
+      style={{ backgroundColor }}
+    >
+      {!readiumNavReady ? (
+        <div className="text-sm text-muted-foreground">
+          {t("reader.loadingPdf")}
+        </div>
+      ) : navigationMode === "horizontal" ? (
+        <FixedLayoutNativePager
+          scrollerRef={horizontalScrollerRef}
+          spreads={spreads}
+          currentSpreadIndex={currentSpreadIndex}
+          direction={direction}
+          zoomed={zoomed}
+          onSpreadIndexChange={goToSpread}
+          renderSpread={(spread) => (
+            <div
+              data-fixed-layout-panzoom-target
+              className="relative flex h-full w-full min-w-0 items-center justify-center"
+            >
+              <canvas
+                data-pdf-spread-page={spread[0]}
+                className="block max-h-none max-w-none shrink-0 shadow-md"
+              />
+            </div>
+          )}
+        />
+      ) : (
+        <div
+          ref={verticalScrollRef}
+          className="h-full w-full overflow-auto overscroll-contain"
+          onScroll={onVerticalScroll}
+        >
+          {Array.from({ length: totalPages }, (_, index) => {
+            const page = index + 1
+            const shouldRender = Math.abs(page - pageNum) <= 2
+            return (
+              <div
+                key={page}
+                data-pdf-page-slot={page}
+                className="relative flex min-h-full w-full items-center justify-center p-4"
+              >
+                {shouldRender ? (
+                  <canvas
+                    data-pdf-page={page}
+                    className="block max-h-none max-w-none shrink-0 shadow-md"
+                  />
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function resolvePdfSpreadMode(
+  navigationMode: "horizontal" | "vertical",
+  doublePage: boolean,
+): "single" | "double" {
+  return navigationMode === "vertical"
+    ? "single"
+    : doublePage
+      ? "double"
+      : "single"
+}
+
+function usePdfVerticalWheelZoom({
+  containerRef,
+  verticalScrollRef,
+  verticalScaleRef,
+  navRef,
+  navigationMode,
+  readiumNavReady,
+  setVerticalZoomScale,
+  renderPdfPages,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>
+  verticalScrollRef: React.RefObject<HTMLDivElement | null>
+  verticalScaleRef: React.MutableRefObject<number>
+  navRef: React.MutableRefObject<PdfNavigator | null>
+  navigationMode: "horizontal" | "vertical"
+  readiumNavReady: boolean
+  setVerticalZoomScale: (scale: number) => void
+  renderPdfPages: () => void
+}) {
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || navigationMode !== "vertical" || !readiumNavReady) return
+    const onWheel = (event: WheelEvent) => {
+      const rect = container.getBoundingClientRect()
+      const input = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        deltaMode: event.deltaMode,
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaZ: event.deltaZ,
+        timeStamp: event.timeStamp,
+      }
+      const factor = wheelZoomFactor(input, {
+        width: rect.width,
+        height: rect.height,
+      })
+      if (factor === null) return
+      event.preventDefault()
+
+      const previousScale = verticalScaleRef.current
+      const scale = zoomAtPoint(
+        { scale: previousScale, offsetX: 0, offsetY: 0 },
+        factor,
+        {
+          x: event.clientX - rect.left - rect.width / 2,
+          y: event.clientY - rect.top - rect.height / 2,
+        },
+        { width: rect.width, height: rect.height },
+        1,
+        4,
+      ).scale
+      const scroll = verticalScrollRef.current
+      const ratio = scale / previousScale
+      if (scroll && ratio !== 1) {
+        const localX = event.clientX - rect.left
+        const localY = event.clientY - rect.top
+        scroll
+          .querySelectorAll<HTMLCanvasElement>("canvas[data-pdf-page]")
+          .forEach((canvas) => {
+            const width = Number.parseFloat(canvas.style.width)
+            const height = Number.parseFloat(canvas.style.height)
+            if (Number.isFinite(width))
+              canvas.style.width = `${width * ratio}px`
+            if (Number.isFinite(height))
+              canvas.style.height = `${height * ratio}px`
+          })
+        scroll.scrollLeft = (scroll.scrollLeft + localX) * ratio - localX
+        scroll.scrollTop = (scroll.scrollTop + localY) * ratio - localY
+      }
+      verticalScaleRef.current = scale
+      setVerticalZoomScale(scale)
+      const nav = navRef.current
+      if (nav) nav.renderScale = scale
+      renderPdfPages()
+    }
+    container.addEventListener("wheel", onWheel, { passive: false })
+    return () => container.removeEventListener("wheel", onWheel)
+  }, [
+    containerRef,
+    navRef,
+    navigationMode,
+    readiumNavReady,
+    renderPdfPages,
+    setVerticalZoomScale,
+    verticalScaleRef,
+    verticalScrollRef,
+  ])
+}
+
+function derivePdfReaderFlags({
+  activeOutlineItem,
+  bookmarksOpen,
+  currentLocator,
+  direction,
+  format,
+  horizontalZoomScale,
+  initError,
+  libraryId,
+  navigationMode,
+  progressSyncEnabled,
+  readiumNavReady,
+  settingsOpen,
+  tocOpen,
+  totalPages,
+  verticalZoomScale,
+}: {
+  activeOutlineItem: PdfOutlineItem | null
+  bookmarksOpen: boolean
+  currentLocator: Locator | null
+  direction: "ltr" | "rtl"
+  format: string
+  horizontalZoomScale: number
+  initError: string | null
+  libraryId: string | null
+  navigationMode: "horizontal" | "vertical"
+  progressSyncEnabled: boolean
+  readiumNavReady: boolean
+  settingsOpen: boolean
+  tocOpen: boolean
+  totalPages: number
+  verticalZoomScale: number
+}) {
+  const panelsOpen = tocOpen || bookmarksOpen || settingsOpen
+  const pageNum = currentLocator?.locations?.position ?? 1
+  const displayProgression =
+    displayProgressionForPosition(pageNum, totalPages) ?? null
+  return {
+    panelsOpen,
+    pageNum,
+    activeTocKey: activeOutlineItem ? activeOutlineItem.key : `page-${pageNum}`,
+    chapterTitle: activeOutlineItem?.title ?? "",
+    displayProgression,
+    progressPercent: (displayProgression ?? 0) * 100,
+    syncEnabled:
+      progressSyncEnabled &&
+      Boolean(libraryId) &&
+      format.length > 0 &&
+      totalPages > 0,
+    currentZoomScale:
+      navigationMode === "horizontal" ? horizontalZoomScale : verticalZoomScale,
+    shortcutsActive: readiumNavReady && !initError,
+    keyboardTurnActive: readiumNavReady && !panelsOpen && !initError,
+    edgeTurnActive:
+      navigationMode === "horizontal" && readiumNavReady && !panelsOpen,
+    isRtl: direction === "rtl",
+  }
 }
 
 export function ReadiumPdfReader({
@@ -127,6 +560,8 @@ export function ReadiumPdfReader({
     currentLocator,
   })
   const [totalPages, setTotalPages] = useState(0)
+  const [outlineItems, setOutlineItems] = useState<PdfOutlineItem[]>([])
+  const [verticalZoomScale, setVerticalZoomScale] = useState(1)
   const [landscape, setLandscape] = useState(true)
   const { navigationMode, direction, backgroundColor, doublePage } =
     usePdfLayout(landscape)
@@ -137,33 +572,18 @@ export function ReadiumPdfReader({
   )
   const currentSpreadIndex = spreadIndexForPage(spreads, pageNum)
 
-  const tocRows: ReadiumTocRow[] = useMemo(() => {
-    if (totalPages < 1) return []
-    return Array.from({ length: totalPages }, (_, index) => ({
-      key: `page-${index + 1}`,
-      depth: 0,
-      title: t("reader.pageCount", {
-        current: index + 1,
-        total: "",
-      }).replace(" / ", ""),
-      href: `page-${index + 1}`,
-      type: "application/pdf",
-    }))
-  }, [t, totalPages])
+  const tocRows = useMemo(
+    () =>
+      buildPdfTocRows(outlineItems, totalPages, (page) =>
+        t("reader.pageCount", { current: page, total: "" }).replace(" / ", ""),
+      ),
+    [outlineItems, t, totalPages],
+  )
 
-  useLocatorProgressSync({
-    enabled:
-      progressSyncEnabled &&
-      Boolean(libraryId) &&
-      format.length > 0 &&
-      totalPages > 0,
-    libraryId,
-    bookId,
-    format,
-    currentLocator,
-    displayProgression:
-      displayProgressionForPosition(pageNum, totalPages) ?? null,
-  })
+  const activeOutlineItem = useMemo(
+    () => resolveActivePdfOutlineItem(outlineItems, pageNum),
+    [outlineItems, pageNum],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -181,6 +601,12 @@ export function ReadiumPdfReader({
           return
         }
         navRef.current = nav
+        const outline = await nav.getOutlineToc().catch(() => [])
+        if (cancelled) {
+          await nav.destroy()
+          return
+        }
+        setOutlineItems(outline)
         setTotalPages(nav.totalPages)
         setCurrentLocator(nav.currentLocator)
         setReadiumNavReady(true)
@@ -192,6 +618,7 @@ export function ReadiumPdfReader({
     return () => {
       cancelled = true
       setReadiumNavReady(false)
+      setOutlineItems([])
       navRef.current = null
       void nav.destroy()
     }
@@ -201,12 +628,7 @@ export function ReadiumPdfReader({
     const nav = navRef.current
     const container = containerRef.current
     if (!nav || !container || !readiumNavReady) return
-    nav.spreadMode =
-      navigationMode === "vertical"
-        ? "single"
-        : doublePage
-          ? "double"
-          : "single"
+    nav.spreadMode = resolvePdfSpreadMode(navigationMode, doublePage)
     const { width, height } = container.getBoundingClientRect()
     if (width <= 0 || height <= 0) return
 
@@ -258,12 +680,7 @@ export function ReadiumPdfReader({
   useEffect(() => {
     const nav = navRef.current
     if (!nav) return
-    nav.spreadMode =
-      navigationMode === "vertical"
-        ? "single"
-        : doublePage
-          ? "double"
-          : "single"
+    nav.spreadMode = resolvePdfSpreadMode(navigationMode, doublePage)
     if (navigationMode === "horizontal") {
       const spreadStart = spreads[currentSpreadIndex]?.[0]
       if (spreadStart && spreadStart !== nav.currentPage) {
@@ -404,13 +821,111 @@ export function ReadiumPdfReader({
     },
     [currentSpreadIndex, direction, spreads],
   )
-  const { zoomed } = useFixedLayoutPanzoom({
+  const {
+    zoomed,
+    scale: horizontalZoomScale,
+    zoomIn: horizontalZoomIn,
+    zoomOut: horizontalZoomOut,
+    resetZoom: horizontalResetZoom,
+  } = useFixedLayoutPanzoom({
     scrollerRef: horizontalScrollerRef,
     targetKey: `${navigationMode}-${currentSpreadIndex}-${direction}-${doublePage}`,
     maxScale: 4,
     onUnzoomedWheel: handleUnzoomedWheel,
     onZoomSettled,
   })
+
+  const applyVerticalZoom = useCallback(
+    (nextScale: number) => {
+      const clamped = Math.max(
+        1,
+        Math.min(4, Math.round(nextScale * 100) / 100),
+      )
+      const previousScale = verticalScaleRef.current
+      const ratio = clamped / previousScale
+      const scroll = verticalScrollRef.current
+      if (scroll && ratio !== 1) {
+        const centerX = scroll.clientWidth / 2
+        const centerY = scroll.clientHeight / 2
+        scroll
+          .querySelectorAll<HTMLCanvasElement>("canvas[data-pdf-page]")
+          .forEach((canvas) => {
+            const width = Number.parseFloat(canvas.style.width)
+            const height = Number.parseFloat(canvas.style.height)
+            if (Number.isFinite(width))
+              canvas.style.width = `${width * ratio}px`
+            if (Number.isFinite(height))
+              canvas.style.height = `${height * ratio}px`
+          })
+        scroll.scrollLeft = (scroll.scrollLeft + centerX) * ratio - centerX
+        scroll.scrollTop = (scroll.scrollTop + centerY) * ratio - centerY
+      }
+      verticalScaleRef.current = clamped
+      setVerticalZoomScale(clamped)
+      const nav = navRef.current
+      if (nav) nav.renderScale = clamped
+      renderPdfPages()
+    },
+    [renderPdfPages],
+  )
+
+  const {
+    activeTocKey,
+    chapterTitle,
+    displayProgression,
+    progressPercent,
+    syncEnabled,
+    currentZoomScale,
+    shortcutsActive,
+    keyboardTurnActive,
+    edgeTurnActive,
+    isRtl,
+  } = derivePdfReaderFlags({
+    activeOutlineItem,
+    bookmarksOpen,
+    currentLocator,
+    direction,
+    format,
+    horizontalZoomScale,
+    initError,
+    libraryId,
+    navigationMode,
+    progressSyncEnabled,
+    readiumNavReady,
+    settingsOpen,
+    tocOpen,
+    totalPages,
+    verticalZoomScale,
+  })
+
+  useLocatorProgressSync({
+    enabled: syncEnabled,
+    libraryId,
+    bookId,
+    format,
+    currentLocator,
+    displayProgression,
+  })
+
+  const handleZoomIn = useCallback(() => {
+    if (navigationMode === "horizontal") horizontalZoomIn()
+    else applyVerticalZoom(verticalScaleRef.current + 0.25)
+  }, [applyVerticalZoom, horizontalZoomIn, navigationMode])
+  const handleZoomOut = useCallback(() => {
+    if (navigationMode === "horizontal") horizontalZoomOut()
+    else applyVerticalZoom(verticalScaleRef.current - 0.25)
+  }, [applyVerticalZoom, horizontalZoomOut, navigationMode])
+  const handleZoomReset = useCallback(() => {
+    if (navigationMode === "horizontal") horizontalResetZoom()
+    else applyVerticalZoom(1)
+  }, [applyVerticalZoom, horizontalResetZoom, navigationMode])
+
+  usePdfZoomShortcuts(
+    shortcutsActive,
+    handleZoomIn,
+    handleZoomOut,
+    handleZoomReset,
+  )
 
   useEffect(() => {
     if (navigationMode !== "horizontal") return
@@ -453,67 +968,16 @@ export function ReadiumPdfReader({
     nav.goToPage(nextPage)
   }, [history])
 
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container || navigationMode !== "vertical" || !readiumNavReady) return
-    const onWheel = (event: WheelEvent) => {
-      const rect = container.getBoundingClientRect()
-      const input = {
-        clientX: event.clientX,
-        clientY: event.clientY,
-        ctrlKey: event.ctrlKey,
-        metaKey: event.metaKey,
-        deltaMode: event.deltaMode,
-        deltaX: event.deltaX,
-        deltaY: event.deltaY,
-        deltaZ: event.deltaZ,
-        timeStamp: event.timeStamp,
-      }
-      const factor = wheelZoomFactor(input, {
-        width: rect.width,
-        height: rect.height,
-      })
-      if (factor === null) return
-      event.preventDefault()
-
-      const previousScale = verticalScaleRef.current
-      const scale = zoomAtPoint(
-        { scale: previousScale, offsetX: 0, offsetY: 0 },
-        factor,
-        {
-          x: event.clientX - rect.left - rect.width / 2,
-          y: event.clientY - rect.top - rect.height / 2,
-        },
-        { width: rect.width, height: rect.height },
-        1,
-        4,
-      ).scale
-      const scroll = verticalScrollRef.current
-      const ratio = scale / previousScale
-      if (scroll && ratio !== 1) {
-        const localX = event.clientX - rect.left
-        const localY = event.clientY - rect.top
-        scroll
-          .querySelectorAll<HTMLCanvasElement>("canvas[data-pdf-page]")
-          .forEach((canvas) => {
-            const width = Number.parseFloat(canvas.style.width)
-            const height = Number.parseFloat(canvas.style.height)
-            if (Number.isFinite(width))
-              canvas.style.width = `${width * ratio}px`
-            if (Number.isFinite(height))
-              canvas.style.height = `${height * ratio}px`
-          })
-        scroll.scrollLeft = (scroll.scrollLeft + localX) * ratio - localX
-        scroll.scrollTop = (scroll.scrollTop + localY) * ratio - localY
-      }
-      verticalScaleRef.current = scale
-      const nav = navRef.current
-      if (nav) nav.renderScale = scale
-      renderPdfPages()
-    }
-    container.addEventListener("wheel", onWheel, { passive: false })
-    return () => container.removeEventListener("wheel", onWheel)
-  }, [navigationMode, readiumNavReady, renderPdfPages])
+  usePdfVerticalWheelZoom({
+    containerRef,
+    verticalScrollRef,
+    verticalScaleRef,
+    navRef,
+    navigationMode,
+    readiumNavReady,
+    setVerticalZoomScale,
+    renderPdfPages,
+  })
 
   const onProgressSeek = useCallback(
     (progress: number) => {
@@ -539,12 +1003,16 @@ export function ReadiumPdfReader({
       const current =
         positionForDisplayProgressPercent(nextProgress, total) ?? 1
       const label = t("reader.pageCount", { current, total })
+      let outlineTitle: string | undefined
+      for (const item of outlineItems) {
+        if (item.pageNumber <= current) outlineTitle = item.title
+      }
       return {
-        chapterTitle: tocRows[current - 1]?.title ?? label,
+        chapterTitle: outlineTitle ?? label,
         label,
       }
     },
-    [t, tocRows, totalPages],
+    [outlineItems, t, totalPages],
   )
   const onTocSelect = useCallback(
     (row: ReadiumTocRow) => {
@@ -555,15 +1023,7 @@ export function ReadiumPdfReader({
     [closePanels, goToPdfPage],
   )
 
-  const isRtl = direction === "rtl"
-  useReaderKeyboardPageTurn(
-    readiumNavReady && !panelsOpen && !initError,
-    isRtl,
-    onPrevious,
-    onNext,
-  )
-  const edgeTurnActive =
-    navigationMode === "horizontal" && readiumNavReady && !panelsOpen
+  useReaderKeyboardPageTurn(keyboardTurnActive, isRtl, onPrevious, onNext)
   const { nearLeft, nearRight } = useReaderPaginateEdgeHover(
     edgeTurnActive,
     readerRootRef,
@@ -571,16 +1031,14 @@ export function ReadiumPdfReader({
 
   if (initError) {
     return (
-      <div className="flex h-full min-h-0 w-full items-center justify-center bg-background p-8 text-center">
-        <div>
-          <p className="text-destructive font-medium mb-2">
-            {t("reader.loadFailed")}
-          </p>
-          <p className="select-text whitespace-pre-wrap break-words text-sm text-muted-foreground max-w-md">
-            {initError}
-          </p>
-        </div>
-      </div>
+      <PdfErrorChrome
+        readerRootRef={readerRootRef}
+        showChrome={showChrome}
+        scheduleChromeHide={scheduleChromeHide}
+        backgroundColor={backgroundColor}
+        bookTitle={bookTitle}
+        initError={initError}
+      />
     )
   }
 
@@ -624,12 +1082,21 @@ export function ReadiumPdfReader({
       readerBackgroundColor={backgroundColor}
       topBar={{
         bookTitle,
-        chapterTitle: "",
+        chapterTitle,
         bookmarked: readerBookmarks.bookmarked,
         bookmarkDisabled: !readerBookmarks.canToggle,
         tocOpen,
         bookmarksOpen,
         settingsOpen,
+        rightActionsStart: (
+          <PdfZoomControls
+            chromeVisible={chromeVisible}
+            currentZoomScale={currentZoomScale}
+            onZoomOut={handleZoomOut}
+            onZoomReset={handleZoomReset}
+            onZoomIn={handleZoomIn}
+          />
+        ),
         onToggleToc: toggleToc,
         onToggleBookmarks: toggleBookmarks,
         onToggleBookmark: () => void readerBookmarks.toggleCurrentBookmark(),
@@ -639,7 +1106,7 @@ export function ReadiumPdfReader({
         <ReadiumTocPanel
           visible={tocOpen}
           rows={tocRows}
-          activeKey={`page-${pageNum}`}
+          activeKey={activeTocKey}
           onSelect={onTocSelect}
           onClose={closePanels}
         />
@@ -693,9 +1160,7 @@ export function ReadiumPdfReader({
               ? t("reader.pageCount", { current: pageNum, total: totalPages })
               : undefined
           }
-          progress={
-            (displayProgressionForPosition(pageNum, totalPages) ?? 0) * 100
-          }
+          progress={progressPercent}
           getProgressPreview={getProgressPreview}
           resolveProgressCommit={resolveProgressCommit}
           onProgressChange={onProgressSeek}
@@ -704,63 +1169,22 @@ export function ReadiumPdfReader({
         />
       }
       main={
-        <div
-          data-reader-share-surface
-          ref={containerRef}
-          className="relative flex min-h-0 min-w-0 flex-1 basis-0 flex-col items-center justify-center overflow-hidden"
-          style={{ backgroundColor }}
-        >
-          {!readiumNavReady ? (
-            <div className="text-sm text-muted-foreground">
-              {t("reader.loadingPdf")}
-            </div>
-          ) : navigationMode === "horizontal" ? (
-            <FixedLayoutNativePager
-              scrollerRef={horizontalScrollerRef}
-              spreads={spreads}
-              currentSpreadIndex={currentSpreadIndex}
-              direction={direction}
-              zoomed={zoomed}
-              onSpreadIndexChange={goToSpread}
-              renderSpread={(spread) => (
-                <div
-                  data-fixed-layout-panzoom-target
-                  className="relative flex h-full w-full min-w-0 items-center justify-center"
-                >
-                  <canvas
-                    data-pdf-spread-page={spread[0]}
-                    className="block max-h-none max-w-none shrink-0 shadow-md"
-                  />
-                </div>
-              )}
-            />
-          ) : (
-            <div
-              ref={verticalScrollRef}
-              className="h-full w-full overflow-auto overscroll-contain"
-              onScroll={onVerticalScroll}
-            >
-              {Array.from({ length: totalPages }, (_, index) => {
-                const page = index + 1
-                const shouldRender = Math.abs(page - pageNum) <= 2
-                return (
-                  <div
-                    key={page}
-                    data-pdf-page-slot={page}
-                    className="relative flex min-h-full w-full items-center justify-center p-4"
-                  >
-                    {shouldRender ? (
-                      <canvas
-                        data-pdf-page={page}
-                        className="block max-h-none max-w-none shrink-0 shadow-md"
-                      />
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        <PdfSurfaceCanvas
+          containerRef={containerRef}
+          backgroundColor={backgroundColor}
+          readiumNavReady={readiumNavReady}
+          navigationMode={navigationMode}
+          horizontalScrollerRef={horizontalScrollerRef}
+          spreads={spreads}
+          currentSpreadIndex={currentSpreadIndex}
+          direction={direction}
+          zoomed={zoomed}
+          goToSpread={goToSpread}
+          verticalScrollRef={verticalScrollRef}
+          onVerticalScroll={onVerticalScroll}
+          totalPages={totalPages}
+          pageNum={pageNum}
+        />
       }
     />
   )

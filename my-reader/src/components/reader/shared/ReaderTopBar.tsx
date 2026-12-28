@@ -65,8 +65,9 @@ export function ReaderTopBar({
   onToggleSettings,
   scheduleChromeHide,
 }: ReaderTopBarProps) {
-  const [useNativeMacWindowControls, setUseNativeMacWindowControls] =
-    useState(false)
+  const [useNativeMacWindowControls, setUseNativeMacWindowControls] = useState(
+    () => !previewNativeMacFullscreen && isTauri() && isMacPlatform(),
+  )
   const [isNativeMacFullscreen, setIsNativeMacFullscreen] = useState(false)
   const isNativeMacFullscreenRef = useRef(false)
   const effectiveUseNativeMacWindowControls =

@@ -217,12 +217,22 @@ pub struct ImportBookRequest {
     pub consume_source_file: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateBookMetadataRequest {
     pub book_id: i64,
     pub title: String,
     pub authors: Vec<String>,
+    #[serde(default)]
+    pub comment: Option<Option<String>>,
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub series: Option<Option<String>>,
+    #[serde(default)]
+    pub series_index: Option<Option<f64>>,
+    #[serde(default)]
+    pub publisher: Option<Option<String>>,
     pub recorded_at_ms: i64,
 }
 

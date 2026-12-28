@@ -49,7 +49,7 @@ export default function SettingsNav({
   onBack,
 }: SettingsNavProps) {
   const { t } = useTranslation()
-  const isCompact = useWindowSizeClass() !== "large"
+  const isCompact = useWindowSizeClass() === "small"
   const backLabel = t("common.back")
   const backButton = onBack ? (
     <Button

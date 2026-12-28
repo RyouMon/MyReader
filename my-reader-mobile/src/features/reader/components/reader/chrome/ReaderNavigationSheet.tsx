@@ -2,9 +2,22 @@ import {
   BottomSheetFlatList,
   BottomSheetModal,
 } from "@expo/ui/community/bottom-sheet"
-import { forwardRef, memo, useCallback } from "react"
+import MaterialIcons from "@expo/vector-icons/MaterialIcons"
+import { SymbolView } from "expo-symbols"
+import {
+  forwardRef,
+  memo,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+} from "react"
 import { useTranslation } from "react-i18next"
-import { type ListRenderItem, Platform, StyleSheet } from "react-native"
+import {
+  type ListRenderItem,
+  Platform,
+  Pressable,
+  StyleSheet,
+} from "react-native"
 
 import {
   underlayFromSurface,
@@ -99,6 +112,8 @@ const ReaderNavigationSheet = forwardRef<
   ref,
 ) {
   const { t } = useTranslation()
+  const modalRef = useRef<BottomSheetModal>(null)
+  useImperativeHandle(ref, () => modalRef.current as BottomSheetModal, [])
   const initialTocIndex =
     toc.length === 0
       ? undefined
@@ -117,7 +132,7 @@ const ReaderNavigationSheet = forwardRef<
 
   return (
     <BottomSheetModal
-      ref={ref}
+      ref={modalRef}
       index={READER_TOC_SHEET_INITIAL_INDEX}
       snapPoints={READER_TOC_SHEET_SNAP_POINTS}
       enableDynamicSizing={false}
@@ -125,14 +140,27 @@ const ReaderNavigationSheet = forwardRef<
       backgroundStyle={{ backgroundColor: palette.sheetSurface }}
       onDismiss={onDismiss}
     >
-      <View className="min-h-12 justify-center px-5 pb-2">
+      <View className="min-h-12 flex-row items-center justify-between px-5 pb-2">
         <Text
           accessibilityRole="header"
-          className="text-lg font-semibold"
+          className="flex-1 text-lg font-semibold"
           style={{ color: palette.text }}
         >
           {t("reader.toc")}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          hitSlop={6}
+          onPress={() => modalRef.current?.dismiss()}
+          style={styles.closeButton}
+        >
+          {Platform.OS === "ios" ? (
+            <SymbolView name="xmark" size={18} tintColor={palette.textMuted} />
+          ) : (
+            <MaterialIcons name="close" size={22} color={palette.textMuted} />
+          )}
+        </Pressable>
       </View>
       <BottomSheetFlatList<ReaderTocItem>
         key={`toc-${initialTocIndex ?? "empty"}`}
@@ -165,6 +193,13 @@ const ReaderNavigationSheet = forwardRef<
 export default ReaderNavigationSheet
 
 const styles = StyleSheet.create({
+  closeButton: {
+    width: 44,
+    height: 44,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emptyListContent: { flexGrow: 1 },
   list: { flex: 1 },
 })

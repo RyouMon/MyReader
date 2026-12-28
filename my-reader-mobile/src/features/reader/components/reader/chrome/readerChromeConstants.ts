@@ -89,12 +89,20 @@ export function readerExpandedActionWidth(windowWidth: number) {
   )
 }
 
-export function readerTtsControlLayout(windowWidth: number) {
-  const availableWidth =
-    windowWidth - READER_FLOATING_BUTTON_LEFT - READER_FLOATING_BUTTON_RIGHT
+export const READER_TTS_CONTROLS_MAX_WIDTH = 440
+
+export function readerTtsControlLayout(
+  windowWidth: number,
+  leftInset = READER_FLOATING_BUTTON_LEFT,
+  rightInset = READER_FLOATING_BUTTON_RIGHT,
+) {
+  const availableWidth = Math.min(
+    READER_TTS_CONTROLS_MAX_WIDTH,
+    Math.max(READER_FLOATING_BUTTON_SIZE, windowWidth - leftInset - rightInset),
+  )
   const anchorStep = (availableWidth - READER_FLOATING_BUTTON_SIZE) / 4
 
-  return { anchorStep }
+  return { anchorStep, leftInset }
 }
 
 export const READER_THEME_OPTIONS: ThemeOption[] = READER_THEME_PRESETS.map(

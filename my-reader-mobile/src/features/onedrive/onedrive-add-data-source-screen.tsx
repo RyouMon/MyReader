@@ -55,7 +55,7 @@ export default function OneDriveAddDataSourceScreen() {
     <>
       <Stack.Screen options={options} />
       {toolbar}
-      <Screen>
+      <Screen maxWidth={600}>
         {busy ? (
           <OneDriveAddingEmptyState />
         ) : (

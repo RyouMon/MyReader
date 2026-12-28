@@ -22,6 +22,38 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   return true
 }
 
+const KEY_FORWARD_MAP: Record<
+  string,
+  (isRtl: boolean, shift: boolean) => boolean
+> = {
+  " ": (_isRtl, shift) => !shift,
+  ArrowRight: (isRtl) => !isRtl,
+  ArrowLeft: (isRtl) => isRtl,
+  ArrowDown: () => true,
+  PageDown: () => true,
+  ArrowUp: () => false,
+  PageUp: () => false,
+}
+
+function isFocusableActivationTarget(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== "function") return false
+  return Boolean(
+    (target as Element).closest('button, a[href], [role="button"], summary'),
+  )
+}
+
+function isBlockedPageTurnKeyEvent(event: KeyboardEvent): boolean {
+  const isSpaceKey = event.key === " "
+  return Boolean(
+    event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      (event.shiftKey && !isSpaceKey),
+  )
+}
+
 export function useReaderKeyboardPageTurn(
   enabled: boolean,
   isRtl: boolean,
@@ -35,42 +67,16 @@ export function useReaderKeyboardPageTurn(
 
   const onKeyDown = useCallback((event: KeyboardEvent) => {
     const { enabled, isRtl, onPrevious, onNext } = stateRef.current
-    if (
-      !enabled ||
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.shiftKey
-    )
-      return
-
+    if (!enabled || isBlockedPageTurnKeyEvent(event)) return
+    const resolver = KEY_FORWARD_MAP[event.key]
+    if (!resolver) return
     if (isInteractiveTarget(event.target)) return
+    if (event.key === " " && isFocusableActivationTarget(event.target)) return
 
-    let forward: boolean
-    switch (event.key) {
-      case "ArrowRight":
-        forward = !isRtl
-        break
-      case "ArrowLeft":
-        forward = isRtl
-        break
-      case "ArrowDown":
-      case "PageDown":
-        forward = true
-        break
-      case "ArrowUp":
-      case "PageUp":
-        forward = false
-        break
-      default:
-        return
-    }
     event.preventDefault()
     // Prevent the browser's default scroll even when a held key is ignored.
     if (event.repeat) return
-    if (forward) onNext()
+    if (resolver(isRtl, event.shiftKey)) onNext()
     else onPrevious()
   }, [])
 

@@ -35,11 +35,12 @@ describe("AddDataSourceForm", () => {
       ["Secret Access Key", " secret "],
       ["会话令牌（可选）", " session "],
     ])
-      fireEvent.change(screen.getByLabelText(label), { target: { value } })
-    expect(screen.getByLabelText("Secret Access Key")).toHaveAttribute(
-      "type",
-      "password",
-    )
+      fireEvent.change(screen.getByLabelText(label, { exact: false }), {
+        target: { value },
+      })
+    expect(
+      screen.getByLabelText("Secret Access Key", { exact: false }),
+    ).toHaveAttribute("type", "password")
     fireEvent.click(screen.getByRole("button", { name: "保存" }))
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith({

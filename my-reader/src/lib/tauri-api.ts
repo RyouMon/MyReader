@@ -250,6 +250,7 @@ export const api = {
   setReadingProgress: wrap(commands.setReadingProgress),
   listReadingPositionCandidates: wrap(commands.listReadingPositionCandidates),
   addReadingSessionInterval: wrap(commands.addReadingSessionInterval),
+  getReadingStatistics: wrap(commands.getReadingStatistics),
   listReaderAnnotations: wrap(commands.listReaderAnnotations),
   addReaderAnnotation: wrap(commands.addReaderAnnotation),
   updateReaderAnnotation: wrap(commands.updateReaderAnnotation),

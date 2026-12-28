@@ -30,6 +30,12 @@ const PDF_COVER_MAX_HEIGHT: u32 = 800;
 pub(crate) struct PublicationAnalysis {
     pub title: Option<String>,
     pub authors: Vec<String>,
+    pub description: Option<String>,
+    pub tags: Vec<String>,
+    pub publisher: Option<String>,
+    pub languages: Vec<String>,
+    pub series: Option<String>,
+    pub series_index: Option<f64>,
     pub cover_jpeg: Option<Vec<u8>>,
 }
 
@@ -95,18 +101,96 @@ fn analyze_format(
     }
 }
 
+fn dedup_cleaned<'a>(values: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for raw in values {
+        if let Some(item) = cleaned(raw) {
+            if seen.insert(item.clone()) {
+                out.push(item);
+            }
+        }
+    }
+    out
+}
+
+fn extract_epub_series(
+    metadata: &rbook::epub::metadata::EpubMetadata<'_>,
+) -> (Option<String>, Option<f64>) {
+    let mut fallback_collection = None;
+    for entry in metadata.by_property("belongs-to-collection") {
+        let Some(name) = cleaned(entry.value()) else {
+            continue;
+        };
+        let is_series = entry
+            .refinements()
+            .by_property("collection-type")
+            .any(|refinement| refinement.value().trim().eq_ignore_ascii_case("series"));
+        let position = entry
+            .refinements()
+            .by_property("group-position")
+            .find_map(|refinement| {
+                refinement
+                    .value()
+                    .trim()
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite())
+            });
+        if is_series {
+            return (Some(name), position);
+        }
+        if fallback_collection.is_none() {
+            fallback_collection = Some((name, position));
+        }
+    }
+    if let Some((name, position)) = fallback_collection {
+        return (Some(name), position);
+    }
+    let calibre_series = metadata
+        .by_property("calibre:series")
+        .find_map(|entry| cleaned(entry.value()));
+    let calibre_index = metadata
+        .by_property("calibre:series_index")
+        .find_map(|entry| {
+            entry
+                .value()
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+        });
+    if calibre_series.is_some() {
+        (calibre_series, calibre_index)
+    } else {
+        (None, None)
+    }
+}
+
 fn analyze_epub(source_path: &Path, include_cover: bool) -> Result<PublicationAnalysis, String> {
     let epub = Epub::open(source_path).map_err(|error| error.to_string())?;
     let metadata = epub.metadata();
     let title = metadata.title().and_then(|title| cleaned(title.value()));
-    let authors = metadata
-        .creators()
-        .filter_map(|creator| cleaned(creator.value()))
-        .collect();
+    let authors = dedup_cleaned(metadata.creators().map(|creator| creator.value()));
+    let description = metadata
+        .description()
+        .and_then(|entry| cleaned(entry.value()));
+    let tags = dedup_cleaned(metadata.tags().map(|tag| tag.value()));
+    let publisher = metadata
+        .publishers()
+        .find_map(|entry| cleaned(entry.value()));
+    let languages = dedup_cleaned(metadata.languages().map(|lang| lang.value()));
+    let (series, series_index) = extract_epub_series(&metadata);
     let cover_jpeg = include_cover.then(|| epub_cover_jpeg(&epub)).flatten();
     Ok(PublicationAnalysis {
         title,
         authors,
+        description,
+        tags,
+        publisher,
+        languages,
+        series,
+        series_index,
         cover_jpeg,
     })
 }
@@ -223,6 +307,13 @@ fn normalize_absolute_href(href: &str) -> Option<String> {
 struct ComicInfo {
     title: Option<String>,
     writer: Option<String>,
+    summary: Option<String>,
+    series: Option<String>,
+    number: Option<String>,
+    publisher: Option<String>,
+    genre: Option<String>,
+    #[serde(rename = "LanguageISO")]
+    language_iso: Option<String>,
 }
 
 fn analyze_cbz(source_path: &Path, include_cover: bool) -> Result<PublicationAnalysis, String> {
@@ -265,6 +356,19 @@ fn analyze_cbz(source_path: &Path, include_cover: bool) -> Result<PublicationAna
                 .and_then(normalize_cover)
         })
         .flatten();
+    let series = comic_info.series.as_deref().and_then(cleaned);
+    let series_index = series.as_ref().and_then(|_| {
+        comic_info
+            .number
+            .as_deref()
+            .and_then(|n| n.trim().parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+    });
+    let tags = comic_info
+        .genre
+        .as_deref()
+        .map(|genre| dedup_cleaned(genre.split([',', '，', ';'])))
+        .unwrap_or_default();
     Ok(PublicationAnalysis {
         title: comic_info.title.as_deref().and_then(cleaned),
         authors: comic_info
@@ -273,6 +377,17 @@ fn analyze_cbz(source_path: &Path, include_cover: bool) -> Result<PublicationAna
             .and_then(cleaned)
             .into_iter()
             .collect(),
+        description: comic_info.summary.as_deref().and_then(cleaned),
+        tags,
+        publisher: comic_info.publisher.as_deref().and_then(cleaned),
+        languages: comic_info
+            .language_iso
+            .as_deref()
+            .and_then(cleaned)
+            .into_iter()
+            .collect(),
+        series,
+        series_index,
         cover_jpeg,
     })
 }
@@ -395,9 +510,11 @@ fn analyze_pdf(source_path: &Path, include_cover: bool) -> Result<PublicationAna
         title,
         authors,
         cover_jpeg,
+        ..PublicationAnalysis::default()
     })
 }
 
+#[allow(clippy::chunks_exact_to_as_chunks)]
 fn decode_pdf_string(bytes: &[u8]) -> Option<String> {
     let decoded = if let Some(bytes) = bytes.strip_prefix(&[0xfe, 0xff]) {
         let units = bytes
@@ -599,7 +716,7 @@ mod tests {
                 ),
                 (
                     "OEBPS/content.opf",
-                    br#"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:test</dc:identifier><dc:title>The Metadata Title</dc:title><dc:creator>Octavia E. Butler</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-08-05T00:00:00Z</meta></metadata><manifest><item id="page" href="text/cover.xhtml" media-type="application/xhtml+xml"/><item id="image" href="images/front.png" media-type="image/png"/></manifest><spine><itemref idref="page"/></spine></package>"#,
+                    br##"<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:test</dc:identifier><dc:title>The Metadata Title</dc:title><dc:creator>Octavia E. Butler</dc:creator><dc:description>A rich synopsis.</dc:description><dc:subject>Sci-Fi</dc:subject><dc:subject>Classic</dc:subject><dc:publisher>Beacon Press</dc:publisher><dc:language>en</dc:language><meta id="col" property="belongs-to-collection">Patternist</meta><meta refines="#col" property="collection-type">series</meta><meta refines="#col" property="group-position">2.5</meta><meta property="dcterms:modified">2026-08-05T00:00:00Z</meta></metadata><manifest><item id="page" href="text/cover.xhtml" media-type="application/xhtml+xml"/><item id="image" href="images/front.png" media-type="image/png"/></manifest><spine><itemref idref="page"/></spine></package>"##,
                     CompressionMethod::Deflated,
                 ),
                 (
@@ -619,6 +736,12 @@ mod tests {
 
         assert_eq!(analysis.title.as_deref(), Some("The Metadata Title"));
         assert_eq!(analysis.authors, ["Octavia E. Butler"]);
+        assert_eq!(analysis.description.as_deref(), Some("A rich synopsis."));
+        assert_eq!(analysis.tags, ["Sci-Fi", "Classic"]);
+        assert_eq!(analysis.publisher.as_deref(), Some("Beacon Press"));
+        assert_eq!(analysis.languages, ["en"]);
+        assert_eq!(analysis.series.as_deref(), Some("Patternist"));
+        assert_eq!(analysis.series_index, Some(2.5));
         assert!(analysis.cover_jpeg.as_ref().is_some_and(|cover| {
             cover.starts_with(&[0xff, 0xd8]) && image::load_from_memory(cover).is_ok()
         }));

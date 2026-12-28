@@ -1,140 +1,147 @@
 {
-  "version": 1,
   "skills": {
     "building-native-ui": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "a0316d2ce842d2dd8067a144e339cf502329dc7701f9f5122268fdb3d4c980f7"
+      "sourceType": "github"
     },
     "caveman": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "ac5fb2168c653fa5d660b5f510a4688d210717c7e10eb8fd91ef0d9b59f4e96e"
+      "sourceType": "github"
     },
     "caveman-commit": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "89fd592e14079fc99a3ccd4dfca5d609bac6a0252e4ec4e3939f1497e53c4cbe"
+      "sourceType": "github"
     },
     "caveman-compress": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "4f3cad023d7153f247fa6d9fda7b39477ee9c0c08054b8740c9a9dd9ec26aed7"
+      "sourceType": "github"
     },
     "caveman-help": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "3468ac41877d388fc19d902ed9d442cd36609bd9e8d16205c41b362f481ea731"
+      "sourceType": "github"
     },
     "caveman-review": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "368a26f2b079ffe0d584f48006524f65cf997cb9369411aa8c6ead216dee22eb"
+      "sourceType": "github"
     },
     "compress": {
+      "computedHash": "",
       "source": "JuliusBrussee/caveman",
-      "sourceType": "github",
-      "computedHash": "f71138e885d3e0df8c78b4814554ae146a1a6dbe76bafcc32e95f2ba6d4073c9"
+      "sourceType": "github"
     },
     "expo-api-routes": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "267bd3bfa27718103a74458df1e875ff6f6db31cba2ebe1d8a527cf25da39761"
+      "sourceType": "github"
     },
     "expo-cicd-workflows": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "6cd9fa605a8144d424daa02489633fa0b0fcb15d74e29d0d23e6d6d894fc51df"
+      "sourceType": "github"
     },
     "expo-deployment": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "2a26de7ec3faaf19333ec5660152e5e711ef000a29d75324dff51967bc382755"
+      "sourceType": "github"
     },
     "expo-dev-client": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "ea568acdc9036b82b969159757456e9a4cdfae7f645ac2fad5fdf0f734f53568"
+      "sourceType": "github"
     },
     "expo-module": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "1ceba87ce33e5954ad37770d268f5937fd7ed6ecd707f7968f0f78d4eef711da"
+      "sourceType": "github"
     },
     "expo-tailwind-setup": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "16c53e80cacd65369acfd8a4f5cf06a60083cc6d980127b4b2e384b81ce0e547"
+      "sourceType": "github"
     },
     "frontend-design": {
+      "computedHash": "",
       "source": "anthropics/skills",
-      "sourceType": "github",
-      "computedHash": "516bd2154eb843a8240e43d5b285229129853114ad7075a5e141e1c08e408c84"
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "ffe5389fa7e3e17b82239604f6837ea1b15e47d6",
+      "computedHash": "f34f224228e2b70c9d32ea14a2ccf90363811e55936fe1f43e7b6d81b966023e",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
     },
     "mobile-design": {
+      "computedHash": "",
       "source": "sickn33/antigravity-awesome-skills",
-      "sourceType": "github",
-      "computedHash": "856ea34ed7f67bed22055b2f6a638b03e7cb10bd796da1b0973358da19e2e96b"
+      "sourceType": "github"
     },
     "native-data-fetching": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "1127a1ab326935169ecf92ffda2d9fc04dc1450a7eecfbafd5157fa9c0126d31"
+      "sourceType": "github"
     },
     "shadcn": {
+      "computedHash": "",
       "source": "shadcn/ui",
-      "sourceType": "github",
-      "computedHash": "77faba608ea949351d1757e29e6cb726f6ec5937f7595be0593038a7d2d76bb9"
+      "sourceType": "github"
     },
     "tailwind-design-system": {
+      "computedHash": "",
       "source": "wshobson/agents",
-      "sourceType": "github",
-      "computedHash": "f54f39ce967af3a4bba1f662c3600f0253467508d5fbbc7c545c67e102da2253"
+      "sourceType": "github"
     },
     "tailwindcss-mobile-first": {
+      "computedHash": "",
       "source": "josiahsiegel/claude-plugin-marketplace",
-      "sourceType": "github",
-      "computedHash": "cee13fac4a6d97262a5dfead1d16ae04388136b01b1a8448820a5ec3101c4c09"
+      "sourceType": "github"
     },
     "tauri-v2": {
+      "computedHash": "",
       "source": "nodnarbnitram/claude-code-extensions",
-      "sourceType": "github",
-      "computedHash": "a333d119fa97f6a4c72d7f5a0e7c44c1c614254b8d67383f83ff23ac1af2afb0"
+      "sourceType": "github"
     },
     "tdd": {
+      "computedHash": "",
       "source": "mattpocock/skills",
-      "sourceType": "github",
-      "computedHash": "e4453d2f51a009f6b49876cc4d46ce452194c54ea931d4a552a0eb0e9dd24c27"
+      "sourceType": "github"
     },
     "upgrading-expo": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "7ccc3de855963fcfd8fa25a81a0baa98e165be0ae46577b736367c104959c30a"
+      "sourceType": "github"
     },
     "use-dom": {
+      "computedHash": "",
       "source": "expo/skills",
-      "sourceType": "github",
-      "computedHash": "63a18bc2e07d18313aa9749bbb59c542c9b141424c56bd5514907be276c5bf80"
+      "sourceType": "github"
     },
     "vercel-composition-patterns": {
+      "computedHash": "",
       "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "computedHash": "575757e3e25761c8c562d6e395d29f0b76c98b1273c0bd72d88e6ab1bc9c7d42"
+      "sourceType": "github"
     },
     "vercel-react-best-practices": {
+      "computedHash": "",
       "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "computedHash": "9fb08ab39585f6f770d0c1c735f83e619aba2089d7ad50ba2a305eff715e08b9"
+      "sourceType": "github"
     },
     "vercel-react-native-skills": {
+      "computedHash": "",
       "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "computedHash": "41d24eafa7c3d82e270439808f7cfbc4d51aeb2d14f2809a2267c16275784d06"
+      "sourceType": "github"
     },
     "vercel-react-view-transitions": {
+      "computedHash": "",
       "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
-      "computedHash": "c8952fc9127fa0564d0cb71dccb4215a5608ac933b5831104f09173a97a46f85"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

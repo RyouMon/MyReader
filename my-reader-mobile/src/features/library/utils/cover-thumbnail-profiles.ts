@@ -1,4 +1,5 @@
-import { PixelRatio } from "react-native"
+import { useCallback, useState } from "react"
+import { type LayoutChangeEvent, PixelRatio, Platform } from "react-native"
 
 import {
   LIBRARY_GRID_CARD_GAP,
@@ -9,9 +10,79 @@ import {
   LIBRARY_GRID_PADDING_X,
 } from "@/src/config/library-list-performance"
 
+const ANDROID_RAIL_BREAKPOINT = 600
+const ANDROID_RAIL_WIDTH = 88
+
 export type CoverThumbnailSize = {
   widthPx: number
   heightPx: number
+}
+
+export function resolveAvailableLibraryGridWidth(
+  windowWidth: number,
+  leftInset = 0,
+  rightInset = 0,
+): number {
+  if (Platform.OS === "android" && windowWidth >= ANDROID_RAIL_BREAKPOINT) {
+    return Math.max(
+      320,
+      windowWidth - (ANDROID_RAIL_WIDTH + leftInset + rightInset),
+    )
+  }
+  return Math.max(320, windowWidth - leftInset - rightInset)
+}
+
+export function resolveMeasuredGridContainerWidth(
+  innerRowWidth: number,
+  isGridView: boolean,
+): number {
+  return (
+    innerRowWidth +
+    (isGridView ? LIBRARY_GRID_PADDING_X * 2 - LIBRARY_GRID_CARD_GAP : 0)
+  )
+}
+
+export function useMeasuredGridWidth(
+  windowWidth: number,
+  leftInset: number,
+  rightInset: number,
+  isGridView: boolean,
+) {
+  const fallbackWidth = resolveAvailableLibraryGridWidth(
+    windowWidth,
+    leftInset,
+    rightInset,
+  )
+  const [measured, setMeasured] = useState<{
+    fallback: number
+    width: number
+  } | null>(null)
+
+  const onInnerRowLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const innerWidth = event.nativeEvent.layout.width
+      if (innerWidth <= 0) return
+      const nextWidth = resolveMeasuredGridContainerWidth(
+        innerWidth,
+        isGridView,
+      )
+      setMeasured((prev) =>
+        prev &&
+        prev.fallback === fallbackWidth &&
+        Math.abs(prev.width - nextWidth) < 1
+          ? prev
+          : { fallback: fallbackWidth, width: nextWidth },
+      )
+    },
+    [fallbackWidth, isGridView],
+  )
+
+  const availableWidth =
+    measured && measured.fallback === fallbackWidth
+      ? measured.width
+      : fallbackWidth
+
+  return { availableWidth, onInnerRowLayout }
 }
 
 export function resolveLibraryGridColumns(containerWidth: number): number {

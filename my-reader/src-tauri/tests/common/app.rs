@@ -108,6 +108,7 @@ impl TestApp {
                 my_reader_lib::commands::progress::set_reading_progress::<MockRuntime>,
                 my_reader_lib::commands::progress::list_reading_position_candidates::<MockRuntime>,
                 reading_statistics_commands::add_reading_session_interval::<MockRuntime>,
+                reading_statistics_commands::get_reading_statistics::<MockRuntime>,
                 my_reader_lib::commands::annotation::list_reader_annotations::<MockRuntime>,
                 my_reader_lib::commands::annotation::add_reader_annotation::<MockRuntime>,
                 my_reader_lib::commands::annotation::update_reader_annotation::<MockRuntime>,

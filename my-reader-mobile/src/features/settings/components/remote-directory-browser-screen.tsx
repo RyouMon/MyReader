@@ -348,15 +348,6 @@ export function RemoteDirectoryBrowserScreen({
             libraryAction === "create"
               ? t("addLibrary.selectSaveLocation")
               : t("addLibrary.selectLibraryLocation"),
-          back: "hidden" as const,
-          left: [
-            {
-              label: t("back"),
-              onPress: () => router.back(),
-              iosSfSymbol: "chevron.left" as const,
-              iconOnly: true,
-            },
-          ],
         }
       : {}),
     backTitle: t("reader.back"),

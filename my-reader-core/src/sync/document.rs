@@ -121,6 +121,33 @@ pub struct CatalogBookValue {
     pub timestamp: String,
     pub last_modified: String,
     pub deleted: bool,
+    #[serde(default)]
+    pub comment: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub series: Option<String>,
+    #[serde(default)]
+    pub series_index: Option<String>,
+    #[serde(default)]
+    pub publisher: Option<String>,
+    #[serde(default)]
+    pub languages: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogBookMetadataPatch {
+    #[serde(default)]
+    pub comment: Option<Option<String>>,
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub series: Option<Option<String>>,
+    #[serde(default)]
+    pub series_index: Option<Option<String>>,
+    #[serde(default)]
+    pub publisher: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -400,6 +427,46 @@ fn validate_catalog_book(value: &CatalogBookValue) -> Result<(), SyncError> {
     if value.timestamp.is_empty() || value.last_modified.is_empty() {
         return Err(sync_error("Catalog book timestamps are invalid"));
     }
+    if value
+        .comment
+        .as_deref()
+        .is_some_and(|comment| comment.trim().is_empty())
+    {
+        return Err(sync_error("Catalog book comment is invalid"));
+    }
+    if value.tags.iter().any(|tag| tag.trim().is_empty()) {
+        return Err(sync_error("Catalog book tags are invalid"));
+    }
+    if value
+        .series
+        .as_deref()
+        .is_some_and(|series| series.trim().is_empty())
+    {
+        return Err(sync_error("Catalog book series is invalid"));
+    }
+    if value.series_index.as_deref().is_some_and(|raw| {
+        raw.trim().is_empty()
+            || raw
+                .parse::<f64>()
+                .ok()
+                .is_none_or(|parsed| !parsed.is_finite())
+    }) {
+        return Err(sync_error("Catalog book series index is invalid"));
+    }
+    if value
+        .publisher
+        .as_deref()
+        .is_some_and(|publisher| publisher.trim().is_empty())
+    {
+        return Err(sync_error("Catalog book publisher is invalid"));
+    }
+    if value
+        .languages
+        .iter()
+        .any(|language| language.trim().is_empty())
+    {
+        return Err(sync_error("Catalog book languages are invalid"));
+    }
     Ok(())
 }
 
@@ -507,6 +574,131 @@ fn replace_catalog_book_authors(
     Ok(())
 }
 
+fn catalog_book_optional_string(
+    doc: &AutoCommit,
+    object: &automerge::ObjId,
+    key: &str,
+) -> Result<Option<String>, SyncError> {
+    let Some((value, _)) = doc
+        .get(object, key)
+        .map_err(|error| sync_error(format!("Failed to read catalog book {key}: {error}")))?
+    else {
+        return Ok(None);
+    };
+    if matches!(value, Value::Scalar(ref s) if matches!(s.as_ref(), ScalarValue::Null)) {
+        return Ok(None);
+    }
+    let text = value
+        .to_str()
+        .map(str::trim)
+        .ok_or_else(|| sync_error(format!("Catalog book {key} is invalid")))?;
+    Ok((!text.is_empty()).then(|| text.to_owned()))
+}
+
+fn catalog_book_optional_list(
+    doc: &AutoCommit,
+    object: &automerge::ObjId,
+    key: &str,
+) -> Result<Vec<String>, SyncError> {
+    let Some((value, list_object)) = doc
+        .get(object, key)
+        .map_err(|error| sync_error(format!("Failed to read catalog book {key}: {error}")))?
+    else {
+        return Ok(Vec::new());
+    };
+    if value != Value::Object(ObjType::List) {
+        return Err(sync_error(format!("Catalog book {key} is not a list")));
+    }
+    (0..doc.length(&list_object))
+        .map(|index| {
+            doc.get(&list_object, index)
+                .map_err(|error| {
+                    sync_error(format!("Failed to read catalog book {key} item: {error}"))
+                })?
+                .and_then(|(item, _)| {
+                    item.to_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                })
+                .ok_or_else(|| sync_error(format!("Catalog book {key} item is invalid")))
+        })
+        .collect()
+}
+
+fn put_optional_catalog_string(
+    doc: &mut AutoCommit,
+    object: &automerge::ObjId,
+    key: &str,
+    next: Option<&str>,
+) -> Result<(), SyncError> {
+    let current = catalog_book_optional_string(doc, object, key)?;
+    match next.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(trimmed) => {
+            if current.as_deref() != Some(trimmed) {
+                doc.put(object, key, trimmed).map_err(|error| {
+                    sync_error(format!("Failed to update catalog book {key}: {error}"))
+                })?;
+            }
+        }
+        None => {
+            if current.is_some() {
+                doc.delete(object, key).map_err(|error| {
+                    sync_error(format!("Failed to clear catalog book {key}: {error}"))
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn put_optional_catalog_list(
+    doc: &mut AutoCommit,
+    object: &automerge::ObjId,
+    key: &str,
+    items: &[String],
+) -> Result<(), SyncError> {
+    let current = catalog_book_optional_list(doc, object, key)?;
+    if current == items {
+        return Ok(());
+    }
+    if items.is_empty() {
+        if doc
+            .get(object, key)
+            .map_err(|error| sync_error(format!("Failed to read catalog book {key}: {error}")))?
+            .is_some()
+        {
+            doc.delete(object, key).map_err(|error| {
+                sync_error(format!("Failed to clear catalog book {key}: {error}"))
+            })?;
+        }
+        return Ok(());
+    }
+    let list_object = match doc
+        .get(object, key)
+        .map_err(|error| sync_error(format!("Failed to read catalog book {key}: {error}")))?
+    {
+        Some((Value::Object(ObjType::List), existing)) => {
+            for _ in 0..doc.length(&existing) {
+                doc.delete(&existing, 0).map_err(|error| {
+                    sync_error(format!("Failed to remove catalog book {key} item: {error}"))
+                })?;
+            }
+            existing
+        }
+        _ => doc
+            .put_object(object, key, ObjType::List)
+            .map_err(|error| sync_error(format!("Failed to create catalog book {key}: {error}")))?,
+    };
+    for (index, item) in items.iter().enumerate() {
+        doc.insert(&list_object, index, item.as_str())
+            .map_err(|error| {
+                sync_error(format!("Failed to write catalog book {key} item: {error}"))
+            })?;
+    }
+    Ok(())
+}
+
 pub fn create_catalog_book(
     doc: &mut AutoCommit,
     value: &CatalogBookValue,
@@ -546,6 +738,12 @@ pub fn create_catalog_book(
         doc.insert(&authors, index, author.as_str())
             .map_err(|error| sync_error(format!("Failed to write catalog author: {error}")))?;
     }
+    put_optional_catalog_string(doc, &object, "comment", value.comment.as_deref())?;
+    put_optional_catalog_list(doc, &object, "tags", &value.tags)?;
+    put_optional_catalog_string(doc, &object, "series", value.series.as_deref())?;
+    put_optional_catalog_string(doc, &object, "seriesIndex", value.series_index.as_deref())?;
+    put_optional_catalog_string(doc, &object, "publisher", value.publisher.as_deref())?;
+    put_optional_catalog_list(doc, &object, "languages", &value.languages)?;
     doc.commit_with(
         CommitOptions::default()
             .with_message("myreader:create-catalog-book")
@@ -554,11 +752,32 @@ pub fn create_catalog_book(
     .ok_or_else(|| sync_error("Catalog book creation was empty"))
 }
 
+#[cfg(test)]
 pub fn update_catalog_book_metadata(
     doc: &mut AutoCommit,
     uuid: &str,
     title: &str,
     authors: &[String],
+    last_modified: &str,
+    recorded_at: i64,
+) -> Result<ChangeHash, SyncError> {
+    update_catalog_book_metadata_with_patch(
+        doc,
+        uuid,
+        title,
+        authors,
+        &CatalogBookMetadataPatch::default(),
+        last_modified,
+        recorded_at,
+    )
+}
+
+pub fn update_catalog_book_metadata_with_patch(
+    doc: &mut AutoCommit,
+    uuid: &str,
+    title: &str,
+    authors: &[String],
+    patch: &CatalogBookMetadataPatch,
     last_modified: &str,
     recorded_at: i64,
 ) -> Result<ChangeHash, SyncError> {
@@ -570,6 +789,27 @@ pub fn update_catalog_book_metadata(
     {
         return Err(sync_error("Catalog book metadata is invalid"));
     }
+    if patch
+        .tags
+        .as_ref()
+        .is_some_and(|tags| tags.iter().any(|tag| tag.trim().is_empty()))
+    {
+        return Err(sync_error("Catalog book tags are invalid"));
+    }
+    if patch
+        .series_index
+        .as_ref()
+        .and_then(|opt| opt.as_deref())
+        .is_some_and(|raw| {
+            raw.trim().is_empty()
+                || raw
+                    .parse::<f64>()
+                    .ok()
+                    .is_none_or(|parsed| !parsed.is_finite())
+        })
+    {
+        return Err(sync_error("Catalog book series index is invalid"));
+    }
     let object = catalog_book_object(doc, uuid)?;
     if catalog_book_string(doc, &object, "title")? != title {
         doc.put(&object, "title", title)
@@ -577,6 +817,21 @@ pub fn update_catalog_book_metadata(
     }
     if catalog_book_authors(doc, &object)? != authors {
         replace_catalog_book_authors(doc, &object, authors)?;
+    }
+    if let Some(ref comment) = patch.comment {
+        put_optional_catalog_string(doc, &object, "comment", comment.as_deref())?;
+    }
+    if let Some(ref tags) = patch.tags {
+        put_optional_catalog_list(doc, &object, "tags", tags)?;
+    }
+    if let Some(ref series) = patch.series {
+        put_optional_catalog_string(doc, &object, "series", series.as_deref())?;
+    }
+    if let Some(ref series_index) = patch.series_index {
+        put_optional_catalog_string(doc, &object, "seriesIndex", series_index.as_deref())?;
+    }
+    if let Some(ref publisher) = patch.publisher {
+        put_optional_catalog_string(doc, &object, "publisher", publisher.as_deref())?;
     }
     doc.put(&object, "lastModified", last_modified)
         .map_err(|error| sync_error(format!("Failed to update catalog book: {error}")))?;
@@ -643,6 +898,12 @@ pub fn catalog_book_projections(doc: &AutoCommit) -> Result<Vec<CatalogBookValue
                 timestamp: catalog_book_string(doc, &object, "timestamp")?,
                 last_modified: catalog_book_string(doc, &object, "lastModified")?,
                 deleted,
+                comment: catalog_book_optional_string(doc, &object, "comment")?,
+                tags: catalog_book_optional_list(doc, &object, "tags")?,
+                series: catalog_book_optional_string(doc, &object, "series")?,
+                series_index: catalog_book_optional_string(doc, &object, "seriesIndex")?,
+                publisher: catalog_book_optional_string(doc, &object, "publisher")?,
+                languages: catalog_book_optional_list(doc, &object, "languages")?,
             };
             validate_catalog_book(&value)?;
             Ok(value)
@@ -1292,6 +1553,12 @@ mod tests {
             timestamp: "2026-08-02T00:00:00Z".into(),
             last_modified: "2026-08-02T00:00:00Z".into(),
             deleted: false,
+            comment: None,
+            tags: Vec::new(),
+            series: None,
+            series_index: None,
+            publisher: None,
+            languages: Vec::new(),
         }
     }
 

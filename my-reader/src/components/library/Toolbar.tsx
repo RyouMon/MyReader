@@ -126,12 +126,18 @@ export default function Toolbar({
               variant: searchQuery || tokens.length ? "secondary" : "ghost",
               size: "icon-sm",
             }),
-            "toolbar-search-trigger hidden",
+            "toolbar-search-trigger relative hidden",
           )}
           title={t("library.searchPlaceholder")}
           aria-label={t("library.searchPlaceholder")}
         >
           <Search />
+          {(Boolean(searchQuery.trim()) || tokens.length > 0) && (
+            <span
+              aria-hidden
+              className="absolute top-1 end-1 size-1.5 rounded-full bg-primary"
+            />
+          )}
         </PopoverTrigger>
         <PopoverContent
           align="start"

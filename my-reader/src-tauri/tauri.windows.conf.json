@@ -4,8 +4,9 @@
     "windows": [
       {
         "title": "MyReader",
-        "width": 800,
-        "height": 600,
+        "width": 1180,
+        "height": 780,
+        "center": true,
         "minWidth": 450,
         "minHeight": 450,
         "decorations": false,

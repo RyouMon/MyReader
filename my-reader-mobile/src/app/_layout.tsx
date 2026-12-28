@@ -9,12 +9,11 @@ import {
   ThemeProvider as NavigationThemeProvider,
 } from "expo-router/react-navigation"
 import { StatusBar } from "expo-status-bar"
-import { type ComponentProps, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { Platform, View as RNView } from "react-native"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { NotifierWrapper } from "react-native-notifier"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { DiagnosticsRuntime } from "@/src/components/diagnostics-runtime"
 import { ErrorBoundary } from "@/src/components/error-boundary"
 import { setAlertStatusBarPreferredStyle } from "@/src/constants/alert-with-status-bar"
@@ -159,7 +158,8 @@ function RootNavigator() {
               headerShown: false,
               presentation: "formSheet",
               sheetAllowedDetents: [0.85],
-              sheetGrabberVisible: false,
+              sheetCornerRadius: 24,
+              sheetGrabberVisible: true,
             }}
           />
           <Stack.Screen
@@ -205,17 +205,6 @@ function RootNavigator() {
   )
 }
 
-type NotifierChildren = ComponentProps<typeof NotifierWrapper>["children"]
-
-function NotifierWithSafeArea({ children }: { children: NotifierChildren }) {
-  const { top } = useSafeAreaInsets()
-  return (
-    <NotifierWrapper containerStyle={{ marginTop: top }}>
-      {children}
-    </NotifierWrapper>
-  )
-}
-
 export default function RootLayout() {
   // RN 运行时在首次渲染前已就绪，此处调用是最早的安全时机。
   // setupGlobalErrorHandler 内部有幂等保护，重渲染不会重复注册。
@@ -234,7 +223,7 @@ export default function RootLayout() {
           <AppLanguageProvider>
             <ErrorBoundary>
               <DiagnosticsRuntime />
-              <NotifierWithSafeArea>
+              <NotifierWrapper>
                 <RNView
                   ref={transitionRootRef}
                   collapsable={false}
@@ -242,7 +231,7 @@ export default function RootLayout() {
                 >
                   <RootNavigator />
                 </RNView>
-              </NotifierWithSafeArea>
+              </NotifierWrapper>
             </ErrorBoundary>
           </AppLanguageProvider>
         </ThemeProvider>

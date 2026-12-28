@@ -1,7 +1,12 @@
 package com.myreader.readium.reader
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import com.myreader.readium.Converters.readiumLocatorToMap
 import com.myreader.readium.Types.TtsEngineConfigRecord
 import com.myreader.readium.Types.TtsSynthesisCompletionRecord
@@ -247,12 +252,20 @@ class EpubTtsController(
   private var highlightedLocator: Locator? = null
   private var followedLocator: Locator? = null
   private var followNavigationJob: Job? = null
+  private var audioFocusRequest: AudioFocusRequest? = null
+  private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+    when (change) {
+      AudioManager.AUDIOFOCUS_LOSS,
+      AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause()
+    }
+  }
   private val startLocatorTokenizer = StartLocatorTextTokenizer(
     if (config.granularity == "paragraph") TextUnit.Paragraph else TextUnit.Sentence
   )
 
   suspend fun start(from: Locator?) {
     close(emitState = false)
+    requestAudioFocus()
     onStateChange(mapOf("state" to "loading"))
     val initialLocator = from ?: visualNavigator.firstVisibleElementLocator()
     startLocatorTokenizer.reset(initialLocator?.text)
@@ -413,10 +426,12 @@ class EpubTtsController(
   }
 
   fun play() {
+    requestAudioFocus()
     navigator?.play()
   }
 
   fun pause() {
+    remoteProvider?.engine?.markPausing()
     navigator?.pause()
   }
 
@@ -427,10 +442,12 @@ class EpubTtsController(
   }
 
   fun previous() {
+    remoteProvider?.engine?.clearPausedState()
     navigator?.skipToPreviousUtterance()
   }
 
   fun next() {
+    remoteProvider?.engine?.clearPausedState()
     navigator?.skipToNextUtterance()
   }
 
@@ -453,6 +470,7 @@ class EpubTtsController(
     remoteBufferingKey = null
     followedLocator = null
     clearHighlight()
+    abandonAudioFocus()
     if (emitState) onStateChange(mapOf("state" to "stopped"))
   }
 
@@ -540,6 +558,34 @@ class EpubTtsController(
 
   private fun fail(message: String) {
     clearHighlight()
+    abandonAudioFocus()
     onStateChange(mapOf("state" to "error", "error" to message))
+  }
+
+  private fun requestAudioFocus() {
+    val manager = application.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val request = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(
+          AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        )
+        .setOnAudioFocusChangeListener(audioFocusListener)
+        .build()
+        .also { audioFocusRequest = it }
+      runCatching { manager.requestAudioFocus(request) }
+    }
+  }
+
+  private fun abandonAudioFocus() {
+    val manager = application.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      audioFocusRequest?.let { req ->
+        runCatching { manager.abandonAudioFocusRequest(req) }
+      }
+      audioFocusRequest = null
+    }
   }
 }

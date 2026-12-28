@@ -96,7 +96,7 @@
     "localLibrary": "ローカル ライブラリ ファイル",
     "defaultFormat": "デフォルトの形式: {{format}}",
     "setDefaultFormat": "デフォルトの読み取り形式",
-    "editMetadata": "タイトルと著者を編集する",
+    "editMetadata": "書籍情報を編集",
     "deleteBook": "ライブラリから本を削除します"
   },
   "bookShare": {
@@ -225,7 +225,6 @@
       "deleteTitle": "データソースを削除します"
     },
     "about": {
-      "title": "このアプリについて",
       "description": "バージョン情報とオープンソースライセンス",
       "version": "MyReader v0.1.0"
     },
@@ -426,7 +425,7 @@
       "portRange": "ポートは 1 ～ 65535 でなければなりません",
       "username": "ユーザー名を入力してください",
       "password": "パスワードまたはアプリ固有のパスワードを入力してください",
-      "appKey": "Please enter a Dropbox App Key",
+      "appKey": "Dropbox アプリキーを入力してください",
       "endpoint": "S3 エンドポイントを入力してください。",
       "bucket": "S3 バケットを入力してください。",
       "region": "S3 リージョンを入力してください。",
@@ -439,16 +438,16 @@
     "typeDropboxDesc": "Dropbox クラウド ストレージ",
     "typeS3": "S3 互換ストレージ",
     "typeS3Desc": "S3、MinIO などの互換オブジェクトストレージ",
-    "clientIdLabel": "OAuth client ID",
-    "clientIdPlaceholder": "Desktop OAuth client ID",
-    "appKeyLabel": "Dropbox App Key",
-    "appKeyPlaceholder": "Paste the Dropbox App Key",
-    "clientSecretLabel": "OAuth client secret (optional)",
-    "clientSecretPlaceholder": "Leave blank for a public desktop client",
-    "rootFolderIdLabel": "Google Drive root folder ID (optional)",
-    "rootFolderIdPlaceholder": "Leave blank to use My Drive",
-    "nameLabel": "Display name",
-    "s3EndpointLabel": "S3 endpoint",
+    "clientIdLabel": "OAuth クライアント ID",
+    "clientIdPlaceholder": "デスクトップ用 OAuth クライアント ID",
+    "appKeyLabel": "Dropbox アプリキー",
+    "appKeyPlaceholder": "Dropbox アプリキーを貼り付け",
+    "clientSecretLabel": "OAuth クライアントシークレット（任意）",
+    "clientSecretPlaceholder": "パブリッククライアントの場合は空欄",
+    "rootFolderIdLabel": "Google ドライブのルートフォルダ ID（任意）",
+    "rootFolderIdPlaceholder": "マイドライブを使用する場合は空欄",
+    "nameLabel": "表示名",
+    "s3EndpointLabel": "S3 エンドポイント",
     "s3BucketLabel": "バケット",
     "s3RegionLabel": "リージョン",
     "s3RootPathLabel": "ルートパス（任意）",
@@ -534,7 +533,7 @@
     "annotationLoadFailed": "ノートのロードに失敗しました",
     "annotationSaveFailed": "ハイライトまたはメモを更新できませんでした",
     "confirmDeleteAnnotation": "このハイライトとメモを削除しますか?",
-    "deleteAnnotationDescription": "ハイライトとそのメモはこのデバイスから削除されます。",
+    "deleteAnnotationDescription": "このハイライトとメモは削除され、同期後に接続済みのデバイスからも削除されます。",
     "annotationColors": {
       "yellow": "アンバーイエロー",
       "orange": "テラコッタオレンジ",
@@ -579,8 +578,8 @@
     "fixedLayoutNote": "Thorium と同様: 設定はローカル設定に保存され、次回開いたときにも保持されます。",
     "theme": "テーマ",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "ハイコントラスト 1",
+      "contrast2": "ハイコントラスト 2"
     },
     "fontOptions": {
       "defaultChinese": "デフォルトの中国語",

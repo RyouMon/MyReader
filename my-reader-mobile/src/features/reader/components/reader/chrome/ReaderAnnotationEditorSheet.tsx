@@ -3,16 +3,19 @@ import {
   READER_ANNOTATION_COLORS,
   type ReaderAnnotationColor,
 } from "@my-reader/tools/reader-annotations"
+import MaterialIcons from "@expo/vector-icons/MaterialIcons"
+import { SymbolView } from "expo-symbols"
 import {
   forwardRef,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
 } from "react"
 import { useTranslation } from "react-i18next"
-import { Alert, StyleSheet, type TextInput } from "react-native"
+import { Alert, Platform, StyleSheet, type TextInput } from "react-native"
 
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
 import { useThemePalette } from "@/src/design/tokens"
@@ -50,7 +53,16 @@ export const ReaderAnnotationEditorSheet = forwardRef<
 ) {
   const { i18n, t } = useTranslation()
   const themePalette = useThemePalette()
+  const containerRef = useRef<ReaderAnnotationEditorSheetRef>(null)
   const inputRef = useRef<TextInput>(null)
+  useImperativeHandle(
+    ref,
+    () => ({
+      present: () => containerRef.current?.present(),
+      dismiss: () => containerRef.current?.dismiss(),
+    }),
+    [],
+  )
   const [color, setColor] = useState<ReaderAnnotationColor>("yellow")
   const [note, setNote] = useState("")
   const [editing, setEditing] = useState(false)
@@ -94,13 +106,13 @@ export const ReaderAnnotationEditorSheet = forwardRef<
 
   return (
     <ReaderAnnotationEditorSheetContainer
-      ref={ref}
+      ref={containerRef}
       backgroundColor={palette.sheetSurface}
       pending={pending}
       onDismiss={onDismiss}
     >
       <View className="flex-1 px-5 pb-24">
-        <View className="flex-row items-center">
+        <View className="flex-row items-center justify-between">
           <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
             <Text
               accessibilityRole="header"
@@ -113,6 +125,25 @@ export const ReaderAnnotationEditorSheet = forwardRef<
               {timeLabel}
             </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            accessibilityState={{ disabled: pending }}
+            disabled={pending}
+            hitSlop={6}
+            className="-mr-2.5 h-11 w-11 items-center justify-center"
+            onPress={() => containerRef.current?.dismiss()}
+          >
+            {Platform.OS === "ios" ? (
+              <SymbolView
+                name="xmark"
+                size={18}
+                tintColor={palette.textMuted}
+              />
+            ) : (
+              <MaterialIcons name="close" size={22} color={palette.textMuted} />
+            )}
+          </Pressable>
         </View>
 
         <View

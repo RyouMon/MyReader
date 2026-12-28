@@ -13628,6 +13628,11 @@ export type UpdateBookMetadataRequest = {
   bookId: number;
   title: string;
   authors: Array<string>;
+  comment?: string;
+  tags?: Array<string>;
+  series?: string;
+  seriesIndex?: number;
+  publisher?: string;
   recordedAtMs: number;
 };
 
@@ -13635,7 +13640,13 @@ export type UpdateBookMetadataRequest = {
  * Generated factory for {@link UpdateBookMetadataRequest} record objects.
  */
 export const UpdateBookMetadataRequest = (() => {
-  const defaults = () => ({});
+  const defaults = () => ({
+    comment: undefined,
+    tags: undefined,
+    series: undefined,
+    seriesIndex: undefined,
+    publisher: undefined,
+  });
   const create = (() => {
     return uniffiCreateRecord<
       UpdateBookMetadataRequest,
@@ -13658,6 +13669,11 @@ const FfiConverterTypeUpdateBookMetadataRequest = (() => {
         bookId: FfiConverterFloat64.read(from),
         title: FfiConverterString.read(from),
         authors: FfiConverterSequenceString.read(from),
+        comment: FfiConverterOptionalString.read(from),
+        tags: FfiConverterOptionalSequenceString.read(from),
+        series: FfiConverterOptionalString.read(from),
+        seriesIndex: FfiConverterOptionalFloat64.read(from),
+        publisher: FfiConverterOptionalString.read(from),
         recordedAtMs: FfiConverterFloat64.read(from),
       };
     }
@@ -13665,6 +13681,11 @@ const FfiConverterTypeUpdateBookMetadataRequest = (() => {
       FfiConverterFloat64.write(value.bookId, into);
       FfiConverterString.write(value.title, into);
       FfiConverterSequenceString.write(value.authors, into);
+      FfiConverterOptionalString.write(value.comment, into);
+      FfiConverterOptionalSequenceString.write(value.tags, into);
+      FfiConverterOptionalString.write(value.series, into);
+      FfiConverterOptionalFloat64.write(value.seriesIndex, into);
+      FfiConverterOptionalString.write(value.publisher, into);
       FfiConverterFloat64.write(value.recordedAtMs, into);
     }
     allocationSize(value: TypeName): number {
@@ -13672,6 +13693,11 @@ const FfiConverterTypeUpdateBookMetadataRequest = (() => {
         FfiConverterFloat64.allocationSize(value.bookId) +
         FfiConverterString.allocationSize(value.title) +
         FfiConverterSequenceString.allocationSize(value.authors) +
+        FfiConverterOptionalString.allocationSize(value.comment) +
+        FfiConverterOptionalSequenceString.allocationSize(value.tags) +
+        FfiConverterOptionalString.allocationSize(value.series) +
+        FfiConverterOptionalFloat64.allocationSize(value.seriesIndex) +
+        FfiConverterOptionalString.allocationSize(value.publisher) +
         FfiConverterFloat64.allocationSize(value.recordedAtMs)
       );
     }
@@ -14828,6 +14854,11 @@ const FfiConverterSequenceTypeTtsArchetypeVoice = new FfiConverterArray(
 // FfiConverter for Array<TtsArchetypeVoice> | undefined
 const FfiConverterOptionalSequenceTypeTtsArchetypeVoice =
   new FfiConverterOptional(FfiConverterSequenceTypeTtsArchetypeVoice);
+
+// FfiConverter for Array<string> | undefined
+const FfiConverterOptionalSequenceString = new FfiConverterOptional(
+  FfiConverterSequenceString,
+);
 
 // FfiConverter for Array<CharacterPassage>
 const FfiConverterSequenceTypeCharacterPassage = new FfiConverterArray(

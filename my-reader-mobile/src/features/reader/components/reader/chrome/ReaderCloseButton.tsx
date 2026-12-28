@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
 
 import { ReaderFloatingIconButton } from "./ReaderFloatingIconButton"
@@ -16,9 +18,10 @@ export default function ReaderCloseButton({
   palette,
   onPress,
 }: Props) {
+  const { t } = useTranslation()
   return (
     <ReaderFloatingIconButton
-      accessibilityLabel="Close reader"
+      accessibilityLabel={t("reader.closeReader")}
       icon="close"
       onPress={onPress}
       palette={palette}

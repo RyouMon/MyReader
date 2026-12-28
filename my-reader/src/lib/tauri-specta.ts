@@ -49,7 +49,13 @@ export const commands = {
 	getSeriesBooks: (libraryId: string | null, seriesName: string, excludeBookId: number | null) => typedError<BookEntry[], ErrorKind>(__TAURI_INVOKE("get_series_books", { libraryId, seriesName, excludeBookId })),
 	importBook: (libraryId: string | null, sourceFilePath: string, title: string | null, authors: string[]) => typedError<ImportBookOutcome, ErrorKind>(__TAURI_INVOKE("import_book", { libraryId, sourceFilePath, title, authors })),
 	requestBookUpload: (libraryId: string, bookUuid: string) => typedError<null, ErrorKind>(__TAURI_INVOKE("request_book_upload", { libraryId, bookUuid })),
-	updateBookMetadata: (libraryId: string | null, bookId: number, title: string, authors: string[]) => typedError<BookEntry, ErrorKind>(__TAURI_INVOKE("update_book_metadata", { libraryId, bookId, title, authors })),
+	updateBookMetadata: (libraryId: string | null, bookId: number, title: string, authors: string[], patch: {
+	comment?: string | null,
+	tags?: string[] | null,
+	series?: string | null,
+	seriesIndex?: number | null,
+	publisher?: string | null,
+} | null) => typedError<BookEntry, ErrorKind>(__TAURI_INVOKE("update_book_metadata", { libraryId, bookId, title, authors, patch })),
 	deleteBook: (libraryId: string | null, bookId: number) => typedError<null, ErrorKind>(__TAURI_INVOKE("delete_book", { libraryId, bookId })),
 	copyBookFilePath: (libraryId: string, bookId: number, format: string) => typedError<null, ErrorKind>(__TAURI_INVOKE("copy_book_file_path", { libraryId, bookId, format })),
 	revealBookFile: (libraryId: string, bookId: number, format: string) => typedError<null, ErrorKind>(__TAURI_INVOKE("reveal_book_file", { libraryId, bookId, format })),
@@ -77,6 +83,7 @@ export const commands = {
 	setReadingProgress: (libraryId: string | null, bookId: number, format: string, locator: any, displayProgression: number | null) => typedError<null, ErrorKind>(__TAURI_INVOKE("set_reading_progress", { libraryId, bookId, format, locator, displayProgression })),
 	listReadingPositionCandidates: (libraryId: string | null, bookId: number, format: string) => typedError<ReadingPositionCandidateDto[], ErrorKind>(__TAURI_INVOKE("list_reading_position_candidates", { libraryId, bookId, format })),
 	addReadingSessionInterval: (libraryId: string | null, id: string, bookId: number, format: string, localDay: string, startedAt: number | null, durationSeconds: number, updatedAt: number | null) => typedError<null, ErrorKind>(__TAURI_INVOKE("add_reading_session_interval", { libraryId, id, bookId, format, localDay, startedAt, durationSeconds, updatedAt })),
+	getReadingStatistics: (libraryId: string | null, startDay: string, endDay: string) => typedError<ReadingStatisticsDto, ErrorKind>(__TAURI_INVOKE("get_reading_statistics", { libraryId, startDay, endDay })),
 	listReaderAnnotations: (libraryId: string | null, bookId: number, format: string) => typedError<ReaderAnnotationDto[], ErrorKind>(__TAURI_INVOKE("list_reader_annotations", { libraryId, bookId, format })),
 	addReaderAnnotation: (libraryId: string | null, bookId: number, format: string, locator: any, color: string, note: string | null) => typedError<ReaderAnnotationDto, ErrorKind>(__TAURI_INVOKE("add_reader_annotation", { libraryId, bookId, format, locator, color, note })),
 	updateReaderAnnotation: (libraryId: string | null, bookId: number, format: string, id: string, color: string, note: string | null) => typedError<ReaderAnnotationDto, ErrorKind>(__TAURI_INVOKE("update_reader_annotation", { libraryId, bookId, format, id, color, note })),
@@ -212,6 +219,14 @@ export type BookIdentifier = {
 	value: string,
 };
 
+export type BookMetadataPatchInput = {
+	comment?: string | null,
+	tags?: string[] | null,
+	series?: string | null,
+	seriesIndex?: number | null,
+	publisher?: string | null,
+};
+
 export type BookNarrationSettingsDto = {
 	bookId: number,
 	scopeId: string,
@@ -289,6 +304,7 @@ export type CharacterSourceDto = {
 };
 
 export type CloudConnectInput = {
+	id?: string | null,
 	provider: CloudProvider,
 	rootFolderId: string | null,
 };
@@ -474,6 +490,7 @@ export type NewLocalDataSourceInput = {
 };
 
 export type NewOnedriveDataSourceInput = {
+	id?: string | null,
 	name: string,
 	clientId: string | null,
 	tenantId: string | null,
@@ -484,6 +501,7 @@ export type NewOnedriveDataSourceInput = {
 };
 
 export type NewWebdavDataSourceInput = {
+	id?: string | null,
 	name: string,
 	endpoint: string,
 	username: string,
@@ -621,6 +639,13 @@ export type ReadingProgressDto = {
 	updatedAt: number | null,
 };
 
+export type ReadingStatisticsDto = {
+	days: { [key in string]: number },
+	totalDurationSeconds: number,
+	longestStreakDays: number,
+	completedBooks: number,
+};
+
 export type ReflowTtsDto = {
 	ttsConfigId?: string,
 	ttsSpeed?: number | null,
@@ -632,6 +657,7 @@ export type ReflowableReaderPreferencesDto = {
 };
 
 export type S3SourceInput = {
+	id?: string | null,
 	name: string,
 	endpoint: string,
 	bucket: string,
@@ -656,6 +682,7 @@ export type SaveTtsProviderInput = {
 };
 
 export type TestWebdavConnectionInput = {
+	id?: string | null,
 	endpoint: string,
 	username: string,
 	password: string,

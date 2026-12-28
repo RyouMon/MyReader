@@ -38,12 +38,16 @@ export function ReaderImageMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
+        onEscapeKeyDown={onClose}
+        onPointerDownOutside={onClose}
+        onInteractOutside={onClose}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DropdownMenuGroup>
           <DropdownMenuItem
             onSelect={() => {
               if (target) onAction("copy", target.source)
+              onClose()
             }}
           >
             <Copy />
@@ -52,6 +56,7 @@ export function ReaderImageMenu({
           <DropdownMenuItem
             onSelect={() => {
               if (target) onAction("save", target.source)
+              onClose()
             }}
           >
             <Download />

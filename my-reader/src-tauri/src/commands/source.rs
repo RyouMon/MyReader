@@ -18,6 +18,8 @@ pub struct NewLocalDataSourceInput {
 #[derive(Debug, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NewWebdavDataSourceInput {
+    #[serde(default)]
+    pub id: Option<String>,
     pub name: String,
     pub endpoint: String,
     pub username: String,
@@ -28,6 +30,8 @@ pub struct NewWebdavDataSourceInput {
 #[derive(Debug, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TestWebdavConnectionInput {
+    #[serde(default)]
+    pub id: Option<String>,
     pub endpoint: String,
     pub username: String,
     pub password: String,
@@ -44,6 +48,8 @@ pub struct OnedriveStartAuthInput {
 #[derive(Debug, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NewOnedriveDataSourceInput {
+    #[serde(default)]
+    pub id: Option<String>,
     pub name: String,
     pub client_id: Option<String>,
     pub tenant_id: Option<String>,
@@ -58,14 +64,17 @@ pub struct NewOnedriveDataSourceInput {
 pub async fn test_webdav_connection(input: TestWebdavConnectionInput) -> Result<(), AppError> {
     let endpoint = input.endpoint.trim();
     let username = input.username.trim();
-    let password = input.password.trim();
+    let password = DataSourceService::resolve_webdav_password_for_test(
+        input.id.as_deref(),
+        input.password.trim(),
+    )?;
     let root_path = input.root_path.as_deref();
     info!(
         "Start to test WebDAV connection. endpoint: \"{}\", username: \"{}\"",
         endpoint, username
     );
     let result =
-        DataSourceService::test_webdav_connection(endpoint, username, password, root_path).await;
+        DataSourceService::test_webdav_connection(endpoint, username, &password, root_path).await;
     match &result {
         Ok(()) => info!(
             "Success to test WebDAV connection. endpoint: \"{}\", username: \"{}\"",
@@ -151,7 +160,8 @@ pub fn add_webdav_data_source<R: tauri::Runtime>(
     );
     let config_path = crate::config::config_path(&common::app_data_dir(&app)?);
     let result = common::with_config_mut_then_persist(&app, &state, |config| {
-        DataSourceService::add_webdav_data_source(
+        DataSourceService::upsert_webdav_data_source(
+            input.id.as_deref(),
             name,
             endpoint,
             username,
@@ -214,7 +224,8 @@ pub fn add_onedrive_data_source<R: tauri::Runtime>(
     );
     let config_path = crate::config::config_path(&common::app_data_dir(&app)?);
     let result = common::with_config_mut_then_persist(&app, &state, |config| {
-        DataSourceService::add_onedrive_data_source(
+        DataSourceService::upsert_onedrive_data_source(
+            input.id.as_deref(),
             name,
             input.client_id.as_deref(),
             input.tenant_id.as_deref(),

@@ -53,6 +53,8 @@ export function ReaderSidePanelFrame({
 
   return (
     <aside
+      aria-hidden={!visible || undefined}
+      {...(!visible ? ({ inert: "" } as Record<string, unknown>) : {})}
       data-side={side}
       data-visible={visible ? "true" : "false"}
       style={style}
@@ -83,7 +85,7 @@ export function ReaderSidePanelHeader({
   onBack,
   backLabel,
   onClose,
-  showCloseButton = false,
+  showCloseButton = Boolean(onClose),
 }: ReaderSidePanelHeaderProps) {
   const { t } = useTranslation()
   return (

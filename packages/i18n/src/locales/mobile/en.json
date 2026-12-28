@@ -12,41 +12,6 @@
     "library": "Library",
     "settings": "Settings"
   },
-  "home": {
-    "title": "Home",
-    "continueReading": "Continue Reading",
-    "noCover": "No Cover",
-    "currentLibrary": "Library: {{name}} · {{count}} books",
-    "viewBooks": "View Books",
-    "reading": "Reading",
-    "recentReading": "Recent Reading",
-    "recentAdded": "Recently Added",
-    "bookCount": "{{count}} books",
-    "readingStats": {
-      "title": "Reading Statistics",
-      "streak": "Reading Streak",
-      "totalDuration": "Total Time",
-      "completed": "Finished",
-      "dayUnit": "d",
-      "hourUnit": "h",
-      "bookUnit": " books",
-      "year": "{{year}}",
-      "previousYear": "Previous year",
-      "nextYear": "Next year",
-      "noRecord": "No record",
-      "readingMinutes": "Read {{count}} min",
-      "weekdays": {
-        "mon": "Mon",
-        "wed": "Wed",
-        "fri": "Fri"
-      }
-    },
-    "noReadingHistory": {
-      "title": "No reading history yet",
-      "detail": "Choose a book from your library to start reading.",
-      "action": "Open Library"
-    }
-  },
   "library": {
     "allLibraries": "All libraries",
     "importingBook": "Importing…",
@@ -358,7 +323,7 @@
       "notePlaceholder": "Write a thought (optional)",
       "editNoteHint": "Tap to edit the note",
       "deleteTitle": "Delete highlight?",
-      "deleteMessage": "The highlight and its note will be removed from this device.",
+      "deleteMessage": "The highlight and its note will be deleted, and removed from connected devices after syncing.",
       "colors": {
         "yellow": "Amber",
         "orange": "Terracotta",
@@ -430,12 +395,12 @@
     "themeSepia": "Sepia",
     "themeGreen": "Green",
     "themeOcean": "Ocean",
-    "themeContrast1": "HC1",
+    "themeContrast1": "High Contrast 1",
     "themeNight": "Night",
-    "themeContrast2": "HC2",
+    "themeContrast2": "High Contrast 2",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "High Contrast 1",
+      "contrast2": "High Contrast 2"
     },
     "layoutScroll": "Scroll",
     "layoutPaginate": "Paginate",
@@ -451,13 +416,11 @@
       "lxgwWenkai": "LXGW WenKai",
       "oldStyle": "Old Style",
       "modern": "Modern Serif",
-      "humanist": "Humanist Sans",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "IA Writer"
+      "humanist": "Humanist Sans"
     },
     "moreActions": "More Actions",
-    "closeReader": "Close Reader"
+    "closeReader": "Close reader",
+    "column2": "Always Two"
   },
   "bookDetail": {
     "title": "Book Details",
@@ -473,7 +436,6 @@
     "bookTitle": "Title",
     "titleSort": "Title Sort",
     "authors": "Authors",
-    "authorSort": "Author Sort",
     "pubDate": "Pub Date",
     "language": "Language",
     "publisher": "Publisher",
@@ -776,7 +738,7 @@
     "defaultFormat": "Default reading format: {{format}}",
     "deleteDownload": "Delete downloaded file",
     "share": "Share",
-    "editMetadata": "Edit Title and Authors",
+    "editMetadata": "Edit Book Information",
     "deleteBook": "Delete Book",
     "deleteConfirmTitle": "Delete Book",
     "deleteConfirmDetail": "Delete “{{title}}” and its book file from this library?",

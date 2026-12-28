@@ -273,7 +273,7 @@ describe("BookMoreMenu", () => {
     )
 
     await user.click(screen.getByRole("button", { name: "更多操作" }))
-    await user.click(screen.getByRole("menuitem", { name: "修改书名与作者" }))
+    await user.click(screen.getByRole("menuitem", { name: "修改图书信息" }))
     expect(onEditMetadata).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByRole("button", { name: "更多操作" }))

@@ -652,6 +652,12 @@ impl CatalogService {
         let crate::services::publication_analysis::PublicationAnalysis {
             title: analyzed_title,
             authors: analyzed_authors,
+            description: analyzed_description,
+            tags: analyzed_tags,
+            publisher: analyzed_publisher,
+            languages: analyzed_languages,
+            series: analyzed_series,
+            series_index: analyzed_series_index,
             ..
         } = analysis;
         let title = request
@@ -788,24 +794,27 @@ impl CatalogService {
             relative_path: relative_path.clone(),
             recorded_at_ms: request.recorded_at_ms,
         };
+        let effective_series_index =
+            analyzed_series_index.or_else(|| analyzed_series.as_ref().map(|_| 1.0));
+        let series_index_text = effective_series_index.and_then(format_series_index);
         let book = BookEntry {
             id: book_id,
             title: title.clone(),
             title_sort: title.clone(),
             author_sort: authors.join(" & "),
             authors: authors.clone(),
-            tags: Vec::new(),
-            series: None,
-            series_index: None,
+            tags: analyzed_tags.clone(),
+            series: analyzed_series.clone(),
+            series_index: effective_series_index,
             formats: vec![format.clone()],
             has_cover,
             path: book_path.clone(),
             timestamp: Some(timestamp.clone()),
             pubdate: None,
             last_modified: Some(timestamp.clone()),
-            comment: None,
-            publisher: None,
-            languages: Vec::new(),
+            comment: analyzed_description.clone(),
+            publisher: analyzed_publisher.clone(),
+            languages: analyzed_languages.clone(),
             rating: None,
             uuid: Some(book_uuid.clone()),
         };
@@ -848,6 +857,12 @@ impl CatalogService {
                         timestamp: timestamp.clone(),
                         last_modified: timestamp,
                         deleted: false,
+                        comment: analyzed_description,
+                        tags: analyzed_tags,
+                        series: analyzed_series,
+                        series_index: series_index_text,
+                        publisher: analyzed_publisher,
+                        languages: analyzed_languages,
                     },
                     recorded_at: request.recorded_at_ms,
                 },
@@ -892,6 +907,7 @@ impl CatalogService {
         if title.is_empty() {
             return Err(CoreError::Config("BOOK_TITLE_REQUIRED".into()));
         }
+        let patch = build_catalog_metadata_patch(&request)?;
         let authors = normalize_authors(request.authors)?;
         let last_modified = catalog_timestamp(request.recorded_at_ms)?;
         let (_, context, identity) = writable_myreader_context(
@@ -921,6 +937,7 @@ impl CatalogService {
                     uuid: book_uuid,
                     title,
                     authors,
+                    patch,
                     last_modified,
                     recorded_at: request.recorded_at_ms,
                 },
@@ -1267,6 +1284,55 @@ fn normalize_authors(authors: Vec<String>) -> Result<Vec<String>, CoreError> {
         return Err(CoreError::Config("BOOK_AUTHORS_REQUIRED".into()));
     }
     Ok(normalized)
+}
+
+fn format_series_index(value: f64) -> Option<String> {
+    if !value.is_finite() {
+        return None;
+    }
+    if value.fract() == 0.0 && value >= (i64::MIN as f64) && value <= (i64::MAX as f64) {
+        Some(format!("{}", value as i64))
+    } else {
+        Some(value.to_string())
+    }
+}
+
+fn normalize_optional_text(value: Option<String>) -> Option<String> {
+    value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
+fn build_catalog_metadata_patch(
+    request: &UpdateBookMetadataRequest,
+) -> Result<crate::sync::document::CatalogBookMetadataPatch, CoreError> {
+    let comment = request.comment.clone().map(normalize_optional_text);
+    let tags = request.tags.as_ref().map(|raw_tags| {
+        let mut out = Vec::new();
+        for tag in raw_tags {
+            let trimmed = tag.trim();
+            if !trimmed.is_empty() && !out.iter().any(|existing| existing == trimmed) {
+                out.push(trimmed.to_owned());
+            }
+        }
+        out
+    });
+    let series = request.series.clone().map(normalize_optional_text);
+    let series_index = match request.series_index {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(raw)) => {
+            let formatted = format_series_index(raw)
+                .ok_or_else(|| CoreError::Config("BOOK_SERIES_INDEX_INVALID".into()))?;
+            Some(Some(formatted))
+        }
+    };
+    let publisher = request.publisher.clone().map(normalize_optional_text);
+    Ok(crate::sync::document::CatalogBookMetadataPatch {
+        comment,
+        tags,
+        series,
+        series_index,
+        publisher,
+    })
 }
 
 async fn file_mtime_ms(path: &Path) -> Result<i64, CoreError> {
@@ -1950,6 +2016,11 @@ mod tests {
                 book_id: imported.id,
                 title: "The Dispossessed: An Ambiguous Utopia".into(),
                 authors: vec!["Ursula Le Guin".into()],
+                comment: None,
+                tags: None,
+                series: None,
+                series_index: None,
+                publisher: None,
                 recorded_at_ms: 300,
             },
         )

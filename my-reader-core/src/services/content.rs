@@ -921,6 +921,12 @@ mod tests {
                 timestamp: "2026-08-05T00:00:00Z".into(),
                 last_modified: "2026-08-05T00:00:00Z".into(),
                 deleted: false,
+                comment: None,
+                tags: Vec::new(),
+                series: None,
+                series_index: None,
+                publisher: None,
+                languages: Vec::new(),
             }],
         )
         .await

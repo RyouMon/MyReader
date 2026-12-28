@@ -31,6 +31,43 @@ fn not_found_file() -> Response<Vec<u8>> {
     build_response(404, vec![("access-control-allow-origin", "*")], Vec::new())
 }
 
+fn respond_safely(responder: tauri::UriSchemeResponder, response: Response<Vec<u8>>) {
+    #[cfg(target_os = "macos")]
+    {
+        if let Err(exception) = objc2::exception::catch(std::panic::AssertUnwindSafe(|| {
+            responder.respond(response);
+        })) {
+            debug!(
+                "Ignore custom protocol response after WKURLSchemeTask cancellation: {exception:?}"
+            );
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        responder.respond(response);
+    }
+}
+
+fn respond_from_async_task<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    responder: tauri::UriSchemeResponder,
+    response: Response<Vec<u8>>,
+) {
+    #[cfg(target_os = "macos")]
+    {
+        if let Err(err) = app.run_on_main_thread(move || {
+            respond_safely(responder, response);
+        }) {
+            debug!("Skip custom protocol response after app shutdown: {err}");
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        respond_safely(responder, response);
+    }
+}
+
 /// Parse `bookcover://{lib_id}/{base64(book_path)}`.
 fn parse_cover_uri(uri: &tauri::http::Uri) -> Option<(String, String)> {
     let raw_path = uri.path();
@@ -180,12 +217,12 @@ pub fn bookcover_handler<R: tauri::Runtime>(
     let app = ctx.app_handle();
     let app_data_dir = match app.path().app_data_dir() {
         Ok(p) => p,
-        Err(_) => return responder.respond(not_found_cover()),
+        Err(_) => return respond_safely(responder, not_found_cover()),
     };
 
     let (lib_id, book_path) = match parse_cover_uri(request.uri()) {
         Some(v) => v,
-        None => return responder.respond(not_found_cover()),
+        None => return respond_safely(responder, not_found_cover()),
     };
 
     let config: AppConfig = {
@@ -195,12 +232,12 @@ pub fn bookcover_handler<R: tauri::Runtime>(
     };
 
     let Some(lib) = config.libraries.iter().find(|l| l.id == lib_id).cloned() else {
-        return responder.respond(not_found_cover());
+        return respond_safely(responder, not_found_cover());
     };
 
     if lib.is_remote() {
         let Some(data_source_id) = lib.data_source_id.clone() else {
-            return responder.respond(not_found_cover());
+            return respond_safely(responder, not_found_cover());
         };
         let Some(source) = config
             .data_sources
@@ -208,23 +245,25 @@ pub fn bookcover_handler<R: tauri::Runtime>(
             .find(|s| s.id == data_source_id)
             .cloned()
         else {
-            return responder.respond(not_found_cover());
+            return respond_safely(responder, not_found_cover());
         };
 
+        let main_app = app.clone();
         tauri::async_runtime::spawn(async move {
             let response = serve_remote_cover(&lib, &app_data_dir, source, &book_path)
                 .await
                 .unwrap_or_else(|_| not_found_cover());
-            responder.respond(response);
+            respond_from_async_task(&main_app, responder, response);
         });
         return;
     }
 
+    let main_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let response = serve_local_cover(&lib, &app_data_dir, &book_path)
             .await
             .unwrap_or_else(|_| not_found_cover());
-        responder.respond(response);
+        respond_from_async_task(&main_app, responder, response);
     });
 }
 
@@ -317,12 +356,12 @@ pub fn bookfile_handler<R: tauri::Runtime>(
     let app = ctx.app_handle();
     let app_data_dir = match app.path().app_data_dir() {
         Ok(p) => p,
-        Err(_) => return responder.respond(not_found_file()),
+        Err(_) => return respond_safely(responder, not_found_file()),
     };
 
     let (lib_id, book_id, format) = match parse_bookfile_uri(request.uri()) {
         Some(v) => v,
-        None => return responder.respond(not_found_file()),
+        None => return respond_safely(responder, not_found_file()),
     };
 
     let config: AppConfig = {
@@ -332,14 +371,15 @@ pub fn bookfile_handler<R: tauri::Runtime>(
     };
 
     let Some(lib) = config.libraries.iter().find(|l| l.id == lib_id).cloned() else {
-        return responder.respond(not_found_file());
+        return respond_safely(responder, not_found_file());
     };
 
+    let main_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let response = serve_local_book_file(&lib, &app_data_dir, book_id, &format)
             .await
             .unwrap_or_else(|_| not_found_file());
-        responder.respond(response);
+        respond_from_async_task(&main_app, responder, response);
     });
 }
 

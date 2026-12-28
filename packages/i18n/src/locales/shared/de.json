@@ -262,7 +262,14 @@
     },
     "readingProgress": "Lesefortschritt",
     "retry": "Erneut versuchen",
-    "synopsis": "Inhaltsangabe"
+    "synopsis": "Inhaltsangabe",
+    "authorSort": "Autorensortierung",
+    "synopsisLabel": "Zusammenfassung",
+    "tagsLabel": "Schlagwörter",
+    "tagsPlaceholder": "Mehrere Schlagwörter mit Kommas trennen",
+    "seriesLabel": "Reihe",
+    "seriesIndexLabel": "Bandnummer",
+    "publisherLabel": "Verlag"
   },
   "bookRow": {
     "unread": "Ungelesen"
@@ -366,7 +373,10 @@
       "notoSansSc": "Noto Sans SC",
       "notoSerifSc": "Noto Serif SC",
       "sans": "Ohne",
-      "serif": "Serif"
+      "serif": "Serif",
+      "openDyslexic": "OpenDyslexic",
+      "accessibleDfa": "AccessibleDfA",
+      "iaWriterDuospace": "iA Writer Duospace"
     },
     "navigation": "Inhalt",
     "themes": {
@@ -379,7 +389,13 @@
     }
   },
   "settings": {
-    "title": "Einstellungen"
+    "title": "Einstellungen",
+    "about": {
+      "title": "Über MyReader",
+      "versionLabel": "Version",
+      "license": "Open-Source-Lizenz",
+      "licenseValue": "MIT License"
+    }
   },
   "syncStatus": {
     "title": "Synchronisierungsstatus",
@@ -513,5 +529,46 @@
     "creating": "Wird erstellt…",
     "invalid": "Gib einen Ordnernamen ohne / oder \\ ein.",
     "exists": "Eine Datei oder ein Ordner mit diesem Namen existiert bereits."
+  },
+  "home": {
+    "title": "Startseite",
+    "continueReading": "Weiterlesen",
+    "noCover": "Keine Deckung",
+    "currentLibrary": "Bibliothek: {{name}} · {{count}} Bücher",
+    "viewBooks": "Bücher anzeigen",
+    "reading": "Lesen",
+    "recentReading": "Aktuelle Lektüre",
+    "recentAdded": "Zuletzt hinzugefügt",
+    "bookCount": "{{count}} Bücher",
+    "readingStats": {
+      "title": "Lesestatistik",
+      "streak": "Leseserie",
+      "totalDuration": "Gesamtzeit",
+      "completed": "Gelesen",
+      "dayUnit": "d",
+      "hourUnit": "h",
+      "bookUnit": " Bücher",
+      "year": "{{year}}",
+      "previousYear": "Vorheriges Jahr",
+      "nextYear": "Nächstes Jahr",
+      "noRecord": "Kein Eintrag",
+      "readingMinutes": "Lesen Sie {{count}} min",
+      "weekdays": {
+        "mon": "Mo",
+        "wed": "Mi",
+        "fri": "Fr"
+      },
+      "bookUnit_one": " Buch",
+      "bookUnit_other": " Bücher"
+    },
+    "noReadingHistory": {
+      "title": "Noch kein Leseverlauf",
+      "detail": "Wählen Sie ein Buch aus Ihrer Bibliothek aus, um mit dem Lesen zu beginnen.",
+      "action": "Bibliothek öffnen"
+    },
+    "currentLibrary_one": "Bibliothek: {{name}} · {{count}} Buch",
+    "currentLibrary_other": "Bibliothek: {{name}} · {{count}} Bücher",
+    "bookCount_one": "{{count}} Buch",
+    "bookCount_other": "{{count}} Bücher"
   }
 }

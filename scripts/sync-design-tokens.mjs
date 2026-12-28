@@ -424,6 +424,7 @@ $3`,
     ["error", "--danger"],
     ["danger", "--danger"],
     ["brandOnedrive", "--brand-onedrive"],
+    ["dataSourceLocal", "--data-source-local"],
     ["dataSourceWebdav", "--data-source-webdav"],
   ]
 
@@ -482,6 +483,7 @@ $3`,
     ["error", "--danger"],
     ["danger", "--danger"],
     ["brandOnedrive", "--brand-onedrive"],
+    ["dataSourceLocal", "--data-source-local"],
     ["dataSourceWebdav", "--data-source-webdav"],
   ]
 
@@ -537,7 +539,6 @@ $3`,
 function syncReaderTokens(readerTokens, rootVars, darkVars) {
   let output = readerTokens
 
-  const primaryLight = getTokenValue(rootVars, darkVars, "--primary", "light")
   const primaryDark = getTokenValue(rootVars, darkVars, "--primary", "dark")
   const borderStrongDark = getTokenValue(
     rootVars,
@@ -546,34 +547,14 @@ function syncReaderTokens(readerTokens, rootVars, darkVars) {
     "dark",
   )
 
-  output = output.replace(/link:\s*"[^"]*",\n/g, (line) => {
-    if (line.includes("paper") || line.includes("light")) {
-      return `link: "${primaryLight}",\n`
-    }
-    return line
-  })
-
-  output = output.replace(
-    /(paper:\s*\{[\s\S]*?link:\s*)"[^"]*"/m,
-    `$1"${primaryLight}"`,
-  )
-  output = output.replace(
-    /(light:\s*\{[\s\S]*?link:\s*)"[^"]*"/m,
-    `$1"${primaryLight}"`,
-  )
-  output = output.replace(
-    /(dark:\s*\{[\s\S]*?link:\s*)"[^"]*"/m,
-    `$1"${primaryDark}"`,
-  )
-
   output = output.replace(/accent:\s*"[^"]*",/, `accent: "${primaryDark}",`)
   output = output.replace(
     /active:\s*"[^"]*",/,
     `active: "${borderStrongDark}",`,
   )
   output = output.replace(
-    /backgroundColor:\s*active\s*\?\s*"rgba\([^"]*\)"\s*:\s*"rgba\([^"]*\)",/,
-    `backgroundColor: active ? "${rgbaFromHex(primaryDark, 0.12)}" : "rgba(255,255,255,0.05)",`,
+    /surfaceActive:\s*"rgba\([^"]*\)",/,
+    `surfaceActive: "${rgbaFromHex(primaryDark, 0.12)}",`,
   )
 
   return output

@@ -136,7 +136,7 @@ export function SegmentPicker<T extends string>({
   return (
     <SettingsSection>
       {label ? <SectionLabel label={label} color={palette.textMuted} /> : null}
-      <View style={styles.optionGrid}>
+      <View style={styles.segmentRow}>
         {options.map((opt) => {
           const active = value === opt.key
           return (
@@ -341,10 +341,15 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 10,
   },
+  segmentRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
   segmentOption: {
-    flexBasis: "31%",
+    flexBasis: 0,
     flexGrow: 1,
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
   },
   fontOption: {
     flexBasis: "31%",

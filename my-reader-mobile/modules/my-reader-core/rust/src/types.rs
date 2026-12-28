@@ -361,6 +361,16 @@ pub struct UpdateBookMetadataRequest {
     pub book_id: f64,
     pub title: String,
     pub authors: Vec<String>,
+    #[uniffi(default = None)]
+    pub comment: Option<String>,
+    #[uniffi(default = None)]
+    pub tags: Option<Vec<String>>,
+    #[uniffi(default = None)]
+    pub series: Option<String>,
+    #[uniffi(default = None)]
+    pub series_index: Option<f64>,
+    #[uniffi(default = None)]
+    pub publisher: Option<String>,
     pub recorded_at_ms: f64,
 }
 
@@ -1263,14 +1273,33 @@ impl TryFrom<ImportBookRequest> for models::ImportBookRequest {
     }
 }
 
+fn normalize_optional_patch_text(value: Option<String>) -> Option<Option<String>> {
+    value.map(|raw| {
+        let trimmed = raw.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    })
+}
+
 impl TryFrom<UpdateBookMetadataRequest> for models::UpdateBookMetadataRequest {
     type Error = CoreFfiError;
 
     fn try_from(value: UpdateBookMetadataRequest) -> Result<Self, Self::Error> {
+        let series = normalize_optional_patch_text(value.series);
+        let series_index = match (&series, value.series_index) {
+            (Some(None), _) => Some(None),
+            (_, Some(index)) if index.is_finite() => Some(Some(index)),
+            (Some(Some(_)), None) => Some(None),
+            _ => None,
+        };
         Ok(Self {
             book_id: required_i64(value.book_id, "bookId")?,
             title: value.title,
             authors: value.authors,
+            comment: normalize_optional_patch_text(value.comment),
+            tags: value.tags,
+            series,
+            series_index,
+            publisher: normalize_optional_patch_text(value.publisher),
             recorded_at_ms: required_i64(value.recorded_at_ms, "recordedAtMs")?,
         })
     }

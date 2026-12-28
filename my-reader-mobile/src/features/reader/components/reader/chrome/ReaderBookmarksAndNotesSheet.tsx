@@ -1,7 +1,20 @@
 import { BottomSheetModal } from "@expo/ui/community/bottom-sheet"
-import { forwardRef, useCallback, useState } from "react"
+import MaterialIcons from "@expo/vector-icons/MaterialIcons"
+import { SymbolView } from "expo-symbols"
+import {
+  forwardRef,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
-import { View as RNView, StyleSheet } from "react-native"
+import {
+  Platform,
+  Pressable as RNPressable,
+  View as RNView,
+  StyleSheet,
+} from "react-native"
 
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
 import { Pressable, Text, View } from "@/tw"
@@ -72,6 +85,8 @@ const ReaderBookmarksAndNotesSheet = forwardRef<
   ref,
 ) {
   const { t } = useTranslation()
+  const modalRef = useRef<BottomSheetModal>(null)
+  useImperativeHandle(ref, () => modalRef.current as BottomSheetModal, [])
   const [activeTab, setActiveTab] = useState<PanelTab>("bookmarks")
   const [bookmarkResetKey, setBookmarkResetKey] = useState(0)
   const handleDismiss = useCallback(() => {
@@ -86,7 +101,7 @@ const ReaderBookmarksAndNotesSheet = forwardRef<
 
   return (
     <BottomSheetModal
-      ref={ref}
+      ref={modalRef}
       index={READER_TOC_SHEET_INITIAL_INDEX}
       snapPoints={READER_TOC_SHEET_SNAP_POINTS}
       enableDynamicSizing={false}
@@ -94,14 +109,27 @@ const ReaderBookmarksAndNotesSheet = forwardRef<
       backgroundStyle={{ backgroundColor: palette.sheetSurface }}
       onDismiss={handleDismiss}
     >
-      <View className="min-h-12 justify-center px-5 pb-2">
+      <View className="min-h-12 flex-row items-center justify-between px-5 pb-2">
         <Text
           accessibilityRole="header"
-          className="text-lg font-semibold"
+          className="flex-1 text-lg font-semibold"
           style={{ color: palette.text }}
         >
           {t("reader.annotations.title")}
         </Text>
+        <RNPressable
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          hitSlop={6}
+          onPress={() => modalRef.current?.dismiss()}
+          style={styles.closeButton}
+        >
+          {Platform.OS === "ios" ? (
+            <SymbolView name="xmark" size={18} tintColor={palette.textMuted} />
+          ) : (
+            <MaterialIcons name="close" size={22} color={palette.textMuted} />
+          )}
+        </RNPressable>
       </View>
 
       {annotationsAvailable ? (
@@ -177,6 +205,13 @@ const ReaderBookmarksAndNotesSheet = forwardRef<
 export default ReaderBookmarksAndNotesSheet
 
 const styles = StyleSheet.create({
+  closeButton: {
+    width: 44,
+    height: 44,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   tabs: {
     flexDirection: "row",
     gap: 4,

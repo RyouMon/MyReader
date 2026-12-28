@@ -4,28 +4,36 @@ import {
   Platform,
   View as NativeView,
 } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { useThemePalette } from "@/src/design/tokens"
 import { ScrollView, View } from "@/tw"
 import { useDismissSuggestions } from "./suggestions-overlay"
 
+const FLOATING_TAB_CLEARANCE = Platform.OS === "ios" ? 88 : 48
+
 export function Screen({
   children,
   contentContainerClassName,
+  maxWidth,
   scrollEnabled = true,
 }: {
   children: ReactNode
   /** Appended to default horizontal/top padding and bottom inset for scroll content. */
   contentContainerClassName?: string
+  /** Optional max width for centered form layouts on wide tablet viewports. */
+  maxWidth?: number | null
   scrollEnabled?: boolean
 }) {
   const palette = useThemePalette()
+  const insets = useSafeAreaInsets()
   const dismissSuggestions = useDismissSuggestions()
   const frame = useRef<NativeView>(null)
   const [keyboardOffset, setKeyboardOffset] = useState(0)
-  const bottomPad = ["px-4 pt-4 pb-10", contentContainerClassName]
+  const containerClasses = ["px-4 pt-4", contentContainerClassName]
     .filter(Boolean)
     .join(" ")
+  const paddingBottom = Math.max(40, insets.bottom + FLOATING_TAB_CLEARANCE)
 
   const content = (
     <ScrollView
@@ -35,11 +43,18 @@ export function Screen({
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       onScrollBeginDrag={dismissSuggestions}
-      contentContainerClassName={bottomPad}
+      contentContainerClassName={containerClasses}
       scrollEnabled={scrollEnabled}
       style={{ backgroundColor: palette.background }}
     >
-      <View className="gap-5">{children}</View>
+      <View
+        className={maxWidth != null ? "w-full self-center gap-5" : "gap-5"}
+        style={
+          maxWidth != null ? { maxWidth, paddingBottom } : { paddingBottom }
+        }
+      >
+        {children}
+      </View>
     </ScrollView>
   )
 

@@ -1,9 +1,15 @@
 import type { Library } from "@my-reader/tools/types/library"
-import { act, render, screen, waitFor } from "@testing-library/react-native"
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native"
 import { router } from "expo-router"
 import * as mockReact from "react"
 import {
-  Platform,
+  Pressable as mockPressable,
   Text as mockText,
   View as mockView,
   type ColorValue,
@@ -131,8 +137,20 @@ jest.mock("@/src/components", () => ({
 }))
 
 jest.mock("@/src/components/ui", () => ({
-  Button: jest.fn(({ title }: { title: string }) =>
-    mockReact.createElement(mockText, null, title),
+  Button: jest.fn(
+    ({
+      onPress,
+      title,
+    }: {
+      onPress?: () => void
+      title: string
+      variant?: string
+    }) =>
+      mockReact.createElement(
+        mockPressable,
+        { accessibilityLabel: title, accessibilityRole: "button", onPress },
+        mockReact.createElement(mockText, null, title),
+      ),
   ),
   ButtonGroup: jest.fn(({ children }) =>
     mockReact.createElement(mockView, null, children),
@@ -161,23 +179,18 @@ describe("LibraryDetailScreen", () => {
     mockLibraries = [mockLibrary]
   })
 
-  it("should pass a serializable danger color to the Android header", () => {
-    const initialPlatform = Platform.OS
-    Object.defineProperty(Platform, "OS", {
-      configurable: true,
-      value: "android",
-    })
+  it("should render destructive library removal in the body instead of the top header", () => {
+    const { Button } = jest.requireMock("@/src/components/ui")
+    render(<LibraryDetailScreen />)
 
-    try {
-      render(<LibraryDetailScreen />)
-
-      expect(mockDeleteAction?.color).toBe("#b44a3a")
-    } finally {
-      Object.defineProperty(Platform, "OS", {
-        configurable: true,
-        value: initialPlatform,
-      })
-    }
+    expect(mockDeleteAction).toBeUndefined()
+    expect(Button).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "libraryDetail.deleteLibrary",
+        variant: "danger",
+      }),
+      undefined,
+    )
   })
 
   it("should preserve details until dismissal when deleting the current library", async () => {
@@ -190,10 +203,9 @@ describe("LibraryDetailScreen", () => {
 
     const view = render(<LibraryDetailScreen />)
 
-    act(() => {
-      mockDeleteAction?.onPress()
-    })
-    expect(mockDeleteAction?.label).toBe("libraryDetail.deleteLibrary")
+    fireEvent.press(
+      screen.getByRole("button", { name: "libraryDetail.deleteLibrary" }),
+    )
     expect(showAlertWithStatusBarRestore).toHaveBeenCalledWith(
       "libraryDetail.deleteLocal.title",
       "libraryDetail.deleteLocal.message",
@@ -241,11 +253,10 @@ describe("LibraryDetailScreen", () => {
 
     render(<LibraryDetailScreen />)
 
-    act(() => {
-      mockDeleteAction?.onPress()
-    })
+    fireEvent.press(
+      screen.getByRole("button", { name: "libraryDetail.removeLibrary" }),
+    )
 
-    expect(mockDeleteAction?.label).toBe("libraryDetail.removeLibrary")
     expect(showAlertWithStatusBarRestore).toHaveBeenCalledWith(
       "libraryDetail.remove.title",
       "libraryDetail.remove.message",
@@ -269,11 +280,10 @@ describe("LibraryDetailScreen", () => {
     ]
 
     render(<LibraryDetailScreen />)
-    act(() => {
-      mockDeleteAction?.onPress()
-    })
+    fireEvent.press(
+      screen.getByRole("button", { name: "libraryDetail.removeLibrary" }),
+    )
 
-    expect(mockDeleteAction?.label).toBe("libraryDetail.removeLibrary")
     expect(showAlertWithStatusBarRestore).toHaveBeenCalledWith(
       "libraryDetail.remove.title",
       "libraryDetail.remove.message",

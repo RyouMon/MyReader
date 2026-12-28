@@ -14,6 +14,7 @@ use crate::models::OnedriveFolderEntry;
 const GRAPH_ME_URL: &str = "https://graph.microsoft.com/v1.0/me";
 const ONEDRIVE_ROOT_CHILDREN_URL: &str = "https://graph.microsoft.com/v1.0/me/drive/root/children?$filter=folder ne null&$select=name,id,parentReference";
 
+#[allow(clippy::double_must_use)]
 #[async_trait]
 pub trait GraphClient: Send + Sync {
     /// Fetch the current user's `/me` information.

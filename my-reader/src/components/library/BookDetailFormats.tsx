@@ -2,7 +2,6 @@ import { formatFileSize } from "@my-reader/tools/book-metadata"
 import { BookOpen } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { ButtonGroup } from "@/components/ui/button-group"
 import { Progress } from "@/components/ui/progress"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -180,33 +179,31 @@ function BookFormatRow({
         )}
       </td>
       <td className="px-2 py-3 text-center">
-        <div className="flex justify-center">
-          <ButtonGroup>
-            {isReadable ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title={rowReadLabel}
-                aria-label={rowReadLabel}
-                onClick={() => navigateToRead(book.id, fmt)}
-              >
-                <BookOpen />
-              </Button>
-            ) : null}
-            {isRemoteLibrary && activeLibraryId ? (
-              <BookFormatFileAction
-                libraryId={activeLibraryId}
-                bookId={book.id}
-                bookUuid={book.uuid}
-                format={fmt}
-              />
-            ) : null}
-            <BookShareMenu
+        <div className="flex items-center justify-center gap-1.5">
+          {isReadable ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={rowReadLabel}
+              aria-label={rowReadLabel}
+              onClick={() => navigateToRead(book.id, fmt)}
+            >
+              <BookOpen />
+            </Button>
+          ) : null}
+          {isRemoteLibrary && activeLibraryId ? (
+            <BookFormatFileAction
               libraryId={activeLibraryId}
               bookId={book.id}
+              bookUuid={book.uuid}
               format={fmt}
             />
-          </ButtonGroup>
+          ) : null}
+          <BookShareMenu
+            libraryId={activeLibraryId}
+            bookId={book.id}
+            format={fmt}
+          />
         </div>
       </td>
     </tr>

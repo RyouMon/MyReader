@@ -102,7 +102,7 @@ export const desktopZhCN = {
       localLibrary: "本地书库文件",
       defaultFormat: "默认格式：{{format}}",
       setDefaultFormat: "默认阅读格式",
-      editMetadata: "修改书名与作者",
+      editMetadata: "修改图书信息",
       deleteBook: "从书库删除图书",
     },
     bookShare: {
@@ -230,7 +230,6 @@ export const desktopZhCN = {
         deleteTitle: "删除数据源",
       },
       about: {
-        title: "关于",
         description: "版本信息与开源许可",
         version: "MyReader v0.1.0",
       },
@@ -423,8 +422,8 @@ export const desktopZhCN = {
       typeS3Desc: "S3、MinIO 或其他兼容对象存储",
       clientIdLabel: "OAuth 客户端 ID",
       clientIdPlaceholder: "桌面端 OAuth 客户端 ID",
-      appKeyLabel: "Dropbox App Key",
-      appKeyPlaceholder: "粘贴 Dropbox App Key",
+      appKeyLabel: "Dropbox 应用密钥",
+      appKeyPlaceholder: "粘贴 Dropbox 应用密钥",
       clientSecretLabel: "OAuth 客户端密钥（可选）",
       clientSecretPlaceholder: "公开桌面客户端可留空",
       rootFolderIdLabel: "Google Drive 根文件夹 ID（可选）",
@@ -458,7 +457,7 @@ export const desktopZhCN = {
         portRange: "端口范围应为 1-65535",
         username: "请输入用户名",
         password: "请输入密码或应用专用密码",
-        appKey: "请输入 Dropbox App Key",
+        appKey: "请输入 Dropbox 应用密钥",
         endpoint: "请输入 S3 地址",
         bucket: "请输入 S3 存储桶",
         region: "请输入 S3 区域",
@@ -540,7 +539,8 @@ export const desktopZhCN = {
       annotationLoadFailed: "笔记加载失败",
       annotationSaveFailed: "高亮或笔记更新失败",
       confirmDeleteAnnotation: "删除这条高亮与笔记？",
-      deleteAnnotationDescription: "这条高亮及其笔记将从当前设备移除。",
+      deleteAnnotationDescription:
+        "这条高亮及其笔记将被删除，并在同步后从已连接的设备移除。",
       annotationColors: {
         yellow: "琥珀黄",
         orange: "陶土橙",

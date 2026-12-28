@@ -1,3 +1,4 @@
+import type { DataSource } from "@my-reader/tools/types/data-source"
 import type { DesktopTranslationKey } from "@my-reader/i18n/desktop"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -36,11 +37,13 @@ function titleKey(sourceType: CreatableDataSourceType) {
 
 interface AddDataSourceDialogProps {
   open: boolean
+  editingSource?: DataSource | null
   onOpenChange: (open: boolean) => void
 }
 
 export function AddDataSourceDialog({
   open,
+  editingSource = null,
   onOpenChange,
 }: AddDataSourceDialogProps) {
   const { t } = useTranslation()
@@ -48,8 +51,13 @@ export function AddDataSourceDialog({
   const [step, setStep] = useState<AddDataSourceStep>({ kind: "chooseType" })
 
   useEffect(() => {
-    if (open) setStep({ kind: "chooseType" })
-  }, [open])
+    if (!open) return
+    if (editingSource) {
+      setStep({ kind: "form", sourceType: editingSource.type })
+    } else {
+      setStep({ kind: "chooseType" })
+    }
+  }, [editingSource, open])
 
   function closeDialog() {
     setStep({ kind: "chooseType" })
@@ -61,10 +69,14 @@ export function AddDataSourceDialog({
     onOpenChange(nextOpen)
   }
 
+  const effectiveStep: AddDataSourceStep = editingSource
+    ? { kind: "form", sourceType: editingSource.type }
+    : step
+
   const title =
-    step.kind === "chooseType"
+    effectiveStep.kind === "chooseType"
       ? t("addDataSourceForm.label")
-      : t(titleKey(step.sourceType))
+      : t(titleKey(effectiveStep.sourceType))
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -72,7 +84,7 @@ export function AddDataSourceDialog({
         <FlowDialogHeader
           title={title}
           onBack={
-            step.kind === "form"
+            effectiveStep.kind === "form" && !editingSource
               ? () => setStep({ kind: "chooseType" })
               : undefined
           }
@@ -82,7 +94,7 @@ export function AddDataSourceDialog({
         />
 
         <div className="min-h-0 overflow-hidden px-6 py-5">
-          {step.kind === "chooseType" ? (
+          {effectiveStep.kind === "chooseType" ? (
             <div className="grid gap-3">
               <FlowDialogChoice
                 icon={WebdavServerIcon}
@@ -117,8 +129,13 @@ export function AddDataSourceDialog({
             </div>
           ) : (
             <AddDataSourceForm
-              key={step.sourceType}
-              type={step.sourceType}
+              key={
+                editingSource
+                  ? `${editingSource.id}-${effectiveStep.sourceType}`
+                  : effectiveStep.sourceType
+              }
+              type={effectiveStep.sourceType}
+              initialSource={editingSource}
               fillAvailableHeight
               onCreateDataSource={createDataSource}
               onCreated={closeDialog}

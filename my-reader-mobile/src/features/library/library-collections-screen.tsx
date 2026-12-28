@@ -15,15 +15,9 @@ import {
   SectionCard,
   SectionLabel,
 } from "@/src/components"
-import {
-  showAlertWithStatusBarRestore,
-  showErrorAlert,
-} from "@/src/constants/alert-with-status-bar"
+import { showErrorAlert } from "@/src/constants/alert-with-status-bar"
 import { useThemePalette } from "@/src/design/tokens"
-import {
-  importBookFromPicker,
-  switchActiveLibrary,
-} from "@/src/domain/library/hooks/library-actions"
+import { importBookFromPicker } from "@/src/domain/library/hooks/library-actions"
 import { useBookReadingFormat } from "@/src/domain/library/hooks/use-book-reading-format"
 import { useFavoriteBooks } from "@/src/domain/library/hooks/use-favorite-books"
 import { useRecentlyReadBooks } from "@/src/domain/library/hooks/use-recently-read-books"
@@ -184,29 +178,9 @@ export default function LibraryCollectionsScreen() {
     isRemoteSourceType(selectedLibrary?.sourceType) &&
     activeStorageCollections.length > 0
 
-  const applyLibrarySelection = useCallback(
-    (nextLibraryId: string) => {
-      if (nextLibraryId === activeLibraryId) return
-      void switchActiveLibrary(nextLibraryId)
-    },
-    [activeLibraryId],
-  )
   const openLibrarySwitchMenu = useCallback(() => {
-    showAlertWithStatusBarRestore(
-      t("library.switchLibrary"),
-      t("library.switchLibraryAlert.message", {
-        name:
-          selectedLibrary?.name ?? t("library.switchLibraryAlert.unselected"),
-      }),
-      [
-        ...libraries.map((library) => ({
-          text: `${activeLibraryId === library.id ? "✓ " : ""}${library.name}`,
-          onPress: () => applyLibrarySelection(library.id),
-        })),
-        { text: t("library.switchLibraryAlert.close"), style: "cancel" },
-      ],
-    )
-  }, [activeLibraryId, applyLibrarySelection, libraries, selectedLibrary, t])
+    router.push("/switch-library")
+  }, [])
   const handleImportBook = useCallback(() => {
     void importBookFromPicker(isManagedLibrary ? selectedLibrary : null).catch(
       (error) => {

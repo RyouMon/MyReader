@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.media3.common.PlaybackException
@@ -120,7 +121,14 @@ class RemoteTtsEngine(
     var started: Boolean = false,
     var segments: List<TtsPlaybackSegmentRecord> = emptyList(),
     var segmentIndex: Int = 0,
+    var resumePositionMs: Int = 0,
     var isFinal: Boolean = true,
+  )
+
+  private data class PausedState(
+    val key: RemoteTtsSpeechKey,
+    val segmentIndex: Int,
+    val positionMs: Int,
   )
 
   private val scope: CoroutineScope = MainScope()
@@ -130,6 +138,8 @@ class RemoteTtsEngine(
   private val keysByRequestId = mutableMapOf<String, RemoteTtsSpeechKey>()
   private var desiredKeys = emptySet<RemoteTtsSpeechKey>()
   private var active: ActiveRequest? = null
+  private var pausePending = false
+  private var pausedState: PausedState? = null
   private var isClosed = false
   private var systemSpeech: TextToSpeech? = null
   private var systemReady = false
@@ -150,6 +160,7 @@ class RemoteTtsEngine(
     if (profileId == "narration") return
     val nextKeys = utterances.mapTo(mutableSetOf()) { it.key }
     active?.let { nextKeys += it.key }
+    pausedState?.let { nextKeys += it.key }
     desiredKeys = nextKeys
 
     val stale = entries.filterKeys { it !in nextKeys }.values.toList()
@@ -161,18 +172,46 @@ class RemoteTtsEngine(
     if (cancelled.isNotEmpty()) onCancel(cancelled)
   }
 
+  fun markPausing() {
+    pausePending = true
+  }
+
+  fun clearPausedState() {
+    pausePending = false
+    val paused = pausedState ?: return
+    pausedState = null
+    if (paused.key !in desiredKeys) {
+      val pending = entries[paused.key]?.takeIf { it.completion?.isFinal != true }?.id
+      removeEntry(paused.key)
+      if (pending != null) onCancel(listOf(pending))
+    }
+  }
+
   override fun speak(
     requestId: TtsEngine.RequestId,
     text: String,
     language: Language?,
   ) {
     check(!isClosed) { "Engine is closed." }
+    pausePending = false
+    val savedPause = pausedState
+    pausedState = null
     stop()
     val key = RemoteTtsSpeechKey(
       text = text,
       language = language?.code ?: settings.value.language?.code,
     )
     val request = ActiveRequest(requestId, key, text)
+    if (savedPause != null) {
+      if (savedPause.key == key) {
+        request.segmentIndex = savedPause.segmentIndex
+        request.resumePositionMs = savedPause.positionMs
+      } else if (savedPause.key !in desiredKeys) {
+        val pending = entries[savedPause.key]?.takeIf { it.completion?.isFinal != true }?.id
+        removeEntry(savedPause.key)
+        if (pending != null) onCancel(listOf(pending))
+      }
+    }
     active = request
     val entry = ensureEntry(key)
     entry.completion?.let { startPlayback(request, it) }
@@ -187,8 +226,13 @@ class RemoteTtsEngine(
   }
 
   override fun stop() {
+    val isPausing = pausePending
+    pausePending = false
     val request = active ?: return
     active = null
+    val positionMs = if (isPausing) {
+      runCatching { request.player?.currentPosition ?: 0 }.getOrDefault(0).coerceAtLeast(0)
+    } else 0
     systemUtteranceId = null
     systemSpeech?.stop()
     request.player?.runCatching { stop() }
@@ -199,6 +243,14 @@ class RemoteTtsEngine(
     } else {
       listener?.onFlushed(request.id)
     }
+    if (isPausing) {
+      pausedState = PausedState(
+        key = request.key,
+        segmentIndex = request.segmentIndex,
+        positionMs = positionMs,
+      )
+      return
+    }
     if (request.key !in desiredKeys) {
       val pending = entries[request.key]?.takeIf { it.completion?.isFinal != true }?.id
       removeEntry(request.key)
@@ -207,6 +259,8 @@ class RemoteTtsEngine(
   }
 
   fun cancelAll() {
+    pausePending = false
+    pausedState = null
     stop()
     val cancelled = entries.values.mapNotNull { entry ->
       entry.id.takeIf { entry.completion?.isFinal != true }
@@ -283,6 +337,9 @@ class RemoteTtsEngine(
 
     val player = MediaPlayer()
     request.player = player
+    runCatching {
+      player.setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+    }
     player.setAudioAttributes(
       AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -299,12 +356,20 @@ class RemoteTtsEngine(
         fail(request, RemoteTtsError(error.message ?: "Unable to set speech playback rate."))
         return@setOnPreparedListener
       }
+      val resumeMs = request.resumePositionMs
+      request.resumePositionMs = 0
+      if (resumeMs > 0) {
+        val duration = runCatching { it.duration }.getOrDefault(0)
+        if (duration <= 0 || resumeMs < duration - 50) {
+          runCatching { it.seekTo(resumeMs) }
+        }
+      }
       if (!request.started) listener?.onStart(request.id)
       request.started = true
       onBuffering(request.key, false)
       listener?.onRange(request.id, segment.startUtf16 until segment.endUtf16)
       it.start()
-      scheduleTimings(request, segment)
+      scheduleTimings(request, segment, resumeMs)
     }
     player.setOnCompletionListener {
       if (active === request) advance(request)
@@ -358,15 +423,19 @@ class RemoteTtsEngine(
   private fun scheduleTimings(
     request: ActiveRequest,
     segment: TtsPlaybackSegmentRecord,
+    resumePositionMs: Int = 0,
   ) {
     val index = request.segmentIndex
+    val rate = segment.playbackRate ?: 1.0
+    val elapsedContentMs = resumePositionMs.coerceAtLeast(0).toDouble() * rate
     segment.timings.orEmpty().forEach { timing ->
       if (timing.startUtf16 < 0 ||
         timing.endUtf16 <= timing.startUtf16 ||
         timing.endUtf16 > segment.text.length
       ) return@forEach
+      if (elapsedContentMs > 0.0 && timing.endMs <= elapsedContentMs) return@forEach
       scope.launch {
-        delay((timing.startMs.coerceAtLeast(0.0) / (segment.playbackRate ?: 1.0)).toLong())
+        delay(((timing.startMs - elapsedContentMs).coerceAtLeast(0.0) / rate).toLong())
         if (active === request && request.segmentIndex == index) {
           listener?.onRange(request.id, (segment.startUtf16 + timing.startUtf16) until (segment.startUtf16 + timing.endUtf16))
         }

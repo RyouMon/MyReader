@@ -262,7 +262,14 @@
     },
     "readingProgress": "閱讀進度",
     "retry": "重試",
-    "synopsis": "簡介"
+    "synopsis": "簡介",
+    "authorSort": "作者排序",
+    "synopsisLabel": "簡介",
+    "tagsLabel": "標籤",
+    "tagsPlaceholder": "多個標籤請以逗號分隔",
+    "seriesLabel": "叢書",
+    "seriesIndexLabel": "叢書序號",
+    "publisherLabel": "出版社"
   },
   "bookRow": {
     "unread": "未讀"
@@ -364,7 +371,10 @@
       "notoSansSc": "思源黑體",
       "notoSerifSc": "思源宋體",
       "sans": "無襯線",
-      "serif": "襯線"
+      "serif": "襯線",
+      "openDyslexic": "OpenDyslexic",
+      "accessibleDfa": "AccessibleDfA",
+      "iaWriterDuospace": "iA Writer Duospace"
     },
     "navigation": "目錄",
     "themes": {
@@ -377,7 +387,13 @@
     }
   },
   "settings": {
-    "title": "設定"
+    "title": "設定",
+    "about": {
+      "title": "關於",
+      "versionLabel": "目前版本",
+      "license": "開源授權",
+      "licenseValue": "MIT License"
+    }
   },
   "syncStatus": {
     "title": "同步狀態",
@@ -511,5 +527,40 @@
     "creating": "正在建立…",
     "invalid": "請輸入單一資料夾名稱，不含 / 或 \\。",
     "exists": "已存在同名檔案或資料夾。"
+  },
+  "home": {
+    "title": "主頁",
+    "continueReading": "繼續閱讀",
+    "noCover": "無封面",
+    "currentLibrary": "當前書庫：{{name}} · 共 {{count}} 本",
+    "viewBooks": "檢視書籍",
+    "reading": "讀取中",
+    "recentReading": "最近閱讀",
+    "recentAdded": "最近新增",
+    "bookCount": "{{count}} 本",
+    "readingStats": {
+      "title": "閱讀統計",
+      "streak": "連續閱讀",
+      "totalDuration": "累計時長",
+      "completed": "已讀完",
+      "dayUnit": "天",
+      "hourUnit": "小時",
+      "bookUnit": "本",
+      "year": "{{year}}年",
+      "previousYear": "上一年",
+      "nextYear": "下一年",
+      "noRecord": "無記錄",
+      "readingMinutes": "閱讀 {{count}} 分鐘",
+      "weekdays": {
+        "mon": "一",
+        "wed": "三",
+        "fri": "五"
+      }
+    },
+    "noReadingHistory": {
+      "title": "還沒有閱讀記錄",
+      "detail": "從書庫選一本書開始閱讀。",
+      "action": "開啟書庫"
+    }
   }
 }

@@ -313,11 +313,22 @@ export async function importRemoteBook(
   return bookFromCore(book)
 }
 
+export type UpdateLocalBookMetadataInput = {
+  bookId: number
+  title: string
+  authors: string[]
+  comment?: string
+  tags?: string[]
+  series?: string
+  seriesIndex?: number
+  publisher?: string
+}
+
 export async function updateLocalBookMetadata(
   library: CatalogLibrary,
   contentRootUri: string,
   sidecarRootUri: string,
-  input: { bookId: number; title: string; authors: string[] },
+  input: UpdateLocalBookMetadataInput,
 ): Promise<CalibreBook> {
   const book = await catalogUpdateLocalBookMetadata(
     appConfigPath,
@@ -328,6 +339,11 @@ export async function updateLocalBookMetadata(
       bookId: input.bookId,
       title: input.title,
       authors: input.authors,
+      comment: input.comment,
+      tags: input.tags,
+      series: input.series,
+      seriesIndex: input.seriesIndex,
+      publisher: input.publisher,
       recordedAtMs: Date.now(),
     },
   )

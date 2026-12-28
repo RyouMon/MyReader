@@ -21,6 +21,14 @@ export function reserveReaderInsets(
   insets: EdgeInsets,
   initialInsets: EdgeInsets | null | undefined,
 ): EdgeInsets {
+  const rotatedFromPortraitToLandscape =
+    insets.top === 0 &&
+    (insets.left > 24 || insets.right > 24) &&
+    (initialInsets?.left ?? 0) === 0 &&
+    (initialInsets?.right ?? 0) === 0
+  if (rotatedFromPortraitToLandscape) {
+    return insets
+  }
   return {
     ...insets,
     top: Math.max(insets.top, initialInsets?.top ?? 0),
@@ -37,7 +45,9 @@ export function readerContentTopInset(
   topInset: number,
   platform: string = "ios",
   isPad = false,
+  compactVertical = false,
 ): number {
+  const edgeBase = compactVertical ? 12 : undefined
   if (platform !== "android") {
     const nativeInset = Math.max(
       topInset,
@@ -45,10 +55,15 @@ export function readerContentTopInset(
     )
     return Math.max(
       0,
-      readerChromeEdgeInset(topInset) + READER_BOTTOM_ACTION_SIZE - nativeInset,
+      readerChromeEdgeInset(topInset, edgeBase) +
+        READER_BOTTOM_ACTION_SIZE -
+        nativeInset,
     )
   }
-  return readerChromeEdgeInset(topInset) + READER_BOTTOM_ACTION_SIZE
+  return (
+    readerChromeEdgeInset(topInset, edgeBase) +
+    (compactVertical ? 36 : READER_BOTTOM_ACTION_SIZE)
+  )
 }
 
 /**
@@ -61,9 +76,14 @@ export function readerContentBottomInset(
   bottomInset: number,
   platform: string = "ios",
   isPad = false,
+  compactVertical = false,
 ): number {
+  const edgeBase = compactVertical ? 12 : undefined
   if (platform === "android") {
-    return readerBottomActionInset(readerChromeEdgeInset(bottomInset))
+    return readerBottomActionInset(
+      readerChromeEdgeInset(bottomInset, edgeBase),
+      compactVertical ? 36 : READER_BOTTOM_ACTION_SIZE,
+    )
   }
   const nativeInset = Math.max(
     bottomInset,
@@ -71,7 +91,7 @@ export function readerContentBottomInset(
   )
   return Math.max(
     0,
-    readerChromeEdgeInset(bottomInset) +
+    readerChromeEdgeInset(bottomInset, edgeBase) +
       READER_BOTTOM_ACTION_SIZE -
       nativeInset,
   )

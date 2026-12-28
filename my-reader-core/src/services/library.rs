@@ -1615,6 +1615,11 @@ mod tests {
                 book_id: imported.id,
                 title: "The Dispossessed: An Ambiguous Utopia".into(),
                 authors: vec!["Ursula Le Guin".into()],
+                comment: None,
+                tags: None,
+                series: None,
+                series_index: None,
+                publisher: None,
                 recorded_at_ms: 330,
             },
         )

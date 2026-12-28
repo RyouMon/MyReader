@@ -178,7 +178,7 @@ function ReadingListCardImpl({
     <View
       accessibilityRole="button"
       accessibilityLabel={t("bookDetail.moreActions", { title: book.title })}
-      className="h-8 w-8 items-center justify-center"
+      className="h-11 w-11 items-center justify-center"
     >
       <MoreActionsIcon size={ICON_SIZE.base} color={palette.textMuted} />
     </View>
@@ -228,19 +228,7 @@ function ReadingListCardImpl({
           ) : null}
         </View>
       </View>
-      {hasMenu ? (
-        <View className="h-8 w-8" />
-      ) : (
-        <View
-          accessibilityRole="button"
-          accessibilityLabel={t("bookDetail.moreActions", {
-            title: book.title,
-          })}
-          className="h-8 w-8 items-center justify-center"
-        >
-          <MoreActionsIcon size={ICON_SIZE.base} color={palette.textMuted} />
-        </View>
-      )}
+      {hasMenu ? <View className="h-11 w-11" /> : null}
     </View>
   )
 
@@ -287,8 +275,8 @@ function ReadingListCardImpl({
           onPressAction={handleMenuPressAction}
           style={{
             position: "absolute",
-            top: 12 + (COVER_HEIGHT - 32) / 2,
-            right: 12,
+            top: 12 + (COVER_HEIGHT - 44) / 2,
+            right: 8,
           }}
         >
           {menuTrigger}

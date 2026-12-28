@@ -6,6 +6,7 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Platform } from "react-native"
 import {
+  Button,
   EmptyState,
   ListRow,
   PrimaryButton,
@@ -182,31 +183,6 @@ export default function OneDriveDataSourceDetailScreen() {
     )
   }
 
-  const deleteAction: ScreenHeaderAction | undefined = onedriveSource
-    ? {
-        label: t("onedrive.deleteSource"),
-        onPress: confirmDelete,
-        icon:
-          Platform.OS === "ios" ? (
-            <SymbolView
-              name="trash"
-              size={16}
-              tintColor={palette.destructive}
-            />
-          ) : (
-            <MaterialIcons
-              name="delete-outline"
-              size={22}
-              color={palette.destructive}
-            />
-          ),
-        iosSfSymbol: "trash",
-        color: Platform.OS === "android" ? palette.danger : palette.destructive,
-        iconOnly: true,
-        variant: "prominent" as const,
-      }
-    : undefined
-
   const reauthenticateAction: ScreenHeaderAction | undefined =
     storedOnedriveSource
       ? {
@@ -234,9 +210,7 @@ export default function OneDriveDataSourceDetailScreen() {
   const { options, toolbar } = useScreenHeader({
     title: t("onedrive.sourceDetail"),
     backTitle: t("back"),
-    right: [reauthenticateAction, deleteAction].filter(
-      (action): action is ScreenHeaderAction => action !== undefined,
-    ),
+    right: reauthenticateAction ? [reauthenticateAction] : [],
   })
 
   if (!onedriveSource) {
@@ -289,16 +263,24 @@ export default function OneDriveDataSourceDetailScreen() {
                   ? t("onedrive.authenticated")
                   : t("onedrive.notAuthenticated")
               }
+              isLast={!onedriveSource.createdAt}
             />
-            <ListRow
-              title={t("onedrive.addedAt")}
-              detail={formatDate(
-                onedriveSource.createdAt,
-                i18n.resolvedLanguage ?? i18n.language,
-              )}
-              isLast
-            />
+            {onedriveSource.createdAt ? (
+              <ListRow
+                title={t("onedrive.addedAt")}
+                detail={formatDate(
+                  onedriveSource.createdAt,
+                  i18n.resolvedLanguage ?? i18n.language,
+                )}
+                isLast
+              />
+            ) : null}
           </SectionCard>
+          <Button
+            variant="danger"
+            title={t("onedrive.deleteSource")}
+            onPress={confirmDelete}
+          />
         </View>
       </View>
     </Screen>

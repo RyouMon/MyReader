@@ -14,8 +14,6 @@ import {
   type Theme,
 } from "@mui/material/styles"
 import GlobalStyles from "@mui/material/GlobalStyles"
-import "@fontsource/roboto/400.css"
-import "@fontsource/roboto/500.css"
 import { useAppUiStore } from "@/stores/appUiStore"
 import type {
   AppThemeMode,
@@ -71,6 +69,9 @@ const materialComponents: Components<Theme> = {
 function createMaterialTheme(mode: ResolvedAppTheme) {
   return createTheme({
     cssVariables: { nativeColor: true, disableCssColorScheme: true },
+    typography: {
+      fontFamily: "inherit",
+    },
     palette: {
       mode,
       primary: {

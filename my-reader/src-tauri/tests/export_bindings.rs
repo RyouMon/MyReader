@@ -69,6 +69,7 @@ fn export_tauri_specta_typescript_bindings() {
             my_reader_lib::commands::progress::set_reading_progress::<tauri::Wry>,
             my_reader_lib::commands::progress::list_reading_position_candidates::<tauri::Wry>,
             my_reader_lib::commands::reading_statistics::add_reading_session_interval::<tauri::Wry>,
+            my_reader_lib::commands::reading_statistics::get_reading_statistics::<tauri::Wry>,
             my_reader_lib::commands::annotation::list_reader_annotations::<tauri::Wry>,
             my_reader_lib::commands::annotation::add_reader_annotation::<tauri::Wry>,
             my_reader_lib::commands::annotation::update_reader_annotation::<tauri::Wry>,

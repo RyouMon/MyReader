@@ -150,7 +150,7 @@ export default function LlmProviderFormScreen() {
       <Stack.Screen options={options} />
       {toolbar}
       <SuggestionsOverlayHost testID="llm-suggestions-host">
-        <Screen>
+        <Screen maxWidth={600}>
           {providerId && !draft && !loadError ? (
             <ActivityIndicator color={palette.primary} />
           ) : null}

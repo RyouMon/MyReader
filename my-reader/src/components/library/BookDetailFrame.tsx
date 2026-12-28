@@ -58,18 +58,12 @@ export function BookDetailFrame({
         <img
           src={coverSrc}
           alt=""
-          className={cn(
-            "size-full object-cover mix-blend-soft-light saturate-75 transition-opacity duration-[340ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none",
-            isNarrowCoverBackdropActive ? "opacity-[0.18]" : "opacity-[0.055]",
-          )}
+          className="size-full object-cover opacity-[0.055] mix-blend-soft-light saturate-75 transition-opacity duration-[340ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none"
           onError={handleCoverError}
         />
       ) : (
         <div
-          className={cn(
-            "size-full saturate-75 transition-opacity duration-[340ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none",
-            isNarrowCoverBackdropActive ? "opacity-[0.14]" : "opacity-[0.045]",
-          )}
+          className="size-full opacity-[0.045] saturate-75 transition-opacity duration-[340ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none"
           style={{ background: generateCoverGradient(title) }}
         />
       )}

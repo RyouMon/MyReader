@@ -15,9 +15,9 @@ export function FormInputRow({
   const palette = useThemePalette()
   return (
     <View className="gap-3">
-      <View className="flex-row items-start gap-1">
+      <View className="flex-row items-start gap-2">
         <View className="min-w-0 flex-1">{children}</View>
-        <View className="flex-row pt-2">{actions}</View>
+        <View className="flex-row gap-1.5 pt-1.5">{actions}</View>
       </View>
       {details ? (
         <View className="ml-4 pb-3">

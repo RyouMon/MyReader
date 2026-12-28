@@ -219,28 +219,7 @@ export default function LibraryDetailScreen() {
   }
 
   const { options, toolbar } = useScreenHeader({
-    close: {
-      target: "/settings/libraries",
-      dismissTo: true,
-      variant: "layout",
-    },
-    right: library
-      ? [
-          {
-            label: t(
-              isAppInternalLibrary(library)
-                ? "libraryDetail.deleteLibrary"
-                : "libraryDetail.removeLibrary",
-            ),
-            onPress: confirmRemove,
-            iosSfSymbol: "trash",
-            color:
-              Platform.OS === "android" ? palette.danger : palette.destructive,
-            iconOnly: true,
-            variant: "prominent",
-          },
-        ]
-      : undefined,
+    backTitle: t("back"),
   })
 
   if (!library) {
@@ -285,7 +264,11 @@ export default function LibraryDetailScreen() {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
                   void switchActiveLibrary(library.id)
                 }}
-                title={t("libraryDetail.useLibrary")}
+                title={t(
+                  isActive
+                    ? "settings.currentInUse"
+                    : "libraryDetail.useLibrary",
+                )}
                 variant="primary"
               />
               <Button
@@ -330,16 +313,28 @@ export default function LibraryDetailScreen() {
                 detail={t("libraryDetail.bookCount", {
                   count: library.bookCount,
                 })}
+                isLast={!library.addedAt}
               />
-              <ListRow
-                title={t("libraryDetail.addedAt")}
-                detail={formatDate(
-                  library.addedAt,
-                  i18n.resolvedLanguage ?? i18n.language,
-                )}
-                isLast
-              />
+              {library.addedAt ? (
+                <ListRow
+                  title={t("libraryDetail.addedAt")}
+                  detail={formatDate(
+                    library.addedAt,
+                    i18n.resolvedLanguage ?? i18n.language,
+                  )}
+                  isLast
+                />
+              ) : null}
             </SectionCard>
+            <Button
+              variant="danger"
+              title={t(
+                isAppInternalLibrary(library)
+                  ? "libraryDetail.deleteLibrary"
+                  : "libraryDetail.removeLibrary",
+              )}
+              onPress={confirmRemove}
+            />
           </View>
         </View>
       </Screen>

@@ -166,6 +166,9 @@ export default function HomeScreen() {
     [currentBook, handleBookMenuAction],
   )
 
+  const recentShelfBooks = readingBooksWithMeta.slice(1)
+  const isWideTablet = width >= 840
+
   return (
     <Screen scrollEnabled={!isInspectingReadingDay}>
       <View testID="home-screen" className="flex-1 gap-5">
@@ -173,54 +176,62 @@ export default function HomeScreen() {
           <NoLibraryEmptyState />
         ) : currentBook ? (
           <>
-            <View className="gap-3">
-              <SectionLabel>{t("home.continueReading")}</SectionLabel>
-              <ContinueReadingCard
-                book={currentBook}
-                downloadStatus={currentBookStatus}
-                transferStatus={currentBookTransferStatus}
-                libraryId={activeLibrary?.id}
-                menuActions={currentBookMenuActions}
-                homeCardStyle={homeCardStyle}
-                isAnyMenuOpen={isMenuOpen}
-                onPress={() => handleBookPress(currentBook.id)}
-                onMenuAction={handleCurrentBookMenuAction}
-                onMenuOpen={() => handleMenuOpen(currentBook.id)}
-                onMenuClose={handleMenuClose}
-                thumbnailScopeKey={coverThumbnailScopeKey}
-              />
-            </View>
+            <View
+              className={isWideTablet ? "flex-row items-start gap-5" : "gap-5"}
+            >
+              <View className={isWideTablet ? "min-w-0 flex-1 gap-5" : "gap-5"}>
+                <View className="gap-3">
+                  <SectionLabel>{t("home.continueReading")}</SectionLabel>
+                  <ContinueReadingCard
+                    book={currentBook}
+                    downloadStatus={currentBookStatus}
+                    transferStatus={currentBookTransferStatus}
+                    libraryId={activeLibrary?.id}
+                    menuActions={currentBookMenuActions}
+                    homeCardStyle={homeCardStyle}
+                    isAnyMenuOpen={isMenuOpen}
+                    onPress={() => handleBookPress(currentBook.id)}
+                    onMenuAction={handleCurrentBookMenuAction}
+                    onMenuOpen={() => handleMenuOpen(currentBook.id)}
+                    onMenuClose={handleMenuClose}
+                    thumbnailScopeKey={coverThumbnailScopeKey}
+                  />
+                </View>
 
-            <View className="gap-3">
-              <SectionLabel>{t("home.recentReading")}</SectionLabel>
-              <ReadingShelf
-                data={readingBooksWithMeta.slice(1)}
-                onSelectBook={handleSelectBook}
-                downloadStatusById={bookDownloadStatusById}
-                transferStatusById={bookTransferStatusById}
-                libraryId={activeLibrary?.id}
-                bookFormatsById={bookFormatsById}
-                bookCanUploadById={bookCanUploadById}
-                bookCanDeleteDownloadById={bookCanDeleteDownloadById}
-                selectedFormatById={selectedFormatById}
-                menuIsManaged={isManaged}
-                menuIsRemote={isRemote}
-                onMenuAction={handleBookMenuAction}
-                onMenuOpen={handleMenuOpen}
-                onMenuClose={handleMenuClose}
-                isAnyMenuOpen={isMenuOpen}
-                homeCardStyle={homeCardStyle}
-                favoriteBookIds={favoriteSet}
-                thumbnailScopeKey={coverThumbnailScopeKey}
-              />
-            </View>
+                {recentShelfBooks.length > 0 ? (
+                  <View className="gap-3">
+                    <SectionLabel>{t("home.recentReading")}</SectionLabel>
+                    <ReadingShelf
+                      data={recentShelfBooks}
+                      onSelectBook={handleSelectBook}
+                      downloadStatusById={bookDownloadStatusById}
+                      transferStatusById={bookTransferStatusById}
+                      libraryId={activeLibrary?.id}
+                      bookFormatsById={bookFormatsById}
+                      bookCanUploadById={bookCanUploadById}
+                      bookCanDeleteDownloadById={bookCanDeleteDownloadById}
+                      selectedFormatById={selectedFormatById}
+                      menuIsManaged={isManaged}
+                      menuIsRemote={isRemote}
+                      onMenuAction={handleBookMenuAction}
+                      onMenuOpen={handleMenuOpen}
+                      onMenuClose={handleMenuClose}
+                      isAnyMenuOpen={isMenuOpen}
+                      homeCardStyle={homeCardStyle}
+                      favoriteBookIds={favoriteSet}
+                      thumbnailScopeKey={coverThumbnailScopeKey}
+                    />
+                  </View>
+                ) : null}
+              </View>
 
-            <View className="gap-3">
-              <SectionLabel>{t("home.readingStats.title")}</SectionLabel>
-              <ReadingStatisticsCard
-                library={activeLibrary}
-                onInspectingChange={setIsInspectingReadingDay}
-              />
+              <View className={isWideTablet ? "min-w-0 flex-1 gap-3" : "gap-3"}>
+                <SectionLabel>{t("home.readingStats.title")}</SectionLabel>
+                <ReadingStatisticsCard
+                  library={activeLibrary}
+                  onInspectingChange={setIsInspectingReadingDay}
+                />
+              </View>
             </View>
           </>
         ) : (

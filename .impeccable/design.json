@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T07:20:00Z",
+  "title": "Design System: MyReader",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Warm Terracotta",
+        "canonical": "#9e5218",
+        "tonalRamp": [
+          "#2d1605",
+          "#52290a",
+          "#7a3f11",
+          "#985217",
+          "#b5651d",
+          "#d4803a",
+          "#e8b487",
+          "#f7e6d5"
+        ]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Warm Taupe",
+        "canonical": "#866047",
+        "tonalRamp": [
+          "#291e17",
+          "#473428",
+          "#684d3b",
+          "#88654e",
+          "#A87E62",
+          "#c29d84",
+          "#dcc3b1",
+          "#f3eae3"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#f5efe6",
+        "tonalRamp": [
+          "#1f1b17",
+          "#36302a",
+          "#574e45",
+          "#7d7165",
+          "#a89b8c",
+          "#cfc3b4",
+          "#e7dfd2",
+          "#f5efe6"
+        ]
+      },
+      "bg-secondary": {
+        "role": "neutral",
+        "displayName": "Layered Parchment",
+        "canonical": "#f0e8db",
+        "tonalRamp": [
+          "#211c17",
+          "#3a332c",
+          "#5c5247",
+          "#827566",
+          "#ab9d8b",
+          "#cfc2b0",
+          "#e3d8c8",
+          "#f0e8db"
+        ]
+      },
+      "ink-1": {
+        "role": "neutral",
+        "displayName": "Espresso Ink",
+        "canonical": "#3b2f2f",
+        "tonalRamp": [
+          "#1c1515",
+          "#3b2f2f",
+          "#564646",
+          "#746161",
+          "#948080",
+          "#b6a4a4",
+          "#d7cbcb",
+          "#f5efe6"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Muted Umber",
+        "canonical": "#706255",
+        "tonalRamp": [
+          "#231e1a",
+          "#3d352e",
+          "#5b4f45",
+          "#7a6b5d",
+          "#998a7c",
+          "#b8afa6",
+          "#d7cfc6",
+          "#f2ede7"
+        ]
+      },
+      "ink-inverse": {
+        "role": "neutral",
+        "displayName": "Warm Ivory",
+        "canonical": "#faf5ef",
+        "tonalRamp": [
+          "#241f1a",
+          "#423930",
+          "#65584b",
+          "#8a7a6a",
+          "#b0a08f",
+          "#d2c5b7",
+          "#ebe2d8",
+          "#faf5ef"
+        ]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Moss Green",
+        "canonical": "#307452",
+        "tonalRamp": [
+          "#10261b",
+          "#1d4430",
+          "#2b6045",
+          "#3A7D5A",
+          "#5AAD7E",
+          "#87c7a2",
+          "#b9e0c9",
+          "#e7f5ed"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Warm Amber",
+        "canonical": "#8b6008",
+        "tonalRamp": [
+          "#2c2008",
+          "#533c10",
+          "#7c5a1a",
+          "#a07623",
+          "#C4922D",
+          "#D4A844",
+          "#e6ca86",
+          "#f8eed3"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Terracotta Red",
+        "canonical": "#ad4637",
+        "tonalRamp": [
+          "#2c110d",
+          "#522019",
+          "#7a3126",
+          "#973d30",
+          "#b44a3a",
+          "#d46a5a",
+          "#e6a399",
+          "#f8e0dc"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Paper Hairline",
+        "canonical": "#ddd2c0",
+        "tonalRamp": [
+          "#25201a",
+          "#433a30",
+          "#655849",
+          "#897966",
+          "#ad9c87",
+          "#cabaa4",
+          "#ddd2c0",
+          "#f3ede3"
+        ]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Deckle Edge",
+        "canonical": "#d9cebb",
+        "tonalRamp": [
+          "#241f19",
+          "#41382e",
+          "#635647",
+          "#877663",
+          "#ab9983",
+          "#c5b6a0",
+          "#d9cebb",
+          "#f2ece1"
+        ]
+      },
+      "brand-onedrive": {
+        "role": "identity",
+        "displayName": "OneDrive Blue",
+        "canonical": "#0078d4",
+        "tonalRamp": [
+          "#001f38",
+          "#003b69",
+          "#00599e",
+          "#0078d4",
+          "#2b94e5",
+          "#6bb5ef",
+          "#aad6f7",
+          "#e5f3fd"
+        ]
+      },
+      "data-source-local": {
+        "role": "identity",
+        "displayName": "Slate Local",
+        "canonical": "#5a697e",
+        "tonalRamp": [
+          "#191e24",
+          "#2f3742",
+          "#485465",
+          "#64748b",
+          "#8593a7",
+          "#a8b3c1",
+          "#cbd2db",
+          "#eef1f5"
+        ]
+      },
+      "data-source-webdav": {
+        "role": "identity",
+        "displayName": "Teal WebDAV",
+        "canonical": "#0f766e",
+        "tonalRamp": [
+          "#062422",
+          "#0a433e",
+          "#0d5d57",
+          "#0f766e",
+          "#2da096",
+          "#5cc8be",
+          "#9ee0da",
+          "#e3f7f5"
+        ]
+      },
+      "window-close-background": {
+        "role": "system",
+        "displayName": "Windows Caption Red",
+        "canonical": "#c42b1c",
+        "tonalRamp": [
+          "#300a06",
+          "#5c130c",
+          "#8f1e14",
+          "#c42b1c",
+          "#dc5042",
+          "#e98379",
+          "#f3b7b1",
+          "#fce8e6"
+        ]
+      },
+      "window-close-foreground": {
+        "role": "system",
+        "displayName": "Windows Caption White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#666666",
+          "#8a8a8a",
+          "#adadad",
+          "#cfcfcf",
+          "#ebebeb",
+          "#ffffff"
+        ]
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-xs",
+        "value": "0 1px 2px 0 rgba(59, 47, 47, 0.06)",
+        "purpose": "Subtle boundary definition on desktop outlined buttons and text inputs."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 12px -2px rgba(59, 47, 47, 0.12), 0 2px 4px -2px rgba(59, 47, 47, 0.08)",
+        "purpose": "Floating popovers, context menus, and anchored dropdowns above warm paper."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 12px 28px -6px rgba(59, 47, 47, 0.18), 0 4px 10px -4px rgba(59, 47, 47, 0.1)",
+        "purpose": "Modal dialogs and sheets detached from the workspace canvas."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px rgba(181, 101, 29, 0.35)",
+        "purpose": "Keyboard focus-visible halo around interactive controls."
+      }
+    ],
+    "motion": [
+      {
+        "name": "folder-row-enter",
+        "value": "150ms ease-out",
+        "purpose": "Quick row entrance in folder and directory browsers; disabled under prefers-reduced-motion."
+      },
+      {
+        "name": "detail-cover-enter",
+        "value": "240ms ease-out",
+        "purpose": "Gentle 0.98-to-1 scale and fade entrance for book detail cover artwork."
+      },
+      {
+        "name": "settings-card-enter",
+        "value": "250ms ease-out",
+        "purpose": "Subtle vertical settle for settings and library configuration panels."
+      },
+      {
+        "name": "detail-hero-backdrop",
+        "value": "340ms cubic-bezier(0.25, 0.1, 0.25, 1)",
+        "purpose": "Adaptive cover-backdrop transition in narrow book-detail containers."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "toolbar-compact-search",
+        "value": "360px"
+      },
+      {
+        "name": "format-table-compact",
+        "value": "440px"
+      },
+      {
+        "name": "toolbar-compact-sort",
+        "value": "540px"
+      },
+      {
+        "name": "detail-narrow-hero",
+        "value": "559px"
+      },
+      {
+        "name": "detail-compact-grid",
+        "value": "760px"
+      },
+      {
+        "name": "detail-side-collapse",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Single highest-priority action per screen using Warm Terracotta fill and Warm Ivory ink.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/></svg><span>继续阅读</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 8px 16px; border: none; border-radius: 6px; background: var(--primary, #b5651d); color: var(--ink-inverse, #faf5ef); font-family: system-ui, -apple-system, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease; } .ds-btn-primary:hover { background: color-mix(in srgb, var(--primary, #b5651d) 90%, #000000); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(181, 101, 29, 0.35); } .ds-btn-primary:active { background: color-mix(in srgb, var(--primary, #b5651d) 82%, #000000); }"
+    },
+    {
+      "name": "Secondary & Outline Buttons",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Supporting Warm Taupe and warm-paper outlined actions that yield hierarchy to the primary CTA.",
+      "html": "<div class=\"ds-btn-row\"><button class=\"ds-btn-secondary\" type=\"button\">同步书库</button><button class=\"ds-btn-outline\" type=\"button\">筛选条件</button></div>",
+      "css": ".ds-btn-row { display: inline-flex; align-items: center; gap: 10px; font-family: system-ui, -apple-system, sans-serif; } .ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border: none; border-radius: 6px; background: var(--secondary, #a87e62); color: var(--ink-inverse, #faf5ef); font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 150ms ease, box-shadow 150ms ease; } .ds-btn-secondary:hover { opacity: 0.86; } .ds-btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(181, 101, 29, 0.35); } .ds-btn-secondary:active { opacity: 0.78; } .ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border: 1px solid var(--border, #ddd2c0); border-radius: 6px; background: var(--bg, #f5efe6); color: var(--ink-1, #3b2f2f); font-size: 14px; font-weight: 500; box-shadow: 0 1px 2px rgba(59, 47, 47, 0.06); cursor: pointer; transition: background-color 150ms ease, box-shadow 150ms ease; } .ds-btn-outline:hover { background: var(--accent, #e2d8c8); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--primary, #b5651d); box-shadow: 0 0 0 3px rgba(181, 101, 29, 0.35); } .ds-btn-outline:active { background: var(--border, #ddd2c0); }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Explicit destructive confirmation button on desktop dialogs using Terracotta Red.",
+      "html": "<button class=\"ds-btn-danger\" type=\"button\">移除书库</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border: none; border-radius: 6px; background: var(--danger, #b44a3a); color: var(--ink-inverse, #faf5ef); font-family: system-ui, -apple-system, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 150ms ease, box-shadow 150ms ease; } .ds-btn-danger:hover { opacity: 0.9; } .ds-btn-danger:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(180, 74, 58, 0.28); } .ds-btn-danger:active { opacity: 0.82; }"
+    },
+    {
+      "name": "Desktop Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Low-noise text and search input on warm paper with terracotta focus halo.",
+      "html": "<div class=\"ds-input-wrap\"><label class=\"ds-input-label\" for=\"ds-search\">检索书目</label><input id=\"ds-search\" class=\"ds-input\" type=\"text\" placeholder=\"按书名、作者、丛书或标签筛选…\" /></div>",
+      "css": ".ds-input-wrap { display: flex; flex-direction: column; gap: 6px; max-width: 320px; font-family: system-ui, -apple-system, sans-serif; } .ds-input-label { font-size: 13px; font-weight: 500; color: var(--ink-1, #3b2f2f); } .ds-input { height: 36px; width: 100%; box-sizing: border-box; padding: 4px 12px; border: 1px solid var(--input, #e3d8c8); border-radius: 6px; background: var(--bg, #f5efe6); color: var(--ink-1, #3b2f2f); font-size: 14px; box-shadow: 0 1px 2px rgba(59, 47, 47, 0.05); transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-input::placeholder { color: var(--ink-2, #7a6b5d); } .ds-input:hover { border-color: var(--border-strong, #d9cebb); } .ds-input:focus-visible { outline: none; border-color: var(--primary, #b5651d); box-shadow: 0 0 0 3px rgba(181, 101, 29, 0.35); }"
+    },
+    {
+      "name": "Mobile Floating Form Field & Pill CTA",
+      "kind": "input",
+      "refersTo": "mobile-form-field",
+      "description": "Two-surface mobile form pattern combining 24px-radius Layered Parchment FormTextField with a 48px pill CTA.",
+      "html": "<div class=\"ds-mobile-form\"><div class=\"ds-mobile-field\" tabindex=\"0\"><span class=\"ds-mobile-float-label\">WebDAV 服务器地址 *</span><span class=\"ds-mobile-value\">https://dav.example.com/calibre</span></div><button class=\"ds-mobile-pill\" type=\"button\">连接并校验</button></div>",
+      "css": ".ds-mobile-form { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--bg, #f5efe6); max-width: 340px; font-family: system-ui, -apple-system, sans-serif; } .ds-mobile-field { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; border-radius: 24px; background: var(--bg-secondary, #f0e8db); border-bottom: 2px solid transparent; cursor: text; transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-mobile-field:hover { border-bottom-color: var(--border-strong, #d9cebb); } .ds-mobile-field:focus-visible, .ds-mobile-field:active { outline: none; border-bottom-color: var(--primary, #b5651d); box-shadow: 0 0 0 2px rgba(181, 101, 29, 0.22); } .ds-mobile-float-label { font-size: 12px; color: var(--ink-2, #7a6b5d); } .ds-mobile-value { font-size: 16px; color: var(--ink-1, #3b2f2f); } .ds-mobile-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 20px; border: none; border-radius: 9999px; background: var(--primary, #b5651d); color: var(--ink-inverse, #faf5ef); font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-mobile-pill:hover { background: color-mix(in srgb, var(--primary, #b5651d) 90%, #000000); } .ds-mobile-pill:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(181, 101, 29, 0.35); } .ds-mobile-pill:active { background: var(--secondary, #a87e62); }"
+    },
+    {
+      "name": "Status & Data Source Badges",
+      "kind": "chip",
+      "refersTo": "badge-primary",
+      "description": "Semantic sync status pills and storage transport identity badges.",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-badge ds-badge-primary\">EPUB</span><span class=\"ds-badge ds-badge-sync\"><span class=\"ds-dot\"></span>已同步</span><span class=\"ds-badge ds-badge-webdav\">WebDAV</span></div>",
+      "css": ".ds-badge-row { display: flex; flex-wrap: wrap; gap: 8px; font-family: system-ui, -apple-system, sans-serif; } .ds-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; line-height: 1.5; } .ds-badge-primary { background: var(--primary, #b5651d); color: var(--ink-inverse, #faf5ef); } .ds-badge-sync { background: color-mix(in srgb, var(--success, #3a7d5a) 16%, var(--bg, #f5efe6)); color: var(--success, #3a7d5a); } .ds-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--success, #3a7d5a); } .ds-badge-webdav { background: color-mix(in srgb, var(--data-source-webdav, #0f766e) 14%, var(--bg, #f5efe6)); color: var(--data-source-webdav, #0f766e); }"
+    },
+    {
+      "name": "Cover-Led Book Card",
+      "kind": "card",
+      "description": "Signature 2:3 catalog book tile with on-cover dark gradient scrim, Warm Ivory metadata, and reading progress bar.",
+      "html": "<div class=\"ds-book-card\" tabindex=\"0\" role=\"button\"><div class=\"ds-book-cover\"><div class=\"ds-book-spine\"></div><div class=\"ds-book-art-title\">静谧书房札记</div><div class=\"ds-book-scrim\"><span class=\"ds-book-progress-text\">64% · EPUB</span><div class=\"ds-book-progress-track\"><div class=\"ds-book-progress-fill\"></div></div></div></div><div class=\"ds-book-meta\"><div class=\"ds-book-title\">静谧书房札记</div><div class=\"ds-book-author\">林清河</div></div></div>",
+      "css": ".ds-book-card { width: 156px; display: flex; flex-direction: column; gap: 8px; padding: 6px; border-radius: 8px; background: transparent; font-family: system-ui, -apple-system, sans-serif; cursor: pointer; transition: background-color 150ms ease, box-shadow 150ms ease; } .ds-book-card:hover { background: var(--bg-secondary, #f0e8db); } .ds-book-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary, #b5651d); } .ds-book-card:active { background: var(--accent, #e2d8c8); } .ds-book-cover { position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: linear-gradient(155deg, #6e4f3a 0%, #3b2f2f 100%); border: 1px solid var(--border, #ddd2c0); display: flex; flex-direction: column; justify-content: space-between; padding: 14px 12px 10px; color: #faf5ef; } .ds-book-spine { position: absolute; inset: 0 auto 0 0; width: 6px; background: rgba(0, 0, 0, 0.22); } .ds-book-art-title { font-family: Georgia, serif; font-size: 16px; line-height: 1.35; letter-spacing: 0.02em; padding-left: 4px; } .ds-book-scrim { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 5px; margin: -10px -12px; padding: 20px 10px 10px; background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); transition: background-color 150ms ease; } .ds-book-card:hover .ds-book-scrim { background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.12)); } .ds-book-progress-text { font-size: 11px; color: rgba(250, 245, 239, 0.88); } .ds-book-progress-track { height: 3px; border-radius: 9999px; background: rgba(250, 245, 239, 0.28); overflow: hidden; } .ds-book-progress-fill { width: 64%; height: 100%; background: var(--primary, #b5651d); } .ds-book-meta { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; } .ds-book-title { font-size: 13px; font-weight: 500; color: var(--ink-1, #3b2f2f); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-book-author { font-size: 12px; color: var(--ink-2, #7a6b5d); }"
+    },
+    {
+      "name": "Receding Reader Chrome Bar",
+      "kind": "nav",
+      "description": "Subdued dark reader overlay bar used on mobile and fixed-layout viewers so controls never outshine the page.",
+      "html": "<nav class=\"ds-reader-chrome\" aria-label=\"阅读器控制栏\"><button class=\"ds-chrome-btn\" type=\"button\">目录</button><span class=\"ds-chrome-title\">第三章 · 纸上经纬</span><button class=\"ds-chrome-btn ds-chrome-btn-active\" type=\"button\">朗读中</button></nav>",
+      "css": ".ds-reader-chrome { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 9999px; background: rgba(17, 13, 10, 0.86); border: 1px solid rgba(255, 255, 255, 0.08); color: #f4eee6; font-family: system-ui, -apple-system, sans-serif; max-width: 420px; } .ds-chrome-title { font-size: 12px; color: rgba(244, 238, 230, 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-chrome-btn { padding: 5px 12px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.06); color: #f4eee6; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; } .ds-chrome-btn:hover { background: rgba(255, 255, 255, 0.12); } .ds-chrome-btn:focus-visible { outline: none; border-color: #d4803a; box-shadow: 0 0 0 2px rgba(212, 128, 58, 0.35); } .ds-chrome-btn:active { background: rgba(212, 128, 58, 0.2); } .ds-chrome-btn-active { background: rgba(196, 96, 42, 0.16); border-color: rgba(245, 239, 230, 0.22); color: #d4803a; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Editorial Study",
+    "overview": "MyReader 是兼容 Calibre 工作流的 Local-First 跨平台阅读系统。界面以私人书房与叠放纸张为参照：首先是耐读的阅读空间，其次才是书库与朗读工具。卡片与侧栏采用略深于画布的叠纸色阶，让封面与正文占据中心。\n\n语气平静直白，异常提示面向恢复。拒绝高眩光纯白/纯黑后台感、多强调色徽章堆砌、厚重投影嵌套及争夺阅读注意力的工具栏。",
+    "keyCharacteristics": [
+      "**暖纸叠层：** 暖纸画布（`#f5efe6`）配叠纸表面（`#f0e8db`），深色为暖炭褐（`#1f1b17` / `#2a2520`）。",
+      "**单一陶土焦点：** 暖陶土色（`#b5651d`）仅用于每屏单一主行动、进度与聚焦态。",
+      "**仅管控颜色：** 设计系统只管理语义颜色；间距、圆角、阴影与字号委托 Tailwind v4 / NativeWind v5。",
+      "**阅读排版独立：** UI 用系统无衬线栈，阅读正文由 8 套阅读主题与 `@my-reader/fonts` 驱动。",
+      "**原生平台直觉：** 桌面采用 shadcn/Radix 键盘原语，移动端遵循 iOS HIG 与 Android Material。"
+    ],
+    "rules": [
+      {
+        "name": "The Single Terracotta Voice Rule",
+        "body": "每屏仅一个核心主行动使用实心 `primary` 填充，其余退回中性纸色或幽灵样式。",
+        "section": "colors"
+      },
+      {
+        "name": "The Layered Paper Rule",
+        "body": "浅色以略深于 `bg` 的 `bg-secondary` 表达叠纸层级，避免纯白卡片堆叠；深色从 `#1f1b17` 抬升至 `#2a2520`。",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic-Only Color Rule",
+        "body": "统一消费语义 token 与 `color-mix()`，禁止使用原始 Tailwind 色阶或硬编码色值。",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Register Typography Rule",
+        "body": "单个非阅读界面最多用两种字重；文学衬线体仅用于阅读视口内。",
+        "section": "typography"
+      },
+      {
+        "name": "The Receding Chrome Rule",
+        "body": "阅读时控件退隐；桌面随 8 套主题切换 `--reader-chrome-*`，移动端与固定版式常驻深色遮罩（`#110D0A` / `rgba(17, 13, 10, 0.82)`）。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 将 `primary`（`#b5651d` / `#d4803a`）保留给每屏单一主行动、进度或聚焦态。",
+      "Do 统一使用语义颜色 token，修改 `colors_and_type.css` 后运行 `pnpm sync:design-tokens`。",
+      "Do 满足正文 WCAG AA 对比度并为非必要动画提供 `prefers-reduced-motion: reduce` 降级。",
+      "Do 保持移动端表单仅有页面与 `FormTextField` 两层表面，复用共享 `Button` 与原生菜单。"
+    ],
+    "donts": [
+      "Don't 使用 `bg-black`、`text-white`、`emerald-500` 等原始 Tailwind 颜色类或硬编码色值。",
+      "Don't 在浅色模式堆叠纯白卡片或在移动端输入框外套有色背景卡片。",
+      "Don't 在单个非阅读界面使用超过两种字重，或将衬线/装饰字体用于应用 UI。",
+      "Don't 让阅读器控制栏、同步指示或次级删除操作在视觉上与阅读正文竞争。"
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "fa3f3233c1a4a286882766f746b081732bc6a61b02729680202d331a5fe19862"
+  }
+}

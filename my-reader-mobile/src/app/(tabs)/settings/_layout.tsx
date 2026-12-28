@@ -16,14 +16,12 @@ export default function SettingsStackLayout() {
         name="library/[libraryId]"
         options={{
           title: t("settings.libraryDetail"),
-          presentation: "modal",
         }}
       />
       <Stack.Screen
         name="tts"
         options={{
           title: t("ttsSettings.defaults"),
-          presentation: "modal",
         }}
       />
       <Stack.Screen
@@ -39,6 +37,10 @@ export default function SettingsStackLayout() {
         options={{ title: t("ttsSettings.providers") }}
       />
       <Stack.Screen name="llm-providers" options={{ title: t("llm.title") }} />
+      <Stack.Screen
+        name="about"
+        options={{ title: t("settings.about.title") }}
+      />
     </Stack>
   )
 }

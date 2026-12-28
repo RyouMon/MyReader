@@ -154,7 +154,7 @@ export function SyncRuntime(): null {
     let lastNetworkReachable: boolean | null = null
     const handleNetworkState = (networkState: Network.NetworkState) => {
       const reachable =
-        networkState.isInternetReachable ?? networkState.isConnected ?? true
+        networkState.isConnected ?? networkState.isInternetReachable ?? true
       const current = useAppStore.getState()
       for (const library of current.libraries) {
         if (isRemoteSourceType(library.sourceType)) {

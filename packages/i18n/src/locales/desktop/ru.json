@@ -96,7 +96,7 @@
     "localLibrary": "Файл локальной библиотеки",
     "defaultFormat": "Формат по умолчанию: {{format}}",
     "setDefaultFormat": "Формат чтения по умолчанию",
-    "editMetadata": "Изменить название и автора",
+    "editMetadata": "Изменить информацию о книге",
     "deleteBook": "Удалить книгу из библиотеки"
   },
   "bookShare": {
@@ -231,7 +231,6 @@
       "deleteTitle": "Удалить источник данных"
     },
     "about": {
-      "title": "О приложении",
       "description": "Информация о версии и лицензиях с открытым исходным кодом",
       "version": "MyReader v0.1.0"
     },
@@ -432,7 +431,7 @@
       "portRange": "Порт должен быть в диапазоне от 1 до 65535.",
       "username": "Пожалуйста, введите имя пользователя",
       "password": "Введите пароль или пароль приложения.",
-      "appKey": "Please enter a Dropbox App Key",
+      "appKey": "Введите ключ приложения Dropbox",
       "endpoint": "Введите конечную точку S3.",
       "bucket": "Введите бакет S3.",
       "region": "Введите регион S3.",
@@ -445,16 +444,16 @@
     "typeDropboxDesc": "Облачное хранилище Dropbox",
     "typeS3": "S3-совместимое хранилище",
     "typeS3Desc": "S3, MinIO или другое совместимое объектное хранилище",
-    "clientIdLabel": "OAuth client ID",
-    "clientIdPlaceholder": "Desktop OAuth client ID",
-    "appKeyLabel": "Dropbox App Key",
-    "appKeyPlaceholder": "Paste the Dropbox App Key",
-    "clientSecretLabel": "OAuth client secret (optional)",
-    "clientSecretPlaceholder": "Leave blank for a public desktop client",
-    "rootFolderIdLabel": "Google Drive root folder ID (optional)",
-    "rootFolderIdPlaceholder": "Leave blank to use My Drive",
-    "nameLabel": "Display name",
-    "s3EndpointLabel": "S3 endpoint",
+    "clientIdLabel": "Идентификатор клиента OAuth",
+    "clientIdPlaceholder": "Идентификатор клиента OAuth для ПК",
+    "appKeyLabel": "Ключ приложения Dropbox",
+    "appKeyPlaceholder": "Вставьте ключ приложения Dropbox",
+    "clientSecretLabel": "Секрет клиента OAuth (необязательно)",
+    "clientSecretPlaceholder": "Оставьте пустым для публичного клиента ПК",
+    "rootFolderIdLabel": "ID корневой папки Google Диска (необязательно)",
+    "rootFolderIdPlaceholder": "Оставьте пустым для использования «Моего диска»",
+    "nameLabel": "Отображаемое имя",
+    "s3EndpointLabel": "Конечная точка S3",
     "s3BucketLabel": "Бакет",
     "s3RegionLabel": "Регион",
     "s3RootPathLabel": "Корневой путь (необязательно)",
@@ -544,7 +543,7 @@
     "annotationLoadFailed": "Не удалось загрузить заметки.",
     "annotationSaveFailed": "Не удалось обновить выделение или заметку.",
     "confirmDeleteAnnotation": "Удалить это выделение и заметку?",
-    "deleteAnnotationDescription": "Выделение и примечание к нему будут удалены с этого устройства.",
+    "deleteAnnotationDescription": "Это выделение и заметка будут удалены, а после синхронизации исчезнут и на подключённых устройствах.",
     "annotationColors": {
       "yellow": "Янтарно-желтый",
       "orange": "Терракотовый оранжевый",
@@ -589,8 +588,8 @@
     "fixedLayoutNote": "Аналогично Thorium: настройки сохраняются в локальной конфигурации и сохраняются при следующем открытии.",
     "theme": "Тема",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "Высокий контраст 1",
+      "contrast2": "Высокий контраст 2"
     },
     "fontOptions": {
       "defaultChinese": "Китайский по умолчанию",

@@ -1,8 +1,16 @@
 import { BottomSheetScrollView } from "@expo/ui/community/bottom-sheet"
+import MaterialIcons from "@expo/vector-icons/MaterialIcons"
 import type { MobileTranslationKey } from "@my-reader/i18n/mobile"
-import { forwardRef } from "react"
+import { SymbolView } from "expo-symbols"
+import { forwardRef, useImperativeHandle, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { Platform, View as RNView, StyleSheet } from "react-native"
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View as RNView,
+} from "react-native"
 
 import type { ReaderChromePalette } from "@/src/design/reader-chrome-palette"
 import type {
@@ -35,6 +43,7 @@ const ALIGNMENT_OPTIONS = [
 const COLUMN_OPTIONS = [
   { key: "auto", labelKey: "reader.columnAuto" },
   { key: "1", labelKey: "reader.column1" },
+  { key: "2", labelKey: "reader.column2" },
 ] as const satisfies { key: ColumnCount; labelKey: MobileTranslationKey }[]
 
 const BACKGROUND_OPTIONS = [
@@ -86,6 +95,8 @@ export type ReflowSettingsBundle = {
   onTextAlignChange: (v: TextAlignment) => void
   columnCount: ColumnCount
   onColumnCountChange: (v: ColumnCount) => void
+  navigationMode?: FixedNavigationMode
+  onNavigationModeChange?: (v: FixedNavigationMode) => void
 }
 
 export type FixedSettingsBundle = {
@@ -177,16 +188,30 @@ function ReflowGroup({
         onChange={bundle.onTextAlignChange}
         palette={palette}
       />
-      <SegmentPicker
-        label={t("reader.column")}
-        options={COLUMN_OPTIONS.map((o) => ({
-          key: o.key,
-          label: t(o.labelKey),
-        }))}
-        value={bundle.columnCount}
-        onChange={bundle.onColumnCountChange}
-        palette={palette}
-      />
+      {bundle.onNavigationModeChange ? (
+        <SegmentPicker
+          label={t("reader.pageDirection")}
+          options={NAVIGATION_OPTIONS.map((o) => ({
+            key: o.key,
+            label: t(o.labelKey),
+          }))}
+          value={bundle.navigationMode ?? "horizontal"}
+          onChange={bundle.onNavigationModeChange}
+          palette={palette}
+        />
+      ) : null}
+      {(bundle.navigationMode ?? "horizontal") !== "vertical" ? (
+        <SegmentPicker
+          label={t("reader.column")}
+          options={COLUMN_OPTIONS.map((o) => ({
+            key: o.key,
+            label: t(o.labelKey),
+          }))}
+          value={bundle.columnCount}
+          onChange={bundle.onColumnCountChange}
+          palette={palette}
+        />
+      ) : null}
     </>
   )
 }
@@ -199,6 +224,7 @@ function FixedGroup({
   palette: ReaderChromePalette
 }) {
   const { t } = useTranslation()
+  const { width } = useWindowDimensions()
   return (
     <>
       <SegmentPicker
@@ -233,7 +259,7 @@ function FixedGroup({
         onChange={bundle.onReadingProgressionChange}
         palette={palette}
       />
-      {Platform.OS === "ios" ? (
+      {Platform.OS === "ios" || width >= 600 ? (
         <SegmentPicker
           label={t("reader.spread")}
           options={SPREAD_OPTIONS.map((o) => ({
@@ -257,21 +283,44 @@ const ReaderSettingsSheet = forwardRef<
   ref,
 ) {
   const { t } = useTranslation()
+  const containerRef = useRef<ReaderSettingsSheetRef>(null)
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      present: () => containerRef.current?.present(),
+      dismiss: () => containerRef.current?.dismiss(),
+    }),
+    [],
+  )
 
   return (
     <ReaderSettingsSheetContainer
-      ref={ref}
+      ref={containerRef}
       backgroundColor={palette.sheetSurface}
       onDismiss={onDismiss}
     >
       <RNView style={styles.header}>
         <Text
-          className="text-lg font-bold px-5 pt-3.5 pb-2.5"
+          className="flex-1 text-lg font-bold"
           style={{ color: palette.text }}
           accessibilityLabel={t("reader.settingsSheet")}
         >
           {t("reader.settings")}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          hitSlop={6}
+          onPress={() => containerRef.current?.dismiss()}
+          style={styles.closeButton}
+        >
+          {Platform.OS === "ios" ? (
+            <SymbolView name="xmark" size={18} tintColor={palette.textMuted} />
+          ) : (
+            <MaterialIcons name="close" size={22} color={palette.textMuted} />
+          )}
+        </Pressable>
       </RNView>
       <BottomSheetScrollView
         testID="reader-settings-scroll"
@@ -297,7 +346,18 @@ export type { ReaderSettingsSheetRef }
 
 const styles = StyleSheet.create({
   header: {
-    paddingBottom: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   scrollArea: {
     flexGrow: 1,

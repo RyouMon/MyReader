@@ -522,7 +522,16 @@ export async function importBookFromPicker(library?: Library | null): Promise<{
 
 export async function updateManagedBookMetadata(
   library: Library,
-  input: { bookId: number; title: string; authors: string[] },
+  input: {
+    bookId: number
+    title: string
+    authors: string[]
+    comment?: string
+    tags?: string[]
+    series?: string
+    seriesIndex?: number
+    publisher?: string
+  },
 ): Promise<void> {
   await updateBookMetadataInLibrary(library, input)
   await queryClient.invalidateQueries({

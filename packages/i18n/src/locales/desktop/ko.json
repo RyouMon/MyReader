@@ -96,7 +96,7 @@
     "localLibrary": "로컬 서재 파일",
     "defaultFormat": "기본 형식: {{format}}",
     "setDefaultFormat": "기본 판독 형식",
-    "editMetadata": "제목 및 작성자 편집",
+    "editMetadata": "도서 정보 편집",
     "deleteBook": "서재에서 책 삭제"
   },
   "bookShare": {
@@ -225,7 +225,6 @@
       "deleteTitle": "데이터 소스 삭제"
     },
     "about": {
-      "title": "앱 정보",
       "description": "버전 정보 및 오픈 소스 라이선스",
       "version": "MyReader v0.1.0"
     },
@@ -426,7 +425,7 @@
       "portRange": "포트는 1에서 65535 사이여야 합니다.",
       "username": "사용자 이름을 입력하세요",
       "password": "비밀번호나 앱 비밀번호를 입력해주세요",
-      "appKey": "Please enter a Dropbox App Key",
+      "appKey": "Dropbox 앱 키를 입력하세요",
       "endpoint": "S3 엔드포인트를 입력하세요.",
       "bucket": "S3 버킷을 입력하세요.",
       "region": "S3 리전을 입력하세요.",
@@ -439,16 +438,16 @@
     "typeDropboxDesc": "마이크로소프트 클라우드 스토리지",
     "typeS3": "S3 호환 스토리지",
     "typeS3Desc": "S3, MinIO 또는 기타 호환 객체 스토리지",
-    "clientIdLabel": "OAuth client ID",
-    "clientIdPlaceholder": "Desktop OAuth client ID",
-    "appKeyLabel": "Dropbox App Key",
-    "appKeyPlaceholder": "Paste the Dropbox App Key",
-    "clientSecretLabel": "OAuth client secret (optional)",
-    "clientSecretPlaceholder": "Leave blank for a public desktop client",
-    "rootFolderIdLabel": "Google Drive root folder ID (optional)",
-    "rootFolderIdPlaceholder": "Leave blank to use My Drive",
-    "nameLabel": "Display name",
-    "s3EndpointLabel": "S3 endpoint",
+    "clientIdLabel": "OAuth 클라이언트 ID",
+    "clientIdPlaceholder": "데스크톱 OAuth 클라이언트 ID",
+    "appKeyLabel": "Dropbox 앱 키",
+    "appKeyPlaceholder": "Dropbox 앱 키 붙여넣기",
+    "clientSecretLabel": "OAuth 클라이언트 시크릿 (선택)",
+    "clientSecretPlaceholder": "공개 데스크톱 클라이언트는 비워 두세요",
+    "rootFolderIdLabel": "Google Drive 루트 폴더 ID (선택)",
+    "rootFolderIdPlaceholder": "내 드라이브를 사용하려면 비워 두세요",
+    "nameLabel": "표시 이름",
+    "s3EndpointLabel": "S3 엔드포인트",
     "s3BucketLabel": "버킷",
     "s3RegionLabel": "리전",
     "s3RootPathLabel": "루트 경로 (선택)",
@@ -534,7 +533,7 @@
     "annotationLoadFailed": "노트를 로드하지 못했습니다.",
     "annotationSaveFailed": "하이라이트 또는 메모를 업데이트하지 못했습니다.",
     "confirmDeleteAnnotation": "이 강조표시와 메모를 삭제하시겠습니까?",
-    "deleteAnnotationDescription": "강조표시와 해당 메모가 이 장치에서 제거됩니다.",
+    "deleteAnnotationDescription": "이 하이라이트와 메모가 삭제되며, 동기화 후 연결된 기기에서도 제거됩니다.",
     "annotationColors": {
       "yellow": "호박색 노란색",
       "orange": "테라코타 오렌지",
@@ -579,8 +578,8 @@
     "fixedLayoutNote": "토륨과 유사: 기본 설정은 로컬 구성에 저장되고 다음 열 때 지속됩니다.",
     "theme": "테마",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "고대비 1",
+      "contrast2": "고대비 2"
     },
     "fontOptions": {
       "defaultChinese": "기본 중국어",

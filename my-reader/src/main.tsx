@@ -19,6 +19,19 @@ installForwardConsoleToLog()
 void useLibraryUiStore.getState().hydrateActiveLibraryId()
 
 document.addEventListener("contextmenu", (event) => {
+  const target = event.target
+  if (
+    target instanceof Element &&
+    target.closest(
+      "input, textarea, [contenteditable='true'], [contenteditable=''], .select-text",
+    )
+  ) {
+    return
+  }
+  const selection = window.getSelection()?.toString().trim()
+  if (selection) {
+    return
+  }
   event.preventDefault()
 })
 

@@ -38,17 +38,17 @@ export function CircularProgress({
 }: CircularProgressProps) {
   const palette = useThemePalette()
   const resolvedColor = color ?? palette.primary
-  const resolvedTrackColor = trackColor ?? "rgba(0,0,0,0.12)"
+  const resolvedTrackColor = trackColor ?? palette.border
 
   const half = size / 2
-  const radius = (size - strokeWidth) / 2
+  const radius = Math.max(1, (size - strokeWidth) / 2)
   const circumference = radius * 2 * Math.PI
   const arcLength = indeterminate
     ? 0.1 * circumference
     : Math.min(1, Math.max(0, progress)) * circumference
   const targetOffset = circumference - arcLength
 
-  const animatedOffset = useSharedValue(circumference)
+  const animatedOffset = useSharedValue(targetOffset)
   const rotation = useSharedValue(0)
 
   // Animate offset when progress or indeterminate changes

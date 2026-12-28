@@ -63,12 +63,19 @@ describe("readerSettingsToEpubPreferences", () => {
     expect(prefs.pageGutter).toBe(20)
   })
 
-  it("should set maximalLineLength to null when colCount is 1", () => {
-    const prefs = readerSettingsToEpubPreferences({
+  it("should cap maximalLineLength at 66 characters in single-column or continuous scroll mode", () => {
+    const singleCol = readerSettingsToEpubPreferences({
       ...BASE_SETTINGS,
       colCount: "1",
     })
-    expect(prefs.maximalLineLength).toBeNull()
+    expect(singleCol.maximalLineLength).toBe(66)
+
+    const scrollMode = readerSettingsToEpubPreferences({
+      ...BASE_SETTINGS,
+      readingLayout: "scroll",
+      colCount: "auto",
+    })
+    expect(scrollMode.maximalLineLength).toBe(66)
   })
 
   it("should set maximalLineLength to 9999 when colCount is auto", () => {

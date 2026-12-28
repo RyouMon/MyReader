@@ -30,6 +30,8 @@ export default function AppTitleBar({
 }) {
   const windows = isWindowsPlatform()
   const mac = isMacPlatform()
+  const macFullscreen = useMacWindowFullscreen(mac)
+  const reserveMacTrafficLights = mac && !macFullscreen
   const windowFocused = useWindowsWindowFocus(windows)
   const { open, isMobile, forceCollapsed } = useSidebar()
   const sidebarExpanded = open && !isMobile && !forceCollapsed
@@ -50,7 +52,7 @@ export default function AppTitleBar({
       )}
       style={
         {
-          "--titlebar-leading-inset": `max(0px, ${mac ? "7.5rem" : "2.5rem"} - ${sidebarWidth})`,
+          "--titlebar-leading-inset": `max(0px, ${reserveMacTrafficLights ? "7.5rem" : "2.5rem"} - ${sidebarWidth})`,
           "--titlebar-trailing-inset": windows ? "9rem" : "0px",
         } as CSSProperties
       }
@@ -59,7 +61,7 @@ export default function AppTitleBar({
         data-tauri-drag-region
         className={cn(
           "absolute inset-y-0 start-0 z-10 flex items-center",
-          mac ? "pl-21" : "pl-1",
+          reserveMacTrafficLights ? "pl-21" : "pl-1",
         )}
       >
         {showSidebarToggle ? <AppSidebarToggle /> : null}
@@ -97,6 +99,45 @@ export default function AppTitleBar({
       </div>
     </header>
   )
+}
+
+function useMacWindowFullscreen(enabled: boolean) {
+  const [fullscreen, setFullscreen] = useState(false)
+
+  useEffect(() => {
+    if (!enabled || !isTauri()) return
+    const win = getCurrentWindow()
+    if (typeof win.isFullscreen !== "function") return
+    let canceled = false
+    let unlisten: (() => void) | undefined
+
+    const sync = () => {
+      void win
+        .isFullscreen()
+        .then((value) => {
+          if (!canceled) setFullscreen(value)
+        })
+        .catch(() => {})
+    }
+
+    sync()
+    if (typeof win.onResized === "function") {
+      void win
+        .onResized(sync)
+        .then((listener) => {
+          if (canceled) listener()
+          else unlisten = listener
+        })
+        .catch(() => {})
+    }
+
+    return () => {
+      canceled = true
+      unlisten?.()
+    }
+  }, [enabled])
+
+  return fullscreen
 }
 
 function useWindowsWindowFocus(enabled: boolean) {

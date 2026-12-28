@@ -9,6 +9,16 @@ import { FormSwitch } from "@/components/common/FormSwitch"
 import { useAppUpdate } from "@/hooks/useAppUpdate"
 import { ReleaseNotes } from "./ReleaseNotes"
 
+function resolveUpdateErrorMessage(
+  hasDataError: boolean,
+  errorText: string,
+  error: unknown,
+): string | null {
+  if (hasDataError) return errorText
+  if (!error) return null
+  return error instanceof Error ? error.message : String(error)
+}
+
 export default function AppUpdateSection() {
   const { t } = useTranslation()
   const {
@@ -23,6 +33,11 @@ export default function AppUpdateSection() {
   } = useAppUpdate()
   const status = data?.status ?? "idle"
   const { progress, statusText, errorText } = useUpdateText(data)
+  const displayedError = resolveUpdateErrorMessage(
+    Boolean(data?.error),
+    errorText,
+    error,
+  )
 
   return (
     <section className="w-full space-y-5" aria-label={t("appUpdates.title")}>
@@ -76,9 +91,9 @@ export default function AppUpdateSection() {
             aria-label={t("appUpdates.download")}
           />
         ) : null}
-        {data?.error || error ? (
+        {displayedError ? (
           <p role="alert" className="text-sm text-danger">
-            {errorText}
+            {displayedError}
           </p>
         ) : null}
         {data?.assetName ? (

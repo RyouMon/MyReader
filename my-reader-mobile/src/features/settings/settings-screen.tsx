@@ -1,6 +1,7 @@
 import { errorMessage } from "@/src/i18n/error-message"
 import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "@my-reader/i18n/languages"
 import HeadphonesIcon from "@expo/material-symbols/headphones.xml"
+import Constants from "expo-constants"
 import { Image as ExpoImage } from "expo-image"
 import { router, useNavigation } from "expo-router"
 import { useEffect, useMemo, useRef } from "react"
@@ -33,9 +34,9 @@ import { useAppStore } from "@/src/store/app-store"
 import type { HomeCardStyle } from "@/src/store/app-store.types"
 import { View } from "@/tw"
 import { DeveloperConcurrencyControl } from "./components/developer-concurrency-control"
-import { AppUpdateSection } from "@/src/features/app-updates/app-update-section"
 
 const SETTINGS_ROW_ICONS = {
+  about: { ios: "info.circle", android: "info-outline" },
   libraries: { ios: "books.vertical", android: "library-books" },
   dataSources: {
     ios: "externaldrive.connected.to.line.below",
@@ -303,7 +304,6 @@ export default function SettingsScreen() {
             />
           </SectionCard>
         </View>
-        <AppUpdateSection />
         {DEVELOPER_TOOLS_ENABLED ? (
           <View className="gap-3">
             <SectionLabel>{t("settings.developer.title")}</SectionLabel>
@@ -398,6 +398,23 @@ export default function SettingsScreen() {
                 />
               }
               isLast
+            />
+          </SectionCard>
+        </View>
+        <View className="gap-3">
+          <SectionLabel>{t("settings.about.title")}</SectionLabel>
+          <SectionCard>
+            <ListRow
+              testID="settings-about-row"
+              title={t("settings.about.title")}
+              icon={SETTINGS_ROW_ICONS.about}
+              value={
+                Constants.expoConfig?.version
+                  ? `v${Constants.expoConfig.version}`
+                  : undefined
+              }
+              isLast
+              onPress={() => navigateTo("/settings/about")}
             />
           </SectionCard>
         </View>

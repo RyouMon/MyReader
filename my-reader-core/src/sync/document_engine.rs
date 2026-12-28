@@ -16,9 +16,10 @@ use super::document::{
     reading_completion_records, reading_position_candidates, reading_position_projections,
     reading_session_projections, save_library_sidecar_document, save_library_sidecar_incremental,
     set_bookmark, set_favorite, set_library_identity, set_reading_position, update_annotation,
-    update_catalog_book_metadata, validate_library_identity, AnnotationValue, BookmarkValue,
-    CatalogBookValue, FavoriteValue, LibrarySidecarAutomergeChange, ReadingCompletionValue,
-    ReadingPositionCandidate, ReadingPositionProjection, ReadingPositionValue, ReadingSessionValue,
+    update_catalog_book_metadata_with_patch, validate_library_identity, AnnotationValue,
+    BookmarkValue, CatalogBookMetadataPatch, CatalogBookValue, FavoriteValue,
+    LibrarySidecarAutomergeChange, ReadingCompletionValue, ReadingPositionCandidate,
+    ReadingPositionProjection, ReadingPositionValue, ReadingSessionValue,
     LIBRARY_SIDECAR_SCHEMA_VERSION,
 };
 use super::SyncError;
@@ -99,6 +100,8 @@ pub enum DocumentCommand {
         uuid: String,
         title: String,
         authors: Vec<String>,
+        #[serde(default)]
+        patch: CatalogBookMetadataPatch,
         last_modified: String,
         recorded_at: i64,
     },
@@ -263,14 +266,16 @@ pub(crate) fn execute_loaded_document_command(
             ref uuid,
             ref title,
             ref authors,
+            ref patch,
             ref last_modified,
             recorded_at,
         } => {
-            update_catalog_book_metadata(
+            update_catalog_book_metadata_with_patch(
                 &mut document,
                 uuid,
                 title,
                 authors,
+                patch,
                 last_modified,
                 recorded_at,
             )?;

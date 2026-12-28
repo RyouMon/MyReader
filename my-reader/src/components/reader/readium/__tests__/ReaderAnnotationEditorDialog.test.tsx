@@ -60,7 +60,9 @@ describe("ReaderAnnotationEditorDialog", () => {
       screen.getByRole("heading", { name: "删除这条高亮与笔记？" }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText("这条高亮及其笔记将从当前设备移除。"),
+      screen.getByText(
+        "这条高亮及其笔记将被删除，并在同步后从已连接的设备移除。",
+      ),
     ).toBeInTheDocument()
 
     const deleteButtons = screen.getAllByRole("button", { name: "删除" })

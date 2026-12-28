@@ -3,6 +3,8 @@
 /.codex/config.toml
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+.impeccable/config.local.json
+.impeccable/hook.cache.json
 .cursor/plans/
 node_modules
 .pnpm-store

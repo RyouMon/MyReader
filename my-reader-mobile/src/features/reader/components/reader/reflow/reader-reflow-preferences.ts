@@ -39,6 +39,7 @@ export function buildPreferences(
   textAlign: TextAlignment,
   columnCount: ColumnCount,
   language?: string,
+  scroll = false,
 ): Preferences {
   const t = READER_THEMES[theme] ?? READER_THEMES.neutral
   const prefs: Preferences = {
@@ -46,7 +47,7 @@ export function buildPreferences(
     fontSize: fontSize / 16,
     lineHeight,
     pageMargins: 0.5 + (paddingX / 100) * 1.5,
-    scroll: false,
+    scroll,
     textColor: t.fg,
     backgroundColor: t.bg,
     publisherStyles: false,
@@ -61,7 +62,7 @@ export function buildPreferences(
   if (textAlign !== "auto") {
     prefs.textAlign = textAlign === "justify" ? "justify" : "start"
   }
-  if (columnCount !== "auto") {
+  if (!scroll && columnCount !== "auto") {
     prefs.columnCount = columnCount
   }
   return prefs

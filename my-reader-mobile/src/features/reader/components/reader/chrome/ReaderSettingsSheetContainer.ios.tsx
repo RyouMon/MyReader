@@ -24,7 +24,8 @@ import type {
 
 const PHONE_DETENT: PresentationDetent = { fraction: 0.5 }
 const EXPANDED_PHONE_DETENT: PresentationDetent = { fraction: 1 }
-const IPAD_SNAP_POINTS: (string | number)[] = ["100%"]
+const IPAD_POPOVER_SNAP_POINTS: (string | number)[] = ["58%", "88%"]
+const IPAD_EXPANDED_SNAP_POINTS: (string | number)[] = ["92%"]
 const IS_IPAD = Platform.OS === "ios" && Platform.isPad
 
 const ReaderSettingsSheetContainer = forwardRef<
@@ -81,7 +82,9 @@ const ReaderSettingsSheetContainer = forwardRef<
       <BottomSheetModal
         ref={ipadSheetRef}
         index={0}
-        snapPoints={IPAD_SNAP_POINTS}
+        snapPoints={
+          expanded ? IPAD_EXPANDED_SNAP_POINTS : IPAD_POPOVER_SNAP_POINTS
+        }
         enableDynamicSizing={false}
         enablePanDownToClose
         backgroundStyle={{ backgroundColor }}

@@ -107,9 +107,6 @@ importers:
       '@emotion/styled':
         specifier: ^11.14.1
         version: 11.14.1(@emotion/react@11.14.0(@types/react@18.3.28)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.28)(react@18.3.1)(supports-color@8.1.1)
-      '@fontsource/roboto':
-        specifier: ^5.3.0
-        version: 5.3.0
       '@mui/material':
         specifier: ^9.5.0
         version: 9.5.0(@emotion/react@11.14.0(@types/react@18.3.28)(react@18.3.1)(supports-color@8.1.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.28)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.28)(react@18.3.1)(supports-color@8.1.1))(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -179,9 +176,6 @@ importers:
       lucide-react:
         specifier: ^1.7.0
         version: 1.16.0(@types/react@18.3.28)(react@18.3.1)
-      next-themes:
-        specifier: ^0.4.6
-        version: 0.4.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       overlayscrollbars:
         specifier: ^2.16.0
         version: 2.16.0
@@ -2327,9 +2321,6 @@ packages:
 
   '@fontsource/lxgw-wenkai@5.2.5':
     resolution: {integrity: sha512-lIBouZW7qNw3VdVnjc0NC80iDfxjU7OnaKGaz6QHiHjC8z0fv9MyrHpeBMzkPnyEVabcpUu4Wf8DnaihfGVYtw==}
-
-  '@fontsource/roboto@5.3.0':
-    resolution: {integrity: sha512-BapRJOWYP+LZ21zp+wBQjfpPYKRoxc4LspJ/RLuI+HSMBD5u/X4O+ESDrSvEqDSy0rAl7GwBJ+09mdc16cVQ1Q==}
 
   '@formatjs/bigdecimal@0.2.7':
     resolution: {integrity: sha512-B4+XY/e4u5v261r3a37Kq2ax91gPZSKGyVpx8X5dygAggLlUz+6MeBpmAhaBFGB8WQ4JB1qD+QtKHk9aJkEb9Q==}
@@ -8085,12 +8076,6 @@ packages:
     resolution: {integrity: sha512-eonl3sLUha+S1GzTPxychyhnUzKyeQkZ7jLjKrBagJgPla13F+uQ71HgpFefyHgqrjEbCPkDArxYsjY8/+gLKA==}
     engines: {node: '>= 0.4.0'}
 
-  next-themes@0.4.6:
-    resolution: {integrity: sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA==}
-    peerDependencies:
-      react: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
-      react-dom: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
-
   node-fetch@2.7.0:
     resolution: {integrity: sha512-c4FRfUm/dbcWZ7U+1Wq0AwCyFL+3nt2bEw05wfxSz+DWpWsitgmSgYmy2dQdWyKC1694ELPqMs/YzUSNozLt8A==}
     engines: {node: 4.x || >=6.0.0}
@@ -9399,8 +9384,8 @@ packages:
   text-decoder@1.2.7:
     resolution: {integrity: sha512-vlLytXkeP4xvEq2otHeJfSQIRyWxo/oZGEbXrtEEF9Hnmrdly59sUbzZ/QgyWuLYHctCHxFF4tRQZNQ9k60ExQ==}
 
-  thorium-locales@https://codeload.github.com/edrlab/thorium-locales/tar.gz/3f33ce9a9b67bd2cd7da427f11b64be4e25fd6a3:
-    resolution: {gitHosted: true, integrity: sha512-UjqgeY5srX2yVbFqG1oVlDPAyedzCInpJ/OCUMFRjbQelFXAKmkQ6GDbnZWjJxCa9T53P7jqFVjFRXFv4+TtGg==, tarball: https://codeload.github.com/edrlab/thorium-locales/tar.gz/3f33ce9a9b67bd2cd7da427f11b64be4e25fd6a3}
+  thorium-locales@https://codeload.github.com/edrlab/thorium-locales/tar.gz/c1e348ddaf7f1758ac22e4616aad96d655288492:
+    resolution: {gitHosted: true, integrity: sha512-/GUVdsRm/4xAqGz1L2ZbMEn9gtdW4PVBAeiU4X/KW3lAw76dWWm9LksdifUe0oHMvEzfbndbDaUkTgxvpSyogA==, tarball: https://codeload.github.com/edrlab/thorium-locales/tar.gz/c1e348ddaf7f1758ac22e4616aad96d655288492}
     version: 1.0.0
 
   throat@5.0.0:
@@ -11840,8 +11825,6 @@ snapshots:
 
   '@fontsource/lxgw-wenkai@5.2.5': {}
 
-  '@fontsource/roboto@5.3.0': {}
-
   '@formatjs/bigdecimal@0.2.7': {}
 
   '@formatjs/fast-memoize@3.1.7': {}
@@ -13696,7 +13679,7 @@ snapshots:
 
   '@readium/shared@2.2.0':
     dependencies:
-      '@edrlab/thorium-locales': thorium-locales@https://codeload.github.com/edrlab/thorium-locales/tar.gz/3f33ce9a9b67bd2cd7da427f11b64be4e25fd6a3
+      '@edrlab/thorium-locales': thorium-locales@https://codeload.github.com/edrlab/thorium-locales/tar.gz/c1e348ddaf7f1758ac22e4616aad96d655288492
 
   '@readium/shared@2.4.0': {}
 
@@ -18880,11 +18863,6 @@ snapshots:
 
   netmask@2.1.1: {}
 
-  next-themes@0.4.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
-    dependencies:
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-
   node-fetch@2.7.0:
     dependencies:
       whatwg-url: 5.0.0
@@ -20443,7 +20421,7 @@ snapshots:
     transitivePeerDependencies:
       - react-native-b4a
 
-  thorium-locales@https://codeload.github.com/edrlab/thorium-locales/tar.gz/3f33ce9a9b67bd2cd7da427f11b64be4e25fd6a3: {}
+  thorium-locales@https://codeload.github.com/edrlab/thorium-locales/tar.gz/c1e348ddaf7f1758ac22e4616aad96d655288492: {}
 
   throat@5.0.0: {}
 

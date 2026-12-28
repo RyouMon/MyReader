@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Platform } from "react-native"
 import {
+  Button,
   EmptyState,
   ListRow,
   PrimaryButton,
@@ -57,11 +58,13 @@ function CloudDataSourceSummary({
   title,
   palette,
   locale,
+  onDelete,
 }: {
   source: CloudDataSource
   title: string
   palette: ReturnType<typeof useThemePalette>
   locale: string
+  onDelete: () => void
 }) {
   const { t } = useTranslation()
   const isOAuthSource = source.type === "gdrive" || source.type === "dropbox"
@@ -139,13 +142,21 @@ function CloudDataSourceSummary({
         <ListRow
           title={t("cloud.detail.rootPath")}
           detail={source.rootPath?.trim() || "/"}
+          isLast={!source.createdAt}
         />
-        <ListRow
-          title={t("cloud.detail.addedAt")}
-          detail={formatDate(source.createdAt, locale)}
-          isLast
-        />
+        {source.createdAt ? (
+          <ListRow
+            title={t("cloud.detail.addedAt")}
+            detail={formatDate(source.createdAt, locale)}
+            isLast
+          />
+        ) : null}
       </SectionCard>
+      <Button
+        variant="danger"
+        title={t("cloud.delete.action")}
+        onPress={onDelete}
+      />
     </Screen>
   )
 }
@@ -213,30 +224,6 @@ export function CloudDataSourceDetailScreen({
     )
   }
 
-  const deleteAction: ScreenHeaderAction | undefined = source
-    ? {
-        label: t("cloud.delete.action"),
-        onPress: confirmDelete,
-        icon:
-          Platform.OS === "ios" ? (
-            <SymbolView
-              name="trash"
-              size={16}
-              tintColor={palette.destructive}
-            />
-          ) : (
-            <MaterialIcons
-              name="delete-outline"
-              size={22}
-              color={palette.destructive}
-            />
-          ),
-        iosSfSymbol: "trash",
-        color: Platform.OS === "android" ? palette.danger : palette.destructive,
-        iconOnly: true,
-        variant: "prominent" as const,
-      }
-    : undefined
   const editAction: ScreenHeaderAction | undefined = source
     ? {
         label: String(t("cloud.edit" as never)),
@@ -284,7 +271,7 @@ export function CloudDataSourceDetailScreen({
   const { options, toolbar } = useScreenHeader({
     title: t("cloud.detail.title"),
     backTitle: t("back"),
-    right: [reauthAction, editAction, deleteAction].filter(
+    right: [reauthAction, editAction].filter(
       (action): action is ScreenHeaderAction => action !== undefined,
     ),
   })
@@ -320,6 +307,7 @@ export function CloudDataSourceDetailScreen({
         title={title}
         palette={palette}
         locale={i18n.resolvedLanguage ?? i18n.language}
+        onDelete={confirmDelete}
       />
     </>
   )

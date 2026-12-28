@@ -43,6 +43,17 @@ type HeroSectionProps = {
 const WIDE_COVER_MIN_WIDTH = 152
 const WIDE_COVER_MAX_WIDTH = 280
 
+function withHexAlpha(color: string, alpha: number) {
+  const hex = color.replace("#", "").trim()
+  if (hex.length === 6) {
+    const rgb = Number.parseInt(hex, 16)
+    if (Number.isFinite(rgb)) {
+      return `rgba(${(rgb >> 16) & 255},${(rgb >> 8) & 255},${rgb & 255},${alpha})`
+    }
+  }
+  return color
+}
+
 function bookSeriesLabel(book: BookDetail, t: TFunction) {
   const seriesIndex =
     book.seriesIndex !== null
@@ -272,26 +283,39 @@ export function HeroSection({
           title={readButtonTitle}
           variant="primary"
         />
-        <View className="flex-1">
-          <Button
-            accessibilityLabel={t("bookDetail.setReadingFormat")}
-            className="flex-1"
-            onPress={() => {}}
-            size="lg"
-            textClassName="text-base"
-            textStyle={{ fontWeight: "600" }}
-            title={t("bookDetail.setReadingFormat")}
-            variant="secondary"
-          />
-          <MenuView
-            actions={formatMenuActions}
-            onPressAction={handleFormatMenuAction}
-            shouldOpenOnLongPress={false}
-            style={StyleSheet.absoluteFill}
-          >
-            <View style={{ width: "100%", height: "100%" }} />
-          </MenuView>
-        </View>
+        {formats.length > 1 ? (
+          <View className="flex-1">
+            <View
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
+              className="flex-1"
+            >
+              <Button
+                className="flex-1"
+                onPress={() => {}}
+                size="lg"
+                textClassName="text-base"
+                textStyle={{ fontWeight: "600" }}
+                title={t("bookDetail.setReadingFormat")}
+                variant="secondary"
+              />
+            </View>
+            <MenuView
+              actions={formatMenuActions}
+              onPressAction={handleFormatMenuAction}
+              shouldOpenOnLongPress={false}
+              style={StyleSheet.absoluteFill}
+            >
+              <View
+                accessible
+                accessibilityLabel={t("bookDetail.setReadingFormat")}
+                accessibilityRole="button"
+                style={{ width: "100%", height: "100%" }}
+              />
+            </MenuView>
+          </View>
+        ) : null}
       </View>
     </View>
   )
@@ -379,12 +403,13 @@ export function HeroSection({
 
         <LinearGradient
           colors={[
+            "rgba(0,0,0,0.34)",
             "transparent",
-            "transparent",
-            colors.palette.overlayStrong,
+            withHexAlpha(colors.background, 0.34),
+            withHexAlpha(colors.background, 0.9),
             colors.background,
           ]}
-          locations={[0, 0.48, 0.76, 1]}
+          locations={[0, 0.24, 0.48, 0.74, 1]}
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           testID="book-detail-cover-transition"

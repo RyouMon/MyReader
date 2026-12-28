@@ -8,7 +8,14 @@ import type { TtsVoice as SystemTtsVoice } from "@my-reader/readium"
 import type { TFunction } from "i18next"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Modal, Pressable, ScrollView, StyleSheet } from "react-native"
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+} from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { SectionCard, SectionLabel } from "@/src/components"
 import { IconButton } from "@/src/components/ui/button"
 import { PlatformIcon } from "@/src/components/ui/platform-icon"
@@ -466,17 +473,28 @@ function ArchetypeVoicePickerModal({
     })),
   ]
 
+  let topInset = 0
+  let bottomInset = 0
+  try {
+    const insets = useSafeAreaInsets()
+    topInset = insets.top
+    bottomInset = insets.bottom
+  } catch {
+    // Fallback when rendered outside SafeAreaProvider in unit tests.
+  }
+
   return (
     <Modal
       visible
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle={Platform.OS === "ios" ? "formSheet" : "pageSheet"}
       onRequestClose={closeModal}
     >
       <View className="flex-1" style={{ backgroundColor: palette.background }}>
         <View
-          className="min-h-14 flex-row items-center justify-between px-2 py-1.5"
+          className="min-h-14 flex-row items-center justify-between px-2 pb-1.5"
           style={{
+            paddingTop: Platform.OS === "android" ? Math.max(topInset, 6) : 6,
             backgroundColor: palette.background,
             borderBottomColor: palette.border,
             borderBottomWidth: StyleSheet.hairlineWidth,
@@ -500,7 +518,11 @@ function ArchetypeVoicePickerModal({
         </View>
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ padding: 16, paddingBottom: 40, rowGap: 20 }}
+          contentContainerStyle={{
+            padding: 16,
+            paddingBottom: Math.max(bottomInset + 24, 40),
+            rowGap: 20,
+          }}
         >
           <View className="gap-3">
             <SectionLabel>{t("settings.tts.engineSection")}</SectionLabel>

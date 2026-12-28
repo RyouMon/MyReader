@@ -1,5 +1,5 @@
 import type { CalibreBook } from "@my-reader/tools/types/book"
-import { type KeyboardEvent, memo } from "react"
+import { memo } from "react"
 import { useTranslation } from "react-i18next"
 import {
   type BookDownloadStateOptions,
@@ -8,7 +8,7 @@ import {
 import { cn } from "@/lib/utils"
 import { BookCover, type BookProgressSnapshot } from "./BookCover"
 import { BookDownloadIndicator } from "./BookDownloadIndicator"
-import { BookContextMenu } from "./BookMoreMenu"
+import { BookContextMenu, BookMoreMenu } from "./BookMoreMenu"
 import { BookProgressLabel } from "./BookProgressLabel"
 
 interface BookCardProps {
@@ -52,14 +52,6 @@ const BookCard = memo(function BookCard({
     },
   )
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Enter" && event.key !== " ") {
-      return
-    }
-    event.preventDefault()
-    onRead?.(book)
-  }
-
   return (
     <BookContextMenu
       book={book}
@@ -68,25 +60,29 @@ const BookCard = memo(function BookCard({
       selectedFormat={selectedFormat}
       onDeleteBook={onDeleteBook ? () => onDeleteBook(book) : undefined}
     >
-      {/* biome-ignore lint/a11y/useSemanticElements: The card is a composite clickable target used as a Radix context menu trigger. */}
       <div
         className={cn(
-          "group/card relative min-w-0 cursor-pointer rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+          "group/card relative min-w-0 cursor-pointer rounded-lg outline-none transition-colors has-[.book-card-primary-trigger:focus-visible]:ring-2 has-[.book-card-primary-trigger:focus-visible]:ring-ring",
         )}
         onClick={() => onRead?.(book)}
-        onKeyDown={handleKeyDown}
-        role="button"
-        tabIndex={0}
-        aria-current={active ? "page" : undefined}
-        aria-label={t("bookCard.openBook", { title: book.title })}
       >
+        <button
+          type="button"
+          className="book-card-primary-trigger sr-only"
+          aria-current={active ? "page" : undefined}
+          aria-label={t("bookCard.openBook", { title: book.title })}
+          onClick={(event) => {
+            event.stopPropagation()
+            onRead?.(book)
+          }}
+        />
         {active ? (
           <span
             aria-hidden
             className="pointer-events-none absolute -inset-1.5 rounded-xl bg-primary-soft"
           />
         ) : null}
-        <div className="relative z-10 aspect-[2/3] w-full overflow-hidden rounded-lg transition duration-200 ease-out group-hover/card:-translate-y-1 group-hover/card:shadow-[var(--shadow-md)] group-active/card:scale-[0.98]">
+        <div className="relative z-10 aspect-[2/3] w-full overflow-hidden rounded-lg transition duration-200 ease-out group-hover/card:-translate-y-1 group-hover/card:shadow-md group-active/card:scale-[0.98]">
           <BookCover
             book={book}
             libraryId={libraryId}
@@ -97,6 +93,16 @@ const BookCard = memo(function BookCard({
             deferFallbackMetaUntilError
             probeCoverWhenUnknown
           />
+          <div className="absolute top-2 end-2 z-20 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100">
+            <BookMoreMenu
+              book={book}
+              libraryId={libraryId}
+              fileActionsEnabled={fileActionsEnabled}
+              selectedFormat={selectedFormat}
+              triggerVariant="card"
+              onDeleteBook={onDeleteBook ? () => onDeleteBook(book) : undefined}
+            />
+          </div>
         </div>
 
         <div className="relative z-10 mt-2 overflow-hidden px-0.5 pb-0.5">

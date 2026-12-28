@@ -221,30 +221,38 @@
 
 [data-reader-mode="fixed-layout"] {
   --reader-bg: var(--viewer-bg);
-  --reader-fg: oklch(0.9 0.008 70);
-  --viewer-bg: oklch(0.18 0.005 60);
+  --reader-fg: #f4eee6;
+  --viewer-bg: #110d0a;
   --viewer-page-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
   --viewer-page-gap: 16px;
   --viewer-page-radius: 2px;
   --viewer-thumb-bg: oklch(0.22 0.01 60);
   --viewer-thumb-border: oklch(0.3 0.015 60);
-  --viewer-thumb-active: oklch(0.62 0.14 48);
+  --viewer-thumb-active: #db863f;
 
-  --reader-chrome-bg: oklch(0.12 0.005 60);
-  --reader-chrome-fg: oklch(0.9 0.008 70);
-  --reader-chrome-muted: oklch(0.55 0.01 60);
+  --reader-chrome-bg: #110d0a;
+  --reader-chrome-fg: #f4eee6;
+  --reader-chrome-muted: rgba(244, 238, 230, 0.58);
   --reader-chrome-border: rgba(255, 255, 255, 0.08);
   --reader-chrome-hover: rgba(255, 255, 255, 0.08);
-  --reader-chrome-active: oklch(0.62 0.14 48);
+  --reader-chrome-active: #db863f;
   --reader-chrome-action-surface: oklch(0.3 0.01 60);
-  --reader-chrome-action-text: oklch(0.9 0.008 70);
+  --reader-chrome-action-text: #f4eee6;
   --reader-chrome-segment-idle: rgba(255, 255, 255, 0.06);
-  --reader-chrome-segment-active: rgba(196, 96, 42, 0.12);
+  --reader-chrome-segment-active: color-mix(
+    in srgb,
+    var(--reader-chrome-active) 14%,
+    transparent
+  );
   --reader-chrome-toc-row-idle: transparent;
   --reader-chrome-toc-row-hover: rgba(255, 255, 255, 0.08);
-  --reader-chrome-toc-row-active: rgba(196, 96, 42, 0.12);
+  --reader-chrome-toc-row-active: color-mix(
+    in srgb,
+    var(--reader-chrome-active) 14%,
+    transparent
+  );
   --reader-chrome-slider-track: rgba(255, 255, 255, 0.12);
-  --reader-panel-bg: oklch(0.15 0.005 60);
+  --reader-panel-bg: #18130f;
 }
 
 /* Fixed-layout page image styling */
@@ -440,7 +448,7 @@
     border-radius: 999px;
     border: 1px solid var(--reader-chrome-border);
     background: var(--reader-chrome-bg);
-    color: var(--reader-chrome-ink);
+    color: var(--reader-chrome-fg);
     font-size: 0.75rem;
     line-height: 1;
     white-space: nowrap;
@@ -819,11 +827,11 @@
     width: max-content;
     padding: 0.55rem 0.9rem;
     border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--reader-bg) 86%, white 14%);
-    color: var(--reader-fg);
+    background: color-mix(in srgb, var(--reader-chrome-bg) 92%, transparent);
+    color: var(--reader-chrome-fg);
     box-shadow:
-      0 12px 34px color-mix(in srgb, var(--reader-fg) 14%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--reader-fg) 10%, transparent);
+      0 12px 34px rgba(0, 0, 0, 0.16),
+      inset 0 0 0 1px var(--reader-chrome-border);
     -webkit-backdrop-filter: blur(18px) saturate(1.12);
     backdrop-filter: blur(18px) saturate(1.12);
     display: flex;

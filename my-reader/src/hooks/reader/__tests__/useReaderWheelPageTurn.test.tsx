@@ -82,14 +82,26 @@ describe("EPUB wheel page turns", () => {
     expect(onNext).toHaveBeenCalledTimes(1)
   })
 
+  it("turns forward and backward on horizontal trackpad swipes", () => {
+    const { onNext, onPrevious } = mountReader()
+    expect(
+      wheel(iframe.contentDocument!.body, { deltaX: 120, deltaY: 5 })
+        .defaultPrevented,
+    ).toBe(true)
+    expect(wheel(container, { deltaX: -120, deltaY: 0 }).defaultPrevented).toBe(
+      true,
+    )
+    expect(onNext).toHaveBeenCalledTimes(1)
+    expect(onPrevious).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     { ctrlKey: true },
     { metaKey: true },
     { altKey: true },
     { shiftKey: true },
-    { deltaX: 200, deltaY: 5 },
-    { deltaY: 0 },
-  ])("leaves modified or horizontal gestures alone: %j", (init) => {
+    { deltaX: 0, deltaY: 0 },
+  ])("leaves modified or zero-delta gestures alone: %j", (init) => {
     const { onNext, onPrevious } = mountReader()
     expect(wheel(iframe.contentDocument!.body, init).defaultPrevented).toBe(
       false,

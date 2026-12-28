@@ -116,6 +116,7 @@ import {
   tocTargetReadingOrderIndex,
   tocTargetToLocator,
 } from "@/lib/readium/tocNavigation"
+import { APP_MENU_ACTION_DOM_EVENT } from "@/lib/settingsWindow"
 import { api } from "@/lib/tauri-api"
 import { useAppUiStore } from "@/stores/appUiStore"
 import type { ReaderUiPreferencesPayload } from "@/types/readerUiPreferences"
@@ -582,6 +583,7 @@ function setupIframeWindow(
     container: HTMLElement
     isScrollMode: boolean
     paddingX: number
+    colCount: ReaderSettings["colCount"]
     getChromeVisible: () => boolean
     getCurrentFontFamily: () => string | null | undefined
     getAnnotations: () => readonly ReaderAnnotation[]
@@ -589,6 +591,7 @@ function setupIframeWindow(
     onAnnotationNoteClick: (annotationId: string) => void
     onSelectionCleared: () => void
     onInternalLinkNavigation: () => void
+    onManualScroll?: () => void
     noteMarkerAccessibilityLabel: string
   },
 ): (() => void) | undefined {
@@ -619,7 +622,7 @@ function setupIframeWindow(
     opts.getChromeVisible(),
   )
   if (opts.isScrollMode) {
-    injectScrollPadding([doc], opts.paddingX)
+    injectScrollPadding([doc], opts.paddingX, opts.colCount)
   } else {
     removeScrollPadding([doc])
   }
@@ -653,21 +656,30 @@ function setupIframeWindow(
       if (href && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))
         opts.onInternalLinkNavigation()
     }
+    const onWheel = () => {
+      if (opts.isScrollMode) opts.onManualScroll?.()
+    }
     doc.addEventListener("click", onClick, true)
     wnd.addEventListener("pointermove", onMove)
+    wnd.addEventListener("wheel", onWheel, { passive: true })
     return () => {
       stopSelectedTextContextMenu()
       stopAnnotationClickBridge()
       stopTextSelectionChangeBridge()
       doc.removeEventListener("click", onClick, true)
       wnd.removeEventListener("pointermove", onMove)
+      wnd.removeEventListener("wheel", onWheel)
       setupIframeDocuments.delete(doc)
     }
   }
   return undefined
 }
 
-function injectScrollPadding(docs: Document[], paddingX: number): void {
+function injectScrollPadding(
+  docs: Document[],
+  paddingX: number,
+  colCount: ReaderSettings["colCount"] = "auto",
+): void {
   docs.forEach((doc) => {
     let style = doc.getElementById(
       "myreader-scroll-padding",
@@ -678,7 +690,11 @@ function injectScrollPadding(docs: Document[], paddingX: number): void {
       doc.head.appendChild(style)
     }
     const px = readerPaddingXToInlinePaddingPx(paddingX)
-    style.textContent = `body { padding-inline-start: ${px}px !important; padding-inline-end: ${px}px !important; }`
+    const measureCss =
+      colCount === "2"
+        ? ""
+        : "max-width: 66ch !important; margin-inline: auto !important; box-sizing: content-box !important;"
+    style.textContent = `body { padding-inline-start: ${px}px !important; padding-inline-end: ${px}px !important; ${measureCss} }`
   })
 }
 
@@ -1890,7 +1906,85 @@ function useEpubReaderController({
     edgeTurnActive,
     onReadiumEdgePrev,
     onReadiumEdgeNext,
+    isRtl,
   )
+  const handleManualScrollDetachTts = useCallback(() => {
+    const ttsState = ttsSessionRef.current.state
+    if (
+      ttsState !== "loading" &&
+      ttsState !== "playing" &&
+      ttsState !== "paused"
+    ) {
+      return
+    }
+    const navigationId = `desktop-scroll-${++ttsUserNavigationSequenceRef.current}`
+    ttsSessionRef.current.markViewportMoved(
+      navigationId,
+      "begin",
+      navigatorRef.current?.currentLocator,
+    )
+    ttsSessionRef.current.markViewportMoved(navigationId, "complete")
+  }, [])
+
+  useEffect(() => {
+    if (isFixedLayout) return
+    const openSearchPanel = () => {
+      if (!searchCapabilities.searchable) return
+      if (!searchOpen) toggleSearch()
+    }
+    const handleMenuAction = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === "search") {
+        openSearchPanel()
+      }
+    }
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      const key = event.key.toLowerCase()
+      if (key === "f") {
+        event.preventDefault()
+        openSearchPanel()
+        return
+      }
+      if (key === "=" || key === "+") {
+        event.preventDefault()
+        const current = useAppUiStore.getState().reflowable.settings.fontSize
+        patchReflowableSettings({ fontSize: Math.min(32, current + 1) })
+        void useAppUiStore.getState().persistReaderPreferencesNow()
+      } else if (key === "-") {
+        event.preventDefault()
+        const current = useAppUiStore.getState().reflowable.settings.fontSize
+        patchReflowableSettings({ fontSize: Math.max(14, current - 1) })
+        void useAppUiStore.getState().persistReaderPreferencesNow()
+      } else if (key === "0") {
+        event.preventDefault()
+        patchReflowableSettings({ fontSize: 18 })
+        void useAppUiStore.getState().persistReaderPreferencesNow()
+      }
+    }
+    window.addEventListener(APP_MENU_ACTION_DOM_EVENT, handleMenuAction)
+    window.addEventListener("keydown", handleShortcut)
+    const detachIframes = () => {
+      getIframeDocs().forEach((doc) => {
+        doc.defaultView?.removeEventListener("keydown", handleShortcut)
+        doc.defaultView?.addEventListener("keydown", handleShortcut)
+      })
+    }
+    detachIframes()
+    return () => {
+      window.removeEventListener(APP_MENU_ACTION_DOM_EVENT, handleMenuAction)
+      window.removeEventListener("keydown", handleShortcut)
+      getIframeDocs().forEach((doc) => {
+        doc.defaultView?.removeEventListener("keydown", handleShortcut)
+      })
+    }
+  }, [
+    isFixedLayout,
+    patchReflowableSettings,
+    readiumNavReady,
+    searchCapabilities.searchable,
+    searchOpen,
+    toggleSearch,
+  ])
   const onKeyboardPageTurn = useReaderKeyboardPageTurn(
     edgeTurnActive,
     isRtl,
@@ -1962,11 +2056,20 @@ function useEpubReaderController({
   useEffect(() => {
     const docs = getIframeDocs()
     if (readerSettings.readingLayout === "scroll" && !isFixedLayout) {
-      injectScrollPadding(docs, readerSettings.paddingX)
+      injectScrollPadding(
+        docs,
+        readerSettings.paddingX,
+        readerSettings.colCount,
+      )
     } else {
       removeScrollPadding(docs)
     }
-  }, [readerSettings.paddingX, readerSettings.readingLayout, isFixedLayout])
+  }, [
+    readerSettings.colCount,
+    readerSettings.paddingX,
+    readerSettings.readingLayout,
+    isFixedLayout,
+  ])
 
   // MutationObserver catches preloaded/composite iframes that never trigger frameLoaded
   useEffect(() => {
@@ -1988,6 +2091,7 @@ function useEpubReaderController({
             container,
             isScrollMode,
             paddingX: readerSettings.paddingX,
+            colCount: readerSettings.colCount,
             getChromeVisible: () => chromeVisibleRef.current,
             getCurrentFontFamily: getCurrentReflowableFontFamily,
             getAnnotations: () => annotationsRef.current,
@@ -1997,6 +2101,7 @@ function useEpubReaderController({
             onInternalLinkNavigation: () => {
               internalLinkNavigationRef.current = true
             },
+            onManualScroll: handleManualScrollDetachTts,
             noteMarkerAccessibilityLabel,
           })
           if (cleanup) cleanups.push(cleanup)
@@ -2044,7 +2149,9 @@ function useEpubReaderController({
     readerSettings.readingLayout,
     isFixedLayout,
     readerSettings.paddingX,
+    readerSettings.colCount,
     getCurrentReflowableFontFamily,
+    handleManualScrollDetachTts,
     onAnnotationClick,
     onAnnotationNoteClick,
     noteMarkerAccessibilityLabel,
@@ -2145,6 +2252,7 @@ function useEpubReaderController({
                     ui.reflowable.settings.readingLayout === "scroll" &&
                     !isFixedLayout,
                   paddingX: ui.reflowable.settings.paddingX,
+                  colCount: ui.reflowable.settings.colCount,
                   getChromeVisible: () => chromeVisibleRef.current,
                   getCurrentFontFamily: getCurrentReflowableFontFamily,
                   getAnnotations: () => annotationsRef.current,
@@ -2154,6 +2262,7 @@ function useEpubReaderController({
                   onInternalLinkNavigation: () => {
                     internalLinkNavigationRef.current = true
                   },
+                  onManualScroll: handleManualScrollDetachTts,
                   noteMarkerAccessibilityLabel,
                 })
               })
@@ -2310,6 +2419,7 @@ function useEpubReaderController({
     finishContentNavigation,
     finishContentNavigationForLocator,
     getCurrentReflowableFontFamily,
+    handleManualScrollDetachTts,
     onAnnotationClick,
     onAnnotationNoteClick,
     onTextSelected,

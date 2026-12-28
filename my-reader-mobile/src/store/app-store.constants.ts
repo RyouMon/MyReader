@@ -28,6 +28,7 @@ export const defaultSettings: ReaderSettings = {
     paddingX: 20,
     textAlign: "auto",
     columnCount: "auto",
+    navigationMode: "horizontal",
   },
   fixed: {
     background: "auto",

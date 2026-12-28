@@ -54,6 +54,11 @@ jest.mock("@/src/components", () => ({
   ...jest.requireActual("@/src/components/ui/form-switch"),
   EmptyState: jest.fn(() => null),
   FormFieldSwitch: jest.fn(() => null),
+  FormPasswordField: ({ label, ...props }: { label: string }) =>
+    mockReact.createElement(mockTextInput, {
+      ...props,
+      accessibilityLabel: label,
+    }),
   FormTextField: ({ label, ...props }: { label: string }) =>
     mockReact.createElement(mockTextInput, {
       ...props,

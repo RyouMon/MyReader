@@ -51,13 +51,27 @@ describe("reader font catalog", () => {
     ])
   })
 
-  it("should expose mobile-only accessible Latin fonts only on mobile", () => {
-    expect(
-      getReaderFontOptions("en", "desktop").map((option) => option.key),
-    ).not.toContain("open-dyslexic")
-    expect(
-      getReaderFontOptions("en", "mobile").map((option) => option.key),
-    ).toContain("open-dyslexic")
+  it("should expose accessible Latin fonts on both desktop and mobile", () => {
+    const desktopKeys = getReaderFontOptions("en", "desktop").map(
+      (option) => option.key,
+    )
+    const mobileKeys = getReaderFontOptions("en", "mobile").map(
+      (option) => option.key,
+    )
+    expect(desktopKeys).toEqual(
+      expect.arrayContaining([
+        "open-dyslexic",
+        "accessible-dfa",
+        "ia-writer-duospace",
+      ]),
+    )
+    expect(mobileKeys).toEqual(
+      expect.arrayContaining([
+        "open-dyslexic",
+        "accessible-dfa",
+        "ia-writer-duospace",
+      ]),
+    )
   })
 
   it("should coerce legacy and unsupported platform values", () => {

@@ -213,6 +213,12 @@ pub(super) fn catalog_book() -> CatalogBookValue {
         timestamp: "2026-08-02T00:00:00Z".into(),
         last_modified: "2026-08-02T00:00:00Z".into(),
         deleted: false,
+        comment: None,
+        tags: Vec::new(),
+        series: None,
+        series_index: None,
+        publisher: None,
+        languages: Vec::new(),
     }
 }
 

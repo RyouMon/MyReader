@@ -86,7 +86,7 @@ export function BookDetailHero({
       <div className="detail-mobile-hero overflow-hidden">
         <div
           ref={mobileCoverArtRef}
-          className="relative h-[clamp(420px,135cqw,560px)] overflow-hidden bg-[var(--detail-mobile-bg)]"
+          className="relative h-[clamp(200px,32vh,280px)] overflow-hidden bg-[var(--detail-mobile-bg)]"
         >
           {coverSrc ? (
             <img
@@ -141,7 +141,7 @@ export function BookDetailHero({
           </div>
         </div>
 
-        <div className="detail-mobile-info-panel space-y-5 px-4 pt-4 pb-6 sm:px-6 lg:px-8 xl:px-6 2xl:px-8">
+        <div className="detail-mobile-info-panel space-y-3.5 px-4 pt-3.5 pb-6 sm:px-6 lg:px-8 xl:px-6 2xl:px-8">
           <HeroMetadata
             book={book}
             langDisplay={langDisplay}

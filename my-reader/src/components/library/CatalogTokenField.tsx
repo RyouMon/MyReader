@@ -195,6 +195,24 @@ export function CatalogTokenField({
             }}
           />
         </div>
+        {(hasQuery || tokens.length > 0) && (
+          <button
+            type="button"
+            className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t("common.close")}
+            title={t("common.close")}
+            onClick={() => {
+              if (tokens.length > 0) {
+                onTokensChange([], "")
+              }
+              onSearchChange("")
+              setActive(-1)
+              input.current?.focus()
+            }}
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
       {expanded && (
         <div

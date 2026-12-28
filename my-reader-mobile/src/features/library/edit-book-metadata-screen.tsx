@@ -1,7 +1,7 @@
 import { errorMessage } from "@/src/i18n/error-message"
 import { libraryTypeOf, type Library } from "@my-reader/tools/types/library"
 import { router, Stack, useLocalSearchParams } from "expo-router"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState, FormTextField, Screen } from "@/src/components"
@@ -10,6 +10,7 @@ import {
   showErrorAlert,
 } from "@/src/constants/alert-with-status-bar"
 import { useThemePalette } from "@/src/design/tokens"
+import { readBookDetailFromMetadata } from "@/src/domain/library/catalog"
 import { updateManagedBookMetadata } from "@/src/domain/library/hooks/library-actions"
 import type { BookItem } from "@/src/domain/types"
 import { useBooks } from "@/src/features/library/hooks/useLibraryQuery"
@@ -18,10 +19,10 @@ import { createSaveAction } from "@/src/navigation/toolbar-action-helpers"
 import { useAppStore } from "@/src/store/app-store"
 import { View } from "@/tw"
 
-function parseAuthors(value: string): string[] {
+function parseCommaList(value: string): string[] {
   return value
     .split(/[,，\n]/)
-    .map((author) => author.trim())
+    .map((entry) => entry.trim())
     .filter(Boolean)
 }
 
@@ -79,13 +80,58 @@ function EditBookMetadataForm({
   const [authors, setAuthors] = useState(
     (book.authors ?? [book.author]).filter(Boolean).join(", "),
   )
+  const [comment, setComment] = useState("")
+  const [tags, setTags] = useState("")
+  const [series, setSeries] = useState("")
+  const [seriesIndex, setSeriesIndex] = useState("")
+  const [publisher, setPublisher] = useState("")
+  const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  async function handleSave() {
+  useEffect(() => {
     const bookId = Number(book.id)
-    const normalizedTitle = title.trim()
-    const normalizedAuthors = parseAuthors(authors)
-    if (!Number.isFinite(bookId) || bookId <= 0) {
+    if (!Number.isFinite(bookId) || bookId <= 0) return
+    let active = true
+    void readBookDetailFromMetadata(library, bookId)
+      .then((detail) => {
+        if (!active || !detail) return
+        setComment(detail.comment ?? "")
+        setTags(detail.tags.join(", "))
+        setSeries(detail.series ?? "")
+        setSeriesIndex(
+          typeof detail.seriesIndex === "number" &&
+            Number.isFinite(detail.seriesIndex)
+            ? String(detail.seriesIndex)
+            : "",
+        )
+        setPublisher(detail.publisher ?? "")
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [book.id, library])
+
+  const normalizedTitle = title.trim()
+  const normalizedAuthors = parseCommaList(authors)
+  const normalizedSeries = series.trim()
+  const trimmedSeriesIndex = seriesIndex.trim()
+  const parsedSeriesIndex =
+    normalizedSeries && trimmedSeriesIndex ? Number(trimmedSeriesIndex) : null
+  const seriesIndexInvalid =
+    parsedSeriesIndex !== null &&
+    (!Number.isFinite(parsedSeriesIndex) || parsedSeriesIndex < 0)
+  const titleError =
+    submitted && !normalizedTitle ? t("bookEdit.incomplete.detail") : undefined
+  const authorsError =
+    submitted && normalizedAuthors.length === 0
+      ? t("bookEdit.incomplete.detail")
+      : undefined
+
+  async function handleSave() {
+    setSubmitted(true)
+    const bookId = Number(book.id)
+    if (!Number.isFinite(bookId) || bookId <= 0 || seriesIndexInvalid) {
       return
     }
     if (!normalizedTitle || normalizedAuthors.length === 0) {
@@ -102,8 +148,17 @@ function EditBookMetadataForm({
         bookId,
         title: normalizedTitle,
         authors: normalizedAuthors,
+        comment,
+        tags: parseCommaList(tags),
+        series: normalizedSeries,
+        seriesIndex: parsedSeriesIndex ?? undefined,
+        publisher,
       })
-      router.dismiss()
+      if (router.canGoBack()) {
+        router.back()
+      } else {
+        router.dismiss()
+      }
     } catch (error) {
       showErrorAlert(t("bookEdit.saveFailed"), errorMessage(error))
     } finally {
@@ -128,7 +183,7 @@ function EditBookMetadataForm({
     <>
       <Stack.Screen options={options} />
       {toolbar}
-      <Screen>
+      <Screen maxWidth={600}>
         <View className="gap-3">
           <FormTextField
             label={t("bookEdit.bookTitle")}
@@ -138,6 +193,7 @@ function EditBookMetadataForm({
             value={title}
             onChangeText={setTitle}
             placeholder={t("bookEdit.bookTitle")}
+            error={titleError}
           />
           <FormTextField
             label={t("bookEdit.authors")}
@@ -147,6 +203,50 @@ function EditBookMetadataForm({
             value={authors}
             onChangeText={setAuthors}
             placeholder={t("bookEdit.authorsPlaceholder")}
+            autoCorrect={false}
+            error={authorsError}
+          />
+          <FormTextField
+            label={t("bookDetail.synopsisLabel")}
+            testID="book-edit-synopsis"
+            accessibilityLabel={t("bookDetail.synopsisLabel")}
+            value={comment}
+            onChangeText={setComment}
+            multiline
+            numberOfLines={4}
+          />
+          <FormTextField
+            label={t("bookDetail.tagsLabel")}
+            testID="book-edit-tags"
+            accessibilityLabel={t("bookDetail.tagsLabel")}
+            value={tags}
+            onChangeText={setTags}
+            placeholder={t("bookDetail.tagsPlaceholder")}
+            autoCorrect={false}
+          />
+          <FormTextField
+            label={t("bookDetail.seriesLabel")}
+            testID="book-edit-series"
+            accessibilityLabel={t("bookDetail.seriesLabel")}
+            value={series}
+            onChangeText={setSeries}
+            autoCorrect={false}
+          />
+          <FormTextField
+            label={t("bookDetail.seriesIndexLabel")}
+            testID="book-edit-series-index"
+            accessibilityLabel={t("bookDetail.seriesIndexLabel")}
+            value={seriesIndex}
+            onChangeText={setSeriesIndex}
+            keyboardType="decimal-pad"
+            editable={!saving && normalizedSeries.length > 0}
+          />
+          <FormTextField
+            label={t("bookDetail.publisherLabel")}
+            testID="book-edit-publisher"
+            accessibilityLabel={t("bookDetail.publisherLabel")}
+            value={publisher}
+            onChangeText={setPublisher}
             autoCorrect={false}
           />
         </View>

@@ -161,6 +161,8 @@ export default function ReaderActionsExpanded({
 
   return (
     <Animated.View
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
       style={[
         {
           position: "absolute",

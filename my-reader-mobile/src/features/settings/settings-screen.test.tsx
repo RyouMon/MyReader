@@ -330,7 +330,7 @@ describe("SettingsScreen library navigation", () => {
     }
   })
 
-  it("orders the main groups with Resources first and Privacy last", () => {
+  it("orders the main groups with Resources first and About last", () => {
     render(<SettingsScreen />)
     const labels = screen.getAllByText(
       /^(settings\.resources\.title|aiProviders\.title|settings\.tts\.sectionTitle|settings\.appearance|settings\.privacy\.title)$/,
@@ -342,5 +342,7 @@ describe("SettingsScreen library navigation", () => {
       "settings.appearance",
       "settings.privacy.title",
     ])
+    fireEvent.press(screen.getByTestId("settings-about-row"))
+    expect(router.push).toHaveBeenLastCalledWith("/settings/about")
   })
 })
