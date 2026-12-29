@@ -2,7 +2,7 @@ import type { CalibreBook } from "@my-reader/tools/types/book"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/i18n"
 import { DesktopHomeView } from "../DesktopHomeView"
 
@@ -108,6 +108,14 @@ function renderHome(props?: Partial<Parameters<typeof DesktopHomeView>[0]>) {
 describe("DesktopHomeView", () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
     await i18n.changeLanguage("zh-CN")
     mocks.getBooksPage.mockResolvedValue({
       items: [
@@ -122,11 +130,17 @@ describe("DesktopHomeView", () => {
       totalDurationSeconds: 5400,
       longestStreakDays: 5,
       completedBooks: 2,
-      days: {},
+      days: {
+        [`${new Date().getFullYear()}-01-01`]: 1800,
+      },
     })
   })
 
-  it("renders the continue reading hero card, recent reading shelf (including 0% and 100% entries), and overlay-scrollbar-free heatmap", async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("renders the continue reading hero card, recent reading shelf (including 0% and 100% entries), and overlay-scrollbar-free heatmap with styled tooltip", async () => {
     const user = userEvent.setup()
     const { onOpenReader, onOpenDetail } = renderHome()
 
@@ -176,5 +190,13 @@ describe("DesktopHomeView", () => {
     expect(
       statsSection.querySelector(".myreader-overlay-viewport"),
     ).not.toBeNull()
+
+    const jan1Cell = statsSection.querySelector(
+      `[data-day="${new Date().getFullYear()}-01-01"]`,
+    ) as HTMLElement | null
+    expect(jan1Cell).not.toBeNull()
+    expect(jan1Cell).not.toHaveAttribute("title")
+    await user.hover(jan1Cell!)
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("30")
   })
 })

@@ -10,6 +10,12 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { api } from "@/lib/tauri-api"
 import { cn } from "@/lib/utils"
 
@@ -259,64 +265,82 @@ export function DesktopHomeStatsSection({
             }}
             className="myreader-overlay-viewport min-w-0 flex-1 overflow-x-auto"
           >
-            <div ref={gridTrackRef} className="inline-flex flex-col gap-2">
-              <div className="flex h-3.5 items-center gap-1">
-                {weeks.map((week, colIdx) => (
-                  <div
-                    key={week[0]?.key ?? colIdx}
-                    className="w-[16px] shrink-0 overflow-visible text-[11px] leading-none whitespace-nowrap text-ink-2 xl:w-[20px]"
-                  >
-                    {monthLabels[colIdx]}
-                  </div>
-                ))}
-              </div>
+            <TooltipProvider delayDuration={0}>
+              <div ref={gridTrackRef} className="inline-flex flex-col gap-2">
+                <div className="flex h-3.5 items-center gap-1">
+                  {weeks.map((week, colIdx) => (
+                    <div
+                      key={week[0]?.key ?? colIdx}
+                      className="w-[16px] shrink-0 overflow-visible text-[11px] leading-none whitespace-nowrap text-ink-2 xl:w-[20px]"
+                    >
+                      {monthLabels[colIdx]}
+                    </div>
+                  ))}
+                </div>
 
-              <div className="flex gap-1">
-                {weeks.map((week, colIdx) => (
-                  <div
-                    key={week[0]?.key ?? colIdx}
-                    className="flex shrink-0 flex-col gap-1"
-                  >
-                    {week.map((cell) => {
-                      if (!cell.inYear) {
+                <div className="flex gap-1">
+                  {weeks.map((week, colIdx) => (
+                    <div
+                      key={week[0]?.key ?? colIdx}
+                      className="flex shrink-0 flex-col gap-1"
+                    >
+                      {week.map((cell) => {
+                        if (!cell.inYear) {
+                          return (
+                            <span
+                              key={cell.key}
+                              className="size-[16px] xl:size-[20px]"
+                            />
+                          )
+                        }
+                        const seconds = daysMap[cell.key] ?? 0
+                        const level = intensityLevel(seconds)
+                        const isFuture = cell.key > todayKey
+                        if (isFuture) {
+                          return (
+                            <span
+                              key={cell.key}
+                              aria-hidden="true"
+                              className="size-[16px] rounded-[3.5px] bg-border/60 xl:size-[20px] xl:rounded-[4px] dark:bg-card"
+                            />
+                          )
+                        }
+                        const label =
+                          seconds > 0
+                            ? `${dayFormatter.format(cell.date)} · ${t("home.readingStats.readingMinutes", { count: Math.max(1, Math.round(seconds / 60)) })}`
+                            : `${dayFormatter.format(cell.date)} · ${t("home.readingStats.noRecord")}`
                         return (
-                          <span
-                            key={cell.key}
-                            className="size-[16px] xl:size-[20px]"
-                          />
+                          <Tooltip key={cell.key}>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                data-day={cell.key}
+                                aria-label={label}
+                                className={cn(
+                                  "size-[16px] rounded-[3.5px] transition-transform hover:ring-1 hover:ring-foreground/60 focus-visible:outline-1 focus-visible:outline-ring xl:size-[20px] xl:rounded-[4px]",
+                                  level === 0 && "bg-accent/85 dark:bg-muted",
+                                  level === 1 && "bg-primary/35",
+                                  level === 2 && "bg-primary/55",
+                                  level === 3 && "bg-primary/75",
+                                  level === 4 && "bg-primary",
+                                )}
+                              />
+                            </TooltipTrigger>
+                            <TooltipContent
+                              side="top"
+                              sideOffset={6}
+                              collisionPadding={12}
+                            >
+                              {label}
+                            </TooltipContent>
+                          </Tooltip>
                         )
-                      }
-                      const seconds = daysMap[cell.key] ?? 0
-                      const level = intensityLevel(seconds)
-                      const isFuture = cell.key > todayKey
-                      const label =
-                        seconds > 0
-                          ? `${dayFormatter.format(cell.date)} · ${t("home.readingStats.readingMinutes", { count: Math.max(1, Math.round(seconds / 60)) })}`
-                          : `${dayFormatter.format(cell.date)} · ${t("home.readingStats.noRecord")}`
-                      return (
-                        <span
-                          key={cell.key}
-                          role="img"
-                          title={isFuture ? undefined : label}
-                          aria-label={label}
-                          className={cn(
-                            "size-[16px] rounded-[3.5px] transition-transform hover:scale-115 xl:size-[20px] xl:rounded-[4px]",
-                            level === 0 &&
-                              (isFuture
-                                ? "bg-border/60 dark:bg-card"
-                                : "bg-accent/85 dark:bg-muted"),
-                            level === 1 && "bg-primary/35",
-                            level === 2 && "bg-primary/55",
-                            level === 3 && "bg-primary/75",
-                            level === 4 && "bg-primary",
-                          )}
-                        />
-                      )
-                    })}
-                  </div>
-                ))}
+                      })}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            </TooltipProvider>
           </div>
         </div>
       </div>

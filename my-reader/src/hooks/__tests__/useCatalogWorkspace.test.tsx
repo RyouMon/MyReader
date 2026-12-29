@@ -90,4 +90,29 @@ describe("useCatalogWorkspace", () => {
       },
     })
   })
+
+  it.each([
+    "tags",
+    "series",
+    "authors",
+  ] as const)("omits onBack on top-level %s directory views and restores onBack after drilling into a facet", (directory) => {
+    mocks.search = { catalog: { directory } }
+    const { result, rerender } = renderHook(() =>
+      useCatalogWorkspace("library-1"),
+    )
+    expect(result.current.directory).toBe(directory)
+    expect(result.current.onBack).toBeUndefined()
+
+    mocks.search = {
+      catalog: {
+        tokens: [{ kind: directory, value: "选中项" }],
+        collection: "all",
+        query: "",
+        sort: "title",
+      },
+    }
+    rerender()
+    expect(result.current.directory).toBeUndefined()
+    expect(result.current.onBack).toBeTypeOf("function")
+  })
 })

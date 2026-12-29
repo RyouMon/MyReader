@@ -446,7 +446,7 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
           tooltip={title}
           onClick={() => {
             setActiveCollectionId(collection.id)
-            navigate({ to: "/", search: {} })
+            void navigate({ to: "/", replace: true, search: {} })
           }}
         >
           <Icon />
@@ -488,7 +488,7 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
                   tooltip={t("home.title")}
                   onClick={() => {
                     setHomeActive(true)
-                    navigate({ to: "/", search: {} })
+                    void navigate({ to: "/", replace: true, search: {} })
                   }}
                 >
                   <House />
@@ -538,8 +538,9 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
           directory={directory}
           onSelectDirectory={(nextDirectory) => {
             setHomeActive(false)
-            navigate({
+            void navigate({
               to: "/",
+              replace: true,
               search: { catalog: { directory: nextDirectory } },
             })
           }}

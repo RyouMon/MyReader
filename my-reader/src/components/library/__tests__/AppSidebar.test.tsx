@@ -1,6 +1,6 @@
 import "@/i18n"
 import type { Library } from "@my-reader/tools/types/library"
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SidebarProvider } from "@/components/ui/sidebar"
@@ -9,12 +9,13 @@ import AppSidebar from "../AppSidebar"
 
 const queryState = vi.hoisted(() => ({
   libraries: [] as Library[],
+  navigate: vi.fn(),
 }))
 
 vi.mock("@tanstack/react-router", () => ({
   Link: "a",
   useLocation: () => ({ pathname: "/", search: {} }),
-  useNavigate: () => vi.fn(),
+  useNavigate: () => queryState.navigate,
 }))
 
 vi.mock("@/components/AppThemeProvider", () => ({
@@ -89,5 +90,42 @@ describe("AppSidebar", () => {
       "data-entity-icon",
       "myreaderLibrary",
     )
+  })
+
+  it("replaces history instead of stacking entries when switching among Tags, Series, Authors, Home, and collections", () => {
+    queryState.navigate.mockClear()
+    render(
+      <SidebarProvider>
+        <AppSidebar onAddLibrary={vi.fn()} />
+      </SidebarProvider>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "标签" }))
+    expect(queryState.navigate).toHaveBeenLastCalledWith({
+      to: "/",
+      replace: true,
+      search: { catalog: { directory: "tags" } },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "丛书" }))
+    expect(queryState.navigate).toHaveBeenLastCalledWith({
+      to: "/",
+      replace: true,
+      search: { catalog: { directory: "series" } },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "作者" }))
+    expect(queryState.navigate).toHaveBeenLastCalledWith({
+      to: "/",
+      replace: true,
+      search: { catalog: { directory: "authors" } },
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "主页" }))
+    expect(queryState.navigate).toHaveBeenLastCalledWith({
+      to: "/",
+      replace: true,
+      search: {},
+    })
   })
 })
