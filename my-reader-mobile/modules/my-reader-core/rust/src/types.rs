@@ -14,35 +14,18 @@ pub struct ReaderLocatorJson(pub String);
 
 uniffi::custom_newtype!(ReaderLocatorJson, String);
 
-#[derive(Debug, Clone)]
-pub struct DownloadTaskStatus(pub String);
-
-uniffi::custom_newtype!(DownloadTaskStatus, String);
-
-#[derive(Debug, Clone)]
-pub struct FileLocalState(pub String);
-
-uniffi::custom_newtype!(FileLocalState, String);
-
-#[derive(Debug, Clone)]
-pub struct SidecarSyncMode(pub String);
-
-uniffi::custom_newtype!(SidecarSyncMode, String);
-
-#[derive(Debug, Clone)]
-pub struct LibrarySyncScope(pub String);
-
-uniffi::custom_newtype!(LibrarySyncScope, String);
-
-#[derive(Debug, Clone)]
-pub struct SyncTiming(pub String);
-
-uniffi::custom_newtype!(SyncTiming, String);
-
-#[derive(Debug, Clone)]
-pub struct SyncFailureKind(pub String);
-
-uniffi::custom_newtype!(SyncFailureKind, String);
+my_reader_bindings::mobile_string_enums! {
+    "models/download.rs";
+    output DownloadTaskStatus;
+    "models/file_local_state.rs";
+    open FileLocalState;
+    "models/sync.rs";
+    both SidecarSyncMode "sidecar sync mode";
+    input LibrarySyncScope "library sync scope";
+    both SyncFailureKind "sync failure kind";
+    "sync/scheduler.rs";
+    input SyncTiming = my_reader_core::api::sync::SyncTiming "sync timing";
+}
 
 my_reader_bindings::mobile_records! {
     "models/catalog.rs";
@@ -78,22 +61,10 @@ my_reader_bindings::mobile_records! {
     input BookCoverThumbnailCachePatch;
 }
 
-impl From<FileLocalState> for models::FileLocalState {
-    fn from(value: FileLocalState) -> Self {
-        value.0.into()
-    }
-}
-
 my_reader_bindings::mobile_records! {
     "models/download.rs";
     output DownloadTask;
     output EnqueuedDownloadTask;
-}
-
-impl From<models::DownloadTaskStatus> for DownloadTaskStatus {
-    fn from(value: models::DownloadTaskStatus) -> Self {
-        Self(value.as_str().to_owned())
-    }
 }
 
 my_reader_bindings::mobile_records! {
@@ -220,12 +191,6 @@ pub struct BookUploadTaskProgress {
     pub total: f64,
 }
 
-impl From<models::FileLocalState> for FileLocalState {
-    fn from(value: models::FileLocalState) -> Self {
-        Self(value.into())
-    }
-}
-
 impl From<models::AppConfig> for AppConfig {
     fn from(value: models::AppConfig) -> Self {
         Self {
@@ -319,93 +284,6 @@ pub(crate) fn parse_library_type(value: &str) -> Result<models::LibraryType, Cor
     Ok(value.to_owned().try_into()?)
 }
 
-impl TryFrom<LibrarySyncScope> for models::LibrarySyncScope {
-    type Error = CoreFfiError;
-
-    fn try_from(value: LibrarySyncScope) -> Result<Self, Self::Error> {
-        match value.0.as_str() {
-            "all" => Ok(Self::All),
-            "calibre" => Ok(Self::Calibre),
-            "myreader" => Ok(Self::Myreader),
-            scope => Err(CoreFfiError::sync(format!(
-                "Unsupported library sync scope: {scope}"
-            ))),
-        }
-    }
-}
-
-impl From<models::SyncFailureKind> for SyncFailureKind {
-    fn from(value: models::SyncFailureKind) -> Self {
-        Self(
-            match value {
-                models::SyncFailureKind::Connectivity => "connectivity",
-                models::SyncFailureKind::Configuration => "configuration",
-                models::SyncFailureKind::Credential => "credential",
-                models::SyncFailureKind::DataIntegrity => "data_integrity",
-                models::SyncFailureKind::Unexpected => "unexpected",
-            }
-            .to_owned(),
-        )
-    }
-}
-
-impl From<models::SidecarSyncMode> for SidecarSyncMode {
-    fn from(value: models::SidecarSyncMode) -> Self {
-        Self(
-            match value {
-                models::SidecarSyncMode::PushOnly => "push_only",
-                models::SidecarSyncMode::Full => "full",
-            }
-            .to_owned(),
-        )
-    }
-}
-
-impl TryFrom<SidecarSyncMode> for models::SidecarSyncMode {
-    type Error = CoreFfiError;
-
-    fn try_from(value: SidecarSyncMode) -> Result<Self, Self::Error> {
-        match value.0.as_str() {
-            "push_only" => Ok(Self::PushOnly),
-            "full" => Ok(Self::Full),
-            mode => Err(CoreFfiError::sync(format!(
-                "Unsupported sidecar sync mode: {mode}"
-            ))),
-        }
-    }
-}
-
-impl TryFrom<SyncTiming> for my_reader_core::api::sync::SyncTiming {
-    type Error = CoreFfiError;
-
-    fn try_from(value: SyncTiming) -> Result<Self, Self::Error> {
-        match value.0.as_str() {
-            "debounced" => Ok(Self::Debounced),
-            "immediate" => Ok(Self::Immediate),
-            timing => Err(CoreFfiError::sync(format!(
-                "Unsupported sync timing: {timing}"
-            ))),
-        }
-    }
-}
-
-impl TryFrom<SyncFailureKind> for models::SyncFailureKind {
-    type Error = CoreFfiError;
-
-    fn try_from(value: SyncFailureKind) -> Result<Self, Self::Error> {
-        match value.0.as_str() {
-            "connectivity" => Ok(Self::Connectivity),
-            "configuration" => Ok(Self::Configuration),
-            "credential" => Ok(Self::Credential),
-            "data_integrity" => Ok(Self::DataIntegrity),
-            "unexpected" => Ok(Self::Unexpected),
-            kind => Err(CoreFfiError::sync(format!(
-                "Unsupported sync failure kind: {kind}"
-            ))),
-        }
-    }
-}
-
 pub fn required_i64(value: f64, field: &str) -> Result<i64, CoreFfiError> {
     if value.is_finite()
         && value.fract() == 0.0
@@ -443,6 +321,85 @@ pub fn required_string(value: Option<String>, field: &str) -> Result<String, Cor
 mod tests {
     use super::{parse_library_type, required_i64, required_u64, JS_SAFE_INTEGER_MAX};
     use crate::CoreFfiError;
+
+    const UNIFFI_TOML: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/uniffi.toml");
+    const ENUM_MARKER: &str =
+        "# String enums generated from Core. Run pnpm core:generate-bindings.";
+
+    fn generated_toml(current: &str) -> String {
+        use std::fmt::Write;
+        let (header, _) = current
+            .split_once(ENUM_MARKER)
+            .expect("missing string enum marker in uniffi.toml");
+        let mut config = format!("{header}{ENUM_MARKER}\n");
+        for (name, tags) in super::mobile_string_enum_variants() {
+            let union = tags
+                .iter()
+                .map(|tag| {
+                    // Single-quoted TOML contains TypeScript string literals.
+                    serde_json::to_string(tag).unwrap().replace('\'', r"\u0027")
+                })
+                .collect::<Vec<_>>()
+                .join(" | ");
+            writeln!(config, "\n[bindings.typescript.customTypes.{name}]").unwrap();
+            writeln!(config, "typeName = '{union}'").unwrap();
+            writeln!(config, "lift = '{{}} as {union}'").unwrap();
+            writeln!(config, "lower = \"{{}}\"").unwrap();
+        }
+        config
+    }
+
+    #[test]
+    fn string_enums_match_core() {
+        let current = std::fs::read_to_string(UNIFFI_TOML)
+            .unwrap()
+            .replace("\r\n", "\n");
+        assert_eq!(
+            current,
+            generated_toml(&current),
+            "Stale string enums. Run pnpm core:generate-bindings."
+        );
+    }
+
+    #[test]
+    #[ignore = "explicitly regenerate UniFFI TypeScript custom types"]
+    fn export_string_enums() {
+        let current = std::fs::read_to_string(UNIFFI_TOML).unwrap();
+        let generated = generated_toml(&current);
+        if generated != current {
+            std::fs::write(UNIFFI_TOML, generated).unwrap();
+        }
+    }
+
+    #[test]
+    fn closed_sync_enums_preserve_invalid_input_errors() {
+        for (error, label) in [
+            (
+                super::models::LibrarySyncScope::try_from(super::LibrarySyncScope("future".into()))
+                    .unwrap_err(),
+                "library sync scope",
+            ),
+            (
+                super::models::SidecarSyncMode::try_from(super::SidecarSyncMode("future".into()))
+                    .unwrap_err(),
+                "sidecar sync mode",
+            ),
+            (
+                super::models::SyncFailureKind::try_from(super::SyncFailureKind("future".into()))
+                    .unwrap_err(),
+                "sync failure kind",
+            ),
+            (
+                my_reader_core::api::sync::SyncTiming::try_from(super::SyncTiming("future".into()))
+                    .unwrap_err(),
+                "sync timing",
+            ),
+        ] {
+            assert!(
+                matches!(error, CoreFfiError::Sync(message) if message == format!("Unsupported {label}: future"))
+            );
+        }
+    }
 
     #[test]
     fn file_states_keep_the_native_string_contract() {

@@ -42,15 +42,13 @@ pub async fn app_update_initialize(
     Ok(service.snapshot().into())
 }
 
+my_reader_bindings::shared_api!(mobile updater);
+
 my_reader_bindings::mobile_service! {
     "services/app_update/mod.rs";
     my_reader_core::api::app_update::AppUpdateService;
     receiver() => updater()?;
     direct i64;
-    sync app_update_snapshot = snapshot;
-    app_update_check = check;
-    app_update_download = download;
-    app_update_set_preferences = set_preferences;
     app_update_installer_path = installer_path;
 }
 

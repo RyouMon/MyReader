@@ -3,28 +3,7 @@ use crate::types::{
     ReadingStatistics,
 };
 
-my_reader_bindings::mobile_service! {
-    "services/reading.rs";
-    my_reader_core::api::reading::ReadingService;
-    rename sidecar_root => sidecar_root_path;
-    rename library_root => library_root_path;
-    rename locator_json => locator;
-    reading_list_favorite_book_ids = list_favorite_book_ids;
-    reading_set_favorite_book = set_favorite_book;
-    reading_get_position = get_reading_position;
-    reading_list_positions = list_reading_positions;
-    reading_set_position = set_reading_position;
-    reading_list_position_candidates = list_reading_position_candidates;
-    reading_list_bookmarks = list_reader_bookmarks;
-    reading_add_bookmark = add_reader_bookmark;
-    reading_remove_bookmark = remove_reader_bookmark;
-    reading_list_annotations = list_reader_annotations;
-    reading_add_annotation = add_reader_annotation;
-    reading_update_annotation = update_reader_annotation;
-    reading_remove_annotation = remove_reader_annotation;
-    reading_add_session_interval = add_reading_session_interval;
-    reading_get_statistics = get_reading_statistics;
-}
+my_reader_bindings::shared_api!(mobile favorite, progress, bookmark, annotation, statistics);
 
 #[cfg(test)]
 mod tests {

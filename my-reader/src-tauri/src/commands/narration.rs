@@ -11,27 +11,7 @@ use crate::{
 use my_reader_core::api::narration::NarrationService;
 use tauri::{ipc::Channel, AppHandle, State};
 
-my_reader_bindings::desktop_service! {
-    "services/narration_service.rs";
-    DesktopNarrationService;
-    context library;
-    cancel_book_narration = cancel;
-    clear_book_reading_plan = clear_reading_plan;
-}
-
-my_reader_bindings::desktop_service! {
-    "services/narration_service.rs";
-    DesktopNarrationService;
-    context book;
-    required get_book_reading_plan = reading_plan;
-    required reassign_book_reading_plan_entry = reassign_reading_plan_entry;
-    required get_book_narration = get_settings;
-    required save_book_narration = save_settings;
-    required import_book_characters = import_characters;
-    required search_book_character_sources = search_character_sources;
-    required preview_book_narration_merge = preview_merge;
-    required merge_book_narration = merge_settings;
-}
+my_reader_bindings::shared_api!(desktop narration, plan, narration_settings, reading_plan, characters, merge, sources);
 
 fn paths<R: tauri::Runtime>(
     app: &AppHandle<R>,

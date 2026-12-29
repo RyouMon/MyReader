@@ -89,7 +89,8 @@ flowchart TB
 [ADR-0025](./adr/0025-shared-rust-api-bindings.md) 规定跨端出口。
 Core 通过可选 feature 为同构记录派生 UniFFI 和 Specta 元数据。移动 JSI 从一个库注册 Core 和移动适配器。
 [编译期生成器](../my-reader-core/bindings/src/lib.rs)从选中的服务方法和模型生成 FFI、桌面服务及命令。
-桌面按模块登记公开命令，运行、测试及 TypeScript 生成共用注册结果。普通配置查询共用一份导出清单。
+桌面按模块登记公开命令，运行、测试及 TypeScript 生成共用注册结果。
+普通双端方法只在[共享清单](../my-reader-core/bindings/src/exports.rs)选择一次。移动字符串枚举从 Core 序列化值生成。
 适配器注入平台资源并管理取消。新增接口的选择和边界见 [ADR-0025](./adr/0025-shared-rust-api-bindings.md)。
 
 书目操作使用具名书库上下文，Core 统一校验登记并更新书目计数。存储操作传入书库身份、操作参数和临时凭据，

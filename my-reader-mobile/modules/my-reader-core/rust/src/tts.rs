@@ -15,31 +15,9 @@ my_reader_bindings::mobile_service! {
     "services/tts.rs";
     my_reader_core::api::tts::TtsService;
     direct TtsVoice, TtsProviderCapabilities;
-    map TtsEngineSelection => TtsEngine;
-    tts_qwen_models = qwen_models;
-    tts_discover_qwen_voices = discover_qwen_voices;
-    tts_set_default_engine = set_default_engine;
-    map TtsVoiceRef => TtsLanguageVoice;
-    tts_set_voice = set_voice_for_language;
-    map TtsVoiceRef => TtsArchetypeVoice;
-    map VoiceArchetype => String via parse_voice_archetype;
-    tts_set_archetype_voice = set_archetype_voice;
-    tts_probe_provider = probe_provider;
     tts_test_provider = test_provider;
-    tts_discover_models = discover_models;
-    tts_discover_voices = discover_voices;
     tts_preview_provider = preview_provider;
-    tts_list_voices = list_voices;
     tts_synthesize = synthesize;
-}
-
-my_reader_bindings::mobile_service! {
-    "services/tts/usage.rs";
-    my_reader_core::api::tts::TtsService;
-    tts_save_provider = save_provider;
-    map TtsProvider => TtsProviderProfile;
-    tts_upsert_profile = save_provider(provider => profile);
-    tts_remove_profile = delete_provider(provider_id => profile_id);
 }
 
 const JS_SAFE_INTEGER_MAX: f64 = 9_007_199_254_740_991.0;
@@ -174,7 +152,9 @@ fn parse_voice_archetype(value: String) -> Result<VoiceArchetype, CoreFfiError> 
         .ok_or_else(|| invalid(format!("Unsupported TTS voice archetype: {value}")))
 }
 
-my_reader_bindings::config_queries!(mobile tts);
+use my_reader_core::models::{TtsPlaybackPreferences, TtsProviderCapabilities};
+
+my_reader_bindings::shared_api!(mobile tts, archetype, tts_discovery, tts_provider, tts_profile);
 
 impl From<CoreTtsConfig> for TtsConfig {
     fn from(value: CoreTtsConfig) -> Self {
@@ -401,6 +381,7 @@ fn invalid(message: impl Into<String>) -> CoreFfiError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::tts_change_usage;
     use my_reader_core::api::tts::TtsService;
 
     #[test]

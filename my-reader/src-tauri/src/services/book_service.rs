@@ -24,17 +24,7 @@ fn catalog_context(
     }
 }
 
-my_reader_bindings::desktop_library! {
-    "services/catalog.rs";
-    my_reader_core::api::catalog::CatalogLibrary;
-    impl BookService;
-    query_catalog_books = query_library_books;
-    catalog_navigation;
-    get_library_books = list_library_books;
-    get_library_books_page_by_last_read = list_library_books_page_by_last_read;
-    get_library_book_detail;
-    get_library_series_books = list_library_series_books;
-}
+my_reader_bindings::shared_api!(service catalog);
 
 impl BookService {
     pub async fn pending_book_upload_uuids(

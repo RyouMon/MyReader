@@ -114,6 +114,7 @@ fn only_explicit_commands_are_registered_and_ambiguous_names_fail() {
         .map(|path| path.segments.last().unwrap().ident.to_string())
         .collect::<HashSet<_>>();
     for command in [
+        "get_tts_change_usage",
         "add_reader_annotation",
         "get_tts_config",
         "remove_library",
@@ -138,8 +139,16 @@ fn mobile_exports(dir: &Path, exports: &mut BTreeMap<String, String>) {
         if path.extension().is_none_or(|ext| ext != "rs") {
             continue;
         }
-        let source = syn::parse_file(&std::fs::read_to_string(path).unwrap()).unwrap();
-        for item in source.items {
+        let mut items = syn::parse_file(&std::fs::read_to_string(path).unwrap())
+            .unwrap()
+            .items;
+        while let Some(item) = items.pop() {
+            if let Item::Mod(module) = item {
+                if let Some((_, nested)) = module.content {
+                    items.extend(nested);
+                }
+                continue;
+            }
             let Item::Macro(m) = item else {
                 continue;
             };
@@ -156,7 +165,8 @@ fn mobile_exports(dir: &Path, exports: &mut BTreeMap<String, String>) {
                 "mobile_service" => mobile::expand,
                 "mobile_records" => records::expand,
                 "mobile_variants" => variants::expand,
-                "config_queries" => config::expand,
+                "mobile_string_enums" => string_enums::expand,
+                "shared_api" => shared::expand,
                 _ => continue,
             };
             let file: syn::File = syn::parse2(expander.parse2(m.mac.tokens).unwrap()).unwrap();
@@ -199,10 +209,12 @@ fn generated_jsi_namespace_is_unique_and_credentials_are_input_only() {
         "reading_add_bookmark",
         "app_update_check",
         "tts_get_config",
+        "tts_change_usage",
         "llm_select_profile",
         "BookDetail",
+        "SidecarSyncMode",
     ] {
-        assert!(exports.contains_key(expected));
+        assert!(exports.contains_key(expected), "missing export {expected}");
     }
     for (name, output) in exports {
         for private in [
@@ -219,4 +231,101 @@ fn generated_jsi_namespace_is_unique_and_credentials_are_input_only() {
             );
         }
     }
+}
+
+fn exported_signature(tokens: Tokens) -> syn::Signature {
+    let module: syn::File = syn::parse2(tokens).unwrap();
+    let mut functions = module.items.into_iter().filter_map(|item| match item {
+        Item::Fn(f) if public(&f.vis) => Some(f.sig),
+        _ => None,
+    });
+    let sig = functions.next().expect("missing export");
+    assert!(functions.next().is_none(), "exposed an extra method");
+    sig
+}
+
+#[test]
+fn one_bare_method_selects_the_same_typed_operation_on_both_platforms() {
+    let group = || {
+        shared::Group::new("services/sync.rs", "sync", "SyncService")
+            .methods(quote!(scope_remote_root;))
+    };
+    for role in ["mobile", "desktop"] {
+        let sig = exported_signature(group().generate(&syn::parse_str(role).unwrap()).unwrap());
+        assert_eq!(sig.ident, "scope_remote_root");
+        let args = sig
+            .inputs
+            .iter()
+            .map(|arg| {
+                let (id, ty) = parameter(arg).unwrap();
+                (id.to_string(), quote!(#ty).to_string())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            args,
+            [
+                ("base".into(), quote!(Option<String>).to_string()),
+                ("library".into(), "String".into()),
+            ]
+        );
+        let syn::ReturnType::Type(_, ty) = &sig.output else {
+            panic!("missing result")
+        };
+        assert_eq!(type_name(wire::inner(ty).unwrap()).unwrap(), "String");
+    }
+}
+
+#[test]
+fn desktop_injects_config_while_mobile_accepts_the_path() {
+    let find = |target| {
+        let api: syn::File = syn::parse2(shared::expand.parse_str(target).unwrap()).unwrap();
+        api.items
+            .into_iter()
+            .find_map(|item| match item {
+                Item::Fn(f)
+                    if f.sig.ident == "tts_change_usage"
+                        || f.sig.ident == "get_tts_change_usage" =>
+                {
+                    Some(f.sig)
+                }
+                _ => None,
+            })
+            .unwrap()
+    };
+    let mobile = find("mobile ordinary");
+    let desktop = find("desktop ordinary");
+    assert_eq!(mobile.ident, "tts_change_usage");
+    assert_eq!(desktop.ident, "get_tts_change_usage");
+    let args = |sig: &syn::Signature| {
+        sig.inputs
+            .iter()
+            .map(|arg| parameter(arg).unwrap().0.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(args(&mobile), ["config_path", "provider_id", "models"]);
+    assert_eq!(args(&desktop), ["app", "provider_id", "models"]);
+}
+
+#[test]
+fn shared_methods_fail_closed_for_missing_or_incompatible_adapters() {
+    for input in [
+        "mobile unknown_group",
+        "service ordinary",
+        "service tts_profile",
+        "other bookmark",
+    ] {
+        assert!(shared::expand.parse_str(input).is_err(), "{input}");
+    }
+    for invalid in [
+        quote!(scope_remote_root custom;),
+        quote!(scope_remote_root via unrelated;),
+        quote!(scope_remote_root(removed => renamed);),
+        quote!(unknown_operation;),
+    ] {
+        let group = shared::Group::new("services/sync.rs", "sync", "SyncService").methods(invalid);
+        assert!(group.generate(&syn::parse_quote!(desktop)).is_err());
+    }
+    let unsafe_path = shared::Group::new("services/reading.rs", "reading", "ReadingService")
+        .methods(quote!(list_favorite_book_ids;));
+    assert!(unsafe_path.generate(&syn::parse_quote!(desktop)).is_err());
 }

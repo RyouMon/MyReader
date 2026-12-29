@@ -5,7 +5,7 @@ use crate::{
     CoreFfiError,
 };
 use my_reader_core::{
-    api::sync::SyncService,
+    api::{library::LibraryService, sync::SyncService},
     models::{Library, LibraryStorageConfig, RemoteDownloadRequest},
 };
 
@@ -20,16 +20,28 @@ pub struct LibraryAccess {
 }
 
 impl LibraryAccess {
-    pub(crate) async fn resolve(&self) -> Result<(Library, LibraryStorageConfig), CoreFfiError> {
-        SyncService::registered_library_storage(
-            Path::new(&self.config_path),
+    pub(crate) async fn resolve(
+        &self,
+        sidecar_root: Option<&str>,
+    ) -> Result<(Library, LibraryStorageConfig), CoreFfiError> {
+        let config_path = Path::new(&self.config_path);
+        let (library, storage) = SyncService::registered_library_storage(
+            config_path,
             &self.library_id,
             &self.library_root_path,
             self.data_source_id.as_deref(),
             self.credential.clone().map(TryInto::try_into).transpose()?,
         )
         .await
-        .map_err(CoreFfiError::from_core)
+        .map_err(CoreFfiError::from_core)?;
+        LibraryService::validate_registered_roots(
+            config_path,
+            &library,
+            sidecar_root.map(Path::new),
+            Path::new(&self.library_root_path),
+        )
+        .map_err(CoreFfiError::from_core)?;
+        Ok((library, storage))
     }
 }
 
@@ -42,7 +54,7 @@ my_reader_bindings::mobile_service! {
 my_reader_bindings::mobile_service! {
     "services/storage.rs";
     my_reader_core::api::storage::StorageService;
-    receiver(access: LibraryAccess) => &access.resolve().await?.1;
+    receiver(access: LibraryAccess) => &access.resolve(None).await?.1;
     direct RemoteDownloadRequest;
     storage_stat = stat;
     storage_download_request = download_request;

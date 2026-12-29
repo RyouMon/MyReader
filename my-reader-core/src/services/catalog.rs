@@ -53,24 +53,14 @@ impl CatalogContext {
             .iter()
             .find(|library| library.id == self.library_id)
             .ok_or_else(|| CoreError::LibraryNotFound(self.library_id.clone()))?;
-        let sidecar_root = library::app_library_container(config_path, &self.library_id)?;
-        if sidecar_root != Path::new(&self.sidecar_root_path) {
-            return Err(CoreError::Config("LIBRARY_SIDECAR_ROOT_MISMATCH".into()));
-        }
+        let sidecar_root = PathBuf::from(&self.sidecar_root_path);
         let content_root = PathBuf::from(&self.content_root_path);
-        let expected = if library.is_remote() || library.path.starts_with("file:") {
-            &sidecar_root
-        } else {
-            Path::new(&library.path)
-        };
-        let scoped = !library.is_remote() && library.security_scoped_bookmark.is_some();
-        if !content_root.is_absolute()
-            || (!scoped
-                && content_root != expected
-                && dunce::canonicalize(&content_root).as_deref().ok() != Some(expected))
-        {
-            return Err(CoreError::Config("LIBRARY_CONTENT_ROOT_MISMATCH".into()));
-        }
+        super::library::LibraryService::validate_registered_roots(
+            config_path,
+            library,
+            Some(&sidecar_root),
+            &content_root,
+        )?;
         let catalog = CatalogLibrary {
             library_type: library.library_type,
             sidecar_root,

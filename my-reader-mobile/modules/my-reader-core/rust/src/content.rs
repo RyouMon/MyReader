@@ -3,14 +3,13 @@ use crate::types::{
     FileStateUpdate, ReadingFormat,
 };
 
+my_reader_bindings::shared_api!(mobile formats);
+
 my_reader_bindings::mobile_service! {
     "services/content.rs";
     my_reader_core::api::content::ContentService;
     rename sidecar_root => sidecar_root_path;
     rename library_root => library_root_path;
-    map BTreeMap => ReadingFormat;
-    content_list_reading_formats = list_reading_formats;
-    content_set_reading_format = set_reading_format;
     content_get_file_state = get_file_state;
     content_list_file_states = list_file_states;
     content_upsert_file_state = upsert_file_state;

@@ -4,6 +4,7 @@ import type {
   DataSourceOnedrive,
 } from "@my-reader/tools/types/data-source"
 import type { Library } from "@my-reader/tools/types/library"
+import type { FileState } from "../services/core/content"
 export { isRemoteLibrarySourceType as isRemoteSourceType } from "@my-reader/tools/types/library"
 
 export type BookItem = {
@@ -32,10 +33,4 @@ export type BookCoverUri =
 
 export type { DataSource, DataSourceWebdav, DataSourceOnedrive, Library }
 
-export type LocalState =
-  | "present"
-  | "remote_only"
-  | "source_missing"
-  | "remote_delete_pending"
-  | "local_only"
-  | "dirty_push"
+export type LocalState = FileState["localState"]

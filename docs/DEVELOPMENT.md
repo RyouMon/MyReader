@@ -117,7 +117,9 @@ pnpm --filter my-reader-mobile test:e2e:android /absolute/path/app-release.apk e
 
 ### 共享 Rust 原生验证
 
-选择服务方法后，生成器从 Rust 定义推导签名。Core 导出共享记录和纯值函数，移动专用适配器位于 `modules/my-reader-core/rust`。
+双端普通方法在[共享清单](../my-reader-core/bindings/src/exports.rs)登记一次，签名从 Rust 定义推导。
+字符串枚举改动后，同一生成命令会先更新 UniFFI 配置的生成段。
+Core 导出共享记录和纯值函数，移动专用适配器位于 `modules/my-reader-core/rust`。
 新增接口按 [ADR-0025](./adr/0025-shared-rust-api-bindings.md) 选择出口。
 在装有 clang-format 23.1.5 的 macOS 或 Linux 主机上生成并提交源码。检查命令只做比对。
 单端生成可用 `desktop:generate-bindings` 或 `core:generate-bindings`。原生构建读取已提交的绑定并重建本地二进制。

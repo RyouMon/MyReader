@@ -16,6 +16,13 @@ case "$(uname -s)" in
 esac
 
 cd "$MODULE_DIR/rust"
+# UBRN library mode reads the crate's own TOML before generating TypeScript.
+enum_tests=(cargo test --locked -p my-reader-core-ffi --lib)
+if [[ "$MODE" == --check ]]; then
+  "${enum_tests[@]}" types::tests::string_enums_match_core -- --exact
+else
+  "${enum_tests[@]}" types::tests::export_string_enums -- --exact --ignored
+fi
 cargo build --locked -p my-reader-core-ffi
 target="$(cargo metadata --locked --no-deps --format-version=1 | node -p 'JSON.parse(require("fs").readFileSync(0)).target_directory')"
 tmp="$(mktemp -d)"

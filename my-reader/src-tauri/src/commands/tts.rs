@@ -12,8 +12,7 @@ use crate::{
     services::tts_service::{
         config_dto, DesktopTtsService, DiscoverQwenTtsVoicesInput, QwenTtsModelDto,
         SaveTtsProviderInput, TtsAudioArtifactDto, TtsConfigDto, TtsConfigDto as TtsConfig,
-        TtsEngineSelectionDto, TtsProviderCapabilitiesDto, TtsSynthesisInput, TtsVoiceDto,
-        TtsVoiceRefDto, UpsertTtsProviderInput, VoiceArchetypeDto,
+        TtsProviderCapabilitiesDto, TtsSynthesisInput, TtsVoiceDto, UpsertTtsProviderInput,
     },
 };
 
@@ -22,18 +21,6 @@ my_reader_bindings::desktop_service! {
     DesktopTtsService;
     context config;
     get_tts_credential = get_credential;
-    list_qwen_tts_models = qwen_models;
-    discover_qwen_tts_voices = discover_qwen_voices;
-    upsert_tts_profile = upsert_profile;
-    remove_tts_profile = remove_profile;
-    set_tts_default_engine = set_default_engine;
-    set_tts_voice_for_language = set_voice_for_language;
-    set_tts_archetype_voice = set_archetype_voice;
-    probe_tts_provider = probe_provider;
-    list_tts_voices = list_voices;
-    save_tts_provider = save_provider;
-    discover_tts_models = discover_models;
-    discover_tts_voices = discover_voices;
 }
 
 const MAX_PENDING_TTS_CANCELLATIONS: usize = 128;
@@ -119,7 +106,12 @@ pub async fn test_tts_provider<R: tauri::Runtime>(
     Ok(artifact)
 }
 
-my_reader_bindings::config_queries!(desktop tts);
+use my_reader_core::models::{
+    TtsEngineSelection, TtsPlaybackPreferences, TtsProviderCapabilities, TtsVoiceRef,
+    VoiceArchetype,
+};
+
+my_reader_bindings::shared_api!(desktop tts, archetype, tts_discovery, tts_provider, tts_profile);
 
 #[tauri::command]
 pub async fn synthesize_tts<R: tauri::Runtime>(

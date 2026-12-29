@@ -32,6 +32,7 @@ pub mod reader;
 pub mod reader_image;
 mod reader_snapshot;
 pub mod reading_statistics;
+pub mod shared;
 pub mod source;
 pub mod sync;
 pub mod tts;

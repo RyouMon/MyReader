@@ -21,6 +21,39 @@ use crate::{
 pub struct LibraryService;
 
 impl LibraryService {
+    /// Check per-operation paths against the same registration used to select storage.
+    /// Remote caches and mobile imports follow the current sandbox, while iOS can
+    /// resolve a security-scoped bookmark to a new absolute path on each access.
+    pub fn validate_registered_roots(
+        config_path: &Path,
+        library: &Library,
+        sidecar_root: Option<&Path>,
+        content_root: &Path,
+    ) -> Result<(), CoreError> {
+        let container = crate::library::app_library_container(config_path, &library.id)?;
+        if sidecar_root.is_some_and(|root| root != container) {
+            return Err(CoreError::Config("LIBRARY_SIDECAR_ROOT_MISMATCH".into()));
+        }
+        let valid = if !content_root.is_absolute() {
+            false
+        } else if !library.is_remote() && library.security_scoped_bookmark.is_some() {
+            true
+        } else if library.is_remote()
+            || library.path.starts_with("file:")
+            || library.path.starts_with("content:")
+        {
+            content_root == container
+        } else {
+            let registered = Path::new(&library.path);
+            content_root == registered
+                || dunce::canonicalize(content_root).as_deref().ok() == Some(registered)
+        };
+        if !valid {
+            return Err(CoreError::Config("LIBRARY_CONTENT_ROOT_MISMATCH".into()));
+        }
+        Ok(())
+    }
+
     pub async fn create_managed_local_myreader(
         config_path: &Path,
         request: ManagedLocalLibraryRequest,

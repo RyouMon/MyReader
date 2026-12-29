@@ -7,41 +7,15 @@ use my_reader_core::{api::narration::NarrationService, models::TtsVoiceRef};
 use std::path::Path;
 use types::*;
 
+my_reader_bindings::shared_api!(mobile narration, plan, narration_settings, reading_plan, characters, merge);
+
 my_reader_bindings::mobile_service! {
     "services/narration.rs";
     my_reader_core::api::narration::NarrationService;
     direct LlmCredential;
     map TtsVoiceRef => NarrationVoice;
-    map LibraryType => String via parse_library_type;
-    narration_resolve_settings = get_library_settings;
     narration_get_settings = get_settings;
-    narration_save_settings = save_settings;
-    narration_cancel = cancel(sidecar_root => root);
     narration_prepare = prepare;
-}
-
-my_reader_bindings::mobile_service! {
-    "services/narration/merge.rs";
-    my_reader_core::api::narration::NarrationService;
-    direct LlmCredential, NarrationMergePlan;
-    narration_preview_merge = preview_merge;
-    narration_merge_settings = merge_settings;
-}
-
-my_reader_bindings::mobile_service! {
-    "services/narration/import.rs";
-    my_reader_core::api::narration::NarrationService;
-    direct LlmCredential, CharacterImportCandidate;
-    narration_import = import_characters;
-}
-
-my_reader_bindings::mobile_service! {
-    "services/narration/reading_plan.rs";
-    my_reader_core::api::narration::NarrationService;
-    map TtsVoiceRef => NarrationVoice;
-    narration_reading_plan = reading_plan;
-    narration_clear_reading_plan = clear_reading_plan(sidecar_root => root);
-    narration_reassign_reading_plan_entry = reassign_reading_plan_entry;
 }
 
 fn parse_library_type(value: String) -> Result<my_reader_core::models::LibraryType, CoreFfiError> {

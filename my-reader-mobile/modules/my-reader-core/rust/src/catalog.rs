@@ -1,8 +1,11 @@
+use crate::catalog_navigation::{CatalogNavigation, CatalogQuery};
 use crate::types::{
     BookContent, BookDetail, BookEntry, BookFormat, BookSummary, ImportBookRequest, PaginatedBooks,
     UpdateBookMetadataRequest,
 };
 use my_reader_core::api::catalog::CatalogContext;
+
+my_reader_bindings::shared_api!(mobile catalog);
 
 my_reader_bindings::mobile_service! {
     "services/catalog.rs";
@@ -20,11 +23,6 @@ my_reader_bindings::mobile_service! {
     my_reader_core::api::catalog::CatalogLibrary;
     receiver(context: CatalogContext) => context.resolve().await.map_err(crate::CoreFfiError::from_core)?;
     catalog_count_library_books = count_library_books;
-    catalog_list_library_books = list_library_books;
-    catalog_list_library_books_page = list_library_books_page;
-    catalog_list_library_books_page_by_last_read = list_library_books_page_by_last_read;
-    catalog_get_library_book_detail = get_library_book_detail;
-    catalog_list_library_series_books = list_library_series_books;
     catalog_get_library_identity = get_library_identity;
     catalog_list_library_book_summaries = list_library_book_summaries;
     catalog_list_library_book_formats = list_library_book_formats;

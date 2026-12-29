@@ -10,13 +10,4 @@ fn annotation_dto(library_id: &str, annotation: ReaderAnnotation) -> ReaderAnnot
     }
 }
 
-my_reader_bindings::desktop_library! {
-    "services/reading.rs";
-    my_reader_core::api::reading::ReadingService;
-    impl AnnotationService;
-    project ReaderAnnotation => ReaderAnnotationDto, annotation_dto;
-    list_for_library = list_reader_annotations;
-    add_for_library = add_reader_annotation;
-    update_for_library = update_reader_annotation;
-    delete_for_library = remove_reader_annotation;
-}
+my_reader_bindings::shared_api!(service annotation);

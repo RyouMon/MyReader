@@ -11,12 +11,7 @@ mod tests;
 
 use core::CharacterDraftInput;
 
-my_reader_bindings::mobile_service! {
-    "services/narration/draft.rs";
-    my_reader_core::api::narration::NarrationService;
-    direct CharacterSource;
-    narration_search_sources = search_character_sources(book => request);
-}
+my_reader_bindings::shared_api!(mobile sources);
 
 #[uniffi::export(callback_interface)]
 pub trait NarrationDraftProgress: Send + Sync {

@@ -52,7 +52,7 @@ pub async fn book_transfer_run_pending_uploads(
     sidecar_root_path: String,
 ) -> Result<Vec<String>, CoreFfiError> {
     let task = create_book_upload_task(&task_id)?;
-    let (_, storage) = access.resolve().await?;
+    let (_, storage) = access.resolve(Some(&sidecar_root_path)).await?;
     BookTransferService::upload_pending_books_observed(
         Path::new(&sidecar_root_path),
         Path::new(&access.library_root_path),

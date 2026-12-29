@@ -6,16 +6,11 @@ use crate::{
     },
 };
 
-my_reader_bindings::config_queries!(desktop llm);
+my_reader_bindings::shared_api!(desktop llm, llm_profile);
 
 my_reader_bindings::desktop_service! {
     "services/llm_service.rs";
     DesktopLlmService;
     context config;
     get_llm_credential = get_credential;
-    upsert_llm_profile = upsert;
-    remove_llm_profile = remove(id => profile_id);
-    list_llm_models = models;
-    probe_llm_profile = probe;
-    save_llm_provider = save_provider;
 }

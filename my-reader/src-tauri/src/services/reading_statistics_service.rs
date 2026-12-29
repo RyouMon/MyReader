@@ -48,9 +48,4 @@ impl ReadingStatisticsService {
     }
 }
 
-my_reader_bindings::desktop_library! {
-    "services/reading.rs";
-    my_reader_core::api::reading::ReadingService;
-    impl ReadingStatisticsService;
-    get_reading_statistics_for_library = get_reading_statistics;
-}
+my_reader_bindings::shared_api!(service statistics);

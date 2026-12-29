@@ -6,7 +6,7 @@ use std::{
     },
 };
 
-use my_reader_core::api::sync::{SyncCoordinator, SyncService};
+use my_reader_core::api::sync::{SyncCoordinator, SyncService, SyncStage};
 
 use crate::{
     storage::LibraryAccess,
@@ -31,27 +31,28 @@ struct FfiSyncObserver {
     task: Arc<SyncTaskState>,
 }
 
+// Task lifecycle also includes platform-only names (cancelling, *_failed).
+// The stages reported by Core use the same Serde spelling as desktop events.
+fn stage_name(stage: SyncStage) -> String {
+    let serde_json::Value::String(tag) = serde_json::json!(stage) else {
+        unreachable!("sync stages serialize as strings")
+    };
+    tag
+}
+
 impl my_reader_core::api::sync::SyncObserver for FfiSyncObserver {
     fn is_cancelled(&self) -> bool {
         self.task.cancelled.load(Ordering::Relaxed)
     }
 
     fn on_progress(&self, progress: my_reader_core::api::sync::SyncProgress) {
-        let stage = match progress.stage {
-            my_reader_core::api::sync::SyncStage::Preparing => "preparing",
-            my_reader_core::api::sync::SyncStage::Pushing => "pushing",
-            my_reader_core::api::sync::SyncStage::Pulling => "pulling",
-            my_reader_core::api::sync::SyncStage::Applying => "applying",
-            my_reader_core::api::sync::SyncStage::SidecarComplete => "sidecar_complete",
-            my_reader_core::api::sync::SyncStage::Calibre => "calibre",
-            my_reader_core::api::sync::SyncStage::Complete => "complete",
-        };
+        let stage = stage_name(progress.stage);
         let mut current = self
             .task
             .progress
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        current.stage = stage.to_owned();
+        current.stage = stage;
         current.completed = u32::try_from(progress.completed).unwrap_or(u32::MAX);
         current.total = u32::try_from(progress.total).unwrap_or(u32::MAX);
     }
@@ -152,7 +153,7 @@ pub async fn sync_run_library(
     mode: SidecarSyncMode,
 ) -> Result<LibrarySyncReport, CoreFfiError> {
     let task = create_sync_task(&task_id)?;
-    let (library, storage) = access.resolve().await?;
+    let (library, storage) = access.resolve(Some(&sidecar_root_path)).await?;
     let report = SyncService::sync_resolved_library_observed(
         Path::new(&access.config_path),
         Path::new(&sidecar_root_path),
@@ -190,7 +191,7 @@ fn create_sync_task(task_id: &str) -> Result<Arc<SyncTaskState>, CoreFfiError> {
         cancelled: AtomicBool::new(false),
         progress: Mutex::new(SyncTaskProgress {
             task_id: task_id.to_owned(),
-            stage: "preparing".to_owned(),
+            stage: stage_name(SyncStage::Preparing),
             completed: 0,
             total: 0,
         }),
@@ -260,6 +261,15 @@ mod tests {
             task: create_sync_task(&id).unwrap(),
         };
         assert!(create_sync_task(&id).is_err());
+        observer.on_progress(SyncProgress {
+            stage: SyncStage::SidecarComplete,
+            completed: 1,
+            total: 2,
+        });
+        assert_eq!(
+            sync_read_task_progress(id.clone()).unwrap().stage,
+            "sidecar_complete"
+        );
         observer.on_sidecar_complete(&SyncReport {
             reading_positions: Vec::new(),
             pushed: 2,

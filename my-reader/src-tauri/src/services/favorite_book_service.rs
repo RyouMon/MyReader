@@ -32,10 +32,4 @@ impl FavoriteBookService {
     }
 }
 
-my_reader_bindings::desktop_library! {
-    "services/reading.rs";
-    my_reader_core::api::reading::ReadingService;
-    impl FavoriteBookService;
-    list_favorite_book_ids_for_library = list_favorite_book_ids;
-    write_favorite_for_library = set_favorite_book;
-}
+my_reader_bindings::shared_api!(service favorite);

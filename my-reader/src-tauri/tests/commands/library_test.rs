@@ -105,6 +105,37 @@ async fn switch_library_should_update_active_id_and_persist_when_library_exists(
 }
 
 #[tokio::test]
+async fn source_and_library_commands_preserve_newer_reader_preferences_on_disk() {
+    let mut config = AppConfig {
+        libraries: vec![
+            library_fixture("lib-a", "Library A", "/path/a"),
+            library_fixture("lib-b", "Library B", "/path/b"),
+        ],
+        active_library_id: Some("lib-a".into()),
+        ..Default::default()
+    };
+    let app = TestApp::with_config(config.clone());
+    // Core may have committed desktop preferences since this state was read.
+    config.reader_ui.library_view_mode = "list".into();
+    seed_config_file(&app, &config);
+    let root = tempfile::tempdir().unwrap();
+    let source: serde_json::Value = invoke_ok(
+        &app,
+        "add_local_data_source",
+        json!({"input": {"name": "Downloads", "rootPath": root.path()}}),
+    );
+    let saved = read_persisted_config(&app).unwrap();
+    assert_eq!(saved.reader_ui.library_view_mode, "list");
+    assert_eq!(saved.data_sources[0].id, source["id"]);
+
+    let _: () = invoke_ok(&app, "switch_library", json!({"id": "lib-b"}));
+    let saved = read_persisted_config(&app).unwrap();
+    assert_eq!(saved.active_library_id.as_deref(), Some("lib-b"));
+    assert_eq!(saved.reader_ui.library_view_mode, "list");
+    assert_eq!(saved.data_sources[0].id, source["id"]);
+}
+
+#[tokio::test]
 async fn switch_library_should_return_not_found_when_library_id_is_unknown() {
     let app = TestApp::with_config(AppConfig {
         libraries: vec![library_fixture("lib-a", "Library A", "/path/a")],

@@ -1,4 +1,4 @@
-//! Compile the explicit export lists in each adapter against the actual Rust API.
+//! Compile shared and platform-specific export lists against the actual Rust API.
 //! No global discovery: a new public service method is private to Rust by default.
 use proc_macro::TokenStream;
 use proc_macro2::{Ident, TokenStream as Tokens};
@@ -7,10 +7,13 @@ use syn::{parse::ParseStream, Error, Item, ItemStruct, LitStr, Result, Token, Ty
 
 mod config;
 mod desktop;
+mod exports;
 mod library;
 mod mobile;
 mod records;
 mod registry;
+mod shared;
+mod string_enums;
 #[cfg(test)]
 mod tests;
 mod updater;
@@ -18,8 +21,8 @@ mod variants;
 mod wire;
 
 #[proc_macro]
-pub fn config_queries(input: TokenStream) -> TokenStream {
-    expand(input, config::expand)
+pub fn shared_api(input: TokenStream) -> TokenStream {
+    expand(input, shared::expand)
 }
 
 #[proc_macro]
@@ -28,18 +31,8 @@ pub fn desktop_commands(input: TokenStream) -> TokenStream {
 }
 
 #[proc_macro]
-pub fn desktop_library(input: TokenStream) -> TokenStream {
-    expand(input, library::expand)
-}
-
-#[proc_macro]
 pub fn desktop_service(input: TokenStream) -> TokenStream {
     expand(input, desktop::expand)
-}
-
-#[proc_macro]
-pub fn desktop_updater(input: TokenStream) -> TokenStream {
-    expand(input, updater::expand)
 }
 
 #[proc_macro]
@@ -205,4 +198,9 @@ fn parameter(arg: &syn::FnArg) -> Result<(&Ident, &Type)> {
         }
     }
     Err(Error::new_spanned(arg, "expected a named argument"))
+}
+
+#[proc_macro]
+pub fn mobile_string_enums(input: TokenStream) -> TokenStream {
+    expand(input, string_enums::expand)
 }

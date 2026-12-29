@@ -28,7 +28,8 @@ fn lock_config() -> MutexGuard<'static, ()> {
 pub struct ConfigService;
 
 impl ConfigService {
-    pub(crate) fn load(path: &Path) -> Result<Option<AppConfig>, CoreError> {
+    /// Read the latest validated state without creating a missing config file.
+    pub fn load(path: &Path) -> Result<Option<AppConfig>, CoreError> {
         let _guard = lock_config();
         let config = config_store::load(path)?;
         if let Some(config) = &config {

@@ -121,7 +121,8 @@ See the [Release E2E runbook](../my-reader-mobile/e2e/README.md); Metro is not r
 
 ### Shared Rust native verification
 
-Select Rust service methods in the adapter declarations. The generator infers their signatures.
+Declare ordinary shared methods once in [exports.rs](../my-reader-core/bindings/src/exports.rs).
+The generator reads Rust signatures and updates the UniFFI string enum section using Core Serde values.
 Core exports shared records and plain functions. Mobile-specific adapters live in
 `modules/my-reader-core/rust`. See [ADR-0025](./adr/0025-shared-rust-api-bindings.md).
 On macOS or Linux with clang-format 23.1.5, regenerate and commit the sources when contracts change.

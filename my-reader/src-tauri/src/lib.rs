@@ -55,6 +55,7 @@ pub fn specta_builder<R: tauri::Runtime>() -> tauri_specta::Builder<R> {
         ])
         .commands(my_reader_bindings::desktop_commands![
             app_update,
+            shared,
             library,
             source,
             cloud_source,

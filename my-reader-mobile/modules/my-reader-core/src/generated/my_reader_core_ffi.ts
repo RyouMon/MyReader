@@ -10038,12 +10038,13 @@ const FfiConverterTypeEnqueuedDownloadTask = (() => {
  * is needed because the UDL type name is used in function/method signatures.
  */
 export type FileLocalState =
-  | "present"
   | "remote_only"
-  | "source_missing"
-  | "remote_delete_pending"
+  | "downloading"
+  | "present"
   | "local_only"
-  | "dirty_push";
+  | "dirty_push"
+  | "source_missing"
+  | "remote_delete_pending";
 
 // FfiConverter for FileLocalState
 const FfiConverterTypeFileLocalState = (() => {
@@ -10054,12 +10055,13 @@ const FfiConverterTypeFileLocalState = (() => {
     lift(value: FfiType): TsType {
       const intermediate = intermediateConverter.lift(value);
       return intermediate as
-        | "present"
         | "remote_only"
-        | "source_missing"
-        | "remote_delete_pending"
+        | "downloading"
+        | "present"
         | "local_only"
-        | "dirty_push";
+        | "dirty_push"
+        | "source_missing"
+        | "remote_delete_pending";
     }
     lower(value: TsType, alloc: RustBufferAllocator): FfiType {
       const intermediate = value;
@@ -10068,12 +10070,13 @@ const FfiConverterTypeFileLocalState = (() => {
     readFromCursor(c: UniffiCursor): TsType {
       const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as
-        | "present"
         | "remote_only"
-        | "source_missing"
-        | "remote_delete_pending"
+        | "downloading"
+        | "present"
         | "local_only"
-        | "dirty_push";
+        | "dirty_push"
+        | "source_missing"
+        | "remote_delete_pending";
     }
     writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
@@ -14391,7 +14394,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation() !==
-    47765
+    21578
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_navigation",
@@ -14399,7 +14402,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books() !==
-    17625
+    39783
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_query_books",
@@ -15279,7 +15282,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage() !==
-    59431
+    39087
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_change_usage",

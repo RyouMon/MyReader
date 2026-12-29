@@ -20,18 +20,14 @@ fn resolve_library<R: tauri::Runtime>(
     Ok((app_data_dir, library))
 }
 
+my_reader_bindings::shared_api!(desktop catalog);
+
 my_reader_bindings::desktop_service! {
     "services/book_service.rs";
     BookService;
     context book;
-    get_books = get_library_books;
-    required query_catalog_books = query_catalog_books;
-    required get_catalog_navigation = catalog_navigation;
     required list_pending_book_uploads = pending_book_upload_uuids;
     required has_local_only_books = has_local_only_books;
-    get_books_page = get_library_books_page;
-    get_book_detail = get_library_book_detail;
-    get_series_books = get_library_series_books;
 }
 
 #[tauri::command]

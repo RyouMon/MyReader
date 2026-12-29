@@ -296,37 +296,6 @@ impl DesktopTtsService {
         config_dto(config)
     }
 
-    pub fn set_default_engine(
-        config_path: &Path,
-        engine: TtsEngineSelectionDto,
-    ) -> Result<TtsConfigDto, AppError> {
-        config_dto(CoreTtsService::set_default_engine(config_path, engine)?)
-    }
-
-    pub fn set_voice_for_language(
-        config_path: &Path,
-        language: &str,
-        voice: Option<TtsVoiceRefDto>,
-    ) -> Result<TtsConfigDto, AppError> {
-        config_dto(CoreTtsService::set_voice_for_language(
-            config_path,
-            language,
-            voice,
-        )?)
-    }
-
-    pub fn set_archetype_voice(
-        config_path: &Path,
-        archetype: VoiceArchetypeDto,
-        voice: Option<TtsVoiceRefDto>,
-    ) -> Result<TtsConfigDto, AppError> {
-        config_dto(CoreTtsService::set_archetype_voice(
-            config_path,
-            archetype,
-            voice,
-        )?)
-    }
-
     pub async fn probe_provider(
         config_path: &Path,
         profile_id: &str,

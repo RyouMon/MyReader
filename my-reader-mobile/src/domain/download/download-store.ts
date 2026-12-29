@@ -42,13 +42,7 @@ function getStoreDataSources(): DataSource[] {
   return useAppStore.getState().dataSources
 }
 
-export type DownloadTaskStatus =
-  | "queued"
-  | "starting"
-  | "downloading"
-  | "done"
-  | "error"
-  | "cancelled"
+export type DownloadTaskStatus = CoreDownloadTask["status"]
 
 export type DownloadTask = {
   readonly id: string

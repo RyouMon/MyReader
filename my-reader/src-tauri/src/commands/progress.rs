@@ -42,14 +42,7 @@ fn emit_reading_progress_changed<R: tauri::Runtime>(
     }
 }
 
-my_reader_bindings::desktop_service! {
-    "services/progress_service.rs";
-    ProgressService;
-    context library;
-    get_reading_progress = get_reading_progress_for_library;
-    list_reading_progress = list_reading_progress_for_library;
-    list_reading_position_candidates = list_reading_position_candidates_for_library;
-}
+my_reader_bindings::shared_api!(desktop progress);
 
 #[tauri::command]
 pub async fn set_reading_progress<R: tauri::Runtime>(

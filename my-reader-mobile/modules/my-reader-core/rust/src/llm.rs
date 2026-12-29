@@ -2,17 +2,7 @@ use crate::CoreFfiError;
 use my_reader_core::models as core;
 pub use my_reader_core::{api::llm::LlmModel, models::LlmCredential};
 
-my_reader_bindings::config_queries!(mobile llm);
-
-my_reader_bindings::mobile_service! {
-    "services/llm.rs";
-    my_reader_core::api::llm::LlmService;
-    llm_save_provider = upsert_provider(path => config_path);
-    llm_upsert_profile = upsert_profile(path => config_path);
-    llm_remove_profile = remove_profile(path => config_path, id => profile_id);
-    llm_list_models = list_models;
-    llm_probe = probe;
-}
+my_reader_bindings::shared_api!(mobile llm, llm_profile);
 
 my_reader_bindings::mobile_records! {
     "models/llm.rs";

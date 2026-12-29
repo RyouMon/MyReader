@@ -308,7 +308,7 @@ fn persist(input: ParseStream, service: &Ident, source: &Source) -> Result<Token
         #[tauri::command]
         pub fn #name<R:tauri::Runtime>(app:tauri::AppHandle<R>, state:tauri::State<'_,crate::commands::AppState>, #args) #output {
             let config_path = crate::config::config_path(&crate::commands::common::app_data_dir(&app)?);
-            crate::commands::common::with_config_mut_then_persist(&app,&state,|config|#service::#method(#(#values),*))
+            crate::commands::common::with_config_mut(&state,|config|#service::#method(#(#values),*))
         }
     })
 }

@@ -19,6 +19,12 @@ mod task_registry;
 mod tts;
 mod types;
 
+mod shared {
+    use my_reader_core::models::*;
+
+    my_reader_bindings::shared_api!(mobile ordinary);
+}
+
 #[cfg(test)]
 mod cloud_tests;
 

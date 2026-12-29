@@ -22,7 +22,7 @@ UniFFI 能生成 JSI，Specta 能生成 TypeScript，但两者都看不到各自
 | --- | --- | --- |
 | 同构记录，例如 CharacterSource | Core 的公开模型按 feature 派生 UniFFI Record 和 Specta Type | 导入同一个类型，保留原有 JS 名称 |
 | 只接收和返回跨语言值的函数 | Core 的 api 模块按 mobile-bindings 导出 | 聚合库链接元数据，桌面按需要显式注册 |
-| 两端都从配置执行的普通查询 | 从 Core 方法推导参数、返回值和调用，两端共用导出清单 | 注入配置位置、错误类型和运行时，桌面注册命令 |
+| 双端普通方法 | 在共享导出清单选择一次，从 Core 推导参数、返回值和调用 | 生成 FFI、桌面命令和注册，按需注入配置位置及书库上下文 |
 | 需要授权、窗口、回调、取消或后台任务 | 显式适配器 | 准备资源，调用用例，投递事件并释放资源 |
 
 只公开明确选定的能力。禁止自动暴露所有 Rust 公共方法，禁止用字符串方法名加任意 JSON 取代类型检查。
@@ -71,7 +71,9 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 | 桌面 | 95 个生成的 Tauri 命令 | 30 个命令负责授权、系统窗口与文件、书库状态提交、事件、任务调度和流式传输 |
 
 所有公开函数的 JS 调用入口都由 UniFFI/UBRN 或 Tauri Specta 生成。
-两端是否开放某个操作仍需明确选择。增加一个 Rust 公共方法不会赋予 JS 调用权限。
+[共享清单](../../my-reader-core/bindings/src/exports.rs)集中维护 68 条跨端映射，包含使用桌面专用服务的操作。
+这与上表按入口统计的生成数量有重叠。一个方法可能服务多个历史接口。
+只有清单选中的普通方法才会同时开放给两个应用。增加一个 Rust 公共方法不会赋予 JS 调用权限。
 
 ### 如何从 Rust 生成入口
 
@@ -82,16 +84,17 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 
 | 场景 | 做法与实例 |
 | --- | --- |
-| 普通配置查询 | 在[共享清单](../../my-reader-core/bindings/src/config.rs)写一条服务选择和历史名称，自动得到两端签名、调用和注册 |
-| 需要书库上下文 | [移动导出](../../my-reader-mobile/modules/my-reader-core/rust/src/reading.rs)选择方法和别名，[桌面服务](../../my-reader/src-tauri/src/services/bookmark_service.rs)选择书库和投影，[命令](../../my-reader/src-tauri/src/commands/bookmark.rs)声明是否在成功后推送 |
-| 已有桌面服务 | `desktop_service!` 从服务签名生成命令，按上下文注入配置快照、应用数据目录、已解析书库或写入操作。注册书库的互斥和持久化由命令层统一执行 |
+| 普通方法 | 在 [ordinary()](../../my-reader-core/bindings/src/exports.rs) 选择服务与方法。两端的 shared 模块已接入，新增服务无需再登记 Tauri 模块 |
+| 需要书库上下文 | 在同一文件的 bookmark 等分组中选择一次。服务负责解析书库和结果投影，命令可在成功后安排推送 |
+| 已有桌面服务 | 清单用 service 指定需要调用的桌面适配器。移动端从 Core 签名推导，桌面端从适配器推导，保留授权、凭据和校正步骤 |
+| 字符串枚举 | [移动类型](../../my-reader-mobile/modules/my-reader-core/rust/src/types.rs)选择转换方向，生成器读取 Core 枚举成员并用 Serde 实际取值。派生 TOML 后再生成 TS |
 | 转换移动记录 | `mobile_records!` 区分输入、输出和双向模型，处理安全整数、集合、扁平化与计算字段。示例见[移动类型](../../my-reader-mobile/modules/my-reader-core/rust/src/types.rs) |
 | 有保密要求的枚举 | `mobile_variants!` 要求字段白名单，新增字段必须显式处理。`RemoteCredential` 只生成输入转换。桌面只返回凭据是否存在 |
 
 [命令注册](../../my-reader/src-tauri/src/lib.rs)只列出对外的命令模块。模块内公开且标记为
 `#[tauri::command]` 的函数和上述命令声明一起进入运行时、测试及 Specta。
 普通 helper 不会暴露，重名命令导致编译失败。在已登记模块内添加命令无需再次编辑注册表。
-新增命令模块时仍需把模块加入清单。
+新增独立的平台命令模块时仍需把模块加入清单。
 
 ### 兼容性与边界
 
@@ -104,13 +107,39 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 - 回归测试覆盖公开范围、命令重名、凭据方向、字段白名单、无效别名和异步约束。
   入口行为用真实临时书库、Tauri IPC 和移动 FFI 测试验证。过程宏纳入 Rust 覆盖率报告。
 
+### 一次声明如何工作
+
+对于只接收跨端值的公开关联函数，支持同步或异步、普通返回值或 Core Result。
+若首个参数是配置文件路径，桌面从应用目录注入，移动端仍传入配置路径。
+使用已经支持的参数和返回类型时，在现有分组的 `methods` 里增加一行方法名即可。
+例如，假设在 SyncService 实现了 `contract_probe(prefix: &str, page_size: u32)`，
+将下面一个条目加入 `ordinary()`，两端都能得到 `contractProbe(prefix, pageSize)`。
+
+```rust
+Group::new("services/sync.rs", "sync", "SyncService")
+    .methods(quote!(contract_probe;))
+```
+
+这段示例仅用于说明，生产接口中没有探针。新增 DTO 仍需保证类型可在两端表达。
+不允许直接把带凭据的模型或需要授权的目录作为普通方法暴露。
+
+已有书签添加声明为 `add_reader_bookmark as reading_add_bookmark via add_for_library push;`。
+第一个名称是 Core 方法。`as` 保留移动名称，`via` 指定桌面服务方法，`=>` 可以覆盖桌面命令名。
+`push` 仅在写入成功后触发，`required` 要求显式书库 ID。需要桌面专用行为时，
+`adapted` 保留已有服务实现，`custom` 保留独立命令。名称一致的普通方法省略这些修饰。
+
+字符串枚举由 [mobile_string_enums!](../../my-reader-core/bindings/src/string_enums.rs) 生成转换。
+现有六类覆盖下载状态、文件状态、同步模式、范围、时机和失败分类。增加成员只改 Core，
+再运行生成命令。闭集拒绝未知输入。开放的文件状态保留历史未知值，生成联合类型列出所有已知值。
+同步任务进度另含取消和失败阶段，保留字符串字段，普通阶段复用 Core 的 Serde 值。
+
 ## 新增接口的操作步骤
 
 1. 先在 Core 定义用例。共享输入和结果参考 [CharacterSource](../../my-reader-core/src/models/narration.rs)。
    保持字段名和可空性兼容。为桌面保留类型名时用 Serde 容器重命名。
-2. 对移动纯值函数，参考 [catalog_validate_library](../../my-reader-core/src/api/catalog.rs) 直接导出。
-   普通调用只选择服务方法和需要兼容的别名。业务参数和返回值从方法签名读取。
-   如果有平台资源要管理，把资源处理放在明确的适配器中。
+2. 双端普通调用在[共享清单](../../my-reader-core/bindings/src/exports.rs)选择一次。
+   确实只供移动使用的纯值函数可参考 [catalog_validate_library](../../my-reader-core/src/api/catalog.rs)。
+   平台资源交给适配器管理。
 3. 移动服务需要命名参数对象时，在 `my-reader-mobile/src/services/core/*.ts` 从 `my-reader-core/src/generated/named`
    具名导入已有方法。[生成脚本](../../my-reader-mobile/modules/my-reader-core/scripts/generate-named.mjs)
    读取 UBRN 的函数声明，按原参数顺序生成调用，用 `Parameters` 推导字段。需传 AbortSignal 时直接调用位置参数接口。
@@ -129,7 +158,11 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 Specta rc.29 和 specta-typescript 0.0.16。升级时需一起检查锁文件、桌面 WebDriver 插件和 JS 服务。
 固定事件与普通命令分别由生成的 `events`、`commands` 提供。保留动态下载事件及流式取消逻辑。
 
-- `get_tts_provider_capabilities` 和 `get_tts_change_usage` 由同一组 Rust 声明生成两端入口。
+- 桌面书库变更由 Core 持久化。异步操作返回后在状态锁内读取最新登记，只发布书库列表和活动库 ID，
+  保留期间发生的偏好、数据源和选中项变更。切换书库和写入数据源也不再回写整份旧快照。
+- 书目、移动同步、上传和通用存储共用目录校验。同步数据库目录必须匹配登记 ID，
+  远程库使用本机容器，iOS 外部书库允许系统书签重新解析到绝对路径。
+- `get_tts_provider_capabilities` 和 `get_tts_change_usage` 由共享清单生成两端入口。
   移动端 TTS 用量查询收到的 `bookId` 为 bigint，服务层转换为安全整数后交给现有 UI。
 - `CatalogContext` 在系统授权范围内构造。`LibraryAccess` 单向传入临时凭据和授权目录，
   签名 URL 与必要的请求头仍可传给系统下载服务。

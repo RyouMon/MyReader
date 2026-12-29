@@ -18,21 +18,7 @@ use std::path::{Path, PathBuf};
 
 pub struct DesktopNarrationService;
 
-my_reader_bindings::desktop_library! {
-    "services/narration.rs";
-    my_reader_core::api::narration::NarrationService;
-    impl DesktopNarrationService;
-    required;
-    cancel = cancel;
-}
-
-my_reader_bindings::desktop_library! {
-    "services/narration/reading_plan.rs";
-    my_reader_core::api::narration::NarrationService;
-    impl DesktopNarrationService;
-    required;
-    clear_reading_plan = clear_reading_plan;
-}
+my_reader_bindings::shared_api!(service narration, plan);
 
 // Resolve the catalog, sidecar and settings against a single library snapshot.
 pub struct NarrationPaths {

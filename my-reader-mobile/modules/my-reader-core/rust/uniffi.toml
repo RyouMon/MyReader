@@ -10,14 +10,16 @@ typeName = 'import("@my-reader/tools/reader-toc").ReaderLocator'
 lift = 'JSON.parse({}) as import("@my-reader/tools/reader-toc").ReaderLocator'
 lower = "JSON.stringify({})"
 
+# String enums generated from Core. Run pnpm core:generate-bindings.
+
 [bindings.typescript.customTypes.DownloadTaskStatus]
 typeName = '"queued" | "starting" | "downloading" | "done" | "error" | "cancelled"'
 lift = '{} as "queued" | "starting" | "downloading" | "done" | "error" | "cancelled"'
 lower = "{}"
 
 [bindings.typescript.customTypes.FileLocalState]
-typeName = '"present" | "remote_only" | "source_missing" | "remote_delete_pending" | "local_only" | "dirty_push"'
-lift = '{} as "present" | "remote_only" | "source_missing" | "remote_delete_pending" | "local_only" | "dirty_push"'
+typeName = '"remote_only" | "downloading" | "present" | "local_only" | "dirty_push" | "source_missing" | "remote_delete_pending"'
+lift = '{} as "remote_only" | "downloading" | "present" | "local_only" | "dirty_push" | "source_missing" | "remote_delete_pending"'
 lower = "{}"
 
 [bindings.typescript.customTypes.SidecarSyncMode]
@@ -30,12 +32,12 @@ typeName = '"all" | "calibre" | "myreader"'
 lift = '{} as "all" | "calibre" | "myreader"'
 lower = "{}"
 
-[bindings.typescript.customTypes.SyncTiming]
-typeName = '"debounced" | "immediate"'
-lift = '{} as "debounced" | "immediate"'
-lower = "{}"
-
 [bindings.typescript.customTypes.SyncFailureKind]
 typeName = '"connectivity" | "configuration" | "credential" | "data_integrity" | "unexpected"'
 lift = '{} as "connectivity" | "configuration" | "credential" | "data_integrity" | "unexpected"'
+lower = "{}"
+
+[bindings.typescript.customTypes.SyncTiming]
+typeName = '"debounced" | "immediate"'
+lift = '{} as "debounced" | "immediate"'
 lower = "{}"

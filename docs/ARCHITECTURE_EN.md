@@ -94,8 +94,9 @@ binding and Readium bridge are separate boundaries for business operations and r
 Core derives UniFFI and Specta metadata for shared records through optional features.
 JSI registers both Core and the mobile adapter in one library. The [procedural macros](../my-reader-core/bindings/src/lib.rs)
 derive FFI, desktop services and commands from selected Rust methods and records. Desktop registers
-explicit commands by module for production, tests and TypeScript generation. Both adapters share a
-list of configuration queries. Adapters supply platform resources and handle cancellation.
+explicit commands by module for production, tests and TypeScript generation. Both adapters consume a
+[single list of shared operations](../my-reader-core/bindings/src/exports.rs). Mobile string enums
+use the serialized values from Core. Adapters supply platform resources and handle cancellation.
 See [ADR-0025](./adr/0025-shared-rust-api-bindings.md) for examples and limits.
 
 Catalog operations use a named library context. Core validates registration and owns book counts.

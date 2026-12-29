@@ -9,7 +9,7 @@ use syn::{
     Error, Item, Result, Token,
 };
 
-use crate::{config, desktop, public, updater, Source};
+use crate::{desktop, public, shared, Source};
 
 pub fn expand(input: ParseStream) -> Result<TokenStream> {
     let mut dependencies = TokenStream::new();
@@ -66,8 +66,7 @@ pub(super) fn commands_in(item: Item) -> Result<Vec<syn::ItemFn>> {
                 .as_str()
             {
                 "desktop_service" => desktop::expand.parse2(tokens)?,
-                "desktop_updater" => updater::expand.parse2(tokens)?,
-                "config_queries" => config::expand.parse2(tokens)?,
+                "shared_api" => shared::expand.parse2(tokens)?,
                 _ => return Err(Error::new_spanned(item.mac.path, "unknown command source")),
             };
             syn::parse2::<syn::File>(expanded)?.items

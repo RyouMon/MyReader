@@ -368,18 +368,17 @@ fn persist<R: tauri::Runtime>(
         _ => return Err(AppError::Config("UNSUPPORTED_CLOUD_SOURCE".into())),
     }
     credentials::save_remote_credentials(&account, secrets)?;
-    let next = match CoreDataSourceService::upsert(&path, source.clone()) {
-        Ok(next) => next,
-        Err(error) => {
-            if !is_update {
-                let _ = credentials::delete_remote_credentials(&account);
-            }
-            return Err(error.into());
-        }
-    };
-    common::with_config_mut(state, |config| {
-        config.apply_core_config(&next);
+    let saved = common::with_config_mut(state, |config| {
+        CoreDataSourceService::upsert(&path, source.clone()).map(|next| {
+            config.data_sources = next.data_sources.iter().map(Into::into).collect();
+        })
     });
+    if let Err(error) = saved {
+        if !is_update {
+            let _ = credentials::delete_remote_credentials(&account);
+        }
+        return Err(error.into());
+    }
     Ok(DataSourceDto::from(&crate::models::DataSourceConfig::from(
         &source,
     )))

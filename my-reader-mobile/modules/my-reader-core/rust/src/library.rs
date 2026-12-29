@@ -16,21 +16,16 @@ impl From<(models::AppConfig, models::Library)> for LibraryResult {
     }
 }
 
+my_reader_bindings::shared_api!(mobile registration, refresh);
+
 my_reader_bindings::mobile_service! {
     "services/library.rs";
     my_reader_core::api::library::LibraryService;
     library_remove = remove(path => config_path, id => library_id);
     library_switch = switch(path => config_path, id => library_id);
-    direct ManagedLocalLibraryRequest, LocalLibraryRequest, RemoteLibraryRequest;
+    direct ManagedLocalLibraryRequest;
     returns LibraryResult;
     library_create_managed_local_myreader = create_managed_local_myreader;
-    library_create_local_myreader = create_local_myreader;
-    library_open_local_myreader = open_local_myreader;
-    library_create_remote_myreader = create_remote_myreader;
-    library_open_remote_myreader = open_remote_myreader;
-    library_add_local = add_local;
-    library_add_remote = add_remote;
-    library_refresh_remote = refresh_remote;
 }
 
 #[cfg(test)]

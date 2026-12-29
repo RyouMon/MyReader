@@ -15,16 +15,19 @@ pub fn resolve(source: &mut Source) -> Result<()> {
     let mut services = Vec::new();
     for item in &source.ast.items {
         if let Item::Macro(item) = item {
-            if item
+            if !item
                 .mac
                 .path
                 .segments
-                .last()
-                .is_some_and(|s| s.ident == "desktop_library")
+                .iter()
+                .map(|s| s.ident.to_string())
+                .eq(["my_reader_bindings", "shared_api"])
             {
-                let generated: syn::File = syn::parse2(expand.parse2(item.mac.tokens.clone())?)?;
-                services.extend(generated.items);
+                continue;
             }
+            let generated: syn::File =
+                syn::parse2(crate::shared::expand.parse2(item.mac.tokens.clone())?)?;
+            services.extend(generated.items);
         }
     }
     source.ast.items.extend(services);

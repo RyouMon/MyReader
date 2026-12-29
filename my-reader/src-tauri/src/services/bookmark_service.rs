@@ -10,12 +10,4 @@ fn bookmark_dto(library_id: &str, bookmark: ReaderBookmark) -> ReaderBookmarkDto
     }
 }
 
-my_reader_bindings::desktop_library! {
-    "services/reading.rs";
-    my_reader_core::api::reading::ReadingService;
-    impl BookmarkService;
-    project ReaderBookmark => ReaderBookmarkDto, bookmark_dto;
-    list_for_library = list_reader_bookmarks;
-    add_for_library = add_reader_bookmark;
-    delete_for_library = remove_reader_bookmark;
-}
+my_reader_bindings::shared_api!(service bookmark);

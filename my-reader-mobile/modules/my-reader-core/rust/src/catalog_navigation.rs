@@ -1,6 +1,3 @@
-use crate::types::PaginatedBooks;
-use my_reader_core::api::catalog::CatalogContext;
-
 my_reader_bindings::mobile_records! {
     "models/catalog.rs";
     input CatalogQuery;
@@ -9,21 +6,15 @@ my_reader_bindings::mobile_records! {
     output CatalogNavigation;
 }
 
-my_reader_bindings::mobile_service! {
-    "services/catalog.rs";
-    my_reader_core::api::catalog::CatalogLibrary;
-    receiver(context: CatalogContext) => context.resolve().await.map_err(crate::CoreFfiError::from_core)?;
-    catalog_navigation;
-    catalog_query_books = query_library_books;
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{catalog_query_books, CatalogContext, CatalogQuery};
+    use super::CatalogQuery;
+    use crate::catalog::catalog_query_books;
     use crate::catalog::{catalog_get_library_book_detail, catalog_import_local_book};
     use crate::library::library_create_managed_local_myreader;
     use crate::types::{ImportBookRequest, ManagedLocalLibraryRequest};
     use crate::CoreFfiError;
+    use my_reader_core::api::catalog::CatalogContext;
 
     #[tokio::test]
     async fn imported_book_keeps_its_id_and_formats_across_query_and_flattened_detail() {

@@ -191,6 +191,11 @@ uniffi_my_reader_core_ffi_fn_func_catalog_list_library_series_books(
     RustBuffer library_root_path, RustBuffer series_name,
     RustBuffer exclude_book_id);
 /*handle*/ uint64_t
+uniffi_my_reader_core_ffi_fn_func_catalog_navigation(RustBuffer context);
+/*handle*/ uint64_t
+uniffi_my_reader_core_ffi_fn_func_catalog_query_books(RustBuffer context,
+                                                      RustBuffer request);
+/*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_catalog_refresh_book_count(
     RustBuffer context);
 /*handle*/ uint64_t
@@ -199,11 +204,6 @@ uniffi_my_reader_core_ffi_fn_func_catalog_stage_remote_book_import(
 /*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_catalog_update_local_book_metadata(
     RustBuffer context, RustBuffer request);
-/*handle*/ uint64_t
-uniffi_my_reader_core_ffi_fn_func_catalog_navigation(RustBuffer context);
-/*handle*/ uint64_t
-uniffi_my_reader_core_ffi_fn_func_catalog_query_books(RustBuffer context,
-                                                      RustBuffer request);
 /*handle*/ uint64_t uniffi_my_reader_core_ffi_fn_func_app_config_initialize(
     RustBuffer config_path, RustBuffer initial_config);
 /*handle*/ uint64_t uniffi_my_reader_core_ffi_fn_func_app_config_write_mobile(
@@ -453,6 +453,8 @@ uniffi_my_reader_core_ffi_fn_func_reading_list_position_candidates(
     RustBuffer sidecar_root_path, RustBuffer library_root_path, double book_id,
     RustBuffer format, RustBuffer id, RustBuffer color, RustBuffer note,
     double recorded_at_ms);
+/*handle*/ uint64_t uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
+    RustBuffer config_path, RustBuffer provider_id, RustBuffer models);
 /*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_storage_delete(RustBuffer access,
                                                  RustBuffer path);
@@ -523,8 +525,6 @@ double uniffi_my_reader_core_ffi_fn_func_sync_safety_sweep_delay_ms(
 RustBuffer uniffi_my_reader_core_ffi_fn_func_sync_set_library_online(
     RustBuffer coordinator_id, RustBuffer library_id, int8_t online,
     double now_ms, RustCallStatus *uniffi_out_err);
-/*handle*/ uint64_t uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
-    RustBuffer config_path, RustBuffer provider_id, RustBuffer models);
 /*handle*/ uint64_t
 uniffi_my_reader_core_ffi_fn_func_tts_discover_models(RustBuffer profile,
                                                       RustBuffer credential);
@@ -734,13 +734,13 @@ uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books_page_by_last_
 uint16_t
 uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_series_books();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_catalog_list_series_books();
+uint16_t uniffi_my_reader_core_ffi_checksum_func_catalog_navigation();
+uint16_t uniffi_my_reader_core_ffi_checksum_func_catalog_query_books();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_catalog_refresh_book_count();
 uint16_t
 uniffi_my_reader_core_ffi_checksum_func_catalog_stage_remote_book_import();
 uint16_t
 uniffi_my_reader_core_ffi_checksum_func_catalog_update_local_book_metadata();
-uint16_t uniffi_my_reader_core_ffi_checksum_func_catalog_navigation();
-uint16_t uniffi_my_reader_core_ffi_checksum_func_catalog_query_books();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_app_config_initialize();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_app_config_write_mobile();
 uint16_t
@@ -841,6 +841,7 @@ uint16_t uniffi_my_reader_core_ffi_checksum_func_reading_remove_bookmark();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_reading_set_favorite_book();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_reading_set_position();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_reading_update_annotation();
+uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_change_usage();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_storage_delete();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_storage_download_request();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_storage_list();
@@ -867,7 +868,6 @@ uint16_t uniffi_my_reader_core_ffi_checksum_func_sync_resume();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_sync_run_library();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_sync_safety_sweep_delay_ms();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_sync_set_library_online();
-uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_change_usage();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_discover_models();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_discover_qwen_voices();
 uint16_t uniffi_my_reader_core_ffi_checksum_func_tts_discover_voices();
@@ -3123,6 +3123,30 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                 ->cpp_uniffi_my_reader_core_ffi_fn_func_catalog_list_series_books(
                     rt, thisVal, args, count);
           });
+  props["ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_navigation"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_navigation"),
+          1,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
+                    rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_query_books"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_query_books"),
+          2,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_refresh_book_count"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -3159,30 +3183,6 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
             ->cpp_uniffi_my_reader_core_ffi_fn_func_catalog_update_local_book_metadata(
                 rt, thisVal, args, count);
       });
-  props["ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_navigation"] =
-      jsi::Function::createFromHostFunction(
-          rt,
-          jsi::PropNameID::forAscii(
-              rt, "ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_navigation"),
-          1,
-          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
-                 const jsi::Value *args, size_t count) -> jsi::Value {
-            return this
-                ->cpp_uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
-                    rt, thisVal, args, count);
-          });
-  props["ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_query_books"] =
-      jsi::Function::createFromHostFunction(
-          rt,
-          jsi::PropNameID::forAscii(
-              rt, "ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_query_books"),
-          2,
-          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
-                 const jsi::Value *args, size_t count) -> jsi::Value {
-            return this
-                ->cpp_uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
-                    rt, thisVal, args, count);
-          });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_app_config_initialize"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -4188,6 +4188,17 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
                 ->cpp_uniffi_my_reader_core_ffi_fn_func_reading_update_annotation(
                     rt, thisVal, args, count);
           });
+  props["ubrn_uniffi_my_reader_core_ffi_fn_func_tts_change_usage"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt, "ubrn_uniffi_my_reader_core_ffi_fn_func_tts_change_usage"),
+          3,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this->cpp_uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
+                rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_storage_delete"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -4476,17 +4487,6 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
             return this
                 ->cpp_uniffi_my_reader_core_ffi_fn_func_sync_set_library_online(
                     rt, thisVal, args, count);
-          });
-  props["ubrn_uniffi_my_reader_core_ffi_fn_func_tts_change_usage"] =
-      jsi::Function::createFromHostFunction(
-          rt,
-          jsi::PropNameID::forAscii(
-              rt, "ubrn_uniffi_my_reader_core_ffi_fn_func_tts_change_usage"),
-          3,
-          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
-                 const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
-                rt, thisVal, args, count);
           });
   props["ubrn_uniffi_my_reader_core_ffi_fn_func_tts_discover_models"] =
       jsi::Function::createFromHostFunction(
@@ -5621,6 +5621,30 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
             ->cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_list_series_books(
                 rt, thisVal, args, count);
       });
+  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt, "ubrn_uniffi_my_reader_core_ffi_"
+                                        "checksum_func_catalog_navigation"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation(
+                    rt, thisVal, args, count);
+          });
+  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(rt, "ubrn_uniffi_my_reader_core_ffi_"
+                                        "checksum_func_catalog_query_books"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_refresh_book_"
         "count"] = jsi::Function::createFromHostFunction(
       rt,
@@ -5657,30 +5681,6 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
             ->cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_update_local_book_metadata(
                 rt, thisVal, args, count);
       });
-  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation"] =
-      jsi::Function::createFromHostFunction(
-          rt,
-          jsi::PropNameID::forAscii(rt, "ubrn_uniffi_my_reader_core_ffi_"
-                                        "checksum_func_catalog_navigation"),
-          0,
-          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
-                 const jsi::Value *args, size_t count) -> jsi::Value {
-            return this
-                ->cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation(
-                    rt, thisVal, args, count);
-          });
-  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books"] =
-      jsi::Function::createFromHostFunction(
-          rt,
-          jsi::PropNameID::forAscii(rt, "ubrn_uniffi_my_reader_core_ffi_"
-                                        "checksum_func_catalog_query_books"),
-          0,
-          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
-                 const jsi::Value *args, size_t count) -> jsi::Value {
-            return this
-                ->cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books(
-                    rt, thisVal, args, count);
-          });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_app_config_initialize"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -6696,6 +6696,19 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
             ->cpp_uniffi_my_reader_core_ffi_checksum_func_reading_update_annotation(
                 rt, thisVal, args, count);
       });
+  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage"] =
+      jsi::Function::createFromHostFunction(
+          rt,
+          jsi::PropNameID::forAscii(
+              rt,
+              "ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage"),
+          0,
+          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
+                 const jsi::Value *args, size_t count) -> jsi::Value {
+            return this
+                ->cpp_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage(
+                    rt, thisVal, args, count);
+          });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_delete"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -6997,19 +7010,6 @@ NativeMyReaderCoreFfi::NativeMyReaderCoreFfi(
             ->cpp_uniffi_my_reader_core_ffi_checksum_func_sync_set_library_online(
                 rt, thisVal, args, count);
       });
-  props["ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage"] =
-      jsi::Function::createFromHostFunction(
-          rt,
-          jsi::PropNameID::forAscii(
-              rt,
-              "ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage"),
-          0,
-          [this](jsi::Runtime &rt, const jsi::Value &thisVal,
-                 const jsi::Value *args, size_t count) -> jsi::Value {
-            return this
-                ->cpp_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage(
-                    rt, thisVal, args, count);
-          });
   props["ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_discover_models"] =
       jsi::Function::createFromHostFunction(
           rt,
@@ -7881,6 +7881,30 @@ jsi::Value NativeMyReaderCoreFfi::
   return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
                                                          value);
 }
+jsi::Value
+NativeMyReaderCoreFfi::cpp_uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
+    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+    size_t count) {
+  auto value = uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[0]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
+jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value = uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[0]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[1]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
 jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_fn_func_catalog_refresh_book_count(
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
@@ -7916,30 +7940,6 @@ jsi::Value NativeMyReaderCoreFfi::
               rt, callInvoker, args[0]),
           uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(
               rt, callInvoker, args[1]));
-
-  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
-                                                         value);
-}
-jsi::Value
-NativeMyReaderCoreFfi::cpp_uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
-    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
-    size_t count) {
-  auto value = uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
-      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
-                                                               args[0]));
-
-  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
-                                                         value);
-}
-jsi::Value NativeMyReaderCoreFfi::
-    cpp_uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
-        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
-        size_t count) {
-  auto value = uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
-      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
-                                                               args[0]),
-      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
-                                                               args[1]));
 
   return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
                                                          value);
@@ -9237,6 +9237,21 @@ jsi::Value NativeMyReaderCoreFfi::
                                                          value);
 }
 jsi::Value
+NativeMyReaderCoreFfi::cpp_uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
+    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+    size_t count) {
+  auto value = uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[0]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[1]),
+      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
+                                                               args[2]));
+
+  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
+                                                         value);
+}
+jsi::Value
 NativeMyReaderCoreFfi::cpp_uniffi_my_reader_core_ffi_fn_func_storage_delete(
     jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
     size_t count) {
@@ -9650,21 +9665,6 @@ jsi::Value NativeMyReaderCoreFfi::
 
   return uniffi::my_reader_core_ffi::Bridging<RustBuffer>::toJs(rt, callInvoker,
                                                                 value);
-}
-jsi::Value
-NativeMyReaderCoreFfi::cpp_uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
-    jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
-    size_t count) {
-  auto value = uniffi_my_reader_core_ffi_fn_func_tts_change_usage(
-      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
-                                                               args[0]),
-      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
-                                                               args[1]),
-      uniffi::my_reader_core_ffi::Bridging<RustBuffer>::fromJs(rt, callInvoker,
-                                                               args[2]));
-
-  return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker,
-                                                         value);
 }
 jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_fn_func_tts_discover_models(
@@ -10806,6 +10806,22 @@ jsi::Value NativeMyReaderCoreFfi::
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value = uniffi_my_reader_core_ffi_checksum_func_catalog_navigation();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value = uniffi_my_reader_core_ffi_checksum_func_catalog_query_books();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_refresh_book_count(
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
@@ -10829,22 +10845,6 @@ jsi::Value NativeMyReaderCoreFfi::
         size_t count) {
   auto value =
       uniffi_my_reader_core_ffi_checksum_func_catalog_update_local_book_metadata();
-
-  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeMyReaderCoreFfi::
-    cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation(
-        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
-        size_t count) {
-  auto value = uniffi_my_reader_core_ffi_checksum_func_catalog_navigation();
-
-  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeMyReaderCoreFfi::
-    cpp_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books(
-        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
-        size_t count) {
-  auto value = uniffi_my_reader_core_ffi_checksum_func_catalog_query_books();
 
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
@@ -11557,6 +11557,14 @@ jsi::Value NativeMyReaderCoreFfi::
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeMyReaderCoreFfi::
+    cpp_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage(
+        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
+        size_t count) {
+  auto value = uniffi_my_reader_core_ffi_checksum_func_tts_change_usage();
+
+  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
+}
+jsi::Value NativeMyReaderCoreFfi::
     cpp_uniffi_my_reader_core_ffi_checksum_func_storage_delete(
         jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
         size_t count) {
@@ -11763,14 +11771,6 @@ jsi::Value NativeMyReaderCoreFfi::
         size_t count) {
   auto value =
       uniffi_my_reader_core_ffi_checksum_func_sync_set_library_online();
-
-  return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeMyReaderCoreFfi::
-    cpp_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage(
-        jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args,
-        size_t count) {
-  auto value = uniffi_my_reader_core_ffi_checksum_func_tts_change_usage();
 
   return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
