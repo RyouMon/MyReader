@@ -32,15 +32,13 @@ impl LibraryAccess {
             self.data_source_id.as_deref(),
             self.credential.clone().map(TryInto::try_into).transpose()?,
         )
-        .await
-        .map_err(CoreFfiError::from_core)?;
+        .await?;
         LibraryService::validate_registered_roots(
             config_path,
             &library,
             sidecar_root.map(Path::new),
             Path::new(&self.library_root_path),
-        )
-        .map_err(CoreFfiError::from_core)?;
+        )?;
         Ok((library, storage))
     }
 }
@@ -55,7 +53,6 @@ my_reader_bindings::mobile_service! {
     "services/storage.rs";
     my_reader_core::api::storage::StorageService;
     receiver(access: LibraryAccess) => &access.resolve(None).await?.1;
-    direct RemoteDownloadRequest;
     storage_stat = stat;
     storage_download_request = download_request;
     storage_read = read;

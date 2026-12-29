@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use my_reader_core::api::sync::{SyncObserver, SyncProgress};
+use my_reader_core::api::sync::{SyncObserver, SyncProgress, SyncReport};
 pub use my_reader_core::models::SidecarSyncMode;
 use my_reader_core::models::{LibrarySyncOptions, LibrarySyncScope, SyncFailureKind};
 use serde::Serialize;
@@ -18,9 +18,6 @@ pub struct SyncService;
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbSyncReport {
-    #[specta(skip)]
-    #[serde(skip)]
-    pub reading_positions: Vec<my_reader_core::models::SyncedReadingPosition>,
     pub pushed: usize,
     pub pulled: usize,
     pub changed: bool,
@@ -120,7 +117,6 @@ impl SyncService {
             "Completed library sync"
         );
         Ok(DbSyncReport {
-            reading_positions: Vec::new(),
             pushed: report.myreader.pushed,
             pulled: report.myreader.pulled,
             changed: report.myreader.pushed > 0
@@ -134,7 +130,7 @@ impl SyncService {
         config: &AppConfig,
         library_id: &str,
         mode: SidecarSyncMode,
-    ) -> Result<DbSyncReport, AppError> {
+    ) -> Result<SyncReport, AppError> {
         Self::sync_sidecar_for_library_observed(
             app_data_dir,
             config,
@@ -151,7 +147,7 @@ impl SyncService {
         library_id: &str,
         mode: SidecarSyncMode,
         observer: &dyn SyncObserver,
-    ) -> Result<DbSyncReport, AppError> {
+    ) -> Result<SyncReport, AppError> {
         info!(
             target: "myreader_sync",
             event = "sync.start",
@@ -191,12 +187,7 @@ impl SyncService {
             pulled = report.pulled,
             "Completed library sidecar sync"
         );
-        Ok(DbSyncReport {
-            reading_positions: report.reading_positions,
-            pushed: report.pushed,
-            pulled: report.pulled,
-            changed: report.pushed > 0 || report.pulled > 0,
-        })
+        Ok(report)
     }
 
     fn sqlite_timestamp(timestamp: u64) -> Result<i64, AppError> {
@@ -281,7 +272,7 @@ mod tests {
             id: id.to_owned(),
             name: "Local".to_owned(),
             path: original_path.to_owned(),
-            source_type: Some("local".to_owned()),
+            source_type: Some("local".into()),
             data_source_id: None,
             source_path: None,
         }

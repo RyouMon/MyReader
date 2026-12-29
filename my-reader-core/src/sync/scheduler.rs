@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::exchange::SyncMode;
 
+#[cfg_attr(feature = "mobile-bindings", derive(strum::VariantArray))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncTiming {

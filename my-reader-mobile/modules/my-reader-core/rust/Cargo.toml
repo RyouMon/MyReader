@@ -17,4 +17,6 @@ uniffi = { workspace = true, features = ["tokio"] }
 [dev-dependencies]
 opendal.workspace = true
 rusqlite.workspace = true
+serde.workspace = true
+strum = "0.28"
 tempfile = "3"

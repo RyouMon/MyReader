@@ -2,37 +2,9 @@
 //! service API used by tests and internal callers as well as the Tauri input.
 use proc_macro2::{Ident, TokenStream};
 use quote::quote;
-use syn::{
-    parse::{ParseStream, Parser},
-    Error, Item, Path, Result, ReturnType, Token, Type,
-};
+use syn::{parse::ParseStream, Error, Path, Result, ReturnType, Token, Type};
 
 use crate::{keyword, parameter, type_name, wire::inner, Endpoint, Source};
-
-/// Desktop commands may refer to a generated service. Parse only this macro's
-/// explicit declaration, never arbitrary macros or all public methods.
-pub fn resolve(source: &mut Source) -> Result<()> {
-    let mut services = Vec::new();
-    for item in &source.ast.items {
-        if let Item::Macro(item) = item {
-            if !item
-                .mac
-                .path
-                .segments
-                .iter()
-                .map(|s| s.ident.to_string())
-                .eq(["my_reader_bindings", "shared_api"])
-            {
-                continue;
-            }
-            let generated: syn::File =
-                syn::parse2(crate::shared::expand.parse2(item.mac.tokens.clone())?)?;
-            services.extend(generated.items);
-        }
-    }
-    source.ast.items.extend(services);
-    Ok(())
-}
 
 struct Projection {
     model: Ident,
@@ -40,7 +12,7 @@ struct Projection {
     project: Path,
 }
 
-pub fn expand(input: ParseStream) -> Result<TokenStream> {
+pub fn expand(input: ParseStream) -> Result<(TokenStream, TokenStream)> {
     let source = Source::parse(input)?;
     let path: Path = input.parse()?;
     input.parse::<Token![;]>()?;
@@ -80,7 +52,7 @@ pub fn expand(input: ParseStream) -> Result<TokenStream> {
         )?);
     }
     let dependency = source.dependency;
-    Ok(quote!(#dependency impl #service { #methods }))
+    Ok((dependency, quote!(impl #service { #methods })))
 }
 
 fn generate(

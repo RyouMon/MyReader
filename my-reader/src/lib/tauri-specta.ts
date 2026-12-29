@@ -311,19 +311,13 @@ export type BookFileStateDto = BookFileStateDto_Serialize | BookFileStateDto_Des
 export type BookFileStateDto_Deserialize = {
 	bookId: number,
 	format: string,
-	path: string,
-	localState: string,
-	localSize?: number | null,
-};
+} & FileStateDto_Deserialize;
 
 /**  Returned by `check_book_file_states`: keyed file cache state for a book format. */
 export type BookFileStateDto_Serialize = {
 	bookId: number,
 	format: string,
-	path: string,
-	localState: string,
-	localSize: number | null,
-};
+} & FileStateDto_Serialize;
 
 export type BookIdentifier = {
 	idType: string,
@@ -1287,17 +1281,43 @@ export type SaveTtsProviderInput_Serialize = {
 	clearCredential: boolean,
 };
 
-export type SidecarSyncCompletedEvent = { mode: "full"; libraryId: string; readingPositions: SyncedReadingPosition[]; pushed: number; pulled: number };
+export type SidecarSyncCompletedEvent = {
+	mode: "full",
+} & {
+	libraryId: string,
+} & SidecarSyncReport;
+
+export type SidecarSyncReport = {
+	readingPositions: SyncedReadingPosition[],
+	pushed: number,
+	pulled: number,
+};
 
 export type SyncFailureKind = "connectivity" | "configuration" | "credential" | "data_integrity" | "unexpected";
+
+export type SyncProgress = {
+	stage: SyncStage,
+	completed: number,
+	total: number,
+};
 
 export type SyncStage = "preparing" | "pushing" | "pulling" | "applying" | "sidecar_complete" | "calibre" | "complete";
 
 export type SyncStatusObservation = SyncStatusObservation_Serialize | SyncStatusObservation_Deserialize;
 
-export type SyncStatusObservation_Deserialize = { type: "started"; libraryId: string; taskId: string; startedAt: number; reason: SyncStatusReason } | { type: "progress"; libraryId: string; taskId: string; stage: SyncStage; completed: number; total: number } | { type: "succeeded"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason } | { type: "unchanged"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason } | { type: "failed"; libraryId: string; taskId: string; completedAt: number; failureKind: SyncFailureKind; failureStage?: SyncStage | null; message: string; reason: SyncStatusReason };
+export type SyncStatusObservation_Deserialize = ({ type: "started"; libraryId: string; taskId: string; startedAt: number; reason: SyncStatusReason }) & { completedAt?: never; failureKind?: never; failureStage?: never; message?: never } | {
+	type: "progress",
+} & {
+	libraryId: string,
+	taskId: string,
+} & SyncProgress | ({ type: "succeeded"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason }) & { failureKind?: never; failureStage?: never; message?: never; startedAt?: never } | ({ type: "unchanged"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason }) & { failureKind?: never; failureStage?: never; message?: never; startedAt?: never } | ({ type: "failed"; libraryId: string; taskId: string; completedAt: number; failureKind: SyncFailureKind; failureStage?: SyncStage | null; message: string; reason: SyncStatusReason }) & { startedAt?: never };
 
-export type SyncStatusObservation_Serialize = { type: "started"; libraryId: string; taskId: string; startedAt: number; reason: SyncStatusReason } | { type: "progress"; libraryId: string; taskId: string; stage: SyncStage; completed: number; total: number } | { type: "succeeded"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason } | { type: "unchanged"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason } | { type: "failed"; libraryId: string; taskId: string; completedAt: number; failureKind: SyncFailureKind; failureStage: SyncStage | null; message: string; reason: SyncStatusReason };
+export type SyncStatusObservation_Serialize = ({ type: "started"; libraryId: string; taskId: string; startedAt: number; reason: SyncStatusReason }) & { completedAt?: never; failureKind?: never; failureStage?: never; message?: never } | {
+	type: "progress",
+} & {
+	libraryId: string,
+	taskId: string,
+} & SyncProgress | ({ type: "succeeded"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason }) & { failureKind?: never; failureStage?: never; message?: never; startedAt?: never } | ({ type: "unchanged"; libraryId: string; taskId: string; completedAt: number; reason: SyncStatusReason }) & { failureKind?: never; failureStage?: never; message?: never; startedAt?: never } | ({ type: "failed"; libraryId: string; taskId: string; completedAt: number; failureKind: SyncFailureKind; failureStage: SyncStage | null; message: string; reason: SyncStatusReason }) & { startedAt?: never };
 
 export type SyncStatusReason = "manual" | "local_change" | "automatic_check";
 

@@ -7,7 +7,7 @@ use syn::{
     Error, Result, Token,
 };
 
-use crate::{config, desktop, exports, keyword, library, mobile, updater};
+use crate::{config, desktop, exports, keyword, library, mobile};
 
 enum Adapter {
     Direct,
@@ -76,25 +76,29 @@ impl Group {
         self
     }
 
+    fn rows(&self) -> Result<Rows> {
+        let generated = matches!(
+            self.adapter,
+            Adapter::Service {
+                options: Some(_),
+                ..
+            }
+        );
+        let direct = !matches!(self.adapter, Adapter::Service { .. });
+        (|i: ParseStream| Rows::parse(i, generated, direct)).parse2(self.methods.clone())
+    }
+
     pub(super) fn generate(self, target: &Ident) -> Result<TokenStream> {
+        let rows = self.rows()?;
         let Self {
             file,
             domain,
             service,
             mobile,
             adapter,
-            methods,
+            ..
         } = self;
         let path = quote!(my_reader_core::api::#domain::#service);
-        let generates_service = matches!(
-            &adapter,
-            Adapter::Service {
-                options: Some(_),
-                ..
-            }
-        );
-        let direct = matches!(&adapter, Adapter::Direct | Adapter::Updater);
-        let rows = (|i: ParseStream| Rows::parse(i, generates_service, direct)).parse2(methods)?;
         if target == "mobile" {
             let endpoints = rows.mobile;
             return mobile::expand.parse2(quote!(#file; #path; #mobile #endpoints));
@@ -107,32 +111,56 @@ impl Group {
                 options,
                 context,
             } => {
-                if target == "service" {
-                    let options = options.ok_or_else(|| {
-                        Error::new(
+                let args = quote!(#desktop_service; context #context; #commands);
+                let Some(options) = options else {
+                    if target == "service" {
+                        return Err(Error::new(
                             target.span(),
                             "the platform already implements this service",
-                        )
-                    })?;
-                    let methods = rows.services;
-                    return library::expand
-                        .parse2(quote!(#file; #path; impl #desktop_service; #options #methods));
+                        ));
+                    }
+                    return desktop::expand.parse2(quote!(#desktop_file; #args));
+                };
+                let methods = rows.services;
+                let (dependency, generated) = library::expand
+                    .parse2(quote!(#file; #path; impl #desktop_service; #options #methods))?;
+                if target == "service" {
+                    return Ok(quote!(#dependency #generated));
                 }
-                desktop::expand
-                    .parse2(quote!(#desktop_file; #desktop_service; context #context; #commands))
+                // The generated service already carries its Core dependency.
+                // Only mixed groups also need handwritten desktop signatures.
+                let mut source = crate::Source {
+                    ast: syn::parse2(generated)?,
+                    dependency,
+                };
+                if rows.adapted {
+                    let platform =
+                        (|i: ParseStream| crate::Source::read(i, "../../my-reader/src-tauri/src"))
+                            .parse2(quote!(#desktop_file;))?;
+                    source.ast.items.extend(platform.ast.items);
+                    source.dependency.extend(platform.dependency);
+                }
+                (|i: ParseStream| desktop::commands(i, source)).parse2(args)
             }
             _ if target == "service" => Err(Error::new(
                 target.span(),
                 "no desktop service for this group",
             )),
-            Adapter::Updater => updater::expand.parse2(quote!(#file; #service; #commands)),
-            Adapter::Direct => config::commands(file, &path, &service, commands),
+            Adapter::Direct | Adapter::Updater => config::commands(
+                file,
+                &path,
+                &service,
+                commands,
+                matches!(adapter, Adapter::Updater),
+            ),
         }
     }
 }
 
 #[derive(Default)]
 struct Rows {
+    names: Vec<Ident>,
+    adapted: bool,
     mobile: TokenStream,
     services: TokenStream,
     commands: TokenStream,
@@ -188,12 +216,14 @@ impl Rows {
                 ));
             }
             rows.mobile.extend(quote!(#sync #ffi = #core;));
+            rows.adapted |= adapted;
             if !adapted {
                 rows.services.extend(quote!(#via = #core;));
             }
             if !custom {
                 rows.commands
                     .extend(quote!(#modifier #command = #via #aliases;));
+                rows.names.push(command);
             }
         }
         Ok(rows)
@@ -204,7 +234,7 @@ fn take(input: ParseStream, name: &str) -> Result<Option<Ident>> {
     keyword(input, name).then(|| input.parse()).transpose()
 }
 
-pub(super) fn expand(input: ParseStream) -> Result<TokenStream> {
+fn groups(input: ParseStream) -> Result<(Ident, Vec<Group>)> {
     let target: Ident = input.parse()?;
     if target != "mobile" && target != "service" && target != "desktop" {
         return Err(Error::new(
@@ -213,15 +243,47 @@ pub(super) fn expand(input: ParseStream) -> Result<TokenStream> {
         ));
     }
     let names = input.parse_terminated(|i| i.parse::<Ident>(), Token![,])?;
-    let mut result = TokenStream::new();
+    let mut groups = Vec::new();
     for name in names {
         if name == "ordinary" {
-            for group in exports::ordinary() {
-                result.extend(group.generate(&target)?);
-            }
+            groups.extend(exports::ordinary());
         } else {
-            result.extend(exports::group(&name)?.generate(&target)?);
+            groups.push(exports::group(&name)?);
         }
     }
-    Ok(result)
+    Ok((target, groups))
+}
+
+pub(super) fn expand(input: ParseStream) -> Result<TokenStream> {
+    let (target, groups) = groups(input)?;
+    groups
+        .into_iter()
+        .map(|group| group.generate(&target))
+        .collect()
+}
+
+// The registry only needs names and whether a runtime is injected. Don't
+// re-expand library services or scan platform adapters to discover either.
+pub(super) fn registered(input: ParseStream) -> Result<Vec<(Ident, bool)>> {
+    let (target, groups) = groups(input)?;
+    if target != "desktop" {
+        return Err(Error::new(
+            target.span(),
+            "expected a desktop command group",
+        ));
+    }
+    let mut entries = Vec::new();
+    for group in groups {
+        let runtime = match &group.adapter {
+            Adapter::Direct => {
+                // Only the Core signature determines whether to inject app config.
+                entries.extend(crate::registry::functions(group.generate(&target)?)?);
+                continue;
+            }
+            Adapter::Updater => true,
+            Adapter::Service { context, .. } => context != "plain" && context != "snapshot",
+        };
+        entries.extend(group.rows()?.names.into_iter().map(|name| (name, runtime)));
+    }
+    Ok(entries)
 }

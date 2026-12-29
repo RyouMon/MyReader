@@ -1,4 +1,4 @@
-//! Ordinary methods take only wire values and optionally a leading config path.
+//! Commands calling Core directly can inject the config path or an updater instance.
 //! Never expose a desktop configuration path as an IPC parameter.
 use proc_macro2::{Ident, TokenStream};
 use quote::quote;
@@ -14,6 +14,7 @@ pub fn commands(
     path: &TokenStream,
     service: &Ident,
     methods: TokenStream,
+    updater: bool,
 ) -> Result<TokenStream> {
     let source = Source::parse.parse2(quote!(#file;))?;
     let mut output = source.dependency.clone();
@@ -21,14 +22,19 @@ pub fn commands(
         while !input.is_empty() {
             let endpoint = Endpoint::parse(input)?;
             let sig = source.method(service, &endpoint.method)?;
-            output.extend(command(path, sig, endpoint)?);
+            output.extend(command(path, sig, endpoint, updater)?);
         }
         Ok(output)
     };
     read.parse2(methods)
 }
 
-fn command(path: &TokenStream, sig: &syn::Signature, endpoint: Endpoint) -> Result<TokenStream> {
+fn command(
+    path: &TokenStream,
+    sig: &syn::Signature,
+    endpoint: Endpoint,
+    updater: bool,
+) -> Result<TokenStream> {
     let Endpoint {
         name: command,
         mut aliases,
@@ -39,8 +45,24 @@ fn command(path: &TokenStream, sig: &syn::Signature, endpoint: Endpoint) -> Resu
     let mut values = Vec::new();
     let mut setup = TokenStream::new();
     let mut runtime = TokenStream::new();
-    for (index, arg) in sig.inputs.iter().enumerate() {
+    let mut target = quote!(#path::#method);
+    if updater {
+        if sig.receiver().is_none() {
+            return Err(Error::new(
+                method.span(),
+                "expected updater instance method",
+            ));
+        }
+        runtime = quote!(<R:tauri::Runtime>);
+        args.push(quote!(app: tauri::AppHandle<R>, updater: tauri::State<'_, DesktopAppUpdater>));
+        target = quote!(updater.get(&app).await?.#method);
+    }
+    for (index, arg) in sig.inputs.iter().enumerate().skip(usize::from(updater)) {
         let (key, ty) = parameter(arg)?;
+        if updater && key == "now_ms" {
+            values.push(quote!(crate::commands::common::unix_epoch_millis()));
+            continue;
+        }
         if let Type::Reference(reference) = ty {
             if type_name(&reference.elem).is_ok_and(|id| id == "Path") {
                 if index != 0 || (key != "path" && key != "config_path") {
@@ -72,7 +94,13 @@ fn command(path: &TokenStream, sig: &syn::Signature, endpoint: Endpoint) -> Resu
     let result = if fallible { inner(&result)? } else { &result };
     let wait = sig.asyncness.map(|_| quote!(.await));
     let check = fallible.then(|| quote!(?));
-    let call = quote!(#path::#method(#(#values),*) #wait #check);
+    if updater && !type_name(result).is_ok_and(|name| name == "AppUpdateSnapshot") {
+        return Err(Error::new(
+            method.span(),
+            "only update snapshots may be exported",
+        ));
+    }
+    let call = quote!(#target(#(#values),*) #wait #check);
     let config = type_name(result).is_ok_and(|ty| ty == "TtsConfig" || ty == "LlmConfig");
     let mode = (!config || sig.asyncness.is_some()).then(|| quote!(async));
     let body = if config {

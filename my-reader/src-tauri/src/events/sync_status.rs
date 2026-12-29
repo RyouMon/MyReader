@@ -38,9 +38,8 @@ pub(crate) enum SyncStatusObservation {
     Progress {
         library_id: String,
         task_id: String,
-        stage: SyncStage,
-        completed: usize,
-        total: usize,
+        #[serde(flatten)]
+        progress: SyncProgress,
     },
     Succeeded {
         library_id: String,
@@ -173,22 +172,14 @@ impl<R: Runtime> SyncObserver for SyncStatusEmitter<R> {
         self.emit(SyncStatusObservation::Progress {
             library_id: self.library_id.clone(),
             task_id: self.task_id.clone(),
-            stage: progress.stage,
-            completed: progress.completed,
-            total: progress.total,
+            progress,
         });
     }
 
     fn on_sidecar_complete(&self, report: &SyncReport) {
         self.sidecar_completed.store(true, Ordering::Relaxed);
         if self.emit_sidecar_completion {
-            emit_sidecar_sync_completed(
-                &self.app,
-                &self.library_id,
-                report.pushed,
-                report.pulled,
-                &report.reading_positions,
-            );
+            emit_sidecar_sync_completed(&self.app, &self.library_id, report.clone());
         }
     }
 }
@@ -203,24 +194,19 @@ impl<R: Runtime> SyncObserver for SyncStatusEmitter<R> {
 pub(crate) enum SidecarSyncCompletedEvent {
     Full {
         library_id: String,
-        reading_positions: Vec<my_reader_core::models::SyncedReadingPosition>,
-        pushed: usize,
-        pulled: usize,
+        #[serde(flatten)]
+        report: SyncReport,
     },
 }
 
 pub(crate) fn emit_sidecar_sync_completed<R: Runtime>(
     app: &AppHandle<R>,
     library_id: &str,
-    pushed: usize,
-    pulled: usize,
-    reading_positions: &[my_reader_core::models::SyncedReadingPosition],
+    report: SyncReport,
 ) {
     let event = SidecarSyncCompletedEvent::Full {
         library_id: library_id.to_owned(),
-        reading_positions: reading_positions.to_vec(),
-        pushed,
-        pulled,
+        report,
     };
     if let Err(event_error) = event.emit(app) {
         error!(
@@ -258,9 +244,11 @@ mod tests {
         let value = serde_json::to_value(SyncStatusObservation::Progress {
             library_id: "library-1".to_owned(),
             task_id: "task-1".to_owned(),
-            stage: SyncStage::Pulling,
-            completed: 2,
-            total: 4,
+            progress: SyncProgress {
+                stage: SyncStage::Pulling,
+                completed: 2,
+                total: 4,
+            },
         })
         .unwrap();
 
@@ -273,6 +261,35 @@ mod tests {
                 "stage": "pulling",
                 "completed": 2,
                 "total": 4,
+            })
+        );
+    }
+
+    #[test]
+    fn sidecar_completion_keeps_the_flat_event_and_camel_case_positions() {
+        let value = serde_json::to_value(SidecarSyncCompletedEvent::Full {
+            library_id: "library-1".into(),
+            report: SyncReport {
+                reading_positions: vec![my_reader_core::models::SyncedReadingPosition {
+                    book_id: 42,
+                    format: "EPUB".into(),
+                    operation_id: "op".into(),
+                    locator: json!({ "href": "ch1" }),
+                    recorded_at: 123,
+                }],
+                pushed: 2,
+                pulled: 1,
+            },
+        })
+        .unwrap();
+        assert_eq!(
+            value,
+            json!({
+                "mode": "full", "libraryId": "library-1", "pushed": 2, "pulled": 1,
+                "readingPositions": [{
+                    "bookId": 42, "format": "EPUB", "operationId": "op",
+                    "locator": { "href": "ch1" }, "recordedAt": 123
+                }]
             })
         );
     }

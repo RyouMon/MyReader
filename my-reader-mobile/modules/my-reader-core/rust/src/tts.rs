@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
+use my_reader_core::api::narration::NarrationVoice;
 use my_reader_core::api::tts::{TtsModel as ClientTtsModel, TtsVoiceNames};
 use my_reader_core::models::{
-    TtsAudioFormat, TtsCachePolicy, TtsConfig as CoreTtsConfig, TtsEngineSelection,
+    QwenTtsModel, TtsAudioFormat, TtsCachePolicy, TtsConfig as CoreTtsConfig, TtsEngineSelection,
     TtsProviderKind, TtsProviderOptions, TtsProviderProfile as CoreProviderProfile, TtsVoiceRef,
     VoiceArchetype,
 };
@@ -14,13 +15,10 @@ use crate::CoreFfiError;
 my_reader_bindings::mobile_service! {
     "services/tts.rs";
     my_reader_core::api::tts::TtsService;
-    direct TtsVoice, TtsProviderCapabilities;
     tts_test_provider = test_provider;
     tts_preview_provider = preview_provider;
     tts_synthesize = synthesize;
 }
-
-const JS_SAFE_INTEGER_MAX: f64 = 9_007_199_254_740_991.0;
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct TtsConfig {
@@ -56,7 +54,6 @@ pub struct TtsProviderProfile {
 
 my_reader_bindings::mobile_records! {
     "api/tts.rs";
-    direct TtsVoiceNames;
     map TtsAudioFormat => String via parse_audio_format;
     both TtsModel = my_reader_core::api::tts::TtsModel;
 }
@@ -99,7 +96,7 @@ impl From<my_reader_core::models::TtsProvider> for TtsProvider {
             id: value.id,
             name: value.name,
             endpoint: value.endpoint,
-            kind: provider_kind(value.kind).into(),
+            kind: value.kind.as_str().into(),
             credential_reference: value.credential_reference,
             model_scoped_voices: value.model_scoped_voices,
             voices: value.voices,
@@ -131,11 +128,8 @@ pub struct TtsArchetypeVoice {
 
 my_reader_bindings::mobile_records! {
     "models/tts.rs";
-    direct TtsVoice;
-    map TtsAudioFormat => String;
     map TtsCachePolicy => String via parse_cache_policy;
     input TtsSynthesisRequest;
-    output QwenTtsModel;
     output TtsAudioArtifact;
     output TtsTiming;
 }
@@ -166,15 +160,9 @@ impl From<CoreTtsConfig> for TtsConfig {
             voices: value
                 .voice_by_language
                 .into_iter()
-                .map(|(language, voice)| TtsLanguageVoice::from_core(language, voice))
+                .map(Into::into)
                 .collect(),
-            archetype_voices: Some(
-                value
-                    .archetype_voices
-                    .into_iter()
-                    .map(|(archetype, voice)| TtsArchetypeVoice::from_core(archetype, voice))
-                    .collect(),
-            ),
+            archetype_voices: Some(value.archetype_voices.into_iter().map(Into::into).collect()),
             playback: value.playback,
         }
     }
@@ -220,7 +208,7 @@ impl From<CoreProviderProfile> for TtsProviderProfile {
         Self {
             id: value.id,
             name: value.name,
-            kind: provider_kind(value.kind).into(),
+            kind: value.kind.as_str().into(),
             endpoint: value.endpoint,
             model: value.model,
             credential_reference: value.credential_reference,
@@ -260,30 +248,33 @@ impl TryFrom<TtsProviderProfile> for CoreProviderProfile {
             model: value.model,
             credential_reference: value.credential_reference,
             options,
-            revision: js_u64(value.revision, "revision")?,
+            revision: crate::types::required_u64(value.revision, "revision")
+                .map_err(|_| invalid("Invalid unsigned integer for revision"))?,
             voice_names: value.voice_names.unwrap_or_default().into_iter().collect(),
         })
     }
 }
 
-impl TtsLanguageVoice {
-    fn from_core(language: String, voice: TtsVoiceRef) -> Self {
-        match voice {
-            TtsVoiceRef::System { voice_id } => Self {
-                language,
-                engine: "system".into(),
-                profile_id: None,
-                voice_id,
-            },
-            TtsVoiceRef::Provider {
-                profile_id,
-                voice_id,
-            } => Self {
-                language,
-                engine: "provider".into(),
-                profile_id: Some(profile_id),
-                voice_id,
-            },
+impl From<(String, TtsVoiceRef)> for TtsLanguageVoice {
+    fn from((language, voice): (String, TtsVoiceRef)) -> Self {
+        let voice = NarrationVoice::from(voice);
+        Self {
+            language,
+            engine: voice.engine,
+            profile_id: voice.profile_id,
+            voice_id: voice.voice_id,
+        }
+    }
+}
+
+impl From<(VoiceArchetype, TtsVoiceRef)> for TtsArchetypeVoice {
+    fn from((archetype, voice): (VoiceArchetype, TtsVoiceRef)) -> Self {
+        let voice = NarrationVoice::from(voice);
+        Self {
+            archetype: archetype.as_str().into(),
+            engine: voice.engine,
+            profile_id: voice.profile_id,
+            voice_id: voice.voice_id,
         }
     }
 }
@@ -292,38 +283,7 @@ impl TryFrom<TtsLanguageVoice> for TtsVoiceRef {
     type Error = CoreFfiError;
 
     fn try_from(value: TtsLanguageVoice) -> Result<Self, Self::Error> {
-        match value.engine.as_str() {
-            "system" => Ok(Self::System {
-                voice_id: value.voice_id,
-            }),
-            "provider" => Ok(Self::Provider {
-                profile_id: required(value.profile_id, "profileId")?,
-                voice_id: value.voice_id,
-            }),
-            engine => Err(invalid(format!("Unsupported TTS voice engine: {engine}"))),
-        }
-    }
-}
-
-impl TtsArchetypeVoice {
-    fn from_core(archetype: VoiceArchetype, voice: TtsVoiceRef) -> Self {
-        match voice {
-            TtsVoiceRef::System { voice_id } => Self {
-                archetype: archetype.as_str().into(),
-                engine: "system".into(),
-                profile_id: None,
-                voice_id,
-            },
-            TtsVoiceRef::Provider {
-                profile_id,
-                voice_id,
-            } => Self {
-                archetype: archetype.as_str().into(),
-                engine: "provider".into(),
-                profile_id: Some(profile_id),
-                voice_id,
-            },
-        }
+        parse_voice(&value.engine, value.profile_id, value.voice_id)
     }
 }
 
@@ -331,21 +291,24 @@ impl TryFrom<TtsArchetypeVoice> for TtsVoiceRef {
     type Error = CoreFfiError;
 
     fn try_from(value: TtsArchetypeVoice) -> Result<Self, Self::Error> {
-        match value.engine.as_str() {
-            "system" => Ok(Self::System {
-                voice_id: value.voice_id,
-            }),
-            "provider" => Ok(Self::Provider {
-                profile_id: required(value.profile_id, "profileId")?,
-                voice_id: value.voice_id,
-            }),
-            engine => Err(invalid(format!("Unsupported TTS voice engine: {engine}"))),
-        }
+        parse_voice(&value.engine, value.profile_id, value.voice_id)
     }
 }
 
-fn provider_kind(kind: TtsProviderKind) -> &'static str {
-    kind.as_str()
+// TTS settings and narration keep their distinct input errors.
+fn parse_voice(
+    engine: &str,
+    profile_id: Option<String>,
+    voice_id: String,
+) -> Result<TtsVoiceRef, CoreFfiError> {
+    match engine {
+        "system" => Ok(TtsVoiceRef::System { voice_id }),
+        "provider" => Ok(TtsVoiceRef::Provider {
+            profile_id: required(profile_id, "profileId")?,
+            voice_id,
+        }),
+        engine => Err(invalid(format!("Unsupported TTS voice engine: {engine}"))),
+    }
 }
 
 fn parse_provider_kind(value: &str) -> Result<TtsProviderKind, CoreFfiError> {
@@ -367,13 +330,6 @@ fn required<T>(value: Option<T>, field: &str) -> Result<T, CoreFfiError> {
     value.ok_or_else(|| invalid(format!("Missing required field: {field}")))
 }
 
-fn js_u64(value: f64, field: &str) -> Result<u64, CoreFfiError> {
-    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 || value > JS_SAFE_INTEGER_MAX {
-        return Err(invalid(format!("Invalid unsigned integer for {field}")));
-    }
-    Ok(value as u64)
-}
-
 fn invalid(message: impl Into<String>) -> CoreFfiError {
     CoreFfiError::core(format!("INVALID_TTS_INPUT: {}", message.into()))
 }
@@ -383,6 +339,36 @@ mod tests {
     use super::*;
     use crate::shared::tts_change_usage;
     use my_reader_core::api::tts::TtsService;
+
+    #[test]
+    fn discovered_audio_formats_stay_strings_on_the_wire() {
+        let formats = vec![
+            TtsAudioFormat::Mp3,
+            TtsAudioFormat::Opus,
+            TtsAudioFormat::Aac,
+            TtsAudioFormat::Flac,
+            TtsAudioFormat::Wav,
+        ];
+        let wire = <Vec<TtsAudioFormat> as uniffi::Lower<crate::UniFfiTag>>::lower(formats);
+        let tags = <Vec<String> as uniffi::Lift<crate::UniFfiTag>>::try_lift(wire).unwrap();
+        assert_eq!(tags, ["mp3", "opus", "aac", "flac", "wav"]);
+    }
+
+    #[test]
+    fn language_voice_preserves_provider_and_tts_input_errors() {
+        let voice = TtsVoiceRef::Provider {
+            profile_id: "profile".into(),
+            voice_id: "voice".into(),
+        };
+        let mut binding = TtsLanguageVoice::from(("zh".to_owned(), voice.clone()));
+        assert_eq!(binding.language, "zh");
+        assert_eq!(TtsVoiceRef::try_from(binding.clone()).unwrap(), voice);
+        binding.profile_id = None;
+        assert!(matches!(
+            TtsVoiceRef::try_from(binding),
+            Err(CoreFfiError::Core(message)) if message == "INVALID_TTS_INPUT: Missing required field: profileId"
+        ));
+    }
 
     #[test]
     fn should_round_trip_typed_config_without_secret_material() {
@@ -495,7 +481,7 @@ mod tests {
             "gemini",
         ] {
             let parsed = parse_provider_kind(kind).unwrap();
-            assert_eq!(provider_kind(parsed), kind);
+            assert_eq!(parsed.as_str(), kind);
         }
     }
 

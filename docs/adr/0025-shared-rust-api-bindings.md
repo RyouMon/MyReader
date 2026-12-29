@@ -77,8 +77,12 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 
 ### 如何从 Rust 生成入口
 
-[my-reader-bindings](../../my-reader-core/bindings/src/lib.rs) 是编译期过程宏，依赖方向是适配器指向生成器。
-生成器用 syn 读取所选模块的 Rust 源码，按公开的固有方法、自由函数或记录查找定义，
+同构记录在 Core 派生 `uniffi::Record` 或 `specta::Type`。例如下载任务直接交给 UniFFI，
+桌面同步事件通过 Serde 展平 Core 的进度与报告，Specta 从同一结构导出 TS。
+原生类型使用 Rust 自带的同类型转换，无需另列透传清单。
+
+[my-reader-bindings](../../my-reader-core/bindings/src/lib.rs) 负责跨端方法选择和差异适配。
+过程宏用 syn 读取选中模块的公开方法、自由函数和需要投影的记录，
 并通过 `include_str!` 让 Cargo 追踪增量构建依赖。Core 无需依赖生成器、Tauri 或移动运行时。
 宏只处理源码里可见的定义。条件编译、宏生成的服务、私有字段、需要系统资源的生命周期都需要显式设计。
 
@@ -87,7 +91,7 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 | 普通方法 | 在 [ordinary()](../../my-reader-core/bindings/src/exports.rs) 选择服务与方法。两端的 shared 模块已接入，新增服务无需再登记 Tauri 模块 |
 | 需要书库上下文 | 在同一文件的 bookmark 等分组中选择一次。服务负责解析书库和结果投影，命令可在成功后安排推送 |
 | 已有桌面服务 | 清单用 service 指定需要调用的桌面适配器。移动端从 Core 签名推导，桌面端从适配器推导，保留授权、凭据和校正步骤 |
-| 字符串枚举 | [移动类型](../../my-reader-mobile/modules/my-reader-core/rust/src/types.rs)选择转换方向，生成器读取 Core 枚举成员并用 Serde 实际取值。派生 TOML 后再生成 TS |
+| 字符串枚举 | 通过 strum 派生遍历成员。[移动类型](../../my-reader-mobile/modules/my-reader-core/rust/src/types.rs)用实际序列化值生成各 crate 的 UniFFI 配置，UBRN 据此生成 TS |
 | 转换移动记录 | `mobile_records!` 区分输入、输出和双向模型，处理安全整数、集合、扁平化与计算字段。示例见[移动类型](../../my-reader-mobile/modules/my-reader-core/rust/src/types.rs) |
 | 有保密要求的枚举 | `mobile_variants!` 要求字段白名单，新增字段必须显式处理。`RemoteCredential` 只生成输入转换。桌面只返回凭据是否存在 |
 
@@ -95,6 +99,8 @@ Core 默认构建不依赖界面运行时。两个绑定 feature 必须能独立
 `#[tauri::command]` 的函数和上述命令声明一起进入运行时、测试及 Specta。
 普通 helper 不会暴露，重名命令导致编译失败。在已登记模块内添加命令无需再次编辑注册表。
 新增独立的平台命令模块时仍需把模块加入清单。
+桌面服务分组按清单收集命令名与运行时参数，复用已生成的服务签名。
+只有混合分组还需读取手写实现。普通直连方法从 Core 签名判断是否注入配置路径。
 
 ### 兼容性与边界
 
@@ -128,9 +134,9 @@ Group::new("services/sync.rs", "sync", "SyncService")
 `push` 仅在写入成功后触发，`required` 要求显式书库 ID。需要桌面专用行为时，
 `adapted` 保留已有服务实现，`custom` 保留独立命令。名称一致的普通方法省略这些修饰。
 
-字符串枚举由 [mobile_string_enums!](../../my-reader-core/bindings/src/string_enums.rs) 生成转换。
-现有六类覆盖下载状态、文件状态、同步模式、范围、时机和失败分类。增加成员只改 Core，
-再运行生成命令。闭集拒绝未知输入。开放的文件状态保留历史未知值，生成联合类型列出所有已知值。
+下载状态和文件状态使用 Core 的 `uniffi::custom_type!`。四个同步枚举在 FFI 方法内校验，
+使非法输入仍返回 `CoreFfiError::Sync`。闭集派生 `strum::VariantArray`，开放的文件状态用
+`EnumIter` 列出已知值，未知值仍可原样往返。为现有枚举增加成员只改 Core，再运行生成命令。
 同步任务进度另含取消和失败阶段，保留字符串字段，普通阶段复用 Core 的 Serde 值。
 
 ## 新增接口的操作步骤
@@ -140,9 +146,9 @@ Group::new("services/sync.rs", "sync", "SyncService")
 2. 双端普通调用在[共享清单](../../my-reader-core/bindings/src/exports.rs)选择一次。
    确实只供移动使用的纯值函数可参考 [catalog_validate_library](../../my-reader-core/src/api/catalog.rs)。
    平台资源交给适配器管理。
-3. 移动服务需要命名参数对象时，在 `my-reader-mobile/src/services/core/*.ts` 从 `my-reader-core/src/generated/named`
-   具名导入已有方法。[生成脚本](../../my-reader-mobile/modules/my-reader-core/scripts/generate-named.mjs)
-   读取 UBRN 的函数声明，按原参数顺序生成调用，用 `Parameters` 推导字段。需传 AbortSignal 时直接调用位置参数接口。
+3. 移动端有两个及以上业务参数的函数会自动获得具名参数入口，可直接从 `my-reader-core/src/generated/named` 导入。
+   [生成脚本](../../my-reader-mobile/modules/my-reader-core/scripts/generate-named.mjs)只读取 UBRN 输出，
+   按原参数顺序生成调用，用 `Parameters` 推导字段。需传 AbortSignal 时直接调用位置参数接口。
 4. 运行 `pnpm bindings:generate`，审查 TS 形状、事件名和原生入口。普通命令直接从生成 API 调用。
    只有涉及权限、缓存、业务投影等特殊语义时才增加平台代码。Demo 有对应场景时补上模拟行为。
 5. 运行 `pnpm bindings:check`、`pnpm qa`、`pnpm test:unit` 和 `cargo test --locked --workspace`。

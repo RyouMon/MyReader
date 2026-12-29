@@ -69,7 +69,7 @@ pub fn expand(input: ParseStream) -> Result<TokenStream> {
             input.parse::<Ident>()?;
             service.output = Some(input.parse()?);
             input.parse::<Token![;]>()?;
-        } else if keyword(input, "map") || keyword(input, "direct") {
+        } else if keyword(input, "map") {
             service.map.read(input)?;
         } else {
             let mode = if keyword(input, "sync") {

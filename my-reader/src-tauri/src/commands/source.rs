@@ -63,14 +63,9 @@ pub async fn onedrive_start_auth(
         Ok(auth_result) => {
             info!(
                 "Success OneDrive auth. user_name={:?} user_email={:?}",
-                auth_result.user_info.display_name, auth_result.user_info.email
+                auth_result.user_name, auth_result.user_email
             );
-            Ok(OnedriveAuthResultDto {
-                access_token: auth_result.access_token,
-                refresh_token: auth_result.refresh_token,
-                user_name: auth_result.user_info.display_name,
-                user_email: auth_result.user_info.email,
-            })
+            Ok(auth_result)
         }
         Err(err) => {
             error!("Failed OneDrive auth. error: {err}");

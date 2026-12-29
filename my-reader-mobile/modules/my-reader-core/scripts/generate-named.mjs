@@ -1,8 +1,6 @@
-// UBRN publishes positional calls. Generate object adapters only where services
-// import them, so adding or reordering parameters never leaves a second list.
+// Derive named requests from UBRN alone. A call site is never a generation input.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
 import ts from "typescript"
 
 function statements(file) {
@@ -14,26 +12,6 @@ function statements(file) {
 }
 
 const output = process.argv[2]
-const services = fileURLToPath(
-  new URL("../../../src/services/core/", import.meta.url),
-)
-const selected = new Set()
-for (const file of readdirSync(services)) {
-  if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue
-  for (const item of statements(join(services, file))) {
-    if (
-      !ts.isImportDeclaration(item) ||
-      item.moduleSpecifier.text !== "my-reader-core/src/generated/named"
-    )
-      continue
-    const names = item.importClause?.namedBindings
-    if (!names || !ts.isNamedImports(names))
-      throw new Error("Use named imports for Core object adapters")
-    for (const field of names.elements)
-      selected.add((field.propertyName ?? field.name).text)
-  }
-}
-
 const lines = [
   "// Generated from UniFFI function signatures. Run pnpm core:generate-bindings.",
   'import * as core from "../index"',
@@ -49,7 +27,7 @@ for (const filename of readdirSync(output).sort()) {
     )
       continue
     const name = item.name?.text
-    if (!selected.delete(name)) continue
+    if (!name) continue
     const fields = [],
       values = []
     for (const [index, param] of item.parameters.entries()) {
@@ -75,11 +53,10 @@ for (const filename of readdirSync(output).sort()) {
       )
       values.push(`input.${key}`)
     }
+    if (values.length < 2) continue
     lines.push(
       `export function ${name}(input: { ${fields.join("; ")} }) { return core.${name}(${values.join(", ")}) }`,
     )
   }
 }
-if (selected.size)
-  throw new Error(`Missing Core exports: ${[...selected].join(", ")}`)
 writeFileSync(join(output, "named.ts"), lines.join("\n") + "\n")

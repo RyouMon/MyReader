@@ -112,7 +112,7 @@ async fn list_libraries_should_include_book_count_and_source_fields() {
     assert_eq!(infos.len(), 2);
     assert_eq!(infos[0].id, "lib-ok");
     assert_eq!(infos[0].book_count, 1);
-    assert_eq!(infos[0].source_type.as_deref(), Some("local"));
+    assert_eq!(infos[0].source_type, Some("local".into()));
     assert_eq!(infos[1].id, "lib-missing-db");
     assert_eq!(infos[1].book_count, 0);
 }
@@ -138,7 +138,7 @@ async fn add_library_should_validate_calibre_library_default_name_and_set_active
         info.name,
         lib_root.path().file_name().unwrap().to_string_lossy()
     );
-    assert_eq!(info.source_type.as_deref(), Some("local"));
+    assert_eq!(info.source_type, Some("local".into()));
     assert_eq!(config.libraries.len(), 1);
     assert_eq!(config.active_library_id.as_deref(), Some(info.id.as_str()));
 }
@@ -246,7 +246,7 @@ async fn add_remote_library_should_download_metadata_from_data_source_and_set_ac
     .expect("webdav add should succeed");
     assert_eq!(webdav.name, "RemoteLibrary");
     assert_eq!(webdav.book_count, 1);
-    assert_eq!(webdav.source_type.as_deref(), Some("webdav"));
+    assert_eq!(webdav.source_type, Some("webdav".into()));
     assert_eq!(
         config.active_library_id.as_deref(),
         Some(webdav.id.as_str())

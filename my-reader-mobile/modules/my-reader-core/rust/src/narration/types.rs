@@ -1,6 +1,9 @@
 use super::NarrationVoice;
 use crate::CoreFfiError;
-pub use core::{CharacterImportCandidate, CharacterSource, NarrationMergePlan};
+pub use core::{
+    CharacterImportCandidate, CharacterSource, NarrationMergePlan, NarrationPlanEntry,
+    NarrationSpeech,
+};
 use my_reader_core::models as core;
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct BookCharacter {
@@ -54,12 +57,9 @@ impl TryFrom<BookCharacter> for core::BookCharacter {
 
 my_reader_bindings::mobile_records! {
     "models/narration.rs";
-    map TtsVoiceRef => NarrationVoice;
     both BookNarrationSettings;
     both NarrationRequest;
     both CharacterImportRequest;
-    both NarrationSpeech;
-    output NarrationPlanEntry;
     both NarrationMergeSource;
     input NarrationAutoCastRequest;
 }

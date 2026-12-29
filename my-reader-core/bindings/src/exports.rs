@@ -8,7 +8,6 @@ use syn::{Error, Ident, Result};
 /// both platforms automatically, even for a new domain.
 pub(super) fn ordinary() -> Vec<Group> {
     vec![Group::new("services/tts/usage.rs", "tts", "TtsService")
-        .mobile(quote!(direct TtsModelVoices, TtsSelectionUsage;))
         .methods(quote!(change_usage as tts_change_usage => get_tts_change_usage;))]
 }
 
@@ -119,20 +118,17 @@ pub(super) fn group(name: &Ident) -> Result<Group> {
                 reassign_reading_plan_entry as narration_reassign_reading_plan_entry => reassign_book_reading_plan_entry required;
             }),
         "characters" => narration("services/narration/import.rs")
-            .mobile(quote!(direct LlmCredential, CharacterImportCandidate;))
             .methods(quote!(import_characters as narration_import => import_book_characters required;)),
         "sources" => narration("services/narration/draft.rs")
-            .mobile(quote!(direct CharacterSource; rename book => request;))
+            .mobile(quote!(rename book => request;))
             .methods(quote!(search_character_sources as narration_search_sources => search_book_character_sources required;)),
         "merge" => narration("services/narration/merge.rs")
-            .mobile(quote!(direct LlmCredential, NarrationMergePlan;))
             .methods(quote! {
                 preview_merge as narration_preview_merge => preview_book_narration_merge required;
                 merge_settings as narration_merge_settings => merge_book_narration required;
             }),
         "registration" => Group::new("services/library.rs", "library", "LibraryService")
             .mobile(quote! {
-                direct LocalLibraryRequest, RemoteLibraryRequest;
                 returns LibraryResult;
             })
             .service("library_service", "LibraryService", "register", None)
@@ -149,7 +145,7 @@ pub(super) fn group(name: &Ident) -> Result<Group> {
             .service("library_service", "LibraryService", "library", None)
             .methods(quote!(refresh_remote as library_refresh_remote via refresh_remote_library => refresh_remote_library;)),
         "updater" => Group::new("services/app_update/mod.rs", "app_update", "AppUpdateService").updater()
-            .mobile(quote!(receiver() => updater()?; direct i64;))
+            .mobile(quote!(receiver() => updater()?; map i64 => i64;))
             .methods(quote! {
                 sync snapshot as app_update_snapshot => get_app_update;
                 check as app_update_check => check_app_update;
@@ -158,7 +154,6 @@ pub(super) fn group(name: &Ident) -> Result<Group> {
             }),
         "tts" => Group::new("services/tts.rs", "tts", "TtsService")
             .mobile(quote! {
-                direct TtsPlaybackPreferences, TtsProviderCapabilities;
                 map TtsEngineSelection => TtsEngine;
                 map TtsVoiceRef => TtsLanguageVoice;
             })
@@ -178,7 +173,6 @@ pub(super) fn group(name: &Ident) -> Result<Group> {
                 set_archetype_voice as tts_set_archetype_voice => set_tts_archetype_voice;
             }),
         "tts_discovery" => tts("services/tts.rs")
-            .mobile(quote!(direct TtsVoice, TtsProviderCapabilities;))
             .methods(quote! {
                 qwen_models as tts_qwen_models => list_qwen_tts_models;
                 discover_qwen_voices as tts_discover_qwen_voices => discover_qwen_tts_voices;

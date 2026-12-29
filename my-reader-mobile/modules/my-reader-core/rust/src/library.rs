@@ -23,7 +23,6 @@ my_reader_bindings::mobile_service! {
     my_reader_core::api::library::LibraryService;
     library_remove = remove(path => config_path, id => library_id);
     library_switch = switch(path => config_path, id => library_id);
-    direct ManagedLocalLibraryRequest;
     returns LibraryResult;
     library_create_managed_local_myreader = create_managed_local_myreader;
 }

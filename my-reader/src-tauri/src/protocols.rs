@@ -398,7 +398,7 @@ mod tests {
             id: id.to_string(),
             name: "Remote".to_string(),
             path: String::new(),
-            source_type: Some("webdav".to_string()),
+            source_type: Some("webdav".into()),
             data_source_id: Some("ds-local".to_string()),
             source_path: Some("Remote Library".to_string()),
         }

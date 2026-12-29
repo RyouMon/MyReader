@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::asset_scope;
 use crate::cache;
 use crate::error::AppError;
-use crate::models::{AppConfig, LibraryConfig, LibraryInfo};
+use crate::models::{AppConfig, LibraryConfig, LibraryInfo, LibrarySourceType};
 use crate::utils::paths::{library_catalog, library_container_dir, library_root_path};
 
 pub struct LibraryService;
@@ -22,16 +22,7 @@ impl LibraryService {
                 .count_library_books()
                 .await
                 .unwrap_or(0);
-            infos.push(LibraryInfo {
-                id: lib.id.clone(),
-                name: lib.name.clone(),
-                path: lib.path.clone(),
-                library_type: lib.library_type,
-                book_count,
-                source_type: lib.source_type.clone(),
-                data_source_id: lib.data_source_id.clone(),
-                source_path: lib.source_path.clone(),
-            });
+            infos.push(library_info_from_config(lib, book_count));
         }
         Ok(infos)
     }
@@ -367,7 +358,7 @@ impl LibraryService {
             .find(|l| l.id == id)
             .ok_or_else(|| AppError::LibraryNotFound(format!("LIBRARY_NOT_FOUND: {}", id)))?;
 
-        if lib.source_type.as_deref() == Some("webdav") {
+        if lib.source_type == Some(LibrarySourceType::Webdav) {
             return Err(AppError::Config("WEBDAV_LIBRARY_USE_ASYNC_REFRESH".into()));
         }
 
@@ -377,16 +368,7 @@ impl LibraryService {
                 .await?;
             let book_ids = books.iter().map(|book| book.id).collect::<Vec<_>>();
             cache::clear_orphaned_library_cache_files(id, &book_ids)?;
-            return Ok(LibraryInfo {
-                id: lib.id.clone(),
-                name: lib.name.clone(),
-                path: lib.path.clone(),
-                library_type: lib.library_type,
-                book_count: books.len(),
-                source_type: lib.source_type.clone(),
-                data_source_id: lib.data_source_id.clone(),
-                source_path: lib.source_path.clone(),
-            });
+            return Ok(library_info_from_config(lib, books.len()));
         }
 
         let (lib_path_canon, books) =
@@ -405,14 +387,9 @@ impl LibraryService {
             .to_string();
 
         Ok(LibraryInfo {
-            id: id.to_string(),
             name: lib_name,
             path: lib_path_str,
-            library_type: lib.library_type,
-            book_count,
-            source_type: lib.source_type.clone(),
-            data_source_id: lib.data_source_id.clone(),
-            source_path: lib.source_path.clone(),
+            ..library_info_from_config(lib, book_count)
         })
     }
 
@@ -611,6 +588,19 @@ async fn refresh_remote_library_impl(
     Ok(library_info_from_core(library))
 }
 
+fn library_info_from_config(library: &LibraryConfig, book_count: usize) -> LibraryInfo {
+    LibraryInfo {
+        id: library.id.clone(),
+        name: library.name.clone(),
+        path: library.path.clone(),
+        library_type: library.library_type,
+        book_count,
+        source_type: library.source_type.clone(),
+        data_source_id: library.data_source_id.clone(),
+        source_path: library.source_path.clone(),
+    }
+}
+
 fn library_info_from_core(library: my_reader_core::models::Library) -> LibraryInfo {
     LibraryInfo {
         id: library.id,
@@ -618,7 +608,7 @@ fn library_info_from_core(library: my_reader_core::models::Library) -> LibraryIn
         path: library.path,
         library_type: library.library_type,
         book_count: usize::try_from(library.book_count).unwrap_or(usize::MAX),
-        source_type: library.source_type.map(Into::into),
+        source_type: library.source_type,
         data_source_id: library.data_source_id,
         source_path: library.source_path,
     }

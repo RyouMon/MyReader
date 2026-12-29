@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use heck::ToLowerCamelCase;
 use proc_macro2::{Ident, TokenStream};
@@ -9,7 +9,6 @@ use crate::{keyword, type_name};
 
 #[derive(Default)]
 pub struct Mapping {
-    direct: HashSet<Ident>,
     aliases: HashMap<Ident, Ident>,
     parsers: HashMap<Ident, syn::Path>,
 }
@@ -62,24 +61,14 @@ impl Mapping {
         Ok(map)
     }
     pub fn read(&mut self, input: ParseStream) -> Result<()> {
-        while keyword(input, "direct") || keyword(input, "map") {
-            let kind: Ident = input.parse()?;
-            if kind == "direct" {
-                loop {
-                    self.direct.insert(input.parse()?);
-                    if !input.peek(Token![,]) {
-                        break;
-                    }
-                    input.parse::<Token![,]>()?;
-                }
-            } else {
-                let name: Ident = input.parse()?;
-                input.parse::<Token![=>]>()?;
-                self.aliases.insert(name.clone(), input.parse()?);
-                if keyword(input, "via") {
-                    input.parse::<Ident>()?;
-                    self.parsers.insert(name, input.parse()?);
-                }
+        while keyword(input, "map") {
+            input.parse::<Ident>()?;
+            let name: Ident = input.parse()?;
+            input.parse::<Token![=>]>()?;
+            self.aliases.insert(name.clone(), input.parse()?);
+            if keyword(input, "via") {
+                input.parse::<Ident>()?;
+                self.parsers.insert(name, input.parse()?);
             }
             input.parse::<Token![;]>()?;
         }
@@ -122,7 +111,7 @@ impl Mapping {
         let input = matches!(direction, Input);
         let label = field.to_lower_camel_case();
         let result = match name.to_string().as_str() {
-            _ if self.direct.contains(name) => Conversion::identity(quote!(#name), value),
+            _ if self.aliases.get(name) == Some(name) => Conversion::identity(quote!(#name), value),
             "String" | "bool" | "u8" | "u16" | "u32" | "i8" | "i16" | "i32" | "f32" | "f64" => {
                 Conversion::identity(quote!(#name), value)
             }
@@ -157,6 +146,7 @@ impl Mapping {
                 quote!(ReaderLocatorJson(#value.to_string())),
             ),
             "Option" | "Vec" | "BTreeSet" => return self.collection(ty, direction, field, value),
+            // Rust's reflexive Into/TryInto also handles native UniFFI records.
             _ => {
                 let wire = self.aliases.get(name).unwrap_or(name);
                 let converted = match (input, self.parsers.get(name)) {
@@ -218,7 +208,14 @@ impl Mapping {
             (false, _) if item.identity => quote!(#value.into_iter().collect()),
             (false, Direction::Output) => quote!(#value.into_iter().map(|item| #body).collect()),
             (false, Direction::Input) => {
-                quote!(#value.into_iter().map(|item| -> Result<_, crate::CoreFfiError> { let converted = #body; Ok(converted) }).collect::<Result<_,_>>()?)
+                // A slice borrows a temporary Vec of Core values, whose element
+                // type can differ from the wire type (e.g. f64 to i64).
+                let collection = if name == "Vec" {
+                    quote!(Vec<_>)
+                } else {
+                    quote!(_)
+                };
+                quote!(#value.into_iter().map(|item| -> Result<_, crate::CoreFfiError> { let converted = #body; Ok(converted) }).collect::<Result<#collection,_>>()?)
             }
         };
         Ok(Conversion::mapped(wire, expr))

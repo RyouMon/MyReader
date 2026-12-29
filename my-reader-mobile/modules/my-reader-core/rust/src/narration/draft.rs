@@ -38,8 +38,7 @@ pub async fn narration_draft_characters(
         credential.as_ref(),
         Some(&on_progress),
     )
-    .await
-    .map_err(CoreFfiError::from_core)?
+    .await?
     .into_iter()
     .map(Into::into)
     .collect())
@@ -61,8 +60,7 @@ pub async fn narration_auto_cast_characters(
         credential.as_ref(),
         Some(&on_progress),
     )
-    .await
-    .map_err(CoreFfiError::from_core)?
+    .await?
     .into())
 }
 

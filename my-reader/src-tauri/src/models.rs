@@ -3,7 +3,7 @@ use specta::Type;
 
 use crate::reader_ui_prefs::ReaderUiPreferences;
 
-pub use my_reader_core::models::LibraryType;
+pub use my_reader_core::models::{LibrarySourceType, LibraryType};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -14,7 +14,7 @@ pub struct LibraryConfig {
     #[serde(default)]
     pub library_type: LibraryType,
     #[serde(default)]
-    pub source_type: Option<String>,
+    pub source_type: Option<LibrarySourceType>,
     #[serde(default)]
     pub data_source_id: Option<String>,
     #[serde(default)]
@@ -23,11 +23,13 @@ pub struct LibraryConfig {
 
 impl LibraryConfig {
     pub fn is_local(&self) -> bool {
-        self.source_type.as_deref() == Some("local")
+        self.source_type == Some(LibrarySourceType::Local)
     }
 
     pub fn is_remote(&self) -> bool {
-        my_reader_core::models::is_remote_library_source_type(self.source_type.as_deref())
+        self.source_type
+            .as_ref()
+            .is_some_and(LibrarySourceType::is_remote)
     }
 
     pub fn is_myreader(&self) -> bool {
@@ -46,7 +48,7 @@ impl From<&LibraryConfig> for my_reader_core::models::Library {
             metadata_uri: None,
             added_at: None,
             data_source_id: value.data_source_id.clone(),
-            source_type: value.source_type.clone().map(Into::into),
+            source_type: value.source_type.clone(),
             source_path: value.source_path.clone(),
             metadata_etag: None,
             security_scoped_bookmark: None,
@@ -61,7 +63,7 @@ impl From<&my_reader_core::models::Library> for LibraryConfig {
             name: value.name.clone(),
             path: value.path.clone(),
             library_type: value.library_type,
-            source_type: value.source_type.clone().map(Into::into),
+            source_type: value.source_type.clone(),
             data_source_id: value.data_source_id.clone(),
             source_path: value.source_path.clone(),
         }
@@ -543,7 +545,7 @@ pub struct LibraryInfo {
     pub path: String,
     pub library_type: LibraryType,
     pub book_count: usize,
-    pub source_type: Option<String>,
+    pub source_type: Option<LibrarySourceType>,
     pub data_source_id: Option<String>,
     pub source_path: Option<String>,
 }
@@ -563,14 +565,7 @@ pub struct OnedriveFolderEntry {
     pub item_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct OnedriveAuthResultDto {
-    pub access_token: String,
-    pub refresh_token: String,
-    pub user_name: String,
-    pub user_email: Option<String>,
-}
+pub use crate::auth::onedrive::OnedriveAuthResult as OnedriveAuthResultDto;
 
 /// Returned by `get_reading_progress`: JSON of a Readium `Locator` (compatible with `@readium/shared`).
 #[derive(Debug, Clone, Serialize, Type)]
@@ -628,7 +623,7 @@ impl std::ops::Deref for ReaderAnnotationDto {
 #[serde(rename_all = "camelCase")]
 pub struct FileStateDto {
     pub path: String,
-    pub local_state: String,
+    pub local_state: my_reader_core::models::FileLocalState,
     pub local_size: Option<i64>,
 }
 
@@ -641,21 +636,15 @@ pub use my_reader_core::models::BookFilePathRequest as FileStateRequestDto;
 pub struct BookFileStateDto {
     pub book_id: i64,
     pub format: String,
-    pub path: String,
-    pub local_state: String,
-    pub local_size: Option<i64>,
+    #[serde(flatten)]
+    pub state: FileStateDto,
 }
 
 /// Wrapper around `serde_json::Value` that exports as TypeScript `any` via specta.
 /// The inner value is public so callers can access `.0` directly.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, Type)]
+#[specta(inline, type = specta_typescript::Any)]
 pub struct JsonAny(pub serde_json::Value);
-
-impl specta::Type for JsonAny {
-    fn definition(_types: &mut specta::Types) -> specta::datatype::DataType {
-        specta::datatype::DataType::Reference(specta_typescript::define("any"))
-    }
-}
 
 // ── Inline tests ──────────────────────────────────────────────────────
 
@@ -678,11 +667,9 @@ mod tests {
             let dto: LibraryConfig = serde_json::from_value(value).unwrap();
             let core = my_reader_core::models::Library::from(&dto);
             assert_eq!(core.is_remote(), dto.is_remote());
-            let returned = LibraryConfig::from(&core);
-            assert_eq!(
-                serde_json::to_value(returned).unwrap(),
-                serde_json::to_value(dto).unwrap()
-            );
+            let returned = serde_json::to_value(LibraryConfig::from(&core)).unwrap();
+            assert_eq!(returned["sourceType"], serde_json::json!(wire));
+            assert_eq!(returned, serde_json::to_value(dto).unwrap());
         }
     }
 

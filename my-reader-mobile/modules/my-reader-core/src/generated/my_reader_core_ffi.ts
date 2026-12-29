@@ -16,11 +16,19 @@ import {
   type CatalogContext,
   type CharacterImportCandidate,
   type CharacterSource,
+  type DownloadTask,
+  type EnqueuedDownloadTask,
+  type FileLocalState,
+  type LibrarySourceType,
   type LlmCredential,
   type LlmModel,
   type LocalLibraryRequest,
   type ManagedLocalLibraryRequest,
   type NarrationMergePlan,
+  type NarrationPlanEntry,
+  type NarrationSpeech,
+  type NarrationVoice,
+  type QwenTtsModel,
   type RemoteDirectoryEntry,
   type RemoteDownloadRequest,
   type RemoteLibraryRequest,
@@ -73,11 +81,19 @@ const {
   FfiConverterTypeCharacterDraftInput,
   FfiConverterTypeCharacterImportCandidate,
   FfiConverterTypeCharacterSource,
+  FfiConverterTypeDownloadTask,
+  FfiConverterTypeEnqueuedDownloadTask,
+  FfiConverterTypeFileLocalState,
+  FfiConverterTypeLibrarySourceType,
   FfiConverterTypeLlmCredential,
   FfiConverterTypeLlmModel,
   FfiConverterTypeLocalLibraryRequest,
   FfiConverterTypeManagedLocalLibraryRequest,
   FfiConverterTypeNarrationMergePlan,
+  FfiConverterTypeNarrationPlanEntry,
+  FfiConverterTypeNarrationSpeech,
+  FfiConverterTypeNarrationVoice,
+  FfiConverterTypeQwenTtsModel,
   FfiConverterTypeRemoteDirectoryEntry,
   FfiConverterTypeRemoteDownloadRequest,
   FfiConverterTypeRemoteLibraryRequest,
@@ -8332,7 +8348,7 @@ export type Library = {
   metadataUri?: string;
   addedAt?: number;
   dataSourceId?: string;
-  sourceType?: string;
+  sourceType?: LibrarySourceType;
   sourcePath?: string;
   metadataEtag?: string;
   securityScopedBookmark?: SecurityScopedBookmark;
@@ -8366,7 +8382,7 @@ const FfiConverterTypeLibrary = (() => {
         metadataUri: FfiConverterOptionalString.readFromCursor(c),
         addedAt: FfiConverterOptionalFloat64.readFromCursor(c),
         dataSourceId: FfiConverterOptionalString.readFromCursor(c),
-        sourceType: FfiConverterOptionalString.readFromCursor(c),
+        sourceType: FfiConverterOptionalTypeLibrarySourceType.readFromCursor(c),
         sourcePath: FfiConverterOptionalString.readFromCursor(c),
         metadataEtag: FfiConverterOptionalString.readFromCursor(c),
         securityScopedBookmark:
@@ -8382,7 +8398,10 @@ const FfiConverterTypeLibrary = (() => {
       FfiConverterOptionalString.writeIntoCursor(value.metadataUri, c);
       FfiConverterOptionalFloat64.writeIntoCursor(value.addedAt, c);
       FfiConverterOptionalString.writeIntoCursor(value.dataSourceId, c);
-      FfiConverterOptionalString.writeIntoCursor(value.sourceType, c);
+      FfiConverterOptionalTypeLibrarySourceType.writeIntoCursor(
+        value.sourceType,
+        c,
+      );
       FfiConverterOptionalString.writeIntoCursor(value.sourcePath, c);
       FfiConverterOptionalString.writeIntoCursor(value.metadataEtag, c);
       FfiConverterOptionalTypeSecurityScopedBookmark.writeIntoCursor(
@@ -8400,7 +8419,9 @@ const FfiConverterTypeLibrary = (() => {
         FfiConverterOptionalString.allocationSize(value.metadataUri) +
         FfiConverterOptionalFloat64.allocationSize(value.addedAt) +
         FfiConverterOptionalString.allocationSize(value.dataSourceId) +
-        FfiConverterOptionalString.allocationSize(value.sourceType) +
+        FfiConverterOptionalTypeLibrarySourceType.allocationSize(
+          value.sourceType,
+        ) +
         FfiConverterOptionalString.allocationSize(value.sourcePath) +
         FfiConverterOptionalString.allocationSize(value.metadataEtag) +
         FfiConverterOptionalTypeSecurityScopedBookmark.allocationSize(
@@ -8550,55 +8571,6 @@ const FfiConverterTypeAppUpdateSnapshot = (() => {
         FfiConverterFloat64.allocationSize(value.downloadedBytes) +
         FfiConverterFloat64.allocationSize(value.totalBytes) +
         FfiConverterOptionalString.allocationSize(value.error)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type NarrationVoice = {
-  engine: string;
-  profileId?: string;
-  voiceId: string;
-};
-
-/**
- * Generated factory for {@link NarrationVoice} record objects.
- */
-export const NarrationVoice = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<NarrationVoice, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<NarrationVoice>,
-  });
-})();
-
-const FfiConverterTypeNarrationVoice = (() => {
-  type TypeName = NarrationVoice;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        engine: FfiConverterString.readFromCursor(c),
-        profileId: FfiConverterOptionalString.readFromCursor(c),
-        voiceId: FfiConverterString.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.engine, c);
-      FfiConverterOptionalString.writeIntoCursor(value.profileId, c);
-      FfiConverterString.writeIntoCursor(value.voiceId, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.engine) +
-        FfiConverterOptionalString.allocationSize(value.profileId) +
-        FfiConverterString.allocationSize(value.voiceId)
       );
     }
   }
@@ -9810,134 +9782,6 @@ const FfiConverterTypeCharacterImportRequest = (() => {
   return new FFIConverter();
 })();
 
-/**
- * Typealias from the type name used in the UDL file to the custom type.  This
- * is needed because the UDL type name is used in function/method signatures.
- */
-export type DownloadTaskStatus =
-  | "queued"
-  | "starting"
-  | "downloading"
-  | "done"
-  | "error"
-  | "cancelled";
-
-// FfiConverter for DownloadTaskStatus
-const FfiConverterTypeDownloadTaskStatus = (() => {
-  type TsType = DownloadTaskStatus;
-  type FfiType = Uint8Array;
-  const intermediateConverter = FfiConverterString;
-  class FFIConverter implements FfiConverter<FfiType, TsType> {
-    lift(value: FfiType): TsType {
-      const intermediate = intermediateConverter.lift(value);
-      return intermediate as
-        | "queued"
-        | "starting"
-        | "downloading"
-        | "done"
-        | "error"
-        | "cancelled";
-    }
-    lower(value: TsType, alloc: RustBufferAllocator): FfiType {
-      const intermediate = value;
-      return intermediateConverter.lower(intermediate, alloc);
-    }
-    readFromCursor(c: UniffiCursor): TsType {
-      const intermediate = intermediateConverter.readFromCursor(c);
-      return intermediate as
-        | "queued"
-        | "starting"
-        | "downloading"
-        | "done"
-        | "error"
-        | "cancelled";
-    }
-    writeIntoCursor(value: TsType, c: UniffiCursor): void {
-      const intermediate = value;
-      intermediateConverter.writeIntoCursor(intermediate, c);
-    }
-    allocationSize(value: TsType): number {
-      const intermediate = value;
-      return intermediateConverter.allocationSize(intermediate);
-    }
-  }
-
-  return new FFIConverter();
-})();
-
-export type DownloadTask = {
-  id: string;
-  libraryId: string;
-  bookId?: string;
-  format?: string;
-  relativePath: string;
-  label: string;
-  status: DownloadTaskStatus;
-  progress: number;
-  error?: string;
-};
-
-/**
- * Generated factory for {@link DownloadTask} record objects.
- */
-export const DownloadTask = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<DownloadTask, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<DownloadTask>,
-  });
-})();
-
-const FfiConverterTypeDownloadTask = (() => {
-  type TypeName = DownloadTask;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        id: FfiConverterString.readFromCursor(c),
-        libraryId: FfiConverterString.readFromCursor(c),
-        bookId: FfiConverterOptionalString.readFromCursor(c),
-        format: FfiConverterOptionalString.readFromCursor(c),
-        relativePath: FfiConverterString.readFromCursor(c),
-        label: FfiConverterString.readFromCursor(c),
-        status: FfiConverterTypeDownloadTaskStatus.readFromCursor(c),
-        progress: FfiConverterFloat64.readFromCursor(c),
-        error: FfiConverterOptionalString.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.id, c);
-      FfiConverterString.writeIntoCursor(value.libraryId, c);
-      FfiConverterOptionalString.writeIntoCursor(value.bookId, c);
-      FfiConverterOptionalString.writeIntoCursor(value.format, c);
-      FfiConverterString.writeIntoCursor(value.relativePath, c);
-      FfiConverterString.writeIntoCursor(value.label, c);
-      FfiConverterTypeDownloadTaskStatus.writeIntoCursor(value.status, c);
-      FfiConverterFloat64.writeIntoCursor(value.progress, c);
-      FfiConverterOptionalString.writeIntoCursor(value.error, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterString.allocationSize(value.libraryId) +
-        FfiConverterOptionalString.allocationSize(value.bookId) +
-        FfiConverterOptionalString.allocationSize(value.format) +
-        FfiConverterString.allocationSize(value.relativePath) +
-        FfiConverterString.allocationSize(value.label) +
-        FfiConverterTypeDownloadTaskStatus.allocationSize(value.status) +
-        FfiConverterFloat64.allocationSize(value.progress) +
-        FfiConverterOptionalString.allocationSize(value.error)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 export type DownloadedFile = {
   size: number;
   sha256: string;
@@ -9984,110 +9828,6 @@ const FfiConverterTypeDownloadedFile = (() => {
       );
     }
   }
-  return new FFIConverter();
-})();
-
-export type EnqueuedDownloadTask = {
-  task: DownloadTask;
-  inserted: boolean;
-};
-
-/**
- * Generated factory for {@link EnqueuedDownloadTask} record objects.
- */
-export const EnqueuedDownloadTask = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      EnqueuedDownloadTask,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<EnqueuedDownloadTask>,
-  });
-})();
-
-const FfiConverterTypeEnqueuedDownloadTask = (() => {
-  type TypeName = EnqueuedDownloadTask;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        task: FfiConverterTypeDownloadTask.readFromCursor(c),
-        inserted: FfiConverterBool.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterTypeDownloadTask.writeIntoCursor(value.task, c);
-      FfiConverterBool.writeIntoCursor(value.inserted, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterTypeDownloadTask.allocationSize(value.task) +
-        FfiConverterBool.allocationSize(value.inserted)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-/**
- * Typealias from the type name used in the UDL file to the custom type.  This
- * is needed because the UDL type name is used in function/method signatures.
- */
-export type FileLocalState =
-  | "remote_only"
-  | "downloading"
-  | "present"
-  | "local_only"
-  | "dirty_push"
-  | "source_missing"
-  | "remote_delete_pending";
-
-// FfiConverter for FileLocalState
-const FfiConverterTypeFileLocalState = (() => {
-  type TsType = FileLocalState;
-  type FfiType = Uint8Array;
-  const intermediateConverter = FfiConverterString;
-  class FFIConverter implements FfiConverter<FfiType, TsType> {
-    lift(value: FfiType): TsType {
-      const intermediate = intermediateConverter.lift(value);
-      return intermediate as
-        | "remote_only"
-        | "downloading"
-        | "present"
-        | "local_only"
-        | "dirty_push"
-        | "source_missing"
-        | "remote_delete_pending";
-    }
-    lower(value: TsType, alloc: RustBufferAllocator): FfiType {
-      const intermediate = value;
-      return intermediateConverter.lower(intermediate, alloc);
-    }
-    readFromCursor(c: UniffiCursor): TsType {
-      const intermediate = intermediateConverter.readFromCursor(c);
-      return intermediate as
-        | "remote_only"
-        | "downloading"
-        | "present"
-        | "local_only"
-        | "dirty_push"
-        | "source_missing"
-        | "remote_delete_pending";
-    }
-    writeIntoCursor(value: TsType, c: UniffiCursor): void {
-      const intermediate = value;
-      intermediateConverter.writeIntoCursor(intermediate, c);
-    }
-    allocationSize(value: TsType): number {
-      const intermediate = value;
-      return intermediateConverter.allocationSize(intermediate);
-    }
-  }
-
   return new FFIConverter();
 })();
 
@@ -11063,124 +10803,6 @@ const FfiConverterTypeNarrationAutoCastRequest = (() => {
   return new FFIConverter();
 })();
 
-export type NarrationSpeech = {
-  text: string;
-  startUtf16: number;
-  endUtf16: number;
-  voice: NarrationVoice;
-  instructions: string;
-};
-
-/**
- * Generated factory for {@link NarrationSpeech} record objects.
- */
-export const NarrationSpeech = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<NarrationSpeech, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<NarrationSpeech>,
-  });
-})();
-
-const FfiConverterTypeNarrationSpeech = (() => {
-  type TypeName = NarrationSpeech;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        text: FfiConverterString.readFromCursor(c),
-        startUtf16: FfiConverterUInt32.readFromCursor(c),
-        endUtf16: FfiConverterUInt32.readFromCursor(c),
-        voice: FfiConverterTypeNarrationVoice.readFromCursor(c),
-        instructions: FfiConverterString.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.text, c);
-      FfiConverterUInt32.writeIntoCursor(value.startUtf16, c);
-      FfiConverterUInt32.writeIntoCursor(value.endUtf16, c);
-      FfiConverterTypeNarrationVoice.writeIntoCursor(value.voice, c);
-      FfiConverterString.writeIntoCursor(value.instructions, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.text) +
-        FfiConverterUInt32.allocationSize(value.startUtf16) +
-        FfiConverterUInt32.allocationSize(value.endUtf16) +
-        FfiConverterTypeNarrationVoice.allocationSize(value.voice) +
-        FfiConverterString.allocationSize(value.instructions)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type NarrationPlanEntry = {
-  id: string;
-  sourceKey: string;
-  position: number;
-  characterId: string;
-  characterName: string;
-  speech: NarrationSpeech;
-};
-
-/**
- * Generated factory for {@link NarrationPlanEntry} record objects.
- */
-export const NarrationPlanEntry = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<NarrationPlanEntry, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<NarrationPlanEntry>,
-  });
-})();
-
-const FfiConverterTypeNarrationPlanEntry = (() => {
-  type TypeName = NarrationPlanEntry;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        id: FfiConverterString.readFromCursor(c),
-        sourceKey: FfiConverterString.readFromCursor(c),
-        position: FfiConverterFloat64.readFromCursor(c),
-        characterId: FfiConverterString.readFromCursor(c),
-        characterName: FfiConverterString.readFromCursor(c),
-        speech: FfiConverterTypeNarrationSpeech.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.id, c);
-      FfiConverterString.writeIntoCursor(value.sourceKey, c);
-      FfiConverterFloat64.writeIntoCursor(value.position, c);
-      FfiConverterString.writeIntoCursor(value.characterId, c);
-      FfiConverterString.writeIntoCursor(value.characterName, c);
-      FfiConverterTypeNarrationSpeech.writeIntoCursor(value.speech, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterString.allocationSize(value.sourceKey) +
-        FfiConverterFloat64.allocationSize(value.position) +
-        FfiConverterString.allocationSize(value.characterId) +
-        FfiConverterString.allocationSize(value.characterName) +
-        FfiConverterTypeNarrationSpeech.allocationSize(value.speech)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 export type NarrationRequest = {
   bookId: number;
   contentVersion: string;
@@ -11330,63 +10952,6 @@ const FfiConverterTypePreparedPublication = (() => {
       return (
         FfiConverterString.allocationSize(value.packagePath) +
         FfiConverterOptionalString.allocationSize(value.parserUrl)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type QwenTtsModel = {
-  id: string;
-  supportsInstructions: boolean;
-  voiceDiscovery: boolean;
-  audioFormats: Array<string>;
-  voices: Array<TtsVoice>;
-};
-
-/**
- * Generated factory for {@link QwenTtsModel} record objects.
- */
-export const QwenTtsModel = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<QwenTtsModel, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<QwenTtsModel>,
-  });
-})();
-
-const FfiConverterTypeQwenTtsModel = (() => {
-  type TypeName = QwenTtsModel;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        id: FfiConverterString.readFromCursor(c),
-        supportsInstructions: FfiConverterBool.readFromCursor(c),
-        voiceDiscovery: FfiConverterBool.readFromCursor(c),
-        audioFormats: FfiConverterSequenceString.readFromCursor(c),
-        voices: FfiConverterSequenceTypeTtsVoice.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.id, c);
-      FfiConverterBool.writeIntoCursor(value.supportsInstructions, c);
-      FfiConverterBool.writeIntoCursor(value.voiceDiscovery, c);
-      FfiConverterSequenceString.writeIntoCursor(value.audioFormats, c);
-      FfiConverterSequenceTypeTtsVoice.writeIntoCursor(value.voices, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterBool.allocationSize(value.supportsInstructions) +
-        FfiConverterBool.allocationSize(value.voiceDiscovery) +
-        FfiConverterSequenceString.allocationSize(value.audioFormats) +
-        FfiConverterSequenceTypeTtsVoice.allocationSize(value.voices)
       );
     }
   }
@@ -13761,6 +13326,11 @@ const FfiConverterSequenceTypeDataSource = new FfiConverterArray(
   FfiConverterTypeDataSource,
 );
 
+// FfiConverter for LibrarySourceType | undefined
+const FfiConverterOptionalTypeLibrarySourceType = new FfiConverterOptional(
+  FfiConverterTypeLibrarySourceType,
+);
+
 // FfiConverter for SecurityScopedBookmark | undefined
 const FfiConverterOptionalTypeSecurityScopedBookmark = new FfiConverterOptional(
   FfiConverterTypeSecurityScopedBookmark,
@@ -13861,11 +13431,6 @@ const FfiConverterSequenceTypeNarrationCastTarget = new FfiConverterArray(
 // FfiConverter for Array<BookEntry>
 const FfiConverterSequenceTypeBookEntry = new FfiConverterArray(
   FfiConverterTypeBookEntry,
-);
-
-// FfiConverter for Array<TtsVoice>
-const FfiConverterSequenceTypeTtsVoice = new FfiConverterArray(
-  FfiConverterTypeTtsVoice,
 );
 
 // FfiConverter for Array<ReadingDay>
@@ -14081,6 +13646,11 @@ const FfiConverterSequenceTypeTtsModelVoices = new FfiConverterArray(
 // FfiConverter for Array<TtsSelectionUsage>
 const FfiConverterSequenceTypeTtsSelectionUsage = new FfiConverterArray(
   FfiConverterTypeTtsSelectionUsage,
+);
+
+// FfiConverter for Array<TtsVoice>
+const FfiConverterSequenceTypeTtsVoice = new FfiConverterArray(
+  FfiConverterTypeTtsVoice,
 );
 
 // FfiConverter for Array<QwenTtsModel>
@@ -14610,7 +14180,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_claim() !==
-    34246
+    17432
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_claim",
@@ -14618,7 +14188,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_claim_ready() !==
-    6001
+    56494
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_claim_ready",
@@ -14634,7 +14204,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_complete() !==
-    47336
+    12050
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_complete",
@@ -14642,7 +14212,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_enqueue() !==
-    26871
+    61309
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_enqueue",
@@ -14650,7 +14220,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_fail() !==
-    15525
+    1766
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_fail",
@@ -14658,7 +14228,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_find_active() !==
-    21485
+    64959
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_find_active",
@@ -14666,7 +14236,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_list() !==
-    51852
+    46468
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_list",
@@ -14674,7 +14244,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_mark_started() !==
-    26042
+    62999
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_mark_started",
@@ -14690,7 +14260,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_download_report_progress() !==
-    62476
+    23479
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_download_report_progress",
@@ -14898,7 +14468,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_prepare() !==
-    17491
+    38429
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_prepare",
@@ -14914,7 +14484,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan() !==
-    11414
+    54835
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_reading_plan",
@@ -15354,7 +14924,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_qwen_models() !==
-    28967
+    26968
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_qwen_models",
@@ -15459,11 +15029,7 @@ export default Object.freeze({
     FfiConverterTypeCharacterImportRequest,
     FfiConverterTypeCoreFfiError,
     FfiConverterTypeDataSource,
-    FfiConverterTypeDownloadTask,
-    FfiConverterTypeDownloadTaskStatus,
     FfiConverterTypeDownloadedFile,
-    FfiConverterTypeEnqueuedDownloadTask,
-    FfiConverterTypeFileLocalState,
     FfiConverterTypeFileState,
     FfiConverterTypeFileStateUpdate,
     FfiConverterTypeFormatSize,
@@ -15480,13 +15046,9 @@ export default Object.freeze({
     FfiConverterTypeNarrationAutoCastRequest,
     FfiConverterTypeNarrationCastTarget,
     FfiConverterTypeNarrationMergeSource,
-    FfiConverterTypeNarrationPlanEntry,
     FfiConverterTypeNarrationRequest,
-    FfiConverterTypeNarrationSpeech,
-    FfiConverterTypeNarrationVoice,
     FfiConverterTypePaginatedBooks,
     FfiConverterTypePreparedPublication,
-    FfiConverterTypeQwenTtsModel,
     FfiConverterTypeReaderAnnotation,
     FfiConverterTypeReaderBookmark,
     FfiConverterTypeReaderLocatorJson,

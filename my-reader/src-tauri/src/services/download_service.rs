@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use futures::AsyncReadExt;
 use my_reader_core::api::content::{DownloadCancellation, DownloadCoordinator};
-use my_reader_core::models::{DownloadTaskRequest, FileLocalState};
+use my_reader_core::models::{DownloadTaskRequest, FileLocalState, FileState};
 use tauri::{AppHandle, Emitter, Runtime};
 use tauri_specta::Event;
 use tokio::io::AsyncWriteExt;
@@ -97,11 +97,24 @@ pub struct DownloadService {
     coordinator: Arc<DownloadCoordinator>,
 }
 
-impl DownloadService {
-    fn locally_available_state(local_state: &str) -> bool {
-        matches!(local_state, "present" | "local_only" | "dirty_push")
+impl FileStateDto {
+    fn for_file(path: String, present: bool, row: Option<&FileState>) -> Self {
+        let local_state = match row {
+            Some(row) if present || row.local_state == FileLocalState::SourceMissing => {
+                row.local_state.clone()
+            }
+            _ if present => FileLocalState::Present,
+            _ => FileLocalState::RemoteOnly,
+        };
+        Self {
+            path,
+            local_state,
+            local_size: row.filter(|_| present).and_then(|row| row.local_size),
+        }
     }
+}
 
+impl DownloadService {
     pub fn new() -> Self {
         Self {
             coordinator: Arc::new(
@@ -293,12 +306,12 @@ impl DownloadService {
         let fmt = Self::normalize_format(format);
         let mut dto =
             Self::check_file_state(app_data_dir, config, library_id, book_id, &fmt).await?;
-        if !Self::locally_available_state(&dto.local_state)
+        if !dto.local_state.is_locally_available()
             && self
                 .coordinator
                 .is_active(library_id, &Self::book_download_key(book_id, &fmt))
         {
-            dto.local_state = "downloading".into();
+            dto.local_state = FileLocalState::Downloading;
         }
         Ok(dto)
     }
@@ -313,13 +326,13 @@ impl DownloadService {
     ) -> Result<Vec<BookFileStateDto>, AppError> {
         let mut rows = Self::check_file_states(app_data_dir, config, library_id, requests).await?;
         for row in &mut rows {
-            if !Self::locally_available_state(&row.local_state)
+            if !row.state.local_state.is_locally_available()
                 && self.coordinator.is_active(
                     library_id,
                     &Self::book_download_key(row.book_id, &row.format),
                 )
             {
-                row.local_state = "downloading".into();
+                row.state.local_state = FileLocalState::Downloading;
             }
         }
         Ok(rows)
@@ -409,7 +422,7 @@ impl DownloadService {
     async fn get_stored_file_state(
         sidecar_root: &Path,
         path: &str,
-    ) -> Result<Option<my_reader_core::models::FileState>, AppError> {
+    ) -> Result<Option<FileState>, AppError> {
         Ok(
             my_reader_core::api::content::ContentService::get_file_state(sidecar_root, path)
                 .await?,
@@ -467,7 +480,7 @@ impl DownloadService {
                 format,
             )
             .await?;
-        if !Self::locally_available_state(&state.local_state) {
+        if !state.local_state.is_locally_available() {
             return Err(AppError::NotFound("BOOK_FILE_NOT_AVAILABLE_LOCALLY".into()));
         }
 
@@ -518,28 +531,7 @@ impl DownloadService {
 
         let present = Self::is_book_file_present(&file_path).await
             && (!lib.is_remote() || row.as_ref().is_some_and(|r| r.is_locally_available()));
-        let local_state = if present {
-            row.as_ref()
-                .map(|state| state.local_state.as_str())
-                .unwrap_or("present")
-        } else if row
-            .as_ref()
-            .is_some_and(|state| state.local_state == FileLocalState::SourceMissing)
-        {
-            "source_missing"
-        } else {
-            "remote_only"
-        };
-
-        Ok(FileStateDto {
-            path: relative_path,
-            local_state: local_state.to_string(),
-            local_size: if present {
-                row.and_then(|r| r.local_size)
-            } else {
-                None
-            },
-        })
+        Ok(FileStateDto::for_file(relative_path, present, row.as_ref()))
     }
 
     /// Check the local cache state of multiple book files using one Calibre DB
@@ -600,23 +592,7 @@ impl DownloadService {
             result.push(BookFileStateDto {
                 book_id,
                 format,
-                path: relative_path,
-                local_state: if present {
-                    row.map(|state| state.local_state.as_str())
-                        .unwrap_or("present")
-                } else if row
-                    .is_some_and(|state| state.local_state == FileLocalState::SourceMissing)
-                {
-                    "source_missing"
-                } else {
-                    "remote_only"
-                }
-                .to_string(),
-                local_size: if present {
-                    row.and_then(|row| row.local_size)
-                } else {
-                    None
-                },
+                state: FileStateDto::for_file(relative_path, present, row),
             });
         }
 

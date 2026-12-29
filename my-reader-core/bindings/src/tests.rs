@@ -127,13 +127,12 @@ fn only_explicit_commands_are_registered_and_ambiguous_names_fail() {
     }
 }
 
-// UniFFI combines modules in one namespace. Detect cross-module collisions and
-// credential leakage in the real declarations, including nested narration models.
-fn mobile_exports(dir: &Path, exports: &mut BTreeMap<String, String>) {
+fn binding_macros(dir: &Path) -> Vec<syn::Macro> {
+    let mut macros = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            mobile_exports(&path, exports);
+            macros.extend(binding_macros(&path));
             continue;
         }
         if path.extension().is_none_or(|ext| ext != "rs") {
@@ -149,61 +148,96 @@ fn mobile_exports(dir: &Path, exports: &mut BTreeMap<String, String>) {
                 }
                 continue;
             }
-            let Item::Macro(m) = item else {
-                continue;
-            };
-            let expander = match m
-                .mac
-                .path
-                .segments
-                .last()
-                .unwrap()
-                .ident
-                .to_string()
-                .as_str()
-            {
-                "mobile_service" => mobile::expand,
-                "mobile_records" => records::expand,
-                "mobile_variants" => variants::expand,
-                "mobile_string_enums" => string_enums::expand,
-                "shared_api" => shared::expand,
-                _ => continue,
-            };
-            let file: syn::File = syn::parse2(expander.parse2(m.mac.tokens).unwrap()).unwrap();
-            for item in file.items {
-                let (name, result) = match item {
-                    Item::Fn(f) => {
-                        let output = f.sig.output;
-                        (f.sig.ident, quote!(#output))
-                    }
-                    Item::Struct(s) => {
-                        if s.ident == "RemoteCredential" {
-                            continue;
-                        }
-                        let fields = s.fields;
-                        (s.ident, quote!(#fields))
-                    }
-                    _ => continue,
-                };
-                assert!(
-                    exports
-                        .insert(name.to_string(), result.to_string())
-                        .is_none(),
-                    "duplicate export {name}"
-                );
+            if let Item::Macro(m) = item {
+                macros.push(m.mac);
             }
         }
     }
+    macros
+}
+
+fn mobile_macros() -> Vec<syn::Macro> {
+    binding_macros(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../my-reader-mobile/modules/my-reader-core/rust/src"),
+    )
 }
 
 #[test]
+fn shared_groups_are_mounted_once_per_platform_and_registered_with_their_runtime() {
+    let desktop = binding_macros(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../my-reader/src-tauri/src/commands"),
+    );
+    let mounted = |macros: Vec<syn::Macro>, platform: &str| {
+        let mut groups = HashSet::new();
+        for m in macros {
+            if m.path.segments.last().unwrap().ident != "shared_api" {
+                continue;
+            }
+            if platform == "desktop" {
+                let commands = shared::expand.parse2(m.tokens.clone()).unwrap();
+                assert_eq!(
+                    shared::registered.parse2(m.tokens.clone()).unwrap(),
+                    registry::functions(commands).unwrap()
+                );
+            }
+            (|input: syn::parse::ParseStream| {
+                assert_eq!(input.parse::<Ident>()?, platform);
+                for name in input.parse_terminated(|i| i.parse::<Ident>(), Token![,])? {
+                    assert!(
+                        groups.insert(name.to_string()),
+                        "duplicate {platform} group {name}"
+                    );
+                }
+                Ok(())
+            })
+            .parse2(m.tokens)
+            .unwrap();
+        }
+        groups
+    };
+    let mobile = mounted(mobile_macros(), "mobile");
+    assert!(mobile.contains("ordinary"));
+    assert_eq!(mobile, mounted(desktop, "desktop"));
+}
+
+// UniFFI combines modules in one namespace. Detect cross-module collisions and
+// credential leakage in the real declarations, including nested narration models.
+#[test]
 fn generated_jsi_namespace_is_unique_and_credentials_are_input_only() {
     let mut exports = BTreeMap::new();
-    mobile_exports(
-        &Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../my-reader-mobile/modules/my-reader-core/rust/src"),
-        &mut exports,
-    );
+    for m in mobile_macros() {
+        let expander = match m.path.segments.last().unwrap().ident.to_string().as_str() {
+            "mobile_service" => mobile::expand,
+            "mobile_records" => records::expand,
+            "mobile_variants" => variants::expand,
+            "shared_api" => shared::expand,
+            _ => continue,
+        };
+        let file: syn::File = syn::parse2(expander.parse2(m.tokens).unwrap()).unwrap();
+        for item in file.items {
+            let (name, result) = match item {
+                Item::Fn(f) => {
+                    let output = f.sig.output;
+                    (f.sig.ident, quote!(#output))
+                }
+                Item::Struct(s) => {
+                    if s.ident == "RemoteCredential" {
+                        continue;
+                    }
+                    let fields = s.fields;
+                    (s.ident, quote!(#fields))
+                }
+                _ => continue,
+            };
+            assert!(
+                exports
+                    .insert(name.to_string(), result.to_string())
+                    .is_none(),
+                "duplicate export {name}"
+            );
+        }
+    }
     for expected in [
         "library_remove",
         "reading_add_bookmark",
@@ -212,7 +246,6 @@ fn generated_jsi_namespace_is_unique_and_credentials_are_input_only() {
         "tts_change_usage",
         "llm_select_profile",
         "BookDetail",
-        "SidecarSyncMode",
     ] {
         assert!(exports.contains_key(expected), "missing export {expected}");
     }
@@ -328,4 +361,26 @@ fn shared_methods_fail_closed_for_missing_or_incompatible_adapters() {
     let unsafe_path = shared::Group::new("services/reading.rs", "reading", "ReadingService")
         .methods(quote!(list_favorite_book_ids;));
     assert!(unsafe_path.generate(&syn::parse_quote!(desktop)).is_err());
+}
+
+#[test]
+fn update_commands_use_the_platform_clock_and_exclude_installer_paths() {
+    let api: syn::File = syn::parse2(shared::expand.parse_str("desktop updater").unwrap()).unwrap();
+    let arities: BTreeMap<_, _> = api
+        .items
+        .into_iter()
+        .filter_map(|item| match item {
+            Item::Fn(f) => Some((f.sig.ident.to_string(), f.sig.inputs.len())),
+            _ => None,
+        })
+        .collect();
+    // Only the manual flag and the two user preferences come from JavaScript.
+    assert_eq!(arities["get_app_update"], 2);
+    assert_eq!(arities["check_app_update"], 3);
+    assert_eq!(arities["download_app_update"], 2);
+    assert_eq!(arities["set_app_update_preferences"], 4);
+    let unsafe_export = exports::group(&syn::parse_quote!(updater))
+        .unwrap()
+        .methods(quote!(installer_path;));
+    assert!(unsafe_export.generate(&syn::parse_quote!(desktop)).is_err());
 }

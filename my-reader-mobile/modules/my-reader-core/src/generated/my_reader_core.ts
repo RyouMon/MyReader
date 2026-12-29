@@ -11,6 +11,8 @@ import {
 } from "./my_reader_core-ffi";
 import {
   type Cursor as UniffiCursor,
+  type FfiConverter,
+  type RustBufferAllocator,
   type UniffiByteArray,
   AbstractFfiConverterByteArray,
   FfiConverterArray,
@@ -411,6 +413,180 @@ const FfiConverterTypeCharacterPassage = (() => {
   return new FFIConverter();
 })();
 
+/**
+ * Typealias from the type name used in the UDL file to the custom type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+export type DownloadTaskStatus =
+  | "queued"
+  | "starting"
+  | "downloading"
+  | "done"
+  | "error"
+  | "cancelled";
+
+// FfiConverter for DownloadTaskStatus
+const FfiConverterTypeDownloadTaskStatus = (() => {
+  type TsType = DownloadTaskStatus;
+  type FfiType = Uint8Array;
+  const intermediateConverter = FfiConverterString;
+  class FFIConverter implements FfiConverter<FfiType, TsType> {
+    lift(value: FfiType): TsType {
+      const intermediate = intermediateConverter.lift(value);
+      return intermediate as
+        | "queued"
+        | "starting"
+        | "downloading"
+        | "done"
+        | "error"
+        | "cancelled";
+    }
+    lower(value: TsType, alloc: RustBufferAllocator): FfiType {
+      const intermediate = value;
+      return intermediateConverter.lower(intermediate, alloc);
+    }
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
+      return intermediate as
+        | "queued"
+        | "starting"
+        | "downloading"
+        | "done"
+        | "error"
+        | "cancelled";
+    }
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
+      const intermediate = value;
+      intermediateConverter.writeIntoCursor(intermediate, c);
+    }
+    allocationSize(value: TsType): number {
+      const intermediate = value;
+      return intermediateConverter.allocationSize(intermediate);
+    }
+  }
+
+  return new FFIConverter();
+})();
+
+export type DownloadTask = {
+  id: string;
+  libraryId: string;
+  bookId?: string;
+  format?: string;
+  relativePath: string;
+  label: string;
+  status: DownloadTaskStatus;
+  progress: number;
+  error?: string;
+};
+
+/**
+ * Generated factory for {@link DownloadTask} record objects.
+ */
+export const DownloadTask = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<DownloadTask, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<DownloadTask>,
+  });
+})();
+
+const FfiConverterTypeDownloadTask = (() => {
+  type TypeName = DownloadTask;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        id: FfiConverterString.readFromCursor(c),
+        libraryId: FfiConverterString.readFromCursor(c),
+        bookId: FfiConverterOptionalString.readFromCursor(c),
+        format: FfiConverterOptionalString.readFromCursor(c),
+        relativePath: FfiConverterString.readFromCursor(c),
+        label: FfiConverterString.readFromCursor(c),
+        status: FfiConverterTypeDownloadTaskStatus.readFromCursor(c),
+        progress: FfiConverterFloat64.readFromCursor(c),
+        error: FfiConverterOptionalString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.libraryId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.bookId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.relativePath, c);
+      FfiConverterString.writeIntoCursor(value.label, c);
+      FfiConverterTypeDownloadTaskStatus.writeIntoCursor(value.status, c);
+      FfiConverterFloat64.writeIntoCursor(value.progress, c);
+      FfiConverterOptionalString.writeIntoCursor(value.error, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.id) +
+        FfiConverterString.allocationSize(value.libraryId) +
+        FfiConverterOptionalString.allocationSize(value.bookId) +
+        FfiConverterOptionalString.allocationSize(value.format) +
+        FfiConverterString.allocationSize(value.relativePath) +
+        FfiConverterString.allocationSize(value.label) +
+        FfiConverterTypeDownloadTaskStatus.allocationSize(value.status) +
+        FfiConverterFloat64.allocationSize(value.progress) +
+        FfiConverterOptionalString.allocationSize(value.error)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+export type EnqueuedDownloadTask = {
+  task: DownloadTask;
+  inserted: boolean;
+};
+
+/**
+ * Generated factory for {@link EnqueuedDownloadTask} record objects.
+ */
+export const EnqueuedDownloadTask = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<
+      EnqueuedDownloadTask,
+      ReturnType<typeof defaults>
+    >(defaults);
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<EnqueuedDownloadTask>,
+  });
+})();
+
+const FfiConverterTypeEnqueuedDownloadTask = (() => {
+  type TypeName = EnqueuedDownloadTask;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        task: FfiConverterTypeDownloadTask.readFromCursor(c),
+        inserted: FfiConverterBool.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterTypeDownloadTask.writeIntoCursor(value.task, c);
+      FfiConverterBool.writeIntoCursor(value.inserted, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterTypeDownloadTask.allocationSize(value.task) +
+        FfiConverterBool.allocationSize(value.inserted)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type LlmCredential = {
   profileId: string;
   profileRevision: number;
@@ -803,6 +979,305 @@ const FfiConverterTypeNarrationMergePlan = (() => {
         FfiConverterSequenceTypeNarrationMergeChoice.allocationSize(
           value.choices,
         )
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+export type NarrationVoice = {
+  engine: string;
+  profileId?: string;
+  voiceId: string;
+};
+
+/**
+ * Generated factory for {@link NarrationVoice} record objects.
+ */
+export const NarrationVoice = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<NarrationVoice, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<NarrationVoice>,
+  });
+})();
+
+const FfiConverterTypeNarrationVoice = (() => {
+  type TypeName = NarrationVoice;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        engine: FfiConverterString.readFromCursor(c),
+        profileId: FfiConverterOptionalString.readFromCursor(c),
+        voiceId: FfiConverterString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.engine, c);
+      FfiConverterOptionalString.writeIntoCursor(value.profileId, c);
+      FfiConverterString.writeIntoCursor(value.voiceId, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.engine) +
+        FfiConverterOptionalString.allocationSize(value.profileId) +
+        FfiConverterString.allocationSize(value.voiceId)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+export type TtsVoiceRef = NarrationVoice;
+// FfiConverter for TtsVoiceRef, a type alias for NarrationVoice.
+const FfiConverterTypeTtsVoiceRef = FfiConverterTypeNarrationVoice;
+
+export type NarrationSpeech = {
+  text: string;
+  startUtf16: number;
+  endUtf16: number;
+  voice: TtsVoiceRef;
+  instructions: string;
+};
+
+/**
+ * Generated factory for {@link NarrationSpeech} record objects.
+ */
+export const NarrationSpeech = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<NarrationSpeech, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<NarrationSpeech>,
+  });
+})();
+
+const FfiConverterTypeNarrationSpeech = (() => {
+  type TypeName = NarrationSpeech;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        text: FfiConverterString.readFromCursor(c),
+        startUtf16: FfiConverterUInt32.readFromCursor(c),
+        endUtf16: FfiConverterUInt32.readFromCursor(c),
+        voice: FfiConverterTypeTtsVoiceRef.readFromCursor(c),
+        instructions: FfiConverterString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.text, c);
+      FfiConverterUInt32.writeIntoCursor(value.startUtf16, c);
+      FfiConverterUInt32.writeIntoCursor(value.endUtf16, c);
+      FfiConverterTypeTtsVoiceRef.writeIntoCursor(value.voice, c);
+      FfiConverterString.writeIntoCursor(value.instructions, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.text) +
+        FfiConverterUInt32.allocationSize(value.startUtf16) +
+        FfiConverterUInt32.allocationSize(value.endUtf16) +
+        FfiConverterTypeTtsVoiceRef.allocationSize(value.voice) +
+        FfiConverterString.allocationSize(value.instructions)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+/**
+ * One resolved synthesis request, anchored to the original Readium source.
+ */
+export type NarrationPlanEntry = {
+  id: string;
+  sourceKey: string;
+  position: number;
+  characterId: string;
+  characterName: string;
+  speech: NarrationSpeech;
+};
+
+/**
+ * Generated factory for {@link NarrationPlanEntry} record objects.
+ */
+export const NarrationPlanEntry = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<NarrationPlanEntry, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<NarrationPlanEntry>,
+  });
+})();
+
+const FfiConverterTypeNarrationPlanEntry = (() => {
+  type TypeName = NarrationPlanEntry;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        id: FfiConverterString.readFromCursor(c),
+        sourceKey: FfiConverterString.readFromCursor(c),
+        position: FfiConverterFloat64.readFromCursor(c),
+        characterId: FfiConverterString.readFromCursor(c),
+        characterName: FfiConverterString.readFromCursor(c),
+        speech: FfiConverterTypeNarrationSpeech.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.sourceKey, c);
+      FfiConverterFloat64.writeIntoCursor(value.position, c);
+      FfiConverterString.writeIntoCursor(value.characterId, c);
+      FfiConverterString.writeIntoCursor(value.characterName, c);
+      FfiConverterTypeNarrationSpeech.writeIntoCursor(value.speech, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.id) +
+        FfiConverterString.allocationSize(value.sourceKey) +
+        FfiConverterFloat64.allocationSize(value.position) +
+        FfiConverterString.allocationSize(value.characterId) +
+        FfiConverterString.allocationSize(value.characterName) +
+        FfiConverterTypeNarrationSpeech.allocationSize(value.speech)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+export type TtsAudioFormat = string;
+// FfiConverter for TtsAudioFormat, a type alias for string.
+const FfiConverterTypeTtsAudioFormat = FfiConverterString;
+
+export type TtsVoice = {
+  id: string;
+  name?: string;
+  language: string;
+  gender?: string;
+};
+
+/**
+ * Generated factory for {@link TtsVoice} record objects.
+ */
+export const TtsVoice = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<TtsVoice, ReturnType<typeof defaults>>(defaults);
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<TtsVoice>,
+  });
+})();
+
+const FfiConverterTypeTtsVoice = (() => {
+  type TypeName = TtsVoice;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterOptionalString.readFromCursor(c),
+        language: FfiConverterString.readFromCursor(c),
+        gender: FfiConverterOptionalString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterOptionalString.writeIntoCursor(value.name, c);
+      FfiConverterString.writeIntoCursor(value.language, c);
+      FfiConverterOptionalString.writeIntoCursor(value.gender, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.id) +
+        FfiConverterOptionalString.allocationSize(value.name) +
+        FfiConverterString.allocationSize(value.language) +
+        FfiConverterOptionalString.allocationSize(value.gender)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+export type QwenTtsModel = {
+  id: string;
+  supportsInstructions: boolean;
+  voiceDiscovery: boolean;
+  audioFormats: Array<TtsAudioFormat>;
+  voices: Array<TtsVoice>;
+};
+
+/**
+ * Generated factory for {@link QwenTtsModel} record objects.
+ */
+export const QwenTtsModel = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<QwenTtsModel, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<QwenTtsModel>,
+  });
+})();
+
+const FfiConverterTypeQwenTtsModel = (() => {
+  type TypeName = QwenTtsModel;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        id: FfiConverterString.readFromCursor(c),
+        supportsInstructions: FfiConverterBool.readFromCursor(c),
+        voiceDiscovery: FfiConverterBool.readFromCursor(c),
+        audioFormats: FfiConverterSequenceTypeTtsAudioFormat.readFromCursor(c),
+        voices: FfiConverterSequenceTypeTtsVoice.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterBool.writeIntoCursor(value.supportsInstructions, c);
+      FfiConverterBool.writeIntoCursor(value.voiceDiscovery, c);
+      FfiConverterSequenceTypeTtsAudioFormat.writeIntoCursor(
+        value.audioFormats,
+        c,
+      );
+      FfiConverterSequenceTypeTtsVoice.writeIntoCursor(value.voices, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.id) +
+        FfiConverterBool.allocationSize(value.supportsInstructions) +
+        FfiConverterBool.allocationSize(value.voiceDiscovery) +
+        FfiConverterSequenceTypeTtsAudioFormat.allocationSize(
+          value.audioFormats,
+        ) +
+        FfiConverterSequenceTypeTtsVoice.allocationSize(value.voices)
       );
     }
   }
@@ -1219,57 +1694,6 @@ const FfiConverterTypeTtsSelectionUsage = (() => {
   return new FFIConverter();
 })();
 
-export type TtsVoice = {
-  id: string;
-  name?: string;
-  language: string;
-  gender?: string;
-};
-
-/**
- * Generated factory for {@link TtsVoice} record objects.
- */
-export const TtsVoice = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<TtsVoice, ReturnType<typeof defaults>>(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TtsVoice>,
-  });
-})();
-
-const FfiConverterTypeTtsVoice = (() => {
-  type TypeName = TtsVoice;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        id: FfiConverterString.readFromCursor(c),
-        name: FfiConverterOptionalString.readFromCursor(c),
-        language: FfiConverterString.readFromCursor(c),
-        gender: FfiConverterOptionalString.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.id, c);
-      FfiConverterOptionalString.writeIntoCursor(value.name, c);
-      FfiConverterString.writeIntoCursor(value.language, c);
-      FfiConverterOptionalString.writeIntoCursor(value.gender, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterOptionalString.allocationSize(value.name) +
-        FfiConverterString.allocationSize(value.language) +
-        FfiConverterOptionalString.allocationSize(value.gender)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 // Enum: CharacterDraftInput
 export enum CharacterDraftInput_Tags {
   Book = "Book",
@@ -1451,6 +1875,72 @@ const FfiConverterTypeCharacterDraftInput = (() => {
   return new FFIConverter();
 })();
 
+/**
+ * Typealias from the type name used in the UDL file to the custom type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+export type FileLocalState =
+  | "remote_only"
+  | "downloading"
+  | "present"
+  | "local_only"
+  | "dirty_push"
+  | "source_missing"
+  | "remote_delete_pending";
+
+// FfiConverter for FileLocalState
+const FfiConverterTypeFileLocalState = (() => {
+  type TsType = FileLocalState;
+  type FfiType = Uint8Array;
+  const intermediateConverter = FfiConverterString;
+  class FFIConverter implements FfiConverter<FfiType, TsType> {
+    lift(value: FfiType): TsType {
+      const intermediate = intermediateConverter.lift(value);
+      return intermediate as
+        | "remote_only"
+        | "downloading"
+        | "present"
+        | "local_only"
+        | "dirty_push"
+        | "source_missing"
+        | "remote_delete_pending";
+    }
+    lower(value: TsType, alloc: RustBufferAllocator): FfiType {
+      const intermediate = value;
+      return intermediateConverter.lower(intermediate, alloc);
+    }
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
+      return intermediate as
+        | "remote_only"
+        | "downloading"
+        | "present"
+        | "local_only"
+        | "dirty_push"
+        | "source_missing"
+        | "remote_delete_pending";
+    }
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
+      const intermediate = value;
+      intermediateConverter.writeIntoCursor(intermediate, c);
+    }
+    allocationSize(value: TsType): number {
+      const intermediate = value;
+      return intermediateConverter.allocationSize(intermediate);
+    }
+  }
+
+  return new FFIConverter();
+})();
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+export type LibrarySourceType = string;
+// FfiConverter for LibrarySourceType, a type alias for string.
+const FfiConverterTypeLibrarySourceType = FfiConverterString;
+
 // FfiConverter for Array<string>
 const FfiConverterSequenceString = new FfiConverterArray(FfiConverterString);
 
@@ -1473,6 +1963,16 @@ const FfiConverterOptionalTypeSecurityScopedBookmark = new FfiConverterOptional(
 // FfiConverter for Array<NarrationMergeChoice>
 const FfiConverterSequenceTypeNarrationMergeChoice = new FfiConverterArray(
   FfiConverterTypeNarrationMergeChoice,
+);
+
+// FfiConverter for Array<TtsAudioFormat>
+const FfiConverterSequenceTypeTtsAudioFormat = new FfiConverterArray(
+  FfiConverterTypeTtsAudioFormat,
+);
+
+// FfiConverter for Array<TtsVoice>
+const FfiConverterSequenceTypeTtsVoice = new FfiConverterArray(
+  FfiConverterTypeTtsVoice,
 );
 
 // FfiConverter for Map<string, string>
@@ -1531,20 +2031,31 @@ export default Object.freeze({
     FfiConverterTypeCharacterImportCandidate,
     FfiConverterTypeCharacterPassage,
     FfiConverterTypeCharacterSource,
+    FfiConverterTypeDownloadTask,
+    FfiConverterTypeDownloadTaskStatus,
+    FfiConverterTypeEnqueuedDownloadTask,
+    FfiConverterTypeFileLocalState,
+    FfiConverterTypeLibrarySourceType,
     FfiConverterTypeLlmCredential,
     FfiConverterTypeLlmModel,
     FfiConverterTypeLocalLibraryRequest,
     FfiConverterTypeManagedLocalLibraryRequest,
     FfiConverterTypeNarrationMergeChoice,
     FfiConverterTypeNarrationMergePlan,
+    FfiConverterTypeNarrationPlanEntry,
+    FfiConverterTypeNarrationSpeech,
+    FfiConverterTypeNarrationVoice,
+    FfiConverterTypeQwenTtsModel,
     FfiConverterTypeRemoteDirectoryEntry,
     FfiConverterTypeRemoteDownloadRequest,
     FfiConverterTypeRemoteLibraryRequest,
     FfiConverterTypeSecurityScopedBookmark,
+    FfiConverterTypeTtsAudioFormat,
     FfiConverterTypeTtsModelVoices,
     FfiConverterTypeTtsPlayback,
     FfiConverterTypeTtsProviderCapabilities,
     FfiConverterTypeTtsSelectionUsage,
     FfiConverterTypeTtsVoice,
+    FfiConverterTypeTtsVoiceRef,
   },
 });

@@ -16,8 +16,11 @@ enum Context {
 }
 
 pub fn expand(input: ParseStream) -> Result<TokenStream> {
-    let mut source = Source::read(input, "../../my-reader/src-tauri/src")?;
-    crate::library::resolve(&mut source)?;
+    let source = Source::read(input, "../../my-reader/src-tauri/src")?;
+    commands(input, source)
+}
+
+pub(super) fn commands(input: ParseStream, source: Source) -> Result<TokenStream> {
     let service: Ident = input.parse()?;
     input.parse::<Token![;]>()?;
     let key: Ident = input.parse()?;

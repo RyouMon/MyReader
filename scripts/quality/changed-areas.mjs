@@ -59,7 +59,7 @@ const patterns = {
     /^my-reader-core\//,
     /^my-reader\/src-tauri\//,
     /^my-reader-mobile\/modules\/my-reader-core\//,
-    // Named imports select the object adapters emitted by generate-named.mjs.
+    // Keep the Rust contract gate on changes to mobile clients of the generated bindings.
     /^my-reader-mobile\/src\/services\/core\/(?!.*\.test\.ts$)[^/]+\.ts$/,
     /^my-reader\/src\/lib\/tauri-specta\.ts$/,
     /^pnpm-lock\.yaml$/,

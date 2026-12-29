@@ -1,9 +1,7 @@
 use std::sync::LazyLock;
 
-use crate::{
-    types::{DownloadTask, EnqueuedDownloadTask},
-    CoreFfiError,
-};
+use crate::CoreFfiError;
+use my_reader_core::models::{DownloadTask, DownloadTaskRequest, EnqueuedDownloadTask};
 
 static DOWNLOAD_COORDINATOR: LazyLock<my_reader_core::api::content::DownloadCoordinator> =
     LazyLock::new(|| {
@@ -37,8 +35,8 @@ pub fn download_enqueue(
     relative_path: String,
     label: String,
 ) -> Result<EnqueuedDownloadTask, CoreFfiError> {
-    Ok(DOWNLOAD_COORDINATOR
-        .enqueue(my_reader_core::models::DownloadTaskRequest {
+    DOWNLOAD_COORDINATOR
+        .enqueue(DownloadTaskRequest {
             id,
             library_id,
             book_id,
@@ -47,8 +45,7 @@ pub fn download_enqueue(
             dedupe_key: None,
             label,
         })
-        .map_err(CoreFfiError::from_core)?
-        .into())
+        .map_err(CoreFfiError::from_core)
 }
 
 #[cfg(test)]
@@ -71,22 +68,28 @@ mod tests {
         let queued = enqueue("download-a");
         let id = queued.task.id;
         assert!(queued.inserted);
-        assert_eq!(queued.task.status.0, "queued");
+        assert_eq!(queued.task.status.as_str(), "queued");
         let duplicate = enqueue("download-b");
         assert!(!duplicate.inserted);
         assert_eq!(duplicate.task.id, id);
 
-        assert_eq!(download_claim(id.clone()).unwrap().status.0, "starting");
+        assert_eq!(
+            download_claim(id.clone()).unwrap().status.as_str(),
+            "starting"
+        );
         assert!(download_report_progress(id.clone(), 1.5, 3.0).is_err());
-        assert_eq!(download_list()[0].status.0, "starting");
+        assert_eq!(download_list()[0].status.as_str(), "starting");
         let progress = download_report_progress(id.clone(), 2., 4.)
             .unwrap()
             .unwrap();
-        assert_eq!(progress.status.0, "downloading");
+        assert_eq!(progress.status.as_str(), "downloading");
         assert_eq!(progress.progress, 0.5);
         assert!(download_cancel(id.clone()));
         assert!(download_find_active("queue-library".into(), "Book.epub".into()).is_none());
-        assert_eq!(download_complete(id.clone()).unwrap().status.0, "cancelled");
+        assert_eq!(
+            download_complete(id.clone()).unwrap().status.as_str(),
+            "cancelled"
+        );
         assert!(download_release(id));
     }
 }

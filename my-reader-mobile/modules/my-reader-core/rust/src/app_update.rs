@@ -48,7 +48,6 @@ my_reader_bindings::mobile_service! {
     "services/app_update/mod.rs";
     my_reader_core::api::app_update::AppUpdateService;
     receiver() => updater()?;
-    direct i64;
     app_update_installer_path = installer_path;
 }
 

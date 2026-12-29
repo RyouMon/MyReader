@@ -42,6 +42,7 @@ pub enum SyncStage {
     Complete,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct SyncProgress {
     pub stage: SyncStage,

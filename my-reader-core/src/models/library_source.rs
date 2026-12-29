@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 /// Storage backend recorded in the library registry. Keeping unknown strings
 /// avoids discarding a library when reading a config from another version.
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
+#[cfg_attr(feature = "desktop-bindings", specta(inline))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum LibrarySourceType {
@@ -13,6 +15,9 @@ pub enum LibrarySourceType {
     S3,
     Unknown(String),
 }
+
+#[cfg(feature = "mobile-bindings")]
+uniffi::custom_type!(LibrarySourceType, String);
 
 impl LibrarySourceType {
     pub fn as_str(&self) -> &str {

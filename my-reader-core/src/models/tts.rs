@@ -406,6 +406,7 @@ impl TtsProviderOptions {
     }
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "desktop-bindings", serde(rename = "QwenTtsModelDto"))]
@@ -430,6 +431,11 @@ pub enum TtsAudioFormat {
     Flac,
     Wav,
 }
+
+#[cfg(feature = "mobile-bindings")]
+uniffi::custom_type!(TtsAudioFormat, String, {
+    try_lift: |tag| Ok(serde_json::from_value(tag.into())?),
+});
 
 impl From<TtsAudioFormat> for String {
     fn from(format: TtsAudioFormat) -> Self {

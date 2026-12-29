@@ -236,16 +236,11 @@ impl SidecarSyncScheduler {
                     pulled = report.pulled,
                     "Completed scheduled sidecar sync"
                 );
+                let changed = report.pushed > 0 || report.pulled > 0;
                 if mode == SidecarSyncMode::Full {
-                    emit_sidecar_sync_completed(
-                        &self.app,
-                        &library_id,
-                        report.pushed,
-                        report.pulled,
-                        &report.reading_positions,
-                    );
+                    emit_sidecar_sync_completed(&self.app, &library_id, report);
                 }
-                status.finished(report.changed);
+                status.finished(changed);
                 let transition = self.coordinator.complete(&library_id, unix_epoch_millis());
                 self.spawn_transition(transition);
             }

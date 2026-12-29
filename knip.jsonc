@@ -27,6 +27,8 @@
         "src/app/**/*.{ts,tsx}",
         "modules/*/index.{ts,tsx}",
         "modules/*/src/index.{ts,tsx}",
+        // The generated named API is a second public entry alongside positional UniFFI calls.
+        "modules/my-reader-core/src/generated/named.ts",
         "plugins/*.{js,ts}",
         "scripts/*.mjs"
       ],

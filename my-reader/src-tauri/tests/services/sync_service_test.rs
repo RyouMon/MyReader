@@ -11,7 +11,7 @@ fn local_library(id: &str, original_path: &str) -> LibraryConfig {
         id: id.to_owned(),
         name: "Local".to_owned(),
         path: original_path.to_owned(),
-        source_type: Some("local".to_owned()),
+        source_type: Some("local".into()),
         data_source_id: None,
         source_path: None,
     }
@@ -23,7 +23,7 @@ fn remote_library(id: &str) -> LibraryConfig {
         id: id.to_owned(),
         name: "WebDAV".to_owned(),
         path: String::new(),
-        source_type: Some("webdav".to_owned()),
+        source_type: Some("webdav".into()),
         data_source_id: Some("missing-source".to_owned()),
         source_path: Some("/books".to_owned()),
     }

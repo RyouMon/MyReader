@@ -93,23 +93,44 @@ async fn ffi_preserves_book_identity_and_voice_settings_and_exact_fallback_text(
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].text, "Hi😀");
     assert_eq!(result[0].end_utf16, 4);
-    assert_eq!(result[0].voice.voice_id, "system-a");
-    let core_speech: core::NarrationSpeech = result[0].clone().try_into().unwrap();
-    assert_eq!(core_speech.start_utf16, 0);
+    assert_eq!(result[0].start_utf16, 0);
+    let voice =
+        <core::TtsVoiceRef as uniffi::Lower<crate::UniFfiTag>>::lower(result[0].voice.clone());
+    let voice = <NarrationVoice as uniffi::Lift<crate::UniFfiTag>>::try_lift(voice).unwrap();
+    assert_eq!(voice.engine, "system");
+    assert_eq!(voice.voice_id, "system-a");
+    assert_eq!(voice.profile_id, None);
     narration_cancel(root.clone(), 7.0).await.unwrap();
     assert!(narration_get_settings(root, 7.5).await.is_err());
 }
 
-#[test]
-fn ffi_rejects_unknown_voice_engines_and_keeps_import_provenance() {
-    for (engine, profile_id) in [("unknown", None), ("provider", None)] {
-        assert!(core::TtsVoiceRef::try_from(NarrationVoice {
-            engine: engine.into(),
-            profile_id,
-            voice_id: "a".into()
-        })
-        .is_err());
+#[tokio::test]
+async fn invalid_plan_voices_return_configuration_errors_before_opening_the_library() {
+    let directory = tempfile::tempdir().unwrap();
+    let library = directory.path().join("unopened");
+    for (engine, code) in [
+        ("unknown", "TTS_ENGINE_INVALID"),
+        ("provider", "TTS_PROFILE_REQUIRED"),
+    ] {
+        let result = narration_reading_plan(
+            library.display().to_string(),
+            directory.path().join("config.json").display().to_string(),
+            7.0,
+            "v".into(),
+            NarrationVoice {
+                engine: engine.into(),
+                profile_id: None,
+                voice_id: "a".into(),
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(CoreFfiError::Config(message)) if message == code));
     }
+    assert!(!library.exists());
+}
+
+#[test]
+fn ffi_keeps_import_provenance() {
     let candidate = core::CharacterImportCandidate {
         name: "Alice".into(),
         nicknames: vec!["A".into()],

@@ -1,6 +1,6 @@
 pub use my_reader_core::models::{
-    AppPreferences, BookIdentifier, LocalLibraryRequest, ManagedLocalLibraryRequest,
-    RemoteDirectoryEntry, RemoteLibraryRequest, SecurityScopedBookmark,
+    AppPreferences, BookIdentifier, FileLocalState, LibrarySourceType, LocalLibraryRequest,
+    ManagedLocalLibraryRequest, RemoteDirectoryEntry, RemoteLibraryRequest, SecurityScopedBookmark,
 };
 
 use my_reader_core::models;
@@ -14,22 +14,54 @@ pub struct ReaderLocatorJson(pub String);
 
 uniffi::custom_newtype!(ReaderLocatorJson, String);
 
-my_reader_bindings::mobile_string_enums! {
-    "models/download.rs";
-    output DownloadTaskStatus;
-    "models/file_local_state.rs";
-    open FileLocalState;
-    "models/sync.rs";
-    both SidecarSyncMode "sidecar sync mode";
-    input LibrarySyncScope "library sync scope";
-    both SyncFailureKind "sync failure kind";
-    "sync/scheduler.rs";
-    input SyncTiming = my_reader_core::api::sync::SyncTiming "sync timing";
+// Keep validation in the method body so unknown input returns CoreFfiError::Sync.
+macro_rules! sync_string_enums {
+    ($($name:ident => $core:path, $label:literal;)+) => {
+        $(
+            #[derive(Debug, Clone)]
+            pub struct $name(pub String);
+            uniffi::custom_newtype!($name, String);
+
+            impl TryFrom<$name> for $core {
+                type Error = CoreFfiError;
+
+                fn try_from(value: $name) -> Result<Self, Self::Error> {
+                    serde_json::from_value(value.0.clone().into()).map_err(|_| {
+                        CoreFfiError::sync(format!("Unsupported {}: {}", $label, value.0))
+                    })
+                }
+            }
+
+            impl From<$core> for $name {
+                fn from(value: $core) -> Self {
+                    let Ok(serde_json::Value::String(tag)) = serde_json::to_value(value)
+                    else { unreachable!("expected a string enum") };
+                    Self(tag)
+                }
+            }
+        )+
+
+        #[cfg(test)]
+        fn sync_enum_variants() -> Vec<(&'static str, Vec<String>)> {
+            use strum::VariantArray;
+            vec![$((stringify!($name), <$core>::VARIANTS.iter().map(|&variant| {
+                let wire = $name::from(variant);
+                assert_eq!(<$core>::try_from(wire.clone()).unwrap(), variant);
+                wire.0
+            }).collect())),+]
+        }
+    };
+}
+
+sync_string_enums! {
+    SidecarSyncMode => models::SidecarSyncMode, "sidecar sync mode";
+    LibrarySyncScope => models::LibrarySyncScope, "library sync scope";
+    SyncFailureKind => models::SyncFailureKind, "sync failure kind";
+    SyncTiming => my_reader_core::api::sync::SyncTiming, "sync timing";
 }
 
 my_reader_bindings::mobile_records! {
     "models/catalog.rs";
-    direct BookIdentifier;
     output PaginatedBooks;
     output BookEntry;
     output BookDetail;
@@ -59,12 +91,6 @@ my_reader_bindings::mobile_records! {
     output DownloadedFile;
     output BookCoverThumbnailCache;
     input BookCoverThumbnailCachePatch;
-}
-
-my_reader_bindings::mobile_records! {
-    "models/download.rs";
-    output DownloadTask;
-    output EnqueuedDownloadTask;
 }
 
 my_reader_bindings::mobile_records! {
@@ -115,9 +141,7 @@ my_reader_bindings::mobile_variants! {
 
 my_reader_bindings::mobile_records! {
     "models/app_config.rs";
-    direct SecurityScopedBookmark;
     map LibraryType => String;
-    map LibrarySourceType => String;
     both Library;
 }
 
@@ -322,17 +346,35 @@ mod tests {
     use super::{parse_library_type, required_i64, required_u64, JS_SAFE_INTEGER_MAX};
     use crate::CoreFfiError;
 
-    const UNIFFI_TOML: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/uniffi.toml");
+    const FFI_TOML: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/uniffi.toml");
+    const CORE_TOML: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../../my-reader-core/uniffi.toml"
+    );
     const ENUM_MARKER: &str =
         "# String enums generated from Core. Run pnpm core:generate-bindings.";
 
-    fn generated_toml(current: &str) -> String {
+    // Exercise the actual UniFFI String converter in both directions.
+    fn native_tag<T>(value: T) -> String
+    where
+        T: uniffi::FfiConverter<crate::UniFfiTag, FfiType = uniffi::RustBuffer>
+            + serde::Serialize
+            + Clone
+            + Eq
+            + std::fmt::Debug,
+    {
+        let raw = T::lower(value.clone());
+        let tag = <String as uniffi::Lift<crate::UniFfiTag>>::try_lift(raw).unwrap();
+        assert_eq!(serde_json::to_value(&value).unwrap(), tag);
+        let raw = <String as uniffi::Lower<crate::UniFfiTag>>::lower(tag.clone());
+        assert_eq!(T::try_lift(raw).unwrap(), value);
+        tag
+    }
+
+    fn generated_toml(header: &str, enums: Vec<(&str, Vec<String>)>) -> String {
         use std::fmt::Write;
-        let (header, _) = current
-            .split_once(ENUM_MARKER)
-            .expect("missing string enum marker in uniffi.toml");
         let mut config = format!("{header}{ENUM_MARKER}\n");
-        for (name, tags) in super::mobile_string_enum_variants() {
+        for (name, tags) in enums {
             let union = tags
                 .iter()
                 .map(|tag| {
@@ -349,25 +391,59 @@ mod tests {
         config
     }
 
-    #[test]
-    fn string_enums_match_core() {
-        let current = std::fs::read_to_string(UNIFFI_TOML)
+    fn generated_configs() -> [(&'static str, String); 2] {
+        use my_reader_core::models::{DownloadTaskStatus, FileLocalState};
+        use strum::{IntoEnumIterator, VariantArray};
+
+        let current = std::fs::read_to_string(FFI_TOML)
             .unwrap()
             .replace("\r\n", "\n");
-        assert_eq!(
-            current,
-            generated_toml(&current),
-            "Stale string enums. Run pnpm core:generate-bindings."
-        );
+        let (header, _) = current
+            .split_once(ENUM_MARKER)
+            .expect("missing string enum marker in uniffi.toml");
+        let downloads = DownloadTaskStatus::VARIANTS
+            .iter()
+            .copied()
+            .map(native_tag)
+            .collect();
+        let states = FileLocalState::iter().map(native_tag).collect();
+        let native = vec![
+            ("DownloadTaskStatus", downloads),
+            ("FileLocalState", states),
+        ];
+        [
+            (CORE_TOML, generated_toml("", native)),
+            (
+                FFI_TOML,
+                generated_toml(header, super::sync_enum_variants()),
+            ),
+        ]
+    }
+
+    #[test]
+    fn string_enums_match_core() {
+        for (path, generated) in generated_configs() {
+            let current = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+            assert_eq!(
+                current, generated,
+                "Stale {path}. Run pnpm core:generate-bindings."
+            );
+        }
+    }
+
+    #[test]
+    fn native_file_states_preserve_unknown_tags() {
+        let value = my_reader_core::models::FileLocalState::Unknown("future".into());
+        assert_eq!(native_tag(value), "future");
     }
 
     #[test]
     #[ignore = "explicitly regenerate UniFFI TypeScript custom types"]
     fn export_string_enums() {
-        let current = std::fs::read_to_string(UNIFFI_TOML).unwrap();
-        let generated = generated_toml(&current);
-        if generated != current {
-            std::fs::write(UNIFFI_TOML, generated).unwrap();
+        for (path, generated) in generated_configs() {
+            if std::fs::read_to_string(path).ok().as_ref() != Some(&generated) {
+                std::fs::write(path, generated).unwrap();
+            }
         }
     }
 
@@ -414,7 +490,7 @@ mod tests {
             "future_state",
         ] {
             let update = super::FileStateUpdate {
-                local_state: super::FileLocalState(wire.into()),
+                local_state: wire.into(),
                 local_sha256: None,
                 local_size: Some(42.0),
                 local_mtime: Some(1234.0),
@@ -430,7 +506,7 @@ mod tests {
                 updated_at: 1.25,
             };
             let native = super::FileState::from(core);
-            assert_eq!(native.local_state.0, wire);
+            assert_eq!(native.local_state.as_str(), wire);
             assert_eq!(
                 native.is_locally_available,
                 matches!(wire, "present" | "local_only" | "dirty_push")
@@ -454,7 +530,7 @@ mod tests {
             }))
             .unwrap();
             let native = super::Library::from(core.clone());
-            assert_eq!(native.source_type.as_deref(), wire);
+            assert_eq!(native.source_type.clone().map(native_tag).as_deref(), wire);
             assert_eq!(
                 my_reader_core::models::Library::try_from(native).unwrap(),
                 core

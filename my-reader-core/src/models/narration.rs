@@ -153,6 +153,7 @@ pub struct NarrationPlan {
     pub fallback: bool,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationSpeechDto"))]
@@ -166,6 +167,7 @@ pub struct NarrationSpeech {
 }
 
 /// One resolved synthesis request, anchored to the original Readium source.
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationPlanEntryDto"))]

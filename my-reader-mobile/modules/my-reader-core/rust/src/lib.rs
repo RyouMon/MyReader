@@ -95,6 +95,12 @@ pub enum CoreFfiError {
     DataSourceInUse(String),
 }
 
+impl From<my_reader_core::CoreError> for CoreFfiError {
+    fn from(error: my_reader_core::CoreError) -> Self {
+        Self::from_core(error)
+    }
+}
+
 impl From<std::convert::Infallible> for CoreFfiError {
     fn from(never: std::convert::Infallible) -> Self {
         match never {}

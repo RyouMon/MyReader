@@ -13,10 +13,8 @@ mod mobile;
 mod records;
 mod registry;
 mod shared;
-mod string_enums;
 #[cfg(test)]
 mod tests;
-mod updater;
 mod variants;
 mod wire;
 
@@ -198,9 +196,4 @@ fn parameter(arg: &syn::FnArg) -> Result<(&Ident, &Type)> {
         }
     }
     Err(Error::new_spanned(arg, "expected a named argument"))
-}
-
-#[proc_macro]
-pub fn mobile_string_enums(input: TokenStream) -> TokenStream {
-    expand(input, string_enums::expand)
 }

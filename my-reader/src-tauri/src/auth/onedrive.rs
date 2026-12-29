@@ -137,11 +137,13 @@ pub struct OnedriveUserInfo {
     pub email: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename = "OnedriveAuthResultDto", rename_all = "camelCase")]
 pub struct OnedriveAuthResult {
     pub access_token: String,
     pub refresh_token: String,
-    pub user_info: OnedriveUserInfo,
+    pub user_name: String,
+    pub user_email: Option<String>,
 }
 
 struct CachedToken {
@@ -288,7 +290,8 @@ impl OnedriveTokenManager {
         Ok(OnedriveAuthResult {
             access_token,
             refresh_token,
-            user_info,
+            user_name: user_info.display_name,
+            user_email: user_info.email,
         })
     }
 
@@ -1504,10 +1507,15 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(result.access_token, "access");
-        assert_eq!(result.refresh_token, "refresh");
-        assert_eq!(result.user_info.display_name, "Flow User");
-        assert_eq!(result.user_info.email, Some("flow@example.com".to_string()));
+        assert_eq!(
+            serde_json::to_value(result).unwrap(),
+            serde_json::json!({
+                "accessToken": "access",
+                "refreshToken": "refresh",
+                "userName": "Flow User",
+                "userEmail": "flow@example.com",
+            })
+        );
     }
 
     #[tokio::test]
