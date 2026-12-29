@@ -102,11 +102,28 @@ impl From<LlmProviderProfile> for LlmProvider {
     }
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "LlmProtocolDto"))]
 #[serde(rename_all = "camelCase")]
 pub enum LlmProtocol {
     ChatCompletions,
     Responses,
+}
+
+impl From<LlmProtocol> for String {
+    fn from(protocol: LlmProtocol) -> Self {
+        protocol.as_str().into()
+    }
+}
+
+impl LlmProtocol {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ChatCompletions => "chatCompletions",
+            Self::Responses => "responses",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -140,7 +157,18 @@ pub struct LlmMessage {
 }
 
 // Transient, request-scoped output; never persisted as conversation history.
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "desktop-bindings", derive(Serialize))]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(
+        rename = "LlmStreamEventDto",
+        tag = "kind",
+        content = "delta",
+        rename_all = "camelCase"
+    )
+)]
 pub enum LlmStreamEvent {
     Started,
     Reasoning(String),
@@ -150,6 +178,7 @@ pub enum LlmStreamEvent {
 pub type LlmProgress<'a> = &'a (dyn Fn(LlmStreamEvent) + Send + Sync + 'a);
 
 // Request-scoped only: never serialized into configuration or conversation history.
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 pub struct LlmCredential {
     pub profile_id: String,
     pub profile_revision: u32,

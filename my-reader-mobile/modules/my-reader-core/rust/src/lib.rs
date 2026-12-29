@@ -15,6 +15,7 @@ mod publication;
 mod reading;
 mod storage;
 mod sync;
+mod task_registry;
 mod tts;
 mod types;
 
@@ -88,6 +89,12 @@ pub enum CoreFfiError {
     DataSourceInUse(String),
 }
 
+impl From<std::convert::Infallible> for CoreFfiError {
+    fn from(never: std::convert::Infallible) -> Self {
+        match never {}
+    }
+}
+
 impl CoreFfiError {
     pub(crate) fn core(message: impl Into<String>) -> Self {
         Self::Core(message.into())
@@ -155,6 +162,7 @@ impl CoreFfiError {
 }
 
 uniffi::setup_scaffolding!();
+my_reader_core::uniffi_reexport_scaffolding!();
 
 #[cfg(test)]
 mod tests {

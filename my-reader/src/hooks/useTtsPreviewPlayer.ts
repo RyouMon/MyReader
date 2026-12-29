@@ -15,7 +15,10 @@ const PREVIEW_MIME_TYPES = [
 
 let stopActivePreview: (() => void) | null = null
 
-function finitePreference(value: number | null, fallback: number): number {
+function finitePreference(
+  value: number | null | undefined,
+  fallback: number,
+): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback
 }
 

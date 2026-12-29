@@ -95,6 +95,10 @@ export function patchLineMap(patch) {
 
 function sourcePath(source, packageDirectory) {
   const normalized = source.replaceAll("\\", "/")
+  // Jest paths are relative to the app. A module can share a workspace crate name.
+  if (packageDirectory && /^(?:\.\/)?modules\//.test(normalized)) {
+    return path.posix.join(packageDirectory, normalized)
+  }
   const repositoryPath = normalized.match(
     /(?:^|\/)((?:my-reader(?:-mobile|-core)?|packages)\/.*)$/,
   )?.[1]
@@ -234,11 +238,14 @@ function rustDeclarationOnly(source) {
     .replace(/#\[[\s\S]*?\]\s*/g, "")
     .replace(/\b(?:pub(?:\([^)]*\))?\s+)?mod\s+[A-Za-z_][A-Za-z0-9_]*\s*;/g, "")
     .replace(/\b(?:pub(?:\([^)]*\))?\s+)?use\s+[^;]+;/g, "")
+    // UniFFI emits its scaffolding in the dependency, with no local counters.
+    .replace(/^\s*uniffi::setup_scaffolding!\(\);\s*$/gm, "")
 
   const declaration =
     /\b(?:pub(?:\([^)]*\))?\s+)?(?<kind>struct|enum|union|mod)\s+[A-Za-z_][A-Za-z0-9_]*\b/g
-  let match
-  while ((match = declaration.exec(remaining))) {
+  for (;;) {
+    const match = declaration.exec(remaining)
+    if (!match) break
     const opening = remaining.indexOf("{", declaration.lastIndex)
     const semicolon = remaining.indexOf(";", declaration.lastIndex)
     if (opening < 0 || (semicolon >= 0 && semicolon < opening)) {
@@ -293,7 +300,7 @@ export function requireChangedSources(reported, changes, readSource) {
   for (const [file, added] of changes) {
     if (!added.size || reported.has(file)) continue
     if (
-      !/^(?:my-reader\/src(?:-tauri\/src)?\/|my-reader-core\/src\/|my-reader-mobile\/(?:src\/|modules\/.+\/(?:src|ios|rust\/src|android\/src\/main)\/)|packages\/[^/]+\/src\/)/.test(
+      !/^(?:my-reader\/src(?:-tauri\/src)?\/|my-reader-core\/(?:bindings\/)?src\/|my-reader-mobile\/(?:src\/|modules\/.+\/(?:src|ios|rust\/src|android\/src\/main)\/)|packages\/[^/]+\/src\/)/.test(
         file,
       )
     )

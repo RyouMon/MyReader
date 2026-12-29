@@ -25,6 +25,7 @@ include_directories(
 
 add_library(my-reader-core            SHARED
     ../cpp/my-reader-core.cpp
+    ../cpp/bindings/my_reader_core.cpp
     ../cpp/bindings/my_reader_core_ffi.cpp
     cpp-adapter.cpp
 )

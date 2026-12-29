@@ -8,9 +8,10 @@ use crate::{
     commands::{common, AppState},
     error::AppError,
     models::{DataSourceDto, WebdavFolderEntry},
+    services::datasource_service::DataSourceService,
 };
 use my_reader_core::{
-    api::datasource::DataSourceService,
+    api::datasource::DataSourceService as CoreDataSourceService,
     models::{DataSource, RemoteCredential},
 };
 use tauri::{AppHandle, State};
@@ -86,7 +87,6 @@ fn source_from_authorization(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn connect_cloud_source<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -196,8 +196,8 @@ pub async fn connect_cloud_source<R: tauri::Runtime>(
             _ => return Err(AppError::Config("DATASOURCE_TYPE_MISMATCH".into())),
         }
     }
-    let source = DataSourceService::prepare_for_upsert(&config_path, source)?;
-    DataSourceService::test_connection(&source, &credential).await?;
+    let source = CoreDataSourceService::prepare_for_upsert(&config_path, source)?;
+    CoreDataSourceService::test_connection(&source, &credential).await?;
     persist(&app, &state, source, &secrets, existing_id.is_some())
 }
 
@@ -237,7 +237,6 @@ mod tests {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn add_s3_source<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -331,8 +330,8 @@ pub async fn add_s3_source<R: tauri::Runtime>(
         secret_access_key: resolved_secret_key.clone(),
         session_token: resolved_session_token.clone(),
     };
-    let source = DataSourceService::prepare_for_upsert(&config_path, source)?;
-    DataSourceService::test_connection(&source, &credential).await?;
+    let source = CoreDataSourceService::prepare_for_upsert(&config_path, source)?;
+    CoreDataSourceService::test_connection(&source, &credential).await?;
     let mut secrets = BTreeMap::from([
         ("accessKeyId".into(), resolved_access_key),
         ("secretAccessKey".into(), resolved_secret_key),
@@ -351,7 +350,7 @@ fn persist<R: tauri::Runtime>(
     is_update: bool,
 ) -> Result<DataSourceDto, AppError> {
     let path = crate::config::config_path(&common::app_data_dir(app)?);
-    let mut source = DataSourceService::prepare_for_upsert(&path, source)?;
+    let mut source = CoreDataSourceService::prepare_for_upsert(&path, source)?;
     let account = format!("remote-{}", source.id());
     match &mut source {
         DataSource::Gdrive {
@@ -369,7 +368,7 @@ fn persist<R: tauri::Runtime>(
         _ => return Err(AppError::Config("UNSUPPORTED_CLOUD_SOURCE".into())),
     }
     credentials::save_remote_credentials(&account, secrets)?;
-    let next = match DataSourceService::upsert(&path, source.clone()) {
+    let next = match CoreDataSourceService::upsert(&path, source.clone()) {
         Ok(next) => next,
         Err(error) => {
             if !is_update {
@@ -386,42 +385,10 @@ fn persist<R: tauri::Runtime>(
     )))
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn remote_list_folders<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    path: String,
-) -> Result<Vec<WebdavFolderEntry>, AppError> {
-    let config = common::config_snapshot(&state);
-    let config_path = crate::config::config_path(&common::app_data_dir(&app)?);
-    crate::services::datasource_service::DataSourceService::list_webdav_folders(
-        &data_source_id,
-        &path,
-        &config_path,
-        &config,
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn remote_create_folder<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    parent_path: String,
-    name: String,
-) -> Result<WebdavFolderEntry, AppError> {
-    let config = common::config_snapshot(&state);
-    let config_path = crate::config::config_path(&common::app_data_dir(&app)?);
-    crate::services::datasource_service::DataSourceService::create_remote_folder(
-        &data_source_id,
-        &parent_path,
-        &name,
-        &config_path,
-        &config,
-    )
-    .await
+my_reader_bindings::desktop_service! {
+    "services/datasource_service.rs";
+    DataSourceService;
+    context library;
+    remote_list_folders = list_webdav_folders(rel_path => path);
+    remote_create_folder = create_remote_folder;
 }

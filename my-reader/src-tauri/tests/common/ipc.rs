@@ -68,7 +68,14 @@ pub fn invoke_raw(app: &TestApp, cmd: &str, args: Value) -> Result<Value, Comman
         cmd: cmd.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "http://tauri.localhost".parse().expect("static url parses"),
+        // Tauri matches local IPC requests against each platform's WebView origin.
+        url: if cfg!(any(windows, target_os = "android")) {
+            "http://tauri.localhost"
+        } else {
+            "tauri://localhost"
+        }
+        .parse()
+        .expect("static url parses"),
         body: args.into(),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_string(),

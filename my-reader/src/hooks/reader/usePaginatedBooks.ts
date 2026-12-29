@@ -1,18 +1,17 @@
 import {
-  catalogQuery,
   type CatalogToken,
+  catalogQuery,
 } from "@my-reader/tools/catalog-navigation"
-import { errorMessage } from "@/lib/error-presentation"
 import type { CalibreBook, PaginatedBooks } from "@my-reader/tools/types/book"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { ReadingProgressChangedEvent } from "@/hooks/queries/useReadingProgressQuery"
 import {
   SIDECAR_SYNC_COMPLETED_EVENT,
   type SidecarSyncCompletedEvent,
 } from "@/hooks/useSidecarSync"
+import { errorMessage } from "@/lib/error-presentation"
 import { api } from "@/lib/tauri-api"
+import { events, subscribe } from "@/lib/tauri-events"
 
 const EMPTY_TOKENS: CatalogToken[] = []
 const PAGE_SIZE = 100
@@ -186,27 +185,17 @@ export function usePaginatedBooks(
   useEffect(() => {
     if (!libraryId || sortBy !== "lastRead") return
 
-    let active = true
-    let unlisten: UnlistenFn | undefined
-
-    listen<ReadingProgressChangedEvent>("reading_progress", (event) => {
-      if (event.payload.libraryId !== libraryId) return
+    const unlisten = subscribe(events.readingProgress, (payload) => {
+      if (payload.libraryId !== libraryId) return
       if (progressRefreshTimerRef.current !== null) return
       progressRefreshTimerRef.current = window.setTimeout(() => {
         progressRefreshTimerRef.current = null
         refresh()
       }, 1000)
-    }).then((nextUnlisten) => {
-      if (active) {
-        unlisten = nextUnlisten
-      } else {
-        nextUnlisten()
-      }
     })
 
     return () => {
-      active = false
-      unlisten?.()
+      unlisten()
       if (progressRefreshTimerRef.current !== null) {
         window.clearTimeout(progressRefreshTimerRef.current)
         progressRefreshTimerRef.current = null

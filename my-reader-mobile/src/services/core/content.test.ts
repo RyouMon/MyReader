@@ -19,6 +19,7 @@ jest.mock("my-reader-core", () => ({
   contentInstallVerifiedDownloadedFile: jest.fn(),
   contentListCoverThumbnailCache: jest.fn(),
   contentListReadingFormats: jest.fn(),
+  contentMarkFileRemoteOnly: jest.fn(),
   contentMarkFileSourceMissing: jest.fn(),
   contentSetReadingFormat: jest.fn(),
   contentUpsertCoverThumbnailCache: jest.fn(),
@@ -31,16 +32,19 @@ import {
   contentInstallVerifiedDownloadedFile,
   contentListCoverThumbnailCache,
   contentListReadingFormats,
+  contentMarkFileRemoteOnly,
   contentMarkFileSourceMissing,
   contentSetReadingFormat,
   contentUpsertCoverThumbnailCache,
   contentUpsertFileState,
 } from "my-reader-core"
+import { invalidateFileStates } from "../query/invalidate-table"
 import {
   finalizeDownloadedFile,
   installVerifiedDownloadedFile,
   listBookCoverThumbnailCache,
   listBookReadingFormats,
+  markFileRemoteOnly,
   markFileSourceMissing,
   setBookReadingFormat,
   upsertBookCoverThumbnailCache,
@@ -162,6 +166,17 @@ describe("core content adapter", () => {
       "/sidecar",
       "Books/book/book.epub",
     )
+    expect(invalidateFileStates).toHaveBeenCalledWith(library.id)
+  })
+
+  it("keeps the cached file state when marking a file remote-only fails", async () => {
+    jest
+      .mocked(contentMarkFileRemoteOnly)
+      .mockRejectedValueOnce(new Error("write failed"))
+    await expect(markFileRemoteOnly(library, "book.epub")).rejects.toThrow(
+      "write failed",
+    )
+    expect(invalidateFileStates).not.toHaveBeenCalled()
   })
 
   it("should delegate cover manifest persistence when thumbnail is generated", async () => {

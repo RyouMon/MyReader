@@ -1,0 +1,222 @@
+use super::*;
+use std::collections::{BTreeMap, HashSet};
+use std::path::Path;
+use syn::parse::Parser;
+
+#[test]
+fn a_new_public_rust_method_is_not_automatically_exported() {
+    let input = r#""services/reading.rs"; my_reader_core::api::reading::ReadingService;
+        reading_get_position = get_reading_position(sidecar_root => sidecar_root_path);"#;
+    let api: syn::File = syn::parse2(mobile::expand.parse_str(input).unwrap()).unwrap();
+    let functions = api
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fn(f) => Some(&f.sig),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(functions.len(), 1);
+    assert_eq!(functions[0].ident, "reading_get_position");
+    let args = functions[0]
+        .inputs
+        .iter()
+        .map(|arg| {
+            let (name, ty) = parameter(arg).unwrap();
+            (name.to_string(), type_name(ty).unwrap().to_string())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        args,
+        [
+            ("sidecar_root_path".into(), "String".into()),
+            ("book_id".into(), "f64".into()),
+            ("format".into(), "String".into())
+        ]
+    );
+    assert!(mobile::expand
+        .parse_str(&input.replace("sidecar_root =>", "obsolete =>"))
+        .is_err());
+    assert!(mobile::expand
+        .parse_str(&input.replace("reading_get_position =", "sync reading_get_position ="))
+        .is_err());
+    assert!(mobile::expand
+        .parse_str(&input.replace("services/reading.rs", "../src/services/reading.rs"))
+        .is_err());
+}
+
+#[test]
+fn input_and_output_projections_cannot_be_silently_interchanged() {
+    assert!(records::expand
+        .parse_str(r#""models/catalog.rs"; input BookDetail;"#)
+        .is_err());
+    assert!(records::expand
+        .parse_str(
+            r#""models/content.rs"; both FileState with is_locally_available after local_state;"#
+        )
+        .is_err());
+    let source = Source {
+        ast: syn::parse_quote! {
+            pub struct PrivateData { pub id: String, token: String }
+            pub struct Service;
+            impl Service { fn token() -> String { unreachable!() } }
+        },
+        dependency: Tokens::new(),
+    };
+    assert!(source
+        .method(&syn::parse_quote!(Service), &syn::parse_quote!(token))
+        .is_err());
+    let mut record = records::Record::default();
+    assert!(record
+        .fields(
+            &source,
+            &wire::Mapping::default(),
+            &syn::parse_quote!(PrivateData),
+            wire::Direction::Output,
+            None
+        )
+        .is_err());
+}
+
+#[test]
+fn only_explicit_commands_are_registered_and_ambiguous_names_fail() {
+    for item in [
+        syn::parse_quote!(
+            pub fn internal_helper() {}
+        ),
+        syn::parse_quote!(
+            #[tauri::command]
+            fn private_command() {}
+        ),
+    ] {
+        assert!(registry::commands_in(item).unwrap().is_empty());
+    }
+    assert!(registry::expand.parse_str("book,book").is_err());
+    assert!(desktop::expand.parse_str(r#""services/book_service.rs"; BookService; context book; push get_books = get_library_books;"#).is_err());
+    let modules: syn::File = syn::parse_file(include_str!(
+        "../../../my-reader/src-tauri/src/commands/mod.rs"
+    ))
+    .unwrap();
+    let names = modules.items.iter().filter_map(|item| match item {
+        Item::Mod(m) if public(&m.vis) => Some(&m.ident),
+        _ => None,
+    });
+    let registered = registry::expand.parse2(quote!(#(#names),*)).unwrap();
+    let block: syn::Block = syn::parse2(registered).unwrap();
+    let Some(syn::Stmt::Expr(syn::Expr::Macro(call), _)) = block.stmts.last() else {
+        panic!("missing command registry")
+    };
+    let commands = syn::punctuated::Punctuated::<syn::Path, Token![,]>::parse_terminated
+        .parse2(call.mac.tokens.clone())
+        .unwrap();
+    let names = commands
+        .iter()
+        .map(|path| path.segments.last().unwrap().ident.to_string())
+        .collect::<HashSet<_>>();
+    for command in [
+        "add_reader_annotation",
+        "get_tts_config",
+        "remove_library",
+        "get_app_update",
+    ] {
+        assert!(names.contains(command));
+    }
+    for helper in ["register_library", "resolve_library", "installer_path"] {
+        assert!(!names.contains(helper));
+    }
+}
+
+// UniFFI combines modules in one namespace. Detect cross-module collisions and
+// credential leakage in the real declarations, including nested narration models.
+fn mobile_exports(dir: &Path, exports: &mut BTreeMap<String, String>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            mobile_exports(&path, exports);
+            continue;
+        }
+        if path.extension().is_none_or(|ext| ext != "rs") {
+            continue;
+        }
+        let source = syn::parse_file(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for item in source.items {
+            let Item::Macro(m) = item else {
+                continue;
+            };
+            let expander = match m
+                .mac
+                .path
+                .segments
+                .last()
+                .unwrap()
+                .ident
+                .to_string()
+                .as_str()
+            {
+                "mobile_service" => mobile::expand,
+                "mobile_records" => records::expand,
+                "mobile_variants" => variants::expand,
+                "config_queries" => config::expand,
+                _ => continue,
+            };
+            let file: syn::File = syn::parse2(expander.parse2(m.mac.tokens).unwrap()).unwrap();
+            for item in file.items {
+                let (name, result) = match item {
+                    Item::Fn(f) => {
+                        let output = f.sig.output;
+                        (f.sig.ident, quote!(#output))
+                    }
+                    Item::Struct(s) => {
+                        if s.ident == "RemoteCredential" {
+                            continue;
+                        }
+                        let fields = s.fields;
+                        (s.ident, quote!(#fields))
+                    }
+                    _ => continue,
+                };
+                assert!(
+                    exports
+                        .insert(name.to_string(), result.to_string())
+                        .is_none(),
+                    "duplicate export {name}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn generated_jsi_namespace_is_unique_and_credentials_are_input_only() {
+    let mut exports = BTreeMap::new();
+    mobile_exports(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../my-reader-mobile/modules/my-reader-core/rust/src"),
+        &mut exports,
+    );
+    for expected in [
+        "library_remove",
+        "reading_add_bookmark",
+        "app_update_check",
+        "tts_get_config",
+        "llm_select_profile",
+        "BookDetail",
+    ] {
+        assert!(exports.contains_key(expected));
+    }
+    for (name, output) in exports {
+        for private in [
+            "RemoteCredential",
+            "LibraryStorageConfig",
+            "LibraryAccess",
+            "LlmCredential",
+        ] {
+            assert!(
+                !output
+                    .split(|ch: char| !ch.is_alphanumeric())
+                    .any(|word| word == private),
+                "{name} exposes {private}"
+            );
+        }
+    }
+}

@@ -60,7 +60,7 @@ describe("cloud library consumers", () => {
 
   it.each(
     sources,
-  )("resolves signed $type cover requests asynchronously and passes the correct storage to sync", async (source) => {
+  )("resolves signed $type cover requests asynchronously and passes temporary credentials to sync", async (source) => {
     const library: Library = {
       id: "library",
       name: "Books",
@@ -88,30 +88,14 @@ describe("cloud library consumers", () => {
       ops?.resolveCoverUri?.(library, "Author/Book", false),
     ).resolves.toBeUndefined()
     expect(content).toHaveBeenCalledTimes(1)
-    const storage =
+    const credential =
       source.type === "s3"
-        ? {
-            kind: source.type,
-            endpoint: source.endpoint,
-            bucket: source.bucket,
-            region: source.region,
-            root: "/Books",
-            virtualHostStyle: false,
-            accessKeyId: "key",
-            secretAccessKey: "secret",
-          }
-        : {
-            kind: source.type,
-            root: "/Books",
-            rootFolderId: null,
-            accessToken: "temporary",
-          }
-    jest
-      .mocked(resolveRemoteBackend)
-      .mockResolvedValue({ backend, libraryStorage: storage })
+        ? { kind: source.type, accessKeyId: "key", secretAccessKey: "secret" }
+        : { kind: source.type, accessToken: "temporary" }
+    jest.mocked(resolveRemoteBackend).mockResolvedValue({ backend, credential })
     await expect(resolveSyncTarget(library, sources)).resolves.toEqual({
       backend,
-      libraryStorage: storage,
+      credential,
       dataSourceId: source.id,
       libraryId: library.id,
       libraryRootUri: "file:///cache/library",

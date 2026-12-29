@@ -7,7 +7,7 @@ use crate::asset_scope;
 use crate::cache;
 use crate::error::AppError;
 use crate::models::{AppConfig, LibraryConfig, LibraryInfo};
-use crate::utils::paths::{library_container_dir, library_root_path, library_sidecar_path};
+use crate::utils::paths::{library_catalog, library_container_dir, library_root_path};
 
 pub struct LibraryService;
 
@@ -18,15 +18,10 @@ impl LibraryService {
     ) -> Result<Vec<LibraryInfo>, AppError> {
         let mut infos = Vec::new();
         for lib in &config.libraries {
-            let content_root = library_root_path(lib, app_data_dir);
-            let sidecar_root = library_sidecar_path(lib, app_data_dir);
-            let book_count = my_reader_core::api::catalog::CatalogService::count_library_books(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
-            )
-            .await
-            .unwrap_or(0);
+            let book_count = library_catalog(lib, app_data_dir)
+                .count_library_books()
+                .await
+                .unwrap_or(0);
             infos.push(LibraryInfo {
                 id: lib.id.clone(),
                 name: lib.name.clone(),
@@ -377,14 +372,9 @@ impl LibraryService {
         }
 
         if lib.is_myreader() {
-            let content_root = library_root_path(lib, app_data_dir);
-            let sidecar_root = library_sidecar_path(lib, app_data_dir);
-            let books = my_reader_core::api::catalog::CatalogService::list_library_book_summaries(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
-            )
-            .await?;
+            let books = library_catalog(lib, app_data_dir)
+                .list_library_book_summaries()
+                .await?;
             let book_ids = books.iter().map(|book| book.id).collect::<Vec<_>>();
             cache::clear_orphaned_library_cache_files(id, &book_ids)?;
             return Ok(LibraryInfo {
@@ -431,22 +421,16 @@ impl LibraryService {
         id: &str,
         config: &mut AppConfig,
     ) -> Result<(), AppError> {
-        let container = library_container_dir(app_data_dir, id);
-        let removal = my_reader_core::api::close_library_database(
-            &container.join(".myreader").join("myreader.db"),
-        )
-        .await?;
         ensure_config(app_data_dir, config)?;
-        cache::clear_library_cache_files(id)?;
-        if container.exists() {
-            std::fs::remove_dir_all(&container)?;
-        }
         let core_config = my_reader_core::api::library::LibraryService::remove(
             &crate::config::config_path(app_data_dir),
             id,
-        )?;
+        )
+        .await?;
         config.apply_core_config(&core_config);
-        removal.commit();
+        if let Err(error) = cache::clear_library_cache_files(id) {
+            tracing::warn!(id, %error, "Failed to clear removed library's reader cache");
+        }
         Ok(())
     }
 
@@ -632,7 +616,7 @@ fn library_info_from_core(library: my_reader_core::models::Library) -> LibraryIn
         id: library.id,
         name: library.name,
         path: library.path,
-        library_type: library.library_type.into(),
+        library_type: library.library_type,
         book_count: usize::try_from(library.book_count).unwrap_or(usize::MAX),
         source_type: library.source_type.map(Into::into),
         data_source_id: library.data_source_id,

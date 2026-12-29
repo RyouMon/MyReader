@@ -25,10 +25,9 @@ use tauri::{App, Manager};
 use tokio::sync::RwLock;
 
 use my_reader_lib::auth::test_support::{use_test_backend, MemoryBackend, TestBackendGuard};
-use my_reader_lib::commands::book_reading_format as reading_format_commands;
-use my_reader_lib::commands::reading_statistics as reading_statistics_commands;
 use my_reader_lib::commands::AppState;
 use my_reader_lib::models::AppConfig;
+use my_reader_lib::services::app_update_service::DesktopAppUpdater;
 use my_reader_lib::services::download_service::DownloadService;
 use my_reader_lib::streamer::StreamerState;
 
@@ -52,123 +51,7 @@ impl TestApp {
         // One guard protects both the shared app directory and the process-wide
         // credentials. Taking separate locks in opposite orders deadlocked parallel tests.
         let credentials = use_test_backend(MemoryBackend::default());
-        // We route through `tauri_specta::collect_commands!` rather than
-        // `tauri::generate_handler!` because the former accepts the turbofish
-        // (`::<MockRuntime>`) syntax that `tauri::generate_handler!` rejects with
-        // "generic arguments in macro path".
-        let specta_builder = tauri_specta::Builder::<MockRuntime>::new()
-            .dangerously_cast_bigints_to_number()
-            .commands(tauri_specta::collect_commands![
-                my_reader_lib::commands::library::list_libraries::<MockRuntime>,
-                my_reader_lib::commands::source::list_data_sources,
-                my_reader_lib::commands::cloud_source::connect_cloud_source::<MockRuntime>,
-                my_reader_lib::commands::cloud_source::add_s3_source::<MockRuntime>,
-                my_reader_lib::commands::cloud_source::remote_list_folders::<MockRuntime>,
-                my_reader_lib::commands::cloud_source::remote_create_folder::<MockRuntime>,
-                my_reader_lib::commands::source::test_webdav_connection,
-                my_reader_lib::commands::library::add_library::<MockRuntime>,
-                my_reader_lib::commands::library::create_myreader_library::<MockRuntime>,
-                my_reader_lib::commands::library::add_webdav_library::<MockRuntime>,
-                my_reader_lib::commands::library::add_onedrive_library::<MockRuntime>,
-                my_reader_lib::commands::library::add_remote_library::<MockRuntime>,
-                my_reader_lib::commands::library::refresh_library::<MockRuntime>,
-                my_reader_lib::commands::library::refresh_webdav_library::<MockRuntime>,
-                my_reader_lib::commands::library::refresh_onedrive_library::<MockRuntime>,
-                my_reader_lib::commands::library::refresh_remote_library::<MockRuntime>,
-                my_reader_lib::commands::source::add_local_data_source::<MockRuntime>,
-                my_reader_lib::commands::source::add_webdav_data_source::<MockRuntime>,
-                my_reader_lib::commands::library::remove_library::<MockRuntime>,
-                my_reader_lib::commands::source::remove_data_source::<MockRuntime>,
-                my_reader_lib::commands::library::switch_library::<MockRuntime>,
-                my_reader_lib::commands::library::get_active_library_id,
-                my_reader_lib::commands::source::webdav_list_folders::<MockRuntime>,
-                my_reader_lib::commands::source::onedrive_start_auth,
-                my_reader_lib::commands::source::add_onedrive_data_source::<MockRuntime>,
-                my_reader_lib::commands::source::onedrive_list_folders::<MockRuntime>,
-                my_reader_lib::commands::book::get_books::<MockRuntime>,
-                my_reader_lib::commands::book::list_pending_book_uploads::<MockRuntime>,
-                my_reader_lib::commands::book::has_local_only_books::<MockRuntime>,
-                my_reader_lib::commands::book::get_books_page::<MockRuntime>,
-                my_reader_lib::commands::book::get_book_detail::<MockRuntime>,
-                my_reader_lib::commands::book::get_series_books::<MockRuntime>,
-                my_reader_lib::commands::book::import_book::<MockRuntime>,
-                my_reader_lib::commands::book::request_book_upload,
-                my_reader_lib::commands::book::update_book_metadata::<MockRuntime>,
-                my_reader_lib::commands::book::delete_book::<MockRuntime>,
-                my_reader_lib::commands::book_file::copy_book_file_path::<MockRuntime>,
-                my_reader_lib::commands::book_file::reveal_book_file::<MockRuntime>,
-                my_reader_lib::commands::book_file::save_book_file_as::<MockRuntime>,
-                reading_format_commands::list_book_reading_formats::<MockRuntime>,
-                reading_format_commands::set_book_reading_format::<MockRuntime>,
-                my_reader_lib::commands::favorite::list_favorite_book_ids::<MockRuntime>,
-                my_reader_lib::commands::favorite::add_favorite_book::<MockRuntime>,
-                my_reader_lib::commands::favorite::remove_favorite_book::<MockRuntime>,
-                my_reader_lib::commands::progress::get_reading_progress::<MockRuntime>,
-                my_reader_lib::commands::progress::list_reading_progress::<MockRuntime>,
-                my_reader_lib::commands::progress::set_reading_progress::<MockRuntime>,
-                my_reader_lib::commands::progress::list_reading_position_candidates::<MockRuntime>,
-                reading_statistics_commands::add_reading_session_interval::<MockRuntime>,
-                reading_statistics_commands::get_reading_statistics::<MockRuntime>,
-                my_reader_lib::commands::annotation::list_reader_annotations::<MockRuntime>,
-                my_reader_lib::commands::annotation::add_reader_annotation::<MockRuntime>,
-                my_reader_lib::commands::annotation::update_reader_annotation::<MockRuntime>,
-                my_reader_lib::commands::annotation::delete_reader_annotation::<MockRuntime>,
-                my_reader_lib::commands::bookmark::list_reader_bookmarks::<MockRuntime>,
-                my_reader_lib::commands::bookmark::add_reader_bookmark::<MockRuntime>,
-                my_reader_lib::commands::bookmark::delete_reader_bookmark::<MockRuntime>,
-                my_reader_lib::commands::reader::get_reader_ui_preferences,
-                my_reader_lib::commands::reader::set_reader_ui_preferences::<MockRuntime>,
-                my_reader_lib::commands::reader::prepare_book_source::<MockRuntime>,
-                my_reader_lib::commands::reader::write_epub_readium_manifest,
-                my_reader_lib::commands::reader::set_reader_traffic_lights_visible::<MockRuntime>,
-                my_reader_lib::commands::reader::close_book_streamer,
-                my_reader_lib::commands::tts::get_tts_config::<MockRuntime>,
-                my_reader_lib::commands::tts::get_tts_credential::<MockRuntime>,
-                my_reader_lib::commands::tts::get_tts_change_usage::<MockRuntime>,
-                my_reader_lib::commands::llm::get_llm_config::<MockRuntime>,
-                my_reader_lib::commands::llm::get_llm_credential::<MockRuntime>,
-                my_reader_lib::commands::llm::upsert_llm_profile::<MockRuntime>,
-                my_reader_lib::commands::llm::remove_llm_profile::<MockRuntime>,
-                my_reader_lib::commands::llm::select_llm_profile::<MockRuntime>,
-                my_reader_lib::commands::llm::list_llm_models::<MockRuntime>,
-                my_reader_lib::commands::llm::probe_llm_profile::<MockRuntime>,
-                my_reader_lib::commands::narration::get_book_narration::<MockRuntime>,
-                my_reader_lib::commands::narration::save_book_narration::<MockRuntime>,
-                my_reader_lib::commands::narration::cancel_book_narration::<MockRuntime>,
-                my_reader_lib::commands::narration::import_book_characters::<MockRuntime>,
-                my_reader_lib::commands::narration::search_book_character_sources::<MockRuntime>,
-                my_reader_lib::commands::narration::draft_book_characters::<MockRuntime>,
-                my_reader_lib::commands::narration::auto_cast_book_characters::<MockRuntime>,
-                my_reader_lib::commands::narration::prepare_book_narration::<MockRuntime>,
-                my_reader_lib::commands::narration::analyze_book_narration::<MockRuntime>,
-                my_reader_lib::commands::narration::get_book_reading_plan::<MockRuntime>,
-                my_reader_lib::commands::narration::clear_book_reading_plan::<MockRuntime>,
-                my_reader_lib::commands::narration::reassign_book_reading_plan_entry::<MockRuntime>,
-                my_reader_lib::commands::narration::preview_book_narration_merge::<MockRuntime>,
-                my_reader_lib::commands::narration::merge_book_narration::<MockRuntime>,
-                my_reader_lib::commands::tts::list_qwen_tts_models::<MockRuntime>,
-                my_reader_lib::commands::tts::discover_qwen_tts_voices::<MockRuntime>,
-                my_reader_lib::commands::tts::upsert_tts_profile::<MockRuntime>,
-                my_reader_lib::commands::tts::remove_tts_profile::<MockRuntime>,
-                my_reader_lib::commands::tts::set_tts_default_engine::<MockRuntime>,
-                my_reader_lib::commands::tts::set_tts_playback_preferences::<MockRuntime>,
-                my_reader_lib::commands::tts::set_tts_voice_for_language::<MockRuntime>,
-                my_reader_lib::commands::tts::set_tts_archetype_voice::<MockRuntime>,
-                my_reader_lib::commands::tts::get_tts_provider_capabilities::<MockRuntime>,
-                my_reader_lib::commands::tts::probe_tts_provider::<MockRuntime>,
-                my_reader_lib::commands::tts::discover_tts_models::<MockRuntime>,
-                my_reader_lib::commands::tts::discover_tts_voices::<MockRuntime>,
-                my_reader_lib::commands::tts::list_tts_voices::<MockRuntime>,
-                my_reader_lib::commands::tts::synthesize_tts::<MockRuntime>,
-                my_reader_lib::commands::tts::synthesize_tts_request::<MockRuntime>,
-                my_reader_lib::commands::tts::cancel_tts_synthesis,
-                my_reader_lib::commands::sync::sync_db_for_library::<MockRuntime>,
-                my_reader_lib::commands::download::check_book_file_state::<MockRuntime>,
-                my_reader_lib::commands::download::check_book_file_states::<MockRuntime>,
-                my_reader_lib::commands::download::download_book_file::<MockRuntime>,
-                my_reader_lib::commands::download::delete_local_book_file::<MockRuntime>,
-                my_reader_lib::commands::download::cancel_book_download::<MockRuntime>,
-            ]);
+        let specta_builder = my_reader_lib::specta_builder::<MockRuntime>();
 
         let mut context = mock_context(noop_assets());
         context.config_mut().identifier = TEST_APP_IDENTIFIER.into();
@@ -176,6 +59,9 @@ impl TestApp {
             .invoke_handler(specta_builder.invoke_handler())
             .build(context)
             .expect("mock app should build");
+        specta_builder
+            .mount_events(&app)
+            .expect("mock events should mount");
 
         // Wipe any state left behind by a previous TestApp using the same identifier.
         let dir = app
@@ -202,6 +88,7 @@ impl TestApp {
         app.manage::<AppState>(Mutex::new(config));
         app.manage(StreamerState::new(RwLock::new(HashMap::new())));
         app.manage(DownloadService::new());
+        app.manage(DesktopAppUpdater::default());
         app.manage(my_reader_lib::commands::tts::TtsSynthesisCoordinator::default());
 
         Self {

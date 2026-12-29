@@ -1,9 +1,9 @@
 import type { Library } from "@my-reader/tools/types/library"
 
-import { appConfigPath } from "@/src/services/core/app-config"
+import type { RemoteCredential } from "my-reader-core"
+import { libraryAccess } from "@/src/services/core/library-access"
 import {
   cancelSyncTask,
-  type LibraryStorageConfig,
   readSyncTaskProgress,
   readSyncTaskSidecarReport,
   releaseSyncTask,
@@ -35,7 +35,7 @@ export async function runCoreLibrarySync(input: {
   scope: LibrarySyncScope
   forceCalibre: boolean
   mode: SidecarSyncMode
-  storage: LibraryStorageConfig
+  credential?: RemoteCredential
   taskId?: string
   onProgress?: (progress: SyncTaskProgress) => void
   onSidecarComplete?: (report: SidecarSyncReport) => void
@@ -60,17 +60,18 @@ export async function runCoreLibrarySync(input: {
   }
   const sync = syncLibraryData({
     taskId,
-    configPath: appConfigPath,
+    access: libraryAccess(
+      input.library,
+      input.libraryRootUri,
+      input.credential,
+    ),
     sidecarRootPath: toNativeFilesystemPath(
       librarySidecarRootUri(input.library),
     ),
-    libraryRootPath: toNativeFilesystemPath(input.libraryRootUri),
-    libraryId: input.library.id,
     nowMs: input.nowMs,
     scope: input.scope,
     forceCalibre: input.forceCalibre,
     mode: input.mode,
-    storage: input.storage,
   })
   const resultTimer = setInterval(() => {
     publishProgress()

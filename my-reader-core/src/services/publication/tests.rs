@@ -34,8 +34,8 @@ async fn source_format_and_anchors_survive_cache_rebuilds() {
     assert_eq!(right.unwrap().directory, result.directory);
     assert!(result.parser_url.is_none());
     let original = fs::read(&source).unwrap();
-    let open =
-        || ZipArchive::new(fs::File::open(result.directory.join("book.webpub")).unwrap()).unwrap();
+    assert_eq!(result.package_path(), result.directory.join("book.webpub"));
+    let open = || ZipArchive::new(fs::File::open(result.package_path()).unwrap()).unwrap();
     let mut archive = open();
     let manifest: Value =
         serde_json::from_reader(archive.by_name("manifest.json").unwrap()).unwrap();
@@ -90,8 +90,7 @@ async fn decodes_utf16_and_legacy_chinese_text_from_archives() {
         fs::write(&source, data).unwrap();
         let result = prepare(&source, format, &cache).await.unwrap();
         assert!(result.parser_url.is_none());
-        let mut archive =
-            ZipArchive::new(fs::File::open(result.directory.join("book.webpub")).unwrap()).unwrap();
+        let mut archive = ZipArchive::new(fs::File::open(result.package_path()).unwrap()).unwrap();
         let manifest: Value =
             serde_json::from_reader(archive.by_name("manifest.json").unwrap()).unwrap();
         assert_eq!(manifest["metadata"]["language"], "zh-CN");

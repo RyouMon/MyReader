@@ -11,19 +11,11 @@ import {
 } from "my-reader-core"
 import { CredentialError, NetworkError } from "../../errors"
 import { invalidateCloudAccessToken } from "../auth/cloud"
-import { appConfigPath } from "../core/app-config"
+import { libraryAccess } from "../core/library-access"
 import { coreErrorKind } from "../core/error"
 import { resolveRemoteCredential } from "../core/remote-credentials"
-import {
-  type LibraryStorageConfig,
-  resolveLibraryStorage,
-  toCoreLibraryStorage,
-} from "../core/sync"
 import { libraryRootUri } from "../fs/library-paths"
-import {
-  parentDirectoryUriForFileUri,
-  toNativeFilesystemPath,
-} from "../fs/path"
+import { parentDirectoryUriForFileUri } from "../fs/path"
 import type { DownloadRequest, RemoteBackend, RemoteFileStat } from "./backend"
 
 /**
@@ -48,12 +40,12 @@ export class CoreRemoteBackend implements RemoteBackend {
   }
 
   async getAuthHeaders(): Promise<Record<string, string>> {
-    const storage = await this.resolveStorage()
+    const credential = await resolveRemoteCredential(this.source)
     if (
-      (storage.kind === "gdrive" || storage.kind === "dropbox") &&
-      storage.accessToken
+      (credential.kind === "gdrive" || credential.kind === "dropbox") &&
+      credential.accessToken
     ) {
-      return { Authorization: `Bearer ${storage.accessToken}` }
+      return { Authorization: `Bearer ${credential.accessToken}` }
     }
     return {}
   }
@@ -72,10 +64,7 @@ export class CoreRemoteBackend implements RemoteBackend {
 
   async statRemoteFile(remotePath: string): Promise<RemoteFileStat | null> {
     try {
-      const stat = await storageStat(
-        toCoreLibraryStorage(await this.resolveStorage()),
-        remotePath,
-      )
+      const stat = await storageStat(await this.access(), remotePath)
       return stat
         ? { etag: stat.etag, size: stat.size, mtimeMs: stat.mtimeMs }
         : null
@@ -86,12 +75,7 @@ export class CoreRemoteBackend implements RemoteBackend {
 
   async readBytes(remotePath: string): Promise<Uint8Array> {
     try {
-      return new Uint8Array(
-        await storageRead(
-          toCoreLibraryStorage(await this.resolveStorage()),
-          remotePath,
-        ),
-      )
+      return new Uint8Array(await storageRead(await this.access(), remotePath))
     } catch (error) {
       throw asNetworkError(error, remotePath, "read")
     }
@@ -99,11 +83,7 @@ export class CoreRemoteBackend implements RemoteBackend {
 
   async writeBytes(remotePath: string, bytes: Uint8Array): Promise<void> {
     try {
-      await storageWrite(
-        toCoreLibraryStorage(await this.resolveStorage()),
-        remotePath,
-        bytes.slice().buffer,
-      )
+      await storageWrite(await this.access(), remotePath, bytes.slice().buffer)
     } catch (error) {
       throw asNetworkError(error, remotePath, "write")
     }
@@ -111,10 +91,7 @@ export class CoreRemoteBackend implements RemoteBackend {
 
   async deleteRemote(remotePath: string): Promise<void> {
     try {
-      await storageDelete(
-        toCoreLibraryStorage(await this.resolveStorage()),
-        remotePath,
-      )
+      await storageDelete(await this.access(), remotePath)
     } catch (error) {
       throw asNetworkError(error, remotePath, "delete")
     }
@@ -122,10 +99,7 @@ export class CoreRemoteBackend implements RemoteBackend {
 
   async listRemote(prefix: string): Promise<string[]> {
     try {
-      return await storageList(
-        toCoreLibraryStorage(await this.resolveStorage()),
-        prefix,
-      )
+      return await storageList(await this.access(), prefix)
     } catch (error) {
       throw asNetworkError(error, prefix, "list")
     }
@@ -154,7 +128,7 @@ export class CoreRemoteBackend implements RemoteBackend {
   ): Promise<DownloadRequest> {
     try {
       const request = await storageDownloadRequest(
-        toCoreLibraryStorage(await this.resolveStorage()),
+        await this.access(),
         remotePath,
       )
       return {
@@ -185,14 +159,12 @@ export class CoreRemoteBackend implements RemoteBackend {
     return ""
   }
 
-  private async resolveStorage(): Promise<LibraryStorageConfig> {
-    const credential = await resolveRemoteCredential(this.source)
-    return resolveLibraryStorage({
-      configPath: appConfigPath,
-      libraryId: this.library.id,
-      localRootPath: toNativeFilesystemPath(libraryRootUri(this.library)),
-      credential,
-    })
+  private async access() {
+    return libraryAccess(
+      this.library,
+      libraryRootUri(this.library),
+      await resolveRemoteCredential(this.source),
+    )
   }
 }
 

@@ -12,6 +12,7 @@ import {
   importBookIntoLibrary,
   libraryQueryKeys,
   mapListRowsToBookItems,
+  refreshLibraryBookCount,
   updateBookMetadataInLibrary,
 } from "@/src/domain/library/catalog"
 import type { BookItem } from "@/src/domain/types"
@@ -24,7 +25,6 @@ import {
   createManagedLocalMyReaderLibrary as createManagedLocalMyReaderLibraryInCore,
   openLocalMyReaderLibrary as openLocalMyReaderLibraryInCore,
   removeAppLibrary,
-  replaceAppLibrary,
   switchAppLibrary,
 } from "@/src/services/core/app-config"
 import {
@@ -39,7 +39,6 @@ import {
 import { createExclusiveLibraryDirectory } from "@/src/services/fs/library-directory"
 import {
   librariesContainerRootUri,
-  libraryContainerRootUri,
   METADATA_DB_RELATIVE,
 } from "@/src/services/fs/library-paths"
 import { fileUriFor } from "@/src/services/fs/path"
@@ -47,7 +46,7 @@ import { queryClient } from "@/src/services/query/query-client"
 import { queryKeys } from "@/src/services/query/query-keys"
 import { useAppStore } from "@/src/store/app-store"
 import { excludeLocalLibrarySource } from "@/src/store/app-store.constants"
-import { scheduleIdleWork, uuid } from "@/src/utils/common"
+import { uuid } from "@/src/utils/common"
 
 import { bookExtensions } from "@my-reader/reader-formats"
 
@@ -363,15 +362,28 @@ export async function openRemoteExistingLibrary(
   }
 }
 
-async function persistLibraryBookCount(
-  library: Library,
-  bookCount: number,
-): Promise<void> {
-  const config = await replaceAppLibrary({
-    ...library,
-    bookCount: Math.max(0, bookCount),
-  })
-  applyLibraryConfig(config)
+const pendingBookCounts = new Map<string, symbol>()
+
+async function updateLibraryBookCount(library: Library): Promise<void> {
+  const request = Symbol()
+  pendingBookCounts.set(library.id, request)
+  try {
+    const bookCount = await refreshLibraryBookCount(library)
+    if (pendingBookCounts.get(library.id) !== request) return
+    const state = useAppStore.getState()
+    state.setLibraries(
+      state.libraries.map((current) =>
+        current.id === library.id ? { ...current, bookCount } : current,
+      ),
+    )
+  } catch (error) {
+    // The book mutation is already committed. Retrying it could duplicate an import.
+    console.warn("[library] book count refresh failed", error)
+  } finally {
+    if (pendingBookCounts.get(library.id) === request) {
+      pendingBookCounts.delete(library.id)
+    }
+  }
 }
 
 function selectedManagedLibrary(library?: Library | null): Library | null {
@@ -480,8 +492,12 @@ export async function importBookFromFile(
     })
     cacheImportedBook(targetLibrary, book)
     removePendingBookImport(targetLibrary.id, pendingImportId)
-    await persistLibraryBookCount(targetLibrary, targetLibrary.bookCount + 1)
-    if (useAppStore.getState().activeLibraryId !== targetLibrary.id) {
+    await updateLibraryBookCount(targetLibrary)
+    const { activeLibraryId, libraries } = useAppStore.getState()
+    if (
+      activeLibraryId !== targetLibrary.id &&
+      libraries.some((current) => current.id === targetLibrary.id)
+    ) {
       await switchActiveLibrary(targetLibrary.id)
     }
     return { library: targetLibrary, bookId: book.id }
@@ -557,52 +573,26 @@ export async function deleteManagedBook(
     current?.filter((book) => book.id !== String(bookId))
   queryClient.setQueryData<BookItem[]>(booksQueryKey, removeDeletedBook)
   queryClient.setQueryData<BookItem[]>(recentlyReadQueryKey, removeDeletedBook)
-  try {
-    await persistLibraryBookCount(library, library.bookCount - 1)
-  } finally {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: ["catalogNavigation", library.id],
-      }),
-      queryClient.invalidateQueries({ queryKey: booksQueryKey }),
-      queryClient.invalidateQueries({ queryKey: recentlyReadQueryKey }),
-    ])
-  }
-}
-
-function scheduleLibraryContainerRemoval(
-  id: string,
-  library: Library | undefined,
-): void {
-  if (!library) return
-
-  scheduleIdleWork(() => {
-    try {
-      const container = new Directory(libraryContainerRootUri(id))
-      if (container.exists) {
-        container.delete()
-      }
-    } catch (error) {
-      console.warn(`[removeLibrary] container cleanup failed (${id}):`, error)
-    }
-  })
+  await updateLibraryBookCount(library)
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: ["catalogNavigation", library.id],
+    }),
+    queryClient.invalidateQueries({ queryKey: booksQueryKey }),
+    queryClient.invalidateQueries({ queryKey: recentlyReadQueryKey }),
+  ])
 }
 
 /** Removes registration and app-owned files. External source files remain untouched. */
 export async function removeLibrary(id: string): Promise<void> {
-  const config = useAppStore.getState()
-  const removed = config.libraries.find((library) => library.id === id)
   const appConfig = await removeAppLibrary(id)
-
-  useAppStore.getState().setLibraries(appConfig.libraries)
-  useAppStore.getState().setActiveLibraryId(appConfig.activeLibraryId)
+  applyLibraryConfig(appConfig)
   useAppStore.getState().removeLibrarySyncStatus(id)
 
   queryClient.removeQueries({
     queryKey: libraryQueryKeys.books(id),
     exact: true,
   })
-  scheduleLibraryContainerRemoval(id, removed)
 }
 
 /** Switches the active library without blocking on sync. */

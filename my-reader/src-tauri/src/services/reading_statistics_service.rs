@@ -1,3 +1,4 @@
+use my_reader_core::models::ReadingStatistics;
 use std::path::Path;
 
 use crate::error::AppError;
@@ -45,22 +46,11 @@ impl ReadingStatisticsService {
         .await?;
         Ok(())
     }
+}
 
-    pub async fn get_reading_statistics_for_library(
-        app_data_dir: &Path,
-        config: &AppConfig,
-        library_id: Option<&str>,
-        start_day: &str,
-        end_day: &str,
-    ) -> Result<my_reader_core::models::ReadingStatistics, AppError> {
-        let library = LibraryService::resolve_library(library_id, config)?;
-        let stats = my_reader_core::api::reading::ReadingService::get_reading_statistics(
-            &library_sidecar_path(&library, app_data_dir),
-            &library_root_path(&library, app_data_dir),
-            start_day,
-            end_day,
-        )
-        .await?;
-        Ok(stats)
-    }
+my_reader_bindings::desktop_library! {
+    "services/reading.rs";
+    my_reader_core::api::reading::ReadingService;
+    impl ReadingStatisticsService;
+    get_reading_statistics_for_library = get_reading_statistics;
 }

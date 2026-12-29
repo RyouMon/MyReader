@@ -24,7 +24,7 @@ import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions
 import { openLlmSettings, openTtsProviderSettings } from "@/lib/settingsWindow"
 import { api } from "@/lib/tauri-api"
 import type {
-  TtsConfigDto,
+  TtsConfigDto_Serialize as TtsConfigDto,
   TtsPlaybackPreferencesDto,
 } from "@/lib/tauri-specta"
 import { notifyTtsConfigChanged } from "@/lib/tts/events"

@@ -519,17 +519,59 @@ impl LibraryService {
         Ok((state, next_library))
     }
 
-    pub fn replace(path: &Path, library: Library) -> Result<AppConfig, CoreError> {
-        config::ConfigService::replace_library(path, library)
-    }
+    /// Both platforms keep the app-owned container beside config.json. The
+    /// registered source path may point at the user's library or an old sandbox.
+    pub async fn remove(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
+        let container = crate::library::app_library_container(path, id)?;
+        let removal = crate::database::close_library_store(&container).await?;
+        let path = path.to_owned();
+        let id = id.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let current = config::ConfigService::load(&path)?.unwrap_or_else(AppConfig::empty);
+            if !current.libraries.iter().any(|library| library.id == id) {
+                return Ok(current);
+            }
+            if container.parent().is_some_and(Path::is_symlink) || container.is_symlink() {
+                return Err(CoreError::Config("LIBRARY_CONTAINER_PATH_INVALID".into()));
+            }
 
-    pub fn remove(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
-        config::ConfigService::remove_library(path, id)
+            let config = unregister_library(&path, &id, &container)?;
+            removal.commit();
+            Ok(config)
+        })
+        .await
+        .map_err(std::io::Error::other)?
     }
 
     pub fn switch(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
         config::ConfigService::switch_library(path, id)
     }
+}
+
+// Detach the container before unregistering. A failed config write must
+// leave the original books and database available for retry.
+fn unregister_library(path: &Path, id: &str, container: &Path) -> Result<AppConfig, CoreError> {
+    if !container.try_exists()? {
+        return config::ConfigService::remove_library(path, id);
+    }
+    if !container.is_dir() {
+        return Err(std::io::Error::from(std::io::ErrorKind::NotADirectory).into());
+    }
+    let staged = container.with_file_name(format!(".removing-{}", Uuid::new_v4()));
+    std::fs::rename(container, &staged)?;
+    let config = match config::ConfigService::remove_library(path, id) {
+        Ok(config) => config,
+        Err(error) => {
+            std::fs::rename(staged, container)?;
+            return Err(error);
+        }
+    };
+    tokio::task::spawn_blocking(move || {
+        if let Err(error) = std::fs::remove_dir_all(&staged) {
+            tracing::warn!(?staged, %error, "Failed to clean removed library");
+        }
+    });
+    Ok(config)
 }
 
 fn resolve_empty_library_root(value: &str) -> Result<(PathBuf, bool), CoreError> {
@@ -1032,6 +1074,99 @@ mod tests {
 
     use super::*;
 
+    #[tokio::test]
+    async fn remove_library_drains_transactions_and_is_idempotent_for_concurrent_callers() {
+        use sea_orm::TransactionTrait;
+
+        let app = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        let id = "旧书库 #1";
+        let container = app.path().join("libraries").join(id);
+        let source = app.path().join("external");
+        std::fs::create_dir(&source).unwrap();
+        std::fs::write(source.join("book.epub"), b"original").unwrap();
+        let config = serde_json::from_value(serde_json::json!({
+            "libraries": [{"id": id, "name": "Books", "path": source}],
+            "activeLibraryId": id,
+        }))
+        .unwrap();
+        config::ConfigService::save(&config_path, config).unwrap();
+        let context = LibraryContext::open(&container).await.unwrap();
+        let transaction = context.database().begin().await.unwrap();
+        let mut removal = Box::pin(LibraryService::remove(&config_path, id));
+        assert!(futures::poll!(removal.as_mut()).is_pending());
+        assert!(LibraryContext::open(&container).await.is_err());
+        transaction.commit().await.unwrap();
+        let (first, second) = tokio::join!(removal, LibraryService::remove(&config_path, id));
+        let state = first.unwrap();
+        assert_eq!(state, second.unwrap());
+        assert!(state.libraries.is_empty());
+        assert!(state.active_library_id.is_none());
+        assert!(context.database().ping().await.is_err());
+        assert!(LibraryContext::open(&container).await.is_err());
+        assert!(!container.exists());
+        assert_eq!(
+            std::fs::read(source.join("book.epub")).unwrap(),
+            b"original"
+        );
+    }
+
+    #[tokio::test]
+    async fn remove_library_never_deletes_unknown_or_traversal_paths() {
+        let app = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        let other = app.path().join("libraries/other");
+        std::fs::create_dir_all(&other).unwrap();
+        let config = config::ConfigService::save(&config_path, AppConfig::empty()).unwrap();
+        for id in ["", "..", "../other", "other/.", "..\\other", "/other"] {
+            assert!(matches!(
+                LibraryService::remove(&config_path, id).await,
+                Err(CoreError::Config(_))
+            ));
+        }
+        assert_eq!(
+            LibraryService::remove(&config_path, "other").await.unwrap(),
+            config
+        );
+        assert!(other.is_dir());
+    }
+
+    #[test]
+    fn remove_library_restores_the_container_if_config_cannot_be_updated() {
+        let app = tempfile::tempdir().unwrap();
+        let container = app.path().join("libraries/one");
+        std::fs::create_dir_all(&container).unwrap();
+        std::fs::write(container.join("book.epub"), b"original").unwrap();
+        let config_path = app.path().join("config.json");
+        std::fs::write(&config_path, b"invalid json").unwrap();
+        assert!(unregister_library(&config_path, "one", &container).is_err());
+        assert_eq!(
+            std::fs::read(container.join("book.epub")).unwrap(),
+            b"original"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn remove_library_rejects_a_linked_container_root() {
+        let app = tempfile::tempdir().unwrap();
+        let source = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        std::fs::create_dir(source.path().join("one")).unwrap();
+        std::os::unix::fs::symlink(source.path(), app.path().join("libraries")).unwrap();
+        let state = serde_json::from_value(serde_json::json!({
+            "libraries": [{"id": "one", "name": "Books", "path": source.path()}]
+        }))
+        .unwrap();
+        let saved = config::ConfigService::save(&config_path, state).unwrap();
+        assert!(LibraryService::remove(&config_path, "one").await.is_err());
+        assert_eq!(
+            config::ConfigService::load(&config_path).unwrap(),
+            Some(saved)
+        );
+        assert!(source.path().join("one").is_dir());
+    }
+
     #[test]
     fn marker_read_errors_only_report_missing_when_the_file_is_absent() {
         let directory = tempfile::tempdir().unwrap();
@@ -1293,7 +1428,7 @@ mod tests {
         let config_one = directory.path().join("device-one.json");
         let config_two = directory.path().join("device-two.json");
         let library_root = directory.path().join("Shared Library");
-        let sidecars_one = directory.path().join("device-one-sidecars");
+        let sidecars_one = directory.path().join("libraries");
         let sidecars_two = directory.path().join("device-two-sidecars");
         std::fs::create_dir_all(&sidecars_one).unwrap();
         std::fs::create_dir_all(&sidecars_two).unwrap();
@@ -1302,7 +1437,7 @@ mod tests {
             &config_one,
             LocalLibraryRequest {
                 library_root_path: library_root.to_string_lossy().into_owned(),
-                path: "file:///shared-library".into(),
+                path: library_root.display().to_string(),
                 source_path: None,
                 sidecar_container_parent_path: Some(sidecars_one.to_string_lossy().into_owned()),
                 name: Some("Shared Library".into()),
@@ -1316,22 +1451,23 @@ mod tests {
         .unwrap();
         let source_file = directory.path().join("book.epub");
         tokio::fs::write(&source_file, b"epub").await.unwrap();
-        crate::services::catalog::CatalogService::import_local_book(
-            &config_one,
-            &created.id,
-            &sidecars_one.join(&created.id),
-            &library_root,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_one.display().to_string(),
+            library_id: created.id.clone(),
+            sidecar_root_path: sidecars_one.join(&created.id).display().to_string(),
+            content_root_path: library_root.display().to_string(),
+        };
+        catalog
+            .import_local_book(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: None,
                 title: Some("Book".into()),
                 authors: vec!["Author".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         let operator = Operator::new(
             Fs::default().root(library_root.to_str().expect("temporary path is UTF-8")),
         )
@@ -1441,22 +1577,22 @@ mod tests {
         let sync_guard = sync_lock.lock().await;
         // Keep the lock held to prove staging is independent of sync. Allow slow file/SQLite
         // I/O on CI; the deadline only guards against a lock-order regression.
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: local_root.display().to_string(),
+            content_root_path: local_root.display().to_string(),
+        };
         let imported = tokio::time::timeout(
             std::time::Duration::from_secs(30),
-            crate::services::catalog::CatalogService::stage_remote_book_import(
-                &config_path,
-                &library.id,
-                &local_root,
-                &local_root,
-                crate::models::ImportBookRequest {
-                    source_file_path: source_file.to_string_lossy().into_owned(),
-                    source_file_name: None,
-                    title: None,
-                    authors: vec!["Ursula K. Le Guin".into()],
-                    recorded_at_ms: 200,
-                    consume_source_file: true,
-                },
-            ),
+            catalog.stage_remote_book_import(crate::models::ImportBookRequest {
+                source_file_path: source_file.to_string_lossy().into_owned(),
+                source_file_name: None,
+                title: None,
+                authors: vec!["Ursula K. Le Guin".into()],
+                recorded_at_ms: 200,
+                consume_source_file: true,
+            }),
         )
         .await
         .expect("remote import must not wait for the background sync lock")
@@ -1606,12 +1742,8 @@ mod tests {
         );
         std::fs::rename(&temporarily_missing_path, &local_book_path).unwrap();
 
-        crate::services::catalog::CatalogService::update_local_book_metadata(
-            &config_path,
-            &library.id,
-            &local_root,
-            &local_root,
-            crate::models::UpdateBookMetadataRequest {
+        catalog
+            .update_local_book_metadata(crate::models::UpdateBookMetadataRequest {
                 book_id: imported.id,
                 title: "The Dispossessed: An Ambiguous Utopia".into(),
                 authors: vec!["Ursula Le Guin".into()],
@@ -1621,10 +1753,9 @@ mod tests {
                 series_index: None,
                 publisher: None,
                 recorded_at_ms: 330,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
 
         let upload = crate::services::book_transfer::BookTransferService::upload_pending_books_with_operator(
             &local_root,
@@ -1741,35 +1872,27 @@ mod tests {
         tokio::fs::write(&source_file, b"epub-content")
             .await
             .unwrap();
-        let imported = crate::services::catalog::CatalogService::stage_remote_book_import(
-            &config_path,
-            &library.id,
-            &local_root,
-            &local_root,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: local_root.display().to_string(),
+            content_root_path: local_root.display().to_string(),
+        };
+        let imported = catalog
+            .stage_remote_book_import(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: Some("Readable Book.epub".into()),
                 title: None,
                 authors: vec!["Author".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         assert_eq!(imported.title, "Readable Book");
         let relative_path = format!("{}/Readable Book.epub", imported.path);
 
-        crate::services::catalog::CatalogService::delete_local_book(
-            &config_path,
-            &library.id,
-            &local_root,
-            &local_root,
-            imported.id,
-            300,
-        )
-        .await
-        .unwrap();
+        catalog.delete_local_book(imported.id, 300).await.unwrap();
         let report = crate::services::book_transfer::BookTransferService::upload_pending_books_with_operator(
             &local_root,
             &local_root,
@@ -1932,7 +2055,7 @@ mod tests {
             )
             .unwrap();
         }
-        let device_one_root = directory.path().join("device-one-libraries");
+        let device_one_root = directory.path().join("libraries");
         let request_one = RemoteLibraryRequest {
             data_source_id: "source".into(),
             source_path: "Books/Library".into(),
@@ -1955,22 +2078,23 @@ mod tests {
         let local_one = device_one_root.join(&library_one.id);
         let source_file = directory.path().join("The Dispossessed.cbz");
         write_cbz_fixture(&source_file);
-        let imported = crate::services::catalog::CatalogService::stage_remote_book_import(
-            &config_path_one,
-            &library_one.id,
-            &local_one,
-            &local_one,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path_one.display().to_string(),
+            library_id: library_one.id.clone(),
+            sidecar_root_path: local_one.display().to_string(),
+            content_root_path: local_one.display().to_string(),
+        };
+        let imported = catalog
+            .stage_remote_book_import(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: None,
                 title: None,
                 authors: vec!["Ursula K. Le Guin".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         crate::services::book_transfer::BookTransferService::upload_pending_books_with_operator(
             &local_one,
             &local_one,
@@ -2059,16 +2183,7 @@ mod tests {
         .await
         .unwrap();
 
-        crate::services::catalog::CatalogService::delete_local_book(
-            &config_path_one,
-            &library_one.id,
-            &local_one,
-            &local_one,
-            imported.id,
-            500,
-        )
-        .await
-        .unwrap();
+        catalog.delete_local_book(imported.id, 500).await.unwrap();
         assert!(scoped_operator.exists(&relative_path).await.unwrap());
         crate::services::sync::SyncService::sync_sidecar_with_operator(
             &local_one,

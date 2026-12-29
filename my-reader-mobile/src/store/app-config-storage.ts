@@ -77,20 +77,32 @@ function withCommonPreferences(config: AppConfigSnapshot): string {
 }
 
 export function createAppConfigStorage(): StateStorage {
+  // Zustand can issue another update before the previous native write settles.
+  let pending = Promise.resolve()
+  function persist(...args: Parameters<typeof writeMobileAppConfig>) {
+    const write = pending.then(async () => {
+      await writeMobileAppConfig(...args)
+    })
+    // Report the failure to its caller without poisoning later saves.
+    pending = write.catch(() => {})
+    return write
+  }
+
   return {
     async getItem() {
+      await pending
       const config = await initializeAppConfig(emptyInitialConfig)
       return withCommonPreferences(config)
     },
     async setItem(_name, value) {
       const envelope = parseEnvelope(value)
-      await writeMobileAppConfig(
+      await persist(
         preferencesFromEnvelope(envelope),
         withoutCommonPreferences(envelope),
       )
     },
     async removeItem() {
-      await writeMobileAppConfig(
+      await persist(
         {
           theme: "system",
           language: "system",

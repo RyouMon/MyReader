@@ -50,3 +50,5 @@
 | [ADR-0021](./0021-support-myreader-managed-libraries.md) | 复用 Calibre 书目结构支持独立的 MyReader 可写书库 | 已实施 | 2026-07-31 |
 | [ADR-0022](./0022-adopt-readium-tts-and-core-provider-architecture.md) | 采用 Readium TTS 会话与 MyReaderCore 推理供应商架构 | 已接受，部分实施 | 2026-08-22 |
 | [ADR-0023](./0023-session-reading-navigation-history.md) | 用会话导航历史承接阅读跳转与远端位置 | 已接受 | 2026-10-12 |
+| [ADR-0024](./0024-llm-book-narration-in-core.md) | 在 Rust Core 中编排书籍人物朗读 | 已接受 | 2026-10-24 |
+| [ADR-0025](./0025-shared-rust-api-bindings.md) | 由 Rust 公开契约生成桌面和移动接口 | 已实施 | 2026-12-29 |

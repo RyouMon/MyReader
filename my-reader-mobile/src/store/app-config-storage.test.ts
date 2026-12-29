@@ -95,6 +95,32 @@ describe("app config storage", () => {
     )
   })
 
+  it("serializes writes and allows a queued reset after a failed save", async () => {
+    const storage = createAppConfigStorage()
+    const write = jest.mocked(writeMobileAppConfig)
+    let fail!: (error: Error) => void
+    write.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject
+        }),
+    )
+    write.mockResolvedValueOnce(config)
+
+    const save = storage.setItem("mobile", JSON.stringify({ state: {} }))
+    const reset = storage.removeItem("mobile")
+    await Promise.resolve()
+    expect(write).toHaveBeenCalledTimes(1)
+    fail(new Error("disk full"))
+    await expect(save).rejects.toThrow("disk full")
+    await reset
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(write).toHaveBeenLastCalledWith(
+      { theme: "system", language: "system" },
+      null,
+    )
+  })
+
   it("should reset persisted fields when mobile storage is removed", async () => {
     jest.mocked(writeMobileAppConfig).mockResolvedValue({
       ...config,

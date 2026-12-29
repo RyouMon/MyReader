@@ -91,6 +91,28 @@ test("unreported changed product sources fail instead of silently becoming N/A",
   )
 })
 
+test("UniFFI scaffolding is declarative while generator and adapter code require coverage", () => {
+  const root = "my-reader-core/src/lib.rs"
+  const declarations = `#[cfg(feature = "mobile-bindings")]
+uniffi::setup_scaffolding!();
+pub mod services;`
+  const changes = new Map([[root, new Set([2])]])
+  assert.doesNotThrow(() =>
+    requireChangedSources(new Set(), changes, () => declarations),
+  )
+  for (const file of [root, "my-reader-core/bindings/src/mobile.rs"]) {
+    assert.throws(
+      () =>
+        requireChangedSources(
+          new Set(),
+          new Map([[file, new Set([4])]]),
+          () => `${declarations}\npub fn generate() {}`,
+        ),
+      /no coverage report/,
+    )
+  }
+})
+
 test("multiline declarations need no counters but executable code still requires a report", () => {
   const fixtures = new Map([
     [
@@ -319,6 +341,14 @@ test("runner-specific paths normalize to the same repository source", () => {
     sharingPatch,
   )
   assert.deepEqual([...js.keys()], ["packages/fonts/src/index.ts"])
+  const moduleEntry = "modules/my-reader-core/src/index.ts"
+  const mobile = normalizeCoverage(
+    parseLcov(record(moduleEntry)),
+    "js",
+    "my-reader-mobile",
+    sharingPatch,
+  )
+  assert.deepEqual([...mobile.keys()], [`my-reader-mobile/${moduleEntry}`])
 })
 
 test("patched native dependency coverage maps only authored additions to reviewable patch lines", () => {

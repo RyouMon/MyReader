@@ -3,7 +3,7 @@ use crate::commands::PreparedBookSource;
 use crate::error::AppError;
 use crate::models::{AppConfig, LibraryConfig};
 use crate::reader_ui_prefs::ReaderUiPreferences;
-use crate::utils::paths::{compute_book_relative_path, library_root_path, library_sidecar_path};
+use crate::utils::paths::{compute_book_relative_path, library_catalog};
 
 use std::path::Path;
 
@@ -16,29 +16,23 @@ impl ReaderService {
         book_id: i64,
         format: &str,
     ) -> Result<PreparedBookSource, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        let book_format = my_reader_core::api::catalog::CatalogService::get_library_book_format(
-            lib.library_type.into(),
-            &sidecar_root,
-            &content_root,
-            book_id,
-            format,
-        )
-        .await?
-        .ok_or_else(|| {
-            AppError::NotFound(format!(
-                "BOOK_FORMAT_NOT_FOUND: book={book_id}, format={format}"
-            ))
-        })?;
+        let catalog = library_catalog(lib, app_data_dir);
+        let book_format = catalog
+            .get_library_book_format(book_id, format)
+            .await?
+            .ok_or_else(|| {
+                AppError::NotFound(format!(
+                    "BOOK_FORMAT_NOT_FOUND: book={book_id}, format={format}"
+                ))
+            })?;
         Self::prepare_resolved_book_source(
             &lib.id,
-            &content_root,
-            Some(&sidecar_root),
+            &catalog.content_root,
+            Some(&catalog.sidecar_root),
             lib.is_remote(),
             book_id,
             format,
-            content_root.join(book_format.relative_path),
+            catalog.content_root.join(book_format.relative_path),
         )
         .await
     }

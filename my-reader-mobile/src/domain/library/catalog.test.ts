@@ -11,12 +11,6 @@ const mockListLibraryBooks = jest.fn()
 const mockRefreshRemoteLibrary = jest.fn()
 const mockImportRemoteBook = jest.fn()
 const mockRequestPendingBookUploads = jest.fn()
-const mockWithLocalLibraryContentRoot = jest.fn(
-  async (
-    _library: Library,
-    operation: (libraryRootUri: string) => Promise<unknown>,
-  ) => operation("file:///documents/libraries/library-1"),
-)
 
 jest.mock("expo-file-system", () => ({
   Directory: jest.fn(),
@@ -33,6 +27,10 @@ jest.mock("../../services/core/remote", () => ({
 }))
 
 jest.mock("../../services/core/catalog", () => ({
+  withLibraryCatalog: (
+    library: Library,
+    operation: (context: unknown) => Promise<unknown>,
+  ) => operation({ libraryId: library.id }),
   importRemoteBook: (...args: unknown[]) => mockImportRemoteBook(...args),
   listLibraryBooks: (...args: unknown[]) => mockListLibraryBooks(...args),
 }))
@@ -43,10 +41,7 @@ jest.mock("@/src/domain/sync/book-upload-store", () => ({
 }))
 
 jest.mock("../../services/fs/local-library-content", () => ({
-  withLocalLibraryContentRoot: (
-    library: Library,
-    operation: (libraryRootUri: string) => Promise<unknown>,
-  ) => mockWithLocalLibraryContentRoot(library, operation),
+  withLocalLibraryContentRoot: jest.fn(),
 }))
 
 jest.mock("@/src/services/fs/library-paths", () => ({
@@ -85,11 +80,7 @@ describe("fetchBooks", () => {
     await expect(fetchBooks(library, [])).resolves.toEqual([])
 
     expect(mockRefreshRemoteLibrary).not.toHaveBeenCalled()
-    expect(mockListLibraryBooks).toHaveBeenCalledWith(
-      library,
-      "file:///documents/libraries/library-1",
-      "file:///documents/libraries/library-1",
-    )
+    expect(mockListLibraryBooks).toHaveBeenCalledWith({ libraryId: library.id })
   })
 
   it("should refresh through core when remote Calibre metadata is missing", async () => {
@@ -116,11 +107,7 @@ describe("fetchBooks", () => {
     await expect(fetchBooks(library, [source])).resolves.toEqual([])
 
     expect(mockRefreshRemoteLibrary).toHaveBeenCalledWith(library, source)
-    expect(mockListLibraryBooks).toHaveBeenCalledWith(
-      library,
-      "file:///documents/libraries/library-1",
-      "file:///documents/libraries/library-1",
-    )
+    expect(mockListLibraryBooks).toHaveBeenCalledWith({ libraryId: library.id })
   })
 })
 
@@ -189,9 +176,7 @@ describe("importBookIntoLibrary", () => {
     ).resolves.toEqual({ id: 42, uuid: "book-uuid" })
 
     expect(mockImportRemoteBook).toHaveBeenCalledWith(
-      library,
-      "file:///documents/libraries/library-1",
-      "file:///documents/libraries/library-1",
+      { libraryId: library.id },
       {
         sourceFileUri: "file:///inbox/Earthsea.epub",
         sourceFileName: "Earthsea.epub",

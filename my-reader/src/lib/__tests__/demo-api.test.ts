@@ -1,10 +1,49 @@
-import { afterEach, describe, expect, it } from "vitest"
-import { demoCommands } from "../demo-api"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { createDemoCommands, demoCommands } from "../demo-api"
+import { commands } from "../tauri-specta"
 
 const DEFAULT_LIBRARY_ID = "demo-library"
 
 afterEach(async () => {
   await demoCommands.switchLibrary(DEFAULT_LIBRARY_ID)
+})
+
+it("never invokes a native command when a demo implementation is missing", async () => {
+  const downloadAppUpdate = vi.fn()
+  const demo = createDemoCommands({ ...commands, downloadAppUpdate })
+  await expect(demo.downloadAppUpdate()).rejects.toThrow("downloadAppUpdate")
+  expect(downloadAppUpdate).not.toHaveBeenCalled()
+})
+
+it("can browse a demo facet and filter the result before pagination", async () => {
+  const demo = createDemoCommands(commands)
+  const navigation = await demo.getCatalogNavigation(DEFAULT_LIBRARY_ID)
+  if (navigation.status !== "ok") throw navigation.error
+  const series = navigation.data.series[0]!
+  const bookId = series.covers[0]!.id
+  const query = {
+    authors: [],
+    tags: [],
+    series: [series.name],
+    bookIds: [bookId],
+    offset: 0,
+    limit: 1,
+  }
+  await expect(
+    demo.queryCatalogBooks(DEFAULT_LIBRARY_ID, query),
+  ).resolves.toMatchObject({
+    status: "ok",
+    data: { total: 1, items: [{ id: bookId }] },
+  })
+  await expect(
+    demo.queryCatalogBooks(DEFAULT_LIBRARY_ID, { ...query, tags: ["missing"] }),
+  ).resolves.toEqual({ status: "ok", data: { total: 0, items: [] } })
+  await expect(
+    demo.queryCatalogBooks(DEFAULT_LIBRARY_ID, { ...query, offset: 1 }),
+  ).resolves.toEqual({
+    status: "ok",
+    data: { total: 1, items: [] },
+  })
 })
 
 describe("demo bookmark commands", () => {

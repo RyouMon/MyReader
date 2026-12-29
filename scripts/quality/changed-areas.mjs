@@ -58,7 +58,11 @@ const patterns = {
     ...parserSources,
     /^my-reader-core\//,
     /^my-reader\/src-tauri\//,
-    /^my-reader-mobile\/modules\/my-reader-core\/rust\//,
+    /^my-reader-mobile\/modules\/my-reader-core\//,
+    // Named imports select the object adapters emitted by generate-named.mjs.
+    /^my-reader-mobile\/src\/services\/core\/(?!.*\.test\.ts$)[^/]+\.ts$/,
+    /^my-reader\/src\/lib\/tauri-specta\.ts$/,
+    /^pnpm-lock\.yaml$/,
     /(?:^|\/)(?:Cargo\.(?:toml|lock)|rust-toolchain(?:\.toml)?|clippy\.toml)$/,
     /^\.cargo\//,
   ],

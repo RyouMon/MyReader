@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "my-reader-core",
+    "my-reader-core/bindings",
     "my-reader-mobile/modules/my-reader-core/rust",
     "my-reader/src-tauri",
 ]
@@ -23,6 +24,7 @@ sha2 = "0.10"
 thiserror = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "fs", "io-util", "net", "time"] }
 uniffi = "=0.31.0"
+specta = { version = "=2.0.0-rc.29", features = ["derive", "serde_json1"] }
 uuid = { version = "1", features = ["v4"] }
 rusqlite = "0.41.1"
 sea-orm = { version = "2.0.4", features = ["sqlx-sqlite", "runtime-tokio"] }

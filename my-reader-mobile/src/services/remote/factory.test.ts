@@ -2,7 +2,7 @@ import type { DataSource } from "@my-reader/tools/types/data-source"
 import { CredentialError } from "../../errors"
 import { refreshAccessToken } from "../auth/onedrive"
 import { resolveRemoteCredential } from "../core/remote-credentials"
-import { resolveLibraryStorage } from "../core/sync"
+import { storageScopeRemoteRoot } from "my-reader-core"
 import {
   readOneDriveRefreshToken,
   readWebDavPassword,
@@ -16,16 +16,11 @@ jest.mock("../auth/onedrive", () => ({ refreshAccessToken: jest.fn() }))
 jest.mock("../core/remote-credentials", () => ({
   resolveRemoteCredential: jest.fn(),
 }))
-jest.mock("../core/sync", () => ({ resolveLibraryStorage: jest.fn() }))
+jest.mock("my-reader-core", () => ({ storageScopeRemoteRoot: jest.fn() }))
 jest.mock("../storage/credentials", () => ({
   readOneDriveRefreshToken: jest.fn(),
   readWebDavPassword: jest.fn(),
 }))
-jest.mock("../core/app-config", () => ({ appConfigPath: "/config.json" }))
-jest.mock("../fs/library-paths", () => ({
-  libraryRootUri: () => "file:///library",
-}))
-jest.mock("../fs/path", () => ({ toNativeFilesystemPath: () => "/library" }))
 jest.mock("./core-backend")
 jest.mock("./onedrive/backend")
 jest.mock("./webdav/backend")
@@ -35,6 +30,8 @@ const library = {
   name: "Books",
   path: "file:///library",
   bookCount: 0,
+  sourcePath: "Library",
+  dataSourceId: "source",
 }
 const base = { id: "source", name: "Source", enabled: true }
 const sources: Extract<DataSource, { type: "gdrive" | "dropbox" | "s3" }>[] = [
@@ -55,36 +52,17 @@ describe("remote backend resolution", () => {
 
   it.each(
     sources,
-  )("resolves $type against the Core library root", async (source) => {
-    const storage =
+  )("keeps $type credentials separate from the registered configuration", async (source) => {
+    const current = { ...library, sourceType: source.type }
+    const credential =
       source.type === "s3"
-        ? {
-            ...source,
-            kind: source.type,
-            accessKeyId: "key",
-            secretAccessKey: "secret",
-            root: "/Source/Library",
-          }
-        : {
-            kind: source.type,
-            root: "/Source/Library",
-            rootFolderId: null,
-            accessToken: "token",
-          }
-    jest
-      .mocked(resolveRemoteCredential)
-      .mockResolvedValue({ kind: source.type, accessToken: "token" })
-    jest.mocked(resolveLibraryStorage).mockReturnValue(storage)
-    const result = await resolveRemoteBackend(source, library)
-    expect(result?.libraryStorage).toEqual(storage)
-    expect(CoreRemoteBackend).toHaveBeenCalledWith(source.id, source, library)
-    expect(resolveLibraryStorage).toHaveBeenCalledWith({
-      configPath: "/config.json",
-      libraryId: "library",
-      localRootPath: "/library",
-      credential: { kind: source.type, accessToken: "token" },
-    })
-    await expect(createRemoteBackend(source, library)).resolves.toBeInstanceOf(
+        ? { kind: source.type, accessKeyId: "key", secretAccessKey: "secret" }
+        : { kind: source.type, accessToken: "token" }
+    jest.mocked(resolveRemoteCredential).mockResolvedValue(credential)
+    const result = await resolveRemoteBackend(source, current)
+    expect(result?.credential).toEqual(credential)
+    expect(CoreRemoteBackend).toHaveBeenCalledWith(source.id, source, current)
+    await expect(createRemoteBackend(source, current)).resolves.toBeInstanceOf(
       CoreRemoteBackend,
     )
   })
@@ -93,29 +71,31 @@ describe("remote backend resolution", () => {
     jest
       .mocked(resolveRemoteCredential)
       .mockRejectedValueOnce(new CredentialError("missing"))
-    await expect(createRemoteBackend(sources[0]!, library)).resolves.toBeNull()
+    await expect(
+      createRemoteBackend(sources[0]!, { ...library, sourceType: "gdrive" }),
+    ).resolves.toBeNull()
     const offline = new Error("offline")
     jest.mocked(resolveRemoteCredential).mockRejectedValueOnce(offline)
-    await expect(resolveRemoteBackend(sources[0]!, library)).rejects.toBe(
-      offline,
-    )
+    await expect(
+      resolveRemoteBackend(sources[0]!, { ...library, sourceType: "gdrive" }),
+    ).rejects.toBe(offline)
   })
 
-  it("rejects a mismatched source and resolved storage provider", async () => {
-    jest
-      .mocked(resolveRemoteCredential)
-      .mockResolvedValue({ kind: "gdrive", accessToken: "token" })
-    jest
-      .mocked(resolveLibraryStorage)
-      .mockReturnValue({ kind: "local-direct", root: "/library" })
-    await expect(resolveRemoteBackend(sources[0]!, library)).resolves.toBeNull()
-    expect(CoreRemoteBackend).not.toHaveBeenCalled()
+  it("rejects stale source identity before obtaining credentials", async () => {
+    for (const stale of [
+      { ...library, sourceType: "dropbox" },
+      { ...library, sourceType: "gdrive", dataSourceId: "another-source" },
+    ]) {
+      await expect(resolveRemoteBackend(sources[0]!, stale)).resolves.toBeNull()
+    }
+    expect(resolveRemoteCredential).not.toHaveBeenCalled()
   })
 
   it("retains the established OneDrive and WebDAV adapters", async () => {
     const onedrive: DataSource = {
       ...base,
       type: "onedrive",
+      rootPath: "/Source",
       clientId: "client",
       hasRefreshToken: true,
     }
@@ -127,31 +107,26 @@ describe("remote backend resolution", () => {
       rootPath: "/Source",
       hasPassword: true,
     }
-    await expect(resolveRemoteBackend(onedrive, library)).resolves.toBeNull()
-    await expect(resolveRemoteBackend(webdav, library)).resolves.toBeNull()
+    await expect(
+      resolveRemoteBackend(onedrive, { ...library, sourceType: "onedrive" }),
+    ).resolves.toBeNull()
+    await expect(
+      resolveRemoteBackend(webdav, { ...library, sourceType: "webdav" }),
+    ).resolves.toBeNull()
     jest.mocked(readOneDriveRefreshToken).mockResolvedValue("refresh")
     jest
       .mocked(refreshAccessToken)
       .mockResolvedValue({ accessToken: "access", expiresAt: 100 })
-    jest.mocked(resolveLibraryStorage).mockReturnValue({
-      kind: "onedrive",
-      accessToken: "access",
-      root: "/Source/Library",
-    })
-    await resolveRemoteBackend(onedrive, library)
+    jest.mocked(storageScopeRemoteRoot).mockReturnValue("/Source/Library")
+    await resolveRemoteBackend(onedrive, { ...library, sourceType: "onedrive" })
+    expect(storageScopeRemoteRoot).toHaveBeenCalledWith("/Source", "Library")
     expect(OneDriveRemoteBackend).toHaveBeenCalledWith(
       "source",
       "/Source/Library",
     )
     jest.mocked(readWebDavPassword).mockResolvedValue("password")
-    jest.mocked(resolveLibraryStorage).mockReturnValue({
-      kind: "webdav",
-      endpoint: webdav.endpoint,
-      username: webdav.username,
-      password: "password",
-      root: "/Source/Library",
-    })
-    await resolveRemoteBackend(webdav, library)
+    jest.mocked(storageScopeRemoteRoot).mockReturnValue("/Source/Library")
+    await resolveRemoteBackend(webdav, { ...library, sourceType: "webdav" })
     expect(WebDavRemoteBackend).toHaveBeenCalledWith(
       { ...webdav, password: "password", rootPath: null },
       "/Source/Library",

@@ -9,25 +9,22 @@ import {
   libraryCreateRemoteMyreader,
   libraryOpenRemoteMyreader,
   libraryRefreshRemote,
-  type RemoteDirectoryEntry as CoreRemoteDirectoryEntry,
+  type RemoteDirectoryEntry,
+  type RemoteLibraryRequest,
 } from "my-reader-core"
 import { libraryContainerRootUri } from "../fs/library-paths"
 import { toNativeFilesystemPath } from "../fs/path"
 import type { DataSourceSecrets } from "../storage/credentials"
-import { resolveRemoteCredential } from "./remote-credentials"
 import {
   appConfigPath,
-  type AppConfigSnapshot,
   libraryResultFromCore,
   toCoreDataSource,
 } from "./app-config"
+import { resolveRemoteCredential } from "./remote-credentials"
 
-export type RemoteDirectoryEntry = CoreRemoteDirectoryEntry
+export type { RemoteDirectoryEntry } from "my-reader-core"
 
-type RemoteLibraryResult = {
-  config: AppConfigSnapshot
-  library: Library
-}
+type RemoteLibraryResult = ReturnType<typeof libraryResultFromCore>
 
 export async function testRemoteDataSource(
   source: DataSource,
@@ -60,36 +57,35 @@ export async function createRemoteDirectory(
   )
 }
 
-export async function addRemoteLibrary(
+async function prepareRemoteLibrary(
   source: DataSource,
   sourcePath: string,
-): Promise<RemoteLibraryResult> {
-  const librariesRoot = new Directory(Paths.document, "libraries")
-  if (!librariesRoot.exists) {
-    librariesRoot.create({ idempotent: true, intermediates: true })
-  }
-  const credential = await resolveRemoteCredential(source)
-  return libraryResultFromCore(
-    await libraryAddRemote(
-      appConfigPath,
-      {
-        dataSourceId: source.id,
-        sourcePath,
-        librariesRootPath: toNativeFilesystemPath(librariesRoot.uri),
-        librariesRootUri: librariesRoot.uri,
-        addedAt: Date.now(),
-      },
-      credential,
-    ),
-  )
-}
-
-function librariesRoot(): Directory {
+  name?: string,
+) {
   const root = new Directory(Paths.document, "libraries")
   if (!root.exists) {
     root.create({ idempotent: true, intermediates: true })
   }
-  return root
+  const credential = await resolveRemoteCredential(source)
+  const request = {
+    dataSourceId: source.id,
+    sourcePath,
+    librariesRootPath: toNativeFilesystemPath(root.uri),
+    librariesRootUri: root.uri,
+    ...(name !== undefined && { name }),
+    addedAt: Date.now(),
+  } satisfies RemoteLibraryRequest
+  return { request, credential }
+}
+
+export async function addRemoteLibrary(
+  source: DataSource,
+  sourcePath: string,
+): Promise<RemoteLibraryResult> {
+  const { request, credential } = await prepareRemoteLibrary(source, sourcePath)
+  return libraryResultFromCore(
+    await libraryAddRemote(appConfigPath, request, credential),
+  )
 }
 
 export async function createRemoteMyreaderLibrary(
@@ -97,21 +93,17 @@ export async function createRemoteMyreaderLibrary(
   sourcePath: string,
   name: string,
 ): Promise<RemoteLibraryResult> {
-  const root = librariesRoot()
-  const credential = await resolveRemoteCredential(source)
+  const { request, credential } = await prepareRemoteLibrary(
+    source,
+    sourcePath,
+    name,
+  )
   return libraryResultFromCore(
     await libraryCreateRemoteMyreader(
       appConfigPath,
-      {
-        dataSourceId: source.id,
-        sourcePath,
-        librariesRootPath: toNativeFilesystemPath(root.uri),
-        librariesRootUri: root.uri,
-        name,
-        addedAt: Date.now(),
-      },
+      request,
       credential,
-      Date.now(),
+      request.addedAt,
     ),
   )
 }
@@ -120,20 +112,13 @@ export async function openRemoteMyreaderLibrary(
   source: DataSource,
   sourcePath: string,
 ): Promise<RemoteLibraryResult> {
-  const root = librariesRoot()
-  const credential = await resolveRemoteCredential(source)
+  const { request, credential } = await prepareRemoteLibrary(source, sourcePath)
   return libraryResultFromCore(
     await libraryOpenRemoteMyreader(
       appConfigPath,
-      {
-        dataSourceId: source.id,
-        sourcePath,
-        librariesRootPath: toNativeFilesystemPath(root.uri),
-        librariesRootUri: root.uri,
-        addedAt: Date.now(),
-      },
+      request,
       credential,
-      Date.now(),
+      request.addedAt,
     ),
   )
 }

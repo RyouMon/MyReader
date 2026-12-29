@@ -97,6 +97,7 @@ describe("LibrarySyncStatus", () => {
       taskId: "failure",
       completedAt: Date.now(),
       failureKind: "credential",
+      failureStage: null,
       message: "network 503 INTERNAL_DIAGNOSTIC",
       reason: "manual",
     })

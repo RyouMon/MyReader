@@ -25,6 +25,7 @@ pub struct LibrarySyncOptions {
     pub sidecar_mode: SidecarSyncMode,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncedReadingPosition {
@@ -86,6 +87,7 @@ pub struct SyncScheduleSnapshot {
     pub suspended_reason: Option<String>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncFailureKind {

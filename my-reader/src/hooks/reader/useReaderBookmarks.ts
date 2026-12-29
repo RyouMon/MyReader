@@ -1,4 +1,3 @@
-import { errorMessage } from "@/lib/error-presentation"
 import {
   canonicalizeReaderLocatorForStorage,
   readerBookmarkLocatorKey,
@@ -21,7 +20,9 @@ import {
   type SidecarSyncCompletedEvent,
 } from "@/hooks/useSidecarSync"
 import i18n from "@/i18n"
+import { errorMessage } from "@/lib/error-presentation"
 import { serializeReaderBookmarkLocator } from "@/lib/readium/bookmarks"
+import { requireReaderLocator } from "@/lib/readium/locator"
 import type { ReaderBookmarkDto } from "@/lib/tauri-api"
 import { api } from "@/lib/tauri-api"
 
@@ -64,7 +65,9 @@ type BookmarkVisibilityResult = {
 function readerBookmarkFromDto(row: ReaderBookmarkDto): ReaderBookmark {
   return {
     ...row,
-    locator: canonicalizeReaderLocatorForStorage(row.locator as ReaderLocator),
+    locator: canonicalizeReaderLocatorForStorage(
+      requireReaderLocator(row.locator),
+    ),
     createdAt: row.createdAt ?? 0,
     updatedAt: row.updatedAt ?? 0,
   }

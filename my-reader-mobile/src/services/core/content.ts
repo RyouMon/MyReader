@@ -1,11 +1,13 @@
 import type { Library } from "@my-reader/tools/types/library"
-import { withLocalLibraryContentRoot } from "../fs/local-library-content"
 import {
+  type BookCoverThumbnailCachePatch,
+  type FileState as CoreFileState,
+  type FileStateUpdate as CoreFileStateUpdate,
   contentClearCoverThumbnailCache,
   contentDeleteCoverThumbnailCache,
   contentFinalizeDownloadedFile,
-  contentInstallVerifiedDownloadedFile,
   contentGetFileState,
+  contentInstallVerifiedDownloadedFile,
   contentListCoverThumbnailCache,
   contentListFileStates,
   contentListReadingFormats,
@@ -14,45 +16,34 @@ import {
   contentSetReadingFormat,
   contentUpsertCoverThumbnailCache,
   contentUpsertFileState,
-  type BookCoverThumbnailCache as CoreBookCoverThumbnailCache,
-  type BookCoverThumbnailCachePatch as CoreBookCoverThumbnailCachePatch,
-  type DownloadedFile as CoreDownloadedFile,
-  type FileState as CoreFileState,
+  type DownloadedFile,
 } from "my-reader-core"
 import { librarySidecarRootUri } from "../fs/library-paths"
+import { withLocalLibraryContentRoot } from "../fs/local-library-content"
 import { toNativeFilesystemPath } from "../fs/path"
 import {
   invalidateBookReadingFormat,
   invalidateFileStates,
 } from "../query/invalidate-table"
 
-export type FileState = Omit<
-  CoreFileState,
-  "localSha256" | "localSize" | "localMtime"
-> & {
-  localSha256: string | null
-  localSize: number | null
-  localMtime: number | null
+export type {
+  BookCoverThumbnailCache,
+  BookCoverThumbnailCachePatch,
+  DownloadedFile,
+} from "my-reader-core"
+
+type NullableOptionals<T> = {
+  [K in keyof T]: undefined extends T[K] ? T[K] | null : T[K]
 }
 
-export type FileStateUpdate = {
-  localState: FileState["localState"]
-  localSha256?: string | null
-  localSize?: number | null
-  localMtime?: number | null
-}
-
-export type DownloadedFile = CoreDownloadedFile
-
-export type BookCoverThumbnailCache = CoreBookCoverThumbnailCache
-
-export type BookCoverThumbnailCachePatch = CoreBookCoverThumbnailCachePatch
+export type FileState = Required<NullableOptionals<CoreFileState>>
+export type FileStateUpdate = NullableOptionals<CoreFileStateUpdate>
 
 function sidecarRootPath(library: Library): string {
   return toNativeFilesystemPath(librarySidecarRootUri(library))
 }
 
-function fileStateFromCore(state: CoreFileState): FileState {
+export function fileStateFromCore(state: CoreFileState): FileState {
   return {
     ...state,
     localSha256: state.localSha256 ?? null,
@@ -112,7 +103,7 @@ export async function upsertFileState(
   update: FileStateUpdate,
 ): Promise<void> {
   await contentUpsertFileState(sidecarRootPath(library), path, {
-    localState: update.localState,
+    ...update,
     localSha256: update.localSha256 ?? undefined,
     localSize: update.localSize ?? undefined,
     localMtime: update.localMtime ?? undefined,
@@ -154,30 +145,25 @@ export async function installVerifiedDownloadedFile(
   return downloaded
 }
 
-export async function markFileRemoteOnly(
-  library: Library,
-  relativePath: string,
-): Promise<void> {
-  await contentMarkFileRemoteOnly(sidecarRootPath(library), relativePath)
-  await invalidateFileStates(library.id)
+function markFile(operation: typeof contentMarkFileRemoteOnly) {
+  return async (library: Library, relativePath: string) => {
+    await operation(sidecarRootPath(library), relativePath)
+    await invalidateFileStates(library.id)
+  }
 }
 
-export async function markFileSourceMissing(
-  library: Library,
-  relativePath: string,
-): Promise<void> {
-  await contentMarkFileSourceMissing(sidecarRootPath(library), relativePath)
-  await invalidateFileStates(library.id)
-}
+export const markFileRemoteOnly = markFile(contentMarkFileRemoteOnly)
+export const markFileSourceMissing = markFile(contentMarkFileSourceMissing)
+
+type ThumbnailSize = Pick<
+  BookCoverThumbnailCachePatch,
+  "thumbnailVersion" | "widthPx" | "heightPx"
+>
 
 export function listBookCoverThumbnailCache(
   library: Library,
-  input: {
-    thumbnailVersion: string
-    widthPx: number
-    heightPx: number
-  },
-): Promise<BookCoverThumbnailCache[]> {
+  input: ThumbnailSize,
+) {
   return contentListCoverThumbnailCache(
     sidecarRootPath(library),
     input.thumbnailVersion,
@@ -195,13 +181,8 @@ export function upsertBookCoverThumbnailCache(
 
 export function deleteBookCoverThumbnailCache(
   library: Library,
-  input: {
-    bookId: number
-    thumbnailVersion: string
-    widthPx: number
-    heightPx: number
-  },
-): Promise<void> {
+  input: ThumbnailSize & Pick<BookCoverThumbnailCachePatch, "bookId">,
+) {
   return contentDeleteCoverThumbnailCache(
     sidecarRootPath(library),
     input.bookId,

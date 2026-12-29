@@ -67,21 +67,23 @@ describe("runCoreLibrarySync", () => {
       scope: "all",
       forceCalibre: true,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
       taskId: "task-1",
     })
 
     expect(syncLibraryData).toHaveBeenCalledWith({
       taskId: "task-1",
-      configPath: "/config.json",
+      access: {
+        configPath: "/config.json",
+        libraryRootPath: "/resolved-library",
+        libraryId: library.id,
+        dataSourceId: undefined,
+        credential: undefined,
+      },
       sidecarRootPath: "/sidecar",
-      libraryRootPath: "/resolved-library",
-      libraryId: library.id,
       nowMs: 100,
       scope: "all",
       forceCalibre: true,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
     })
     expect(releaseSyncTask).toHaveBeenCalledWith("task-1")
     expect(result).toBe(report)
@@ -104,7 +106,6 @@ describe("runCoreLibrarySync", () => {
       scope: "all",
       forceCalibre: false,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
       taskId: "task-1",
       onSidecarComplete,
     })
@@ -142,7 +143,6 @@ describe("runCoreLibrarySync", () => {
       scope: "all",
       forceCalibre: false,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
       taskId: "task-1",
       onProgress,
     })

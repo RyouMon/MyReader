@@ -1,4 +1,5 @@
 import {
+  ttsChangeUsage,
   ttsGetConfig,
   ttsSaveProvider,
   ttsDiscoverQwenVoices,
@@ -16,6 +17,7 @@ import {
   writeTtsCredential,
 } from "../storage/credentials"
 import {
+  getTtsChangeUsage,
   getTtsConfig,
   discoverQwenTtsVoices,
   discoverTtsVoices,
@@ -55,8 +57,8 @@ jest.mock("my-reader-core", () => ({
   libraryCreateManagedLocalMyreader: jest.fn(),
   libraryOpenLocalMyreader: jest.fn(),
   libraryRemove: jest.fn(),
-  libraryReplace: jest.fn(),
   librarySwitch: jest.fn(),
+  ttsChangeUsage: jest.fn(),
   ttsGetConfig: jest.fn(),
   ttsDiscoverQwenVoices: jest.fn(),
   ttsDiscoverVoices: jest.fn(),
@@ -681,4 +683,20 @@ it("deduplicates credential lookups across profiles and providers sharing a cred
   expect(readTtsCredential).toHaveBeenCalledWith(credentialReference)
   expect(config.providers[0]?.hasCredential).toBe(true)
   expect(config.profiles.every((profile) => profile.hasCredential)).toBe(true)
+})
+
+it("keeps TTS book IDs lossless when crossing the bigint boundary", async () => {
+  const query = jest.mocked(ttsChangeUsage)
+  query.mockResolvedValueOnce([
+    { profileId: "voice", bookId: BigInt(Number.MAX_SAFE_INTEGER) },
+    { profileId: "default" },
+  ])
+  await expect(getTtsChangeUsage("voice", [])).resolves.toEqual([
+    { profileId: "voice", bookId: Number.MAX_SAFE_INTEGER },
+    { profileId: "default" },
+  ])
+  query.mockResolvedValueOnce([
+    { profileId: "voice", bookId: BigInt("9007199254740993") },
+  ])
+  await expect(getTtsChangeUsage("voice", [])).rejects.toThrow(RangeError)
 })

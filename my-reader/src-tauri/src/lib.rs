@@ -1,7 +1,6 @@
 mod asset_scope;
 pub mod auth;
 pub mod cache;
-mod catalog_models;
 pub mod clients;
 pub mod commands;
 mod config;
@@ -24,9 +23,9 @@ pub use error::AppError;
 use std::collections::HashMap;
 
 use log::LevelFilter;
-#[cfg(target_os = "macos")]
-use tauri::Emitter;
 use tauri::Manager;
+#[cfg(target_os = "macos")]
+use tauri_specta::Event;
 use time::{macros::format_description, OffsetDateTime};
 use tokio::sync::RwLock;
 use tracing::{error, info};
@@ -42,149 +41,44 @@ use streamer::StreamerState;
 const LOG_LINE_TIMESTAMP: &[time::format_description::FormatItem<'static>] =
     format_description!("[year]-[month]-[day] [hour]:[minute]:[second].[subsecond digits:3]");
 
-fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new()
+pub fn specta_builder<R: tauri::Runtime>() -> tauri_specta::Builder<R> {
+    tauri_specta::Builder::<R>::new()
+        .error_handling(tauri_specta::ErrorHandlingMode::Result)
         .dangerously_cast_bigints_to_number()
-        .commands(tauri_specta::collect_commands![
-            commands::app_update::get_app_update::<tauri::Wry>,
-            commands::app_update::check_app_update::<tauri::Wry>,
-            commands::app_update::download_app_update::<tauri::Wry>,
-            commands::app_update::set_app_update_preferences::<tauri::Wry>,
-            commands::app_update::open_app_update_installer::<tauri::Wry>,
-            commands::library::list_libraries::<tauri::Wry>,
-            commands::source::list_data_sources,
-            commands::cloud_source::connect_cloud_source::<tauri::Wry>,
-            commands::cloud_source::add_s3_source::<tauri::Wry>,
-            commands::cloud_source::remote_list_folders::<tauri::Wry>,
-            commands::cloud_source::remote_create_folder::<tauri::Wry>,
-            commands::source::test_webdav_connection,
-            commands::library::add_library::<tauri::Wry>,
-            commands::library::create_myreader_library::<tauri::Wry>,
-            commands::library::create_default_myreader_library::<tauri::Wry>,
-            commands::library::open_myreader_library::<tauri::Wry>,
-            commands::library::create_remote_myreader_library::<tauri::Wry>,
-            commands::library::open_remote_myreader_library::<tauri::Wry>,
-            commands::library::add_webdav_library::<tauri::Wry>,
-            commands::library::add_onedrive_library::<tauri::Wry>,
-            commands::library::add_remote_library::<tauri::Wry>,
-            commands::library::refresh_library::<tauri::Wry>,
-            commands::library::refresh_webdav_library::<tauri::Wry>,
-            commands::library::refresh_onedrive_library::<tauri::Wry>,
-            commands::library::refresh_remote_library::<tauri::Wry>,
-            commands::source::add_local_data_source::<tauri::Wry>,
-            commands::source::add_webdav_data_source::<tauri::Wry>,
-            commands::library::remove_library::<tauri::Wry>,
-            commands::source::remove_data_source::<tauri::Wry>,
-            commands::library::switch_library::<tauri::Wry>,
-            commands::library::get_active_library_id,
-            commands::source::webdav_list_folders::<tauri::Wry>,
-            commands::source::onedrive_start_auth,
-            commands::source::add_onedrive_data_source::<tauri::Wry>,
-            commands::source::onedrive_list_folders::<tauri::Wry>,
-            commands::book::get_books::<tauri::Wry>,
-            commands::book::list_pending_book_uploads::<tauri::Wry>,
-            commands::book::has_local_only_books::<tauri::Wry>,
-            commands::book::get_books_page::<tauri::Wry>,
-            commands::book::query_catalog_books::<tauri::Wry>,
-            commands::book::get_catalog_navigation::<tauri::Wry>,
-            commands::book::get_book_detail::<tauri::Wry>,
-            commands::book::get_series_books::<tauri::Wry>,
-            commands::book::import_book::<tauri::Wry>,
-            commands::book::request_book_upload,
-            commands::book::update_book_metadata::<tauri::Wry>,
-            commands::book::delete_book::<tauri::Wry>,
-            commands::book_file::copy_book_file_path::<tauri::Wry>,
-            commands::book_file::reveal_book_file::<tauri::Wry>,
-            commands::book_file::save_book_file_as::<tauri::Wry>,
-            commands::reader_image::reader_image_action,
-            commands::book_reading_format::list_book_reading_formats::<tauri::Wry>,
-            commands::book_reading_format::set_book_reading_format::<tauri::Wry>,
-            commands::favorite::list_favorite_book_ids::<tauri::Wry>,
-            commands::favorite::add_favorite_book::<tauri::Wry>,
-            commands::favorite::remove_favorite_book::<tauri::Wry>,
-            commands::progress::get_reading_progress::<tauri::Wry>,
-            commands::progress::list_reading_progress::<tauri::Wry>,
-            commands::progress::set_reading_progress::<tauri::Wry>,
-            commands::progress::list_reading_position_candidates::<tauri::Wry>,
-            commands::reading_statistics::add_reading_session_interval::<tauri::Wry>,
-            commands::reading_statistics::get_reading_statistics::<tauri::Wry>,
-            commands::annotation::list_reader_annotations::<tauri::Wry>,
-            commands::annotation::add_reader_annotation::<tauri::Wry>,
-            commands::annotation::update_reader_annotation::<tauri::Wry>,
-            commands::annotation::delete_reader_annotation::<tauri::Wry>,
-            commands::bookmark::list_reader_bookmarks::<tauri::Wry>,
-            commands::bookmark::add_reader_bookmark::<tauri::Wry>,
-            commands::bookmark::delete_reader_bookmark::<tauri::Wry>,
-            commands::reader::get_reader_ui_preferences,
-            commands::reader::set_reader_ui_preferences::<tauri::Wry>,
-            commands::reader::prepare_book_source::<tauri::Wry>,
-            commands::reader::write_epub_readium_manifest,
-            commands::reader::set_reader_traffic_lights_visible::<tauri::Wry>,
-            commands::reader::close_book_streamer,
-            commands::tts::get_tts_config::<tauri::Wry>,
-            commands::tts::get_tts_credential::<tauri::Wry>,
-            commands::tts::get_tts_change_usage::<tauri::Wry>,
-            commands::tts::save_tts_provider::<tauri::Wry>,
-            commands::llm::get_llm_config::<tauri::Wry>,
-            commands::llm::get_llm_credential::<tauri::Wry>,
-            commands::llm::save_llm_provider::<tauri::Wry>,
-            commands::llm::upsert_llm_profile::<tauri::Wry>,
-            commands::llm::remove_llm_profile::<tauri::Wry>,
-            commands::llm::select_llm_profile::<tauri::Wry>,
-            commands::llm::list_llm_models::<tauri::Wry>,
-            commands::llm::probe_llm_profile::<tauri::Wry>,
-            commands::narration::get_book_narration::<tauri::Wry>,
-            commands::narration::save_book_narration::<tauri::Wry>,
-            commands::narration::cancel_book_narration::<tauri::Wry>,
-            commands::narration::import_book_characters::<tauri::Wry>,
-            commands::narration::search_book_character_sources::<tauri::Wry>,
-            commands::narration::draft_book_characters::<tauri::Wry>,
-            commands::narration::auto_cast_book_characters::<tauri::Wry>,
-            commands::narration::prepare_book_narration::<tauri::Wry>,
-            commands::narration::analyze_book_narration::<tauri::Wry>,
-            commands::narration::get_book_reading_plan::<tauri::Wry>,
-            commands::narration::clear_book_reading_plan::<tauri::Wry>,
-            commands::narration::reassign_book_reading_plan_entry::<tauri::Wry>,
-            commands::narration::preview_book_narration_merge::<tauri::Wry>,
-            commands::narration::merge_book_narration::<tauri::Wry>,
-            commands::tts::list_qwen_tts_models::<tauri::Wry>,
-            commands::tts::discover_qwen_tts_voices::<tauri::Wry>,
-            commands::tts::upsert_tts_profile::<tauri::Wry>,
-            commands::tts::remove_tts_profile::<tauri::Wry>,
-            commands::tts::set_tts_default_engine::<tauri::Wry>,
-            commands::tts::set_tts_playback_preferences::<tauri::Wry>,
-            commands::tts::set_tts_voice_for_language::<tauri::Wry>,
-            commands::tts::set_tts_archetype_voice::<tauri::Wry>,
-            commands::tts::get_tts_provider_capabilities::<tauri::Wry>,
-            commands::tts::probe_tts_provider::<tauri::Wry>,
-            commands::tts::test_tts_provider::<tauri::Wry>,
-            commands::tts::discover_tts_models::<tauri::Wry>,
-            commands::tts::discover_tts_voices::<tauri::Wry>,
-            commands::tts::list_tts_voices::<tauri::Wry>,
-            commands::tts::synthesize_tts::<tauri::Wry>,
-            commands::tts::synthesize_tts_request::<tauri::Wry>,
-            commands::tts::cancel_tts_synthesis,
-            commands::sync::sync_db_for_library::<tauri::Wry>,
-            commands::sync::notify_sidecar_network_reconnected,
-            commands::download::check_book_file_state::<tauri::Wry>,
-            commands::download::check_book_file_states::<tauri::Wry>,
-            commands::download::download_book_file::<tauri::Wry>,
-            commands::download::delete_local_book_file::<tauri::Wry>,
-            commands::download::cancel_book_download::<tauri::Wry>,
+        .events(tauri_specta::collect_events![
+            events::AppMenuAction,
+            events::sync_status::SyncStatusObservation,
+            events::sync_status::SidecarSyncCompletedEvent,
+            services::book_transfer_scheduler::BookUploadProgressPayload,
+            services::download_service::DownloadProgressPayload,
+            commands::progress::ReadingProgressChangedPayload,
+        ])
+        .commands(my_reader_bindings::desktop_commands![
+            app_update,
+            library,
+            source,
+            cloud_source,
+            book,
+            book_file,
+            reader_image,
+            book_reading_format,
+            favorite,
+            progress,
+            reading_statistics,
+            annotation,
+            bookmark,
+            reader,
+            tts,
+            llm,
+            narration,
+            sync,
+            download,
         ])
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<(), tauri::Error> {
     let specta_builder = specta_builder();
-
-    #[cfg(debug_assertions)]
-    if let Err(e) = specta_builder.export(
-        specta_typescript::Typescript::default(),
-        "../src/lib/tauri-specta.ts",
-    ) {
-        eprintln!("Failed to export tauri-specta types: {e}");
-    }
 
     let base = tauri::Builder::default()
         .plugin(
@@ -252,7 +146,11 @@ pub fn run() -> Result<(), tauri::Error> {
         .manage(DownloadService::new())
         .manage(services::app_update_service::DesktopAppUpdater::default())
         .manage(commands::tts::TtsSynthesisCoordinator::default())
-        .setup(initialize_application)
+        .invoke_handler(specta_builder.invoke_handler())
+        .setup(move |app| {
+            specta_builder.mount_events(app)?;
+            initialize_application(app)
+        })
         .on_menu_event(|app, event| {
             #[cfg(target_os = "macos")]
             handle_macos_menu_event(app, event.id().as_ref());
@@ -271,7 +169,6 @@ pub fn run() -> Result<(), tauri::Error> {
         })
         .register_asynchronous_uri_scheme_protocol("bookcover", protocols::bookcover_handler)
         .register_asynchronous_uri_scheme_protocol("bookfile", protocols::bookfile_handler)
-        .invoke_handler(specta_builder.invoke_handler())
         .run(tauri::generate_context!())
 }
 
@@ -279,7 +176,7 @@ fn initialize_application(app: &mut tauri::App) -> Result<(), Box<dyn std::error
     info!("Start to initialize application.");
     let app_data_dir = app.path().app_data_dir()?;
     let config_path = config::config_path(&app_data_dir);
-    let config = config::load_config(&config_path).unwrap_or_default();
+    let config = config::load_config(&config_path)?;
     *app.state::<AppState>()
         .lock()
         .unwrap_or_else(|e| e.into_inner()) = config.clone();
@@ -379,12 +276,14 @@ fn install_macos_app_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri
 
 #[cfg(target_os = "macos")]
 fn handle_macos_menu_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, menu_id: &str) {
+    use events::AppMenuAction;
+
     let action = match menu_id {
-        "menu.settings" => "settings",
-        "menu.import" => "import",
-        "menu.sync" => "sync",
-        "menu.search" => "search",
+        "menu.settings" => AppMenuAction::Settings,
+        "menu.import" => AppMenuAction::Import,
+        "menu.sync" => AppMenuAction::Sync,
+        "menu.search" => AppMenuAction::Search,
         _ => return,
     };
-    let _ = app.emit("app-menu-action", action);
+    let _ = action.emit(app);
 }

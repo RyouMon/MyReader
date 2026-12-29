@@ -92,6 +92,22 @@ impl ConfigService {
         Ok(config)
     }
 
+    pub fn write_desktop_preferences(
+        path: &Path,
+        preferences: AppPreferences,
+        reader_ui: serde_json::Value,
+    ) -> Result<AppConfig, CoreError> {
+        Self::mutate_config(path, |config| {
+            config.preferences = preferences;
+            merge_object(
+                &mut config.desktop,
+                Some(serde_json::json!({ "readerUi": reader_ui })),
+            );
+            config.extensions.remove("readerUi");
+            Ok(())
+        })
+    }
+
     pub fn write_desktop_state(
         path: &Path,
         desktop_state: AppConfig,
@@ -336,6 +352,27 @@ impl ConfigService {
         let state = config_store::load(path)?.unwrap_or_else(AppConfig::empty);
         validate_config(&state)?;
         ensure_library_can_add_in(&state, library)
+    }
+
+    pub(crate) fn update_library_book_count(
+        path: &Path,
+        id: &str,
+        count: u64,
+    ) -> Result<Library, CoreError> {
+        let _guard = lock_config();
+        let mut state = config_store::load(path)?
+            .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
+        validate_config(&state)?;
+        let index = state
+            .libraries
+            .iter()
+            .position(|library| library.id == id)
+            .ok_or_else(|| CoreError::LibraryNotFound(id.to_owned()))?;
+        if state.libraries[index].book_count != count {
+            state.libraries[index].book_count = count;
+            config_store::save(path, &state)?;
+        }
+        Ok(state.libraries[index].clone())
     }
 
     pub(crate) fn replace_library(path: &Path, library: Library) -> Result<AppConfig, CoreError> {

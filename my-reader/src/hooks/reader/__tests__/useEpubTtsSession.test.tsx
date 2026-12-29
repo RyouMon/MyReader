@@ -1,12 +1,12 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReaderLocator } from "@my-reader/tools/reader-toc"
 import type { EpubNavigator } from "@readium/navigator"
 import { Locator, LocatorLocations, LocatorText } from "@readium/shared"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
   act,
   renderHook as baseRenderHook,
-  waitFor,
   type RenderHookOptions,
+  waitFor,
 } from "@testing-library/react"
 import type { RefObject } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -293,9 +293,12 @@ describe("useEpubTtsSession", () => {
             options: {
               kind: "openAiCompatible",
               voices: ["reader"],
+              responseFormat: "mp3",
+              instructions: null,
             },
             revision: 1,
             hasCredential: false,
+            voiceNames: null,
           },
         ],
       })
@@ -1654,9 +1657,12 @@ describe("useEpubTtsSession", () => {
           options: {
             kind: "openAiCompatible",
             voices: ["reader"],
+            responseFormat: "mp3",
+            instructions: null,
           },
           revision: 2,
           hasCredential: true,
+          voiceNames: null,
         },
       ],
       voiceByLanguage: {},

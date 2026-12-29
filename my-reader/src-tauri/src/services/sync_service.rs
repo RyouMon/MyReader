@@ -206,10 +206,27 @@ impl SyncService {
 
     pub fn failure_kind(error: &AppError) -> SyncFailureKind {
         match error {
-            AppError::Request(_) | AppError::Storage(_) => SyncFailureKind::Connectivity,
+            AppError::Request(error) => {
+                my_reader_core::api::sync::SyncService::request_failure_kind(
+                    error.status().map(|status| status.as_u16()),
+                    error.is_builder(),
+                    error.is_decode(),
+                )
+            }
+            AppError::Storage(_) => SyncFailureKind::Connectivity,
             AppError::Credential(_) => SyncFailureKind::Credential,
-            AppError::Auth(_) | AppError::Config(_) => SyncFailureKind::Configuration,
-            AppError::Database(_) | AppError::Serialize(_) | AppError::DataIntegrity(_) => {
+            AppError::Auth(_)
+            | AppError::Config(_)
+            | AppError::NotFound(_)
+            | AppError::LibraryAlreadyExists(_)
+            | AppError::LibraryNotFound(_)
+            | AppError::NoActiveLibrary(_)
+            | AppError::MetadataDbNotFound(_)
+            | AppError::LibraryMarkerNotFound(_)
+            | AppError::LibraryRootNotEmpty(_)
+            | AppError::LibraryFolderAlreadyExists(_)
+            | AppError::DataSourceInUse(_) => SyncFailureKind::Configuration,
+            AppError::LibraryContainsMetadataDb(_) | AppError::DataIntegrity(_) => {
                 SyncFailureKind::DataIntegrity
             }
             _ => SyncFailureKind::Unexpected,
@@ -319,6 +336,39 @@ mod tests {
         assert_eq!(
             SyncService::failure_kind(&AppError::Storage("offline".into())),
             SyncFailureKind::Connectivity
+        );
+    }
+
+    #[test]
+    fn desktop_sync_recovery_matches_core_for_registration_and_local_failures() {
+        use my_reader_core::{api::sync::SyncService as CoreSync, CoreError};
+        for error in [
+            CoreError::Database("network".into()),
+            CoreError::Serialize("credential".into()),
+            CoreError::NotFound("connection".into()),
+            CoreError::LibraryAlreadyExists,
+            CoreError::LibraryNotFound("library".into()),
+            CoreError::NoActiveLibrary,
+            CoreError::MetadataDbNotFound("library".into()),
+            CoreError::LibraryMarkerNotFound("library".into()),
+            CoreError::LibraryContainsMetadataDb,
+            CoreError::LibraryRootNotEmpty,
+            CoreError::LibraryFolderAlreadyExists,
+            CoreError::DataSourceInUse(vec![]),
+            CoreError::DataIntegrity("config".into()),
+        ] {
+            let expected = CoreSync::failure_kind(&error);
+            let platform = AppError::from(error);
+            assert_eq!(
+                SyncService::failure_kind(&platform),
+                expected,
+                "{platform:?}"
+            );
+        }
+        let invalid_url = reqwest::Client::new().get("not a URL").build().unwrap_err();
+        assert_eq!(
+            SyncService::failure_kind(&AppError::Request(invalid_url)),
+            SyncFailureKind::Configuration
         );
     }
 

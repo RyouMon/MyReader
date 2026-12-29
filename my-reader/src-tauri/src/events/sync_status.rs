@@ -5,16 +5,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use my_reader_core::api::sync::{SyncObserver, SyncProgress, SyncReport, SyncStage};
 use my_reader_core::models::SyncFailureKind;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
+use tauri_specta::Event;
 use tracing::error;
 
 use crate::error::AppError;
 
-pub(crate) const SYNC_STATUS_OBSERVATION_EVENT: &str = "sync_status_observation";
-
 static NEXT_SYNC_TASK_ID: AtomicU64 = AtomicU64::new(1);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SyncStatusReason {
     Manual,
@@ -22,7 +21,8 @@ pub(crate) enum SyncStatusReason {
     AutomaticCheck,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, specta::Type, Event)]
+#[tauri_specta(event_name = "sync_status_observation")]
 #[serde(
     tag = "type",
     rename_all = "snake_case",
@@ -136,7 +136,7 @@ impl<R: Runtime> SyncStatusEmitter<R> {
     }
 
     fn emit(&self, observation: SyncStatusObservation) {
-        if let Err(event_error) = self.app.emit(SYNC_STATUS_OBSERVATION_EVENT, observation) {
+        if let Err(event_error) = observation.emit(&self.app) {
             error!(
                 target: "myreader_sync",
                 event = "sync.status_event_failed",
@@ -193,6 +193,22 @@ impl<R: Runtime> SyncObserver for SyncStatusEmitter<R> {
     }
 }
 
+#[derive(Clone, Serialize, specta::Type, Event)]
+#[tauri_specta(event_name = "sidecar_sync_completed")]
+#[serde(
+    tag = "mode",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub(crate) enum SidecarSyncCompletedEvent {
+    Full {
+        library_id: String,
+        reading_positions: Vec<my_reader_core::models::SyncedReadingPosition>,
+        pushed: usize,
+        pulled: usize,
+    },
+}
+
 pub(crate) fn emit_sidecar_sync_completed<R: Runtime>(
     app: &AppHandle<R>,
     library_id: &str,
@@ -200,26 +216,13 @@ pub(crate) fn emit_sidecar_sync_completed<R: Runtime>(
     pulled: usize,
     reading_positions: &[my_reader_core::models::SyncedReadingPosition],
 ) {
-    #[derive(Clone, Serialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Payload<'a> {
-        library_id: &'a str,
-        mode: &'static str,
-        reading_positions: &'a [my_reader_core::models::SyncedReadingPosition],
-        pushed: usize,
-        pulled: usize,
-    }
-
-    if let Err(event_error) = app.emit(
-        "sidecar_sync_completed",
-        Payload {
-            library_id,
-            mode: "full",
-            reading_positions,
-            pushed,
-            pulled,
-        },
-    ) {
+    let event = SidecarSyncCompletedEvent::Full {
+        library_id: library_id.to_owned(),
+        reading_positions: reading_positions.to_vec(),
+        pushed,
+        pulled,
+    };
+    if let Err(event_error) = event.emit(app) {
         error!(
             target: "myreader_sync",
             event = "sync.sidecar_event_failed",

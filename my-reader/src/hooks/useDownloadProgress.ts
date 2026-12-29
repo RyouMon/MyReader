@@ -1,37 +1,22 @@
-import { formatApiError } from "@/lib/tauri-api"
-import { errorMessage } from "@/lib/error-presentation"
-import type { ErrorKind } from "@/lib/tauri-api"
-import { useEffect } from "react"
 import {
   type QueryClient,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { listen, type UnlistenFn } from "@tauri-apps/api/event"
+import { useEffect } from "react"
 import { toast } from "sonner"
 import i18n from "@/i18n"
+import { errorMessage } from "@/lib/error-presentation"
+import { formatApiError } from "@/lib/tauri-api"
+import { events, subscribe } from "@/lib/tauri-events"
+import { type DownloadProgressPayload_Serialize as DownloadProgressEvent } from "@/lib/tauri-specta"
+import { queryClient as defaultQueryClient } from "./queries/queryClient"
 import {
   type BookFileState,
   bookFileStateKeys,
 } from "./queries/useBookFileState"
-import { queryClient as defaultQueryClient } from "./queries/queryClient"
 
-export type DownloadProgressEvent = {
-  libraryId: string
-  bookId: number
-  format: string
-  status:
-    | "remote_only"
-    | "starting"
-    | "downloading"
-    | "done"
-    | "error"
-    | "cancelled"
-  bytesWritten: number
-  totalBytes?: number
-  error?: string
-  failure?: ErrorKind
-}
+export type { DownloadProgressEvent }
 
 export type DownloadProgress = {
   status: DownloadProgressEvent["status"]
@@ -200,9 +185,9 @@ export function applyDownloadProgressEvent(
     {
       status: event.status,
       bytesWritten: event.bytesWritten,
-      totalBytes: event.totalBytes,
-      error: event.error,
-      failure: event.failure,
+      totalBytes: event.totalBytes ?? undefined,
+      error: event.error ?? undefined,
+      failure: event.failure ?? undefined,
     },
     client,
   )
@@ -302,23 +287,9 @@ export function useDownloadProgressEvents() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    let active = true
-    let unlisten: UnlistenFn | undefined
-
-    listen<DownloadProgressEvent>("download_progress", (event) => {
-      applyDownloadProgressEvent(event.payload, queryClient)
-    }).then((nextUnlisten) => {
-      if (active) {
-        unlisten = nextUnlisten
-      } else {
-        nextUnlisten()
-      }
+    return subscribe(events.downloadProgress, (payload) => {
+      applyDownloadProgressEvent(payload, queryClient)
     })
-
-    return () => {
-      active = false
-      unlisten?.()
-    }
   }, [queryClient])
 }
 

@@ -1,29 +1,21 @@
-import { errorMessage } from "@/lib/error-presentation"
-import type { ErrorKind } from "@/lib/tauri-api"
 import {
   type QueryClient,
   skipToken,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { useEffect } from "react"
 import { toast } from "sonner"
 import i18n from "@/i18n"
-import { localOnlyBookKeys } from "./queries/useLocalOnlyBooksQuery"
+import { errorMessage } from "@/lib/error-presentation"
+import { events, subscribe } from "@/lib/tauri-events"
+import { type BookUploadProgressPayload_Serialize as BookUploadProgressEvent } from "@/lib/tauri-specta"
 import { queryClient as defaultQueryClient } from "./queries/queryClient"
 import { bookFileStateKeys } from "./queries/useBookFileState"
+import { localOnlyBookKeys } from "./queries/useLocalOnlyBooksQuery"
 import { pendingBookUploadKeys } from "./queries/usePendingBookUploadsQuery"
 
-export type BookUploadProgressEvent = {
-  libraryId: string
-  bookUuid?: string
-  status: "uploading" | "done" | "error"
-  completed: number
-  total: number
-  error?: string
-  failure?: ErrorKind
-}
+export type { BookUploadProgressEvent }
 
 type BookUploadProgressSnapshot = {
   progress: number | null
@@ -132,23 +124,9 @@ export function useBookUploadProgressEvents() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    let active = true
-    let unlisten: UnlistenFn | undefined
-
-    listen<BookUploadProgressEvent>("book_upload_progress", (event) => {
-      applyBookUploadProgressEvent(event.payload, queryClient)
-    }).then((nextUnlisten) => {
-      if (active) {
-        unlisten = nextUnlisten
-      } else {
-        nextUnlisten()
-      }
+    return subscribe(events.bookUploadProgress, (payload) => {
+      applyBookUploadProgressEvent(payload, queryClient)
     })
-
-    return () => {
-      active = false
-      unlisten?.()
-    }
   }, [queryClient])
 }
 

@@ -12,6 +12,7 @@ use tempfile::TempDir;
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
 pub(super) const LIMIT: usize = 128 * 1024 * 1024;
+pub(super) const PACKAGE_NAME: &str = "book.webpub";
 const MAX_FILES: usize = 16_384;
 pub(super) const XHTML: &str = "application/xhtml+xml";
 const PROFILE: &str = "https://readium.org/webpub-manifest/profiles/epub";
@@ -31,7 +32,7 @@ pub(super) fn cached(path: &Path) -> bool {
         let sizes: BTreeMap<String, u64> =
             serde_json::from_slice(&fs::read(path.join("sizes.json")).ok()?).ok()?;
         Some(
-            sizes.contains_key("book.webpub")
+            sizes.contains_key(PACKAGE_NAME)
                 && sizes.contains_key("manifest.json")
                 && sizes.iter().all(|(name, size)| {
                     valid_name(name)
@@ -122,7 +123,7 @@ impl Package {
         fs::write(stage.join("manifest.json"), &bytes)?;
         self.entries
             .insert("manifest.json".into(), bytes.len() as u64);
-        let mut zip = ZipWriter::new(File::create(stage.join("book.webpub"))?);
+        let mut zip = ZipWriter::new(File::create(stage.join(PACKAGE_NAME))?);
         for name in self.entries.keys() {
             let method = if name.ends_with(".json")
                 || name.ends_with(".xhtml")
@@ -143,7 +144,7 @@ impl Package {
         let mut output = zip.finish().map_err(|e| invalid(e.to_string()))?;
         output.flush()?;
         self.entries
-            .insert("book.webpub".into(), output.metadata()?.len());
+            .insert(PACKAGE_NAME.into(), output.metadata()?.len());
         drop(output);
         fs::write(
             stage.join("sizes.json"),

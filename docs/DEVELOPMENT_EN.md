@@ -121,12 +121,17 @@ See the [Release E2E runbook](../my-reader-mobile/e2e/README.md); Metro is not r
 
 ### Shared Rust native verification
 
-The mobile app consumes `my-reader-core` through generated UniFFI/JSI bindings in
-`modules/my-reader-core`. Its internal `my-reader-core-ffi` crate owns the typed FFI boundary.
-Build binaries locally instead of committing them:
+Select Rust service methods in the adapter declarations. The generator infers their signatures.
+Core exports shared records and plain functions. Mobile-specific adapters live in
+`modules/my-reader-core/rust`. See [ADR-0025](./adr/0025-shared-rust-api-bindings.md).
+On macOS or Linux with clang-format 23.1.5, regenerate and commit the sources when contracts change.
+The comparison is read-only. Use `desktop:generate-bindings` or `core:generate-bindings` for one side.
+Platform builds consume the checked-in sources and rebuild the native binaries locally.
 
 ```bash
-cargo test -p my-reader-core -p my-reader-core-ffi
+pnpm bindings:generate
+pnpm bindings:check
+cargo test --locked -p my-reader-bindings -p my-reader-core -p my-reader-core-ffi
 pnpm core:build-bindings:ios
 pnpm core:build-bindings:android
 ```

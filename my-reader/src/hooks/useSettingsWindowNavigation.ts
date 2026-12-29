@@ -6,6 +6,7 @@ import {
   APP_MENU_ACTION_DOM_EVENT,
   OPEN_TTS_PROVIDERS_EVENT,
 } from "@/lib/settingsWindow"
+import { events, subscribe } from "@/lib/tauri-events"
 
 export function useSettingsWindowNavigation() {
   const navigate = useNavigate()
@@ -28,8 +29,7 @@ export function useAppMenuActionNavigation() {
   const navigate = useNavigate()
   useEffect(() => {
     if (!isTauri()) return
-    const menuSub = listen<string>("app-menu-action", (event) => {
-      const action = event?.payload
+    return subscribe(events.appMenuAction, (action) => {
       if (!action) return
       if (action === "settings") {
         void navigate({ to: "/settings" })
@@ -39,8 +39,5 @@ export function useAppMenuActionNavigation() {
         new CustomEvent(APP_MENU_ACTION_DOM_EVENT, { detail: action }),
       )
     })
-    return () => {
-      void menuSub.then((unlisten) => unlisten())
-    }
   }, [navigate])
 }

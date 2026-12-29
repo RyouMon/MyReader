@@ -20,6 +20,19 @@ use crate::{
     CoreError,
 };
 
+pub(crate) fn app_library_container(
+    config_path: &Path,
+    id: &str,
+) -> Result<std::path::PathBuf, CoreError> {
+    if Path::new(id).file_name() != Some(std::ffi::OsStr::new(id))
+        || id.contains('\\')
+        || id.trim_end_matches([' ', '.']).is_empty()
+    {
+        return Err(CoreError::Config("LIBRARY_ID_INVALID".into()));
+    }
+    Ok(config_path.with_file_name("libraries").join(id))
+}
+
 pub(crate) struct LibraryContext {
     database: DatabaseConnection,
     database_path: String,

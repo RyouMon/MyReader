@@ -8,6 +8,7 @@ pub struct RemoteFileStat {
 }
 
 /// A short-lived request for the platform's native background downloader.
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone)]
 pub struct RemoteDownloadRequest {
     pub url: String,
@@ -41,6 +42,7 @@ pub enum RemoteCredential {
     },
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteDirectoryEntry {

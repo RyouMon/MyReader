@@ -50,7 +50,7 @@ export function BookUploadRuntime(): null {
             const completed = await runPendingBookUploads({
               library,
               libraryRootUri: context.libraryRootUri,
-              storage: context.libraryStorage,
+              credential: context.credential,
               onProgress: (progress) =>
                 applyBookUploadTaskProgress(libraryId, progress),
             })

@@ -1,4 +1,4 @@
-import { catalogQuery as makeCatalogQuery } from "@my-reader/tools/catalog-navigation"
+import type { catalogQuery as makeCatalogQuery } from "@my-reader/tools/catalog-navigation"
 import type {
   BookDetail,
   CalibreBook,
@@ -6,12 +6,10 @@ import type {
 } from "@my-reader/tools/types/book"
 import type { Library } from "@my-reader/tools/types/library"
 import {
-  type BookFormat,
   type BookContent,
-  type BookSummary,
+  type CatalogContext,
   type BookEntry as CoreBookEntry,
-  catalogNavigation,
-  catalogQueryBooks,
+  type PaginatedBooks as CorePage,
   catalogDeleteLocalBook,
   catalogGetBookDetail,
   catalogGetBookFormat,
@@ -19,32 +17,37 @@ import {
   catalogGetLibraryBookFormat,
   catalogGetMyreaderBookContent,
   catalogImportLocalBook,
-  catalogStageRemoteBookImport,
   catalogListBookFormats,
   catalogListBookSummaries,
   catalogListBooksPageByLastRead,
-  catalogListLibraryBookFormats,
-  catalogListLibraryBookSummaries,
   catalogListLibraryBooks,
   catalogListLibraryBooksPageByLastRead,
+  catalogQueryBooks,
+  catalogStageRemoteBookImport,
   catalogUpdateLocalBookMetadata,
   contentGetFileState,
+  type ImportBookRequest,
+  type UpdateBookMetadataRequest,
 } from "my-reader-core"
-import { appConfigPath } from "./app-config"
-import { announceLocalSidecarWork } from "./sync-events"
-import { toNativeFilesystemPath } from "../fs/path"
+import { librarySidecarRootUri } from "../fs/library-paths"
+import { withLocalLibraryContentRoot } from "../fs/local-library-content"
+import { toNativeFilesystemPath as nativePath } from "../fs/path"
 import { cacheFileState } from "../query/invalidate-table"
-import type { FileState } from "./content"
+import { appConfigPath } from "./app-config"
+import { fileStateFromCore } from "./content"
+import { announceLocalSidecarWork } from "./sync-events"
 
-export type CalibreBookSummary = BookSummary
+export {
+  catalogGetLibraryBookFormat as getLibraryBookFormat,
+  catalogListLibraryBookFormats as listLibraryBookFormats,
+  catalogListLibraryBookSummaries as listLibraryBookSummaries,
+  catalogNavigation as getCatalogNavigation,
+  catalogRefreshBookCount as refreshLibraryBookCount,
+} from "my-reader-core"
 
-export type CalibreBookFormat = BookFormat
-
-function nativePath(libraryRootUri: string): string {
-  return toNativeFilesystemPath(libraryRootUri)
-}
-
-function bookFromCore(book: CoreBookEntry): CalibreBook {
+function bookFromCore<T extends CoreBookEntry>(
+  book: T,
+): CalibreBook & Omit<T, keyof CalibreBook> {
   return {
     ...book,
     series: book.series ?? null,
@@ -58,6 +61,10 @@ function bookFromCore(book: CoreBookEntry): CalibreBook {
     rating: book.rating ?? null,
     uuid: book.uuid ?? null,
   }
+}
+
+function pageFromCore(page: CorePage): PaginatedBooks {
+  return { ...page, items: page.items.map(bookFromCore) }
 }
 
 export async function listCalibreBooksPageByLastRead(
@@ -74,7 +81,7 @@ export async function listCalibreBooksPageByLastRead(
     limit,
     search,
   )
-  return { items: page.items.map(bookFromCore), total: page.total }
+  return pageFromCore(page)
 }
 
 export async function getCalibreBookDetail(
@@ -82,136 +89,62 @@ export async function getCalibreBookDetail(
   bookId: number,
 ): Promise<BookDetail> {
   const book = await catalogGetBookDetail(nativePath(libraryRootUri), bookId)
-  return {
-    ...bookFromCore(book),
-    titleSort: book.titleSort,
-    formatSizes: book.formatSizes,
-    identifiers: book.identifiers,
-  }
+  return bookFromCore(book)
 }
 
-export async function listCalibreBookSummaries(
-  libraryRootUri: string,
-): Promise<CalibreBookSummary[]> {
-  return catalogListBookSummaries(nativePath(libraryRootUri))
+function calibreQuery<Args extends unknown[], Result>(
+  query: (root: string, ...args: Args) => Promise<Result>,
+) {
+  return async (libraryRootUri: string, ...args: Args) =>
+    query(nativePath(libraryRootUri), ...args)
 }
 
-export async function listCalibreBookFormats(
-  libraryRootUri: string,
-  bookId: number,
-): Promise<CalibreBookFormat[]> {
-  return catalogListBookFormats(nativePath(libraryRootUri), bookId)
-}
+export const listCalibreBookSummaries = calibreQuery(catalogListBookSummaries)
+export const listCalibreBookFormats = calibreQuery(catalogListBookFormats)
+export const getCalibreBookFormat = calibreQuery(catalogGetBookFormat)
 
-export async function getCalibreBookFormat(
-  libraryRootUri: string,
-  bookId: number,
-  format: string,
-): Promise<CalibreBookFormat | undefined> {
-  return catalogGetBookFormat(nativePath(libraryRootUri), bookId, format)
+/** Keep native calls within the lifetime of the resolved iOS bookmark. */
+export function withLibraryCatalog<T>(
+  library: Library,
+  operation: (context: CatalogContext) => Promise<T>,
+): Promise<T> {
+  return withLocalLibraryContentRoot(library, (contentRootUri) =>
+    operation({
+      configPath: appConfigPath,
+      libraryId: library.id,
+      sidecarRootPath: nativePath(librarySidecarRootUri(library)),
+      contentRootPath: nativePath(contentRootUri),
+    }),
+  )
 }
-
-type CatalogLibrary = Pick<Library, "id">
 
 export async function listLibraryBooks(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
+  context: CatalogContext,
 ): Promise<CalibreBook[]> {
-  return (
-    await catalogListLibraryBooks(
-      appConfigPath,
-      library.id,
-      nativePath(sidecarRootUri),
-      nativePath(contentRootUri),
-    )
-  ).map(bookFromCore)
+  return (await catalogListLibraryBooks(context)).map(bookFromCore)
 }
 
 export async function listLibraryBooksPageByLastRead(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
+  context: CatalogContext,
   offset: number,
   limit: number,
   search?: string,
 ): Promise<PaginatedBooks> {
   const page = await catalogListLibraryBooksPageByLastRead(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
+    context,
     offset,
     limit,
     search,
   )
-  return { items: page.items.map(bookFromCore), total: page.total }
+  return pageFromCore(page)
 }
 
 export async function getLibraryBookDetail(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
+  context: CatalogContext,
   bookId: number,
 ): Promise<BookDetail> {
-  const book = await catalogGetLibraryBookDetail(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    bookId,
-  )
-  return {
-    ...bookFromCore(book),
-    titleSort: book.titleSort,
-    formatSizes: book.formatSizes,
-    identifiers: book.identifiers,
-  }
-}
-
-export function listLibraryBookSummaries(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
-): Promise<CalibreBookSummary[]> {
-  return catalogListLibraryBookSummaries(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-  )
-}
-
-export function listLibraryBookFormats(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
-  bookId: number,
-): Promise<CalibreBookFormat[]> {
-  return catalogListLibraryBookFormats(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    bookId,
-  )
-}
-
-export function getLibraryBookFormat(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
-  bookId: number,
-  format: string,
-): Promise<CalibreBookFormat | undefined> {
-  return catalogGetLibraryBookFormat(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    bookId,
-    format,
-  )
+  const book = await catalogGetLibraryBookDetail(context, bookId)
+  return bookFromCore(book)
 }
 
 export function getMyreaderBookContent(
@@ -228,177 +161,93 @@ export function getMyreaderBookContent(
   )
 }
 
+type ImportBookInput = Omit<
+  ImportBookRequest,
+  "sourceFilePath" | "recordedAtMs"
+> & {
+  sourceFileUri: string
+}
+
+function importRequest({
+  sourceFileUri,
+  ...input
+}: ImportBookInput): ImportBookRequest {
+  return {
+    ...input,
+    sourceFilePath: nativePath(sourceFileUri),
+    recordedAtMs: Date.now(),
+  }
+}
+
 export async function importLocalBook(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
-  input: {
-    sourceFileUri: string
-    sourceFileName?: string
-    title?: string
-    authors: string[]
-    consumeSourceFile: boolean
-  },
+  context: CatalogContext,
+  input: ImportBookInput,
 ): Promise<CalibreBook> {
-  const book = await catalogImportLocalBook(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    {
-      sourceFilePath: nativePath(input.sourceFileUri),
-      sourceFileName: input.sourceFileName,
-      title: input.title,
-      authors: input.authors,
-      recordedAtMs: Date.now(),
-      consumeSourceFile: input.consumeSourceFile,
-    },
-  )
-  announceLocalSidecarWork(library.id)
+  const book = await catalogImportLocalBook(context, importRequest(input))
+  announceLocalSidecarWork(context.libraryId)
   return bookFromCore(book)
 }
 
 export async function importRemoteBook(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
-  input: {
-    sourceFileUri: string
-    sourceFileName?: string
-    title?: string
-    authors: string[]
-    consumeSourceFile: boolean
-  },
+  context: CatalogContext,
+  input: ImportBookInput,
 ): Promise<CalibreBook> {
-  const book = await catalogStageRemoteBookImport(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    {
-      sourceFilePath: nativePath(input.sourceFileUri),
-      sourceFileName: input.sourceFileName,
-      title: input.title,
-      authors: input.authors,
-      recordedAtMs: Date.now(),
-      consumeSourceFile: input.consumeSourceFile,
-    },
-  )
+  const book = await catalogStageRemoteBookImport(context, importRequest(input))
   const format = book.formats[0]
   if (format) {
     const importedFormat = await catalogGetLibraryBookFormat(
-      appConfigPath,
-      library.id,
-      nativePath(sidecarRootUri),
-      nativePath(contentRootUri),
+      context,
       book.id,
       format,
     )
     const state = importedFormat
       ? await contentGetFileState(
-          nativePath(sidecarRootUri),
+          context.sidecarRootPath,
           importedFormat.relativePath,
         )
       : undefined
     if (state) {
-      const cachedState: FileState = {
-        ...state,
-        localSha256: state.localSha256 ?? null,
-        localSize: state.localSize ?? null,
-        localMtime: state.localMtime ?? null,
-      }
-      cacheFileState(library.id, cachedState)
+      cacheFileState(context.libraryId, fileStateFromCore(state))
     }
   }
   return bookFromCore(book)
 }
 
-export type UpdateLocalBookMetadataInput = {
-  bookId: number
-  title: string
-  authors: string[]
-  comment?: string
-  tags?: string[]
-  series?: string
-  seriesIndex?: number
-  publisher?: string
-}
+export type UpdateLocalBookMetadataInput = Omit<
+  UpdateBookMetadataRequest,
+  "recordedAtMs"
+>
 
 export async function updateLocalBookMetadata(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
+  context: CatalogContext,
   input: UpdateLocalBookMetadataInput,
 ): Promise<CalibreBook> {
-  const book = await catalogUpdateLocalBookMetadata(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    {
-      bookId: input.bookId,
-      title: input.title,
-      authors: input.authors,
-      comment: input.comment,
-      tags: input.tags,
-      series: input.series,
-      seriesIndex: input.seriesIndex,
-      publisher: input.publisher,
-      recordedAtMs: Date.now(),
-    },
-  )
-  announceLocalSidecarWork(library.id)
+  const book = await catalogUpdateLocalBookMetadata(context, {
+    ...input,
+    recordedAtMs: Date.now(),
+  })
+  announceLocalSidecarWork(context.libraryId)
   return bookFromCore(book)
 }
 
 export async function deleteLocalBook(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
+  context: CatalogContext,
   bookId: number,
 ): Promise<void> {
-  await catalogDeleteLocalBook(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    bookId,
-    Date.now(),
-  )
-  announceLocalSidecarWork(library.id)
-}
-
-export function getCatalogNavigation(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
-) {
-  return catalogNavigation(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-  )
+  await catalogDeleteLocalBook(context, bookId, Date.now())
+  announceLocalSidecarWork(context.libraryId)
 }
 
 export async function queryCatalogBooks(
-  library: CatalogLibrary,
-  contentRootUri: string,
-  sidecarRootUri: string,
+  context: CatalogContext,
   request: ReturnType<typeof makeCatalogQuery>,
 ): Promise<PaginatedBooks> {
-  const page = await catalogQueryBooks(
-    appConfigPath,
-    library.id,
-    nativePath(sidecarRootUri),
-    nativePath(contentRootUri),
-    {
-      ...request,
-      search: request.search ?? undefined,
-      bookIds: request.bookIds ?? undefined,
-      sortBy: request.sortBy ?? undefined,
-      limit: request.limit ?? undefined,
-    },
-  )
-  return { total: page.total, items: page.items.map(bookFromCore) }
+  const page = await catalogQueryBooks(context, {
+    ...request,
+    search: request.search ?? undefined,
+    bookIds: request.bookIds ?? undefined,
+    sortBy: request.sortBy ?? undefined,
+    limit: request.limit ?? undefined,
+  })
+  return pageFromCore(page)
 }

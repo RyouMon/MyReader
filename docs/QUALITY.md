@@ -49,9 +49,10 @@ Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit t
 | `pnpm test:unit` | 六个 JS 包的完整单元测试及 QA 脚本测试 | 回归门禁 |
 | `pnpm qa:coverage` | 六个 JS 包的完整测试及显式源码范围的 Vitest/Jest 覆盖率 | 基线报告，非合入硬指标 |
 | `pnpm qa:mutation` | 共享路径、进度、计时、TTS 状态与语言逻辑的 Stryker 变异测试 | 测试有效性门禁 |
+| `pnpm bindings:check` | 在临时目录比对移动 JSI、原生注册和桌面 TS 绑定 | 移动在 Linux Rust coverage 任务执行，桌面随 Cargo 测试执行 |
 | `pnpm qa:rust` | rustfmt、Clippy、Cargo workspace 完整测试 | Rust 门禁 |
 | `pnpm qa:rust:complexity` | Rust 认知复杂度检查 | 超限返回非零；同时纳入 Rust 门禁 |
-| `pnpm qa:rust:coverage` | Core 与移动 FFI 的 cargo-llvm-cov LCOV | PR 报告；需工具及 llvm-tools-preview |
+| `pnpm qa:rust:coverage` | 绑定生成器、Core 与移动 FFI 的 cargo-llvm-cov LCOV | PR 报告；需工具及 llvm-tools-preview |
 | `node scripts/quality/coverage-reports.mjs` | 校验并合并 CI 制品，统一路径和原生补丁行号 | 缺少或损坏的必需报告返回非零 |
 | `pnpm qa:unused` | Knip 扫描未使用文件、依赖、导出与未解析引用 | PR 门禁；新增发现需核实用途 |
 | `pnpm lint:report` | 输出原始 ESLint JSON | 有发现时返回非零 |

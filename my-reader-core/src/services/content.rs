@@ -34,12 +34,7 @@ impl ContentService {
             .await?;
         let formats_by_book = books
             .into_iter()
-            .map(|book| {
-                (
-                    book.id,
-                    ReadingFormatPolicy::from_formats(&book.formats).readable_formats,
-                )
-            })
+            .map(|book| (book.id, book.readable_formats))
             .collect::<BTreeMap<_, _>>();
 
         Ok(rows

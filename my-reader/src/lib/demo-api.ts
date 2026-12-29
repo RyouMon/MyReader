@@ -1,20 +1,23 @@
+import { DEFAULT_FIXED_LAYOUT_SETTINGS } from "@/types/reader"
 import type {
-  BookDetail,
-  BookEntry,
-  BookFileStateDto,
-  DataSourceDto,
+  BookDetail_Serialize as BookDetail,
+  BookEntry_Serialize as BookEntry,
+  BookFileStateDto_Serialize as BookFileStateDto,
+  CatalogFacet,
+  commands,
+  DataSourceDto_Serialize as DataSourceDto,
   DbSyncReport,
-  FileStateDto,
+  FileStateDto_Serialize as FileStateDto,
   FileStateRequestDto,
-  ImportBookOutcome,
-  LibraryInfo,
-  OnedriveAuthResultDto,
-  OnedriveFolderEntry,
-  PaginatedBooks,
-  PreparedBookSource,
+  ImportBookOutcome_Serialize as ImportBookOutcome,
+  LibraryInfo_Serialize as LibraryInfo,
+  OnedriveAuthResultDto_Serialize as OnedriveAuthResultDto,
+  OnedriveFolderEntry_Serialize as OnedriveFolderEntry,
+  PaginatedBooks_Serialize as PaginatedBooks,
+  PreparedBookSource_Serialize as PreparedBookSource,
   ReaderBookmarkDto,
   ReaderUiPreferences_Serialize,
-  ReadingProgressDto,
+  ReadingProgressDto_Serialize as ReadingProgressDto,
   WebdavFolderEntry,
 } from "./tauri-specta"
 
@@ -212,7 +215,7 @@ const readerPreferences: ReaderUiPreferences_Serialize = {
   appLanguage: "system",
   libraryViewMode: "grid",
   detailFullScreen: false,
-  fixedLayout: {},
+  fixedLayout: DEFAULT_FIXED_LAYOUT_SETTINGS,
   reflowable: {
     settings: {
       theme: "default",
@@ -283,6 +286,29 @@ function filteredBooks(sortBy: string | null, search: string | null) {
     return [...rows].sort((a, b) => a.title.localeCompare(b.title, "zh"))
   }
   return rows
+}
+
+function catalogFacets(
+  names: (book: BookEntry) => string[],
+  withCovers = false,
+): CatalogFacet[] {
+  const facets = new Map<string, CatalogFacet>()
+  for (const book of demoBooks) {
+    for (const name of names(book)) {
+      const facet: CatalogFacet = facets.get(name) ?? {
+        name,
+        bookCount: 0,
+        covers: [],
+      }
+      facet.bookCount++
+      if (withCovers && facet.covers.length < 4) {
+        const { id, title, path, hasCover } = book
+        facet.covers.push({ id, title, path, hasCover })
+      }
+      facets.set(name, facet)
+    }
+  }
+  return Array.from(facets.values())
 }
 
 function cachedFileState(bookId: number, format: string): FileStateDto {
@@ -396,6 +422,26 @@ export const demoCommands = {
       total: rows.length,
     })
   },
+  getCatalogNavigation: () =>
+    ok({
+      authors: catalogFacets((book) => book.authors),
+      tags: catalogFacets((book) => book.tags),
+      series: catalogFacets((book) => (book.series ? [book.series] : []), true),
+    }),
+  queryCatalogBooks: (_libraryId, query) => {
+    const rows = filteredBooks(
+      query.sortBy ?? null,
+      query.search ?? null,
+    ).filter(
+      (book) =>
+        query.authors.every((author) => book.authors.includes(author)) &&
+        query.tags.every((tag) => book.tags.includes(tag)) &&
+        query.series.every((series) => book.series === series) &&
+        (query.bookIds == null || query.bookIds.includes(book.id)),
+    )
+    const end = query.limit == null ? undefined : query.offset + query.limit
+    return ok({ items: rows.slice(query.offset, end), total: rows.length })
+  },
   getBookDetail: (_libraryId: string | null, bookId: number) =>
     ok<BookDetail>(demoBookDetail(bookId)),
   getSeriesBooks: (
@@ -476,7 +522,7 @@ export const demoCommands = {
     bookId: number,
     format: string,
     locatorKey: string,
-    locator: unknown,
+    locator: ReaderBookmarkDto["locator"],
   ) => {
     const resolvedLibraryId = resolveDemoLibraryId(libraryId)
     const existing = demoBookmarks.find(
@@ -560,4 +606,16 @@ export const demoCommands = {
     ok<string>(`C:/Demo/cache/${bookId}.${format.toLocaleLowerCase()}`),
   deleteLocalBookFile: () => ok<null>(null),
   cancelBookDownload: () => ok<boolean>(true),
+} satisfies Partial<typeof commands>
+
+export function createDemoCommands(raw: typeof commands): typeof commands {
+  const implemented: Partial<typeof commands> = demoCommands
+  return new Proxy(raw, {
+    get(_target, name: keyof typeof commands) {
+      return (
+        implemented[name] ??
+        (() => Promise.reject(new Error(`Demo command unavailable: ${name}`)))
+      )
+    },
+  })
 }

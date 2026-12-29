@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { api } from "@/lib/tauri-api"
-import type { DataSourceDto } from "@/lib/tauri-specta"
+import type { DataSourceDto_Serialize as DataSourceDto } from "@/lib/tauri-specta"
 import {
   dataSourceKeys,
   useDataSourceMutations,

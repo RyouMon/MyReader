@@ -1,19 +1,18 @@
 use std::{
-    collections::HashMap,
     path::Path,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{Arc, Mutex},
 };
 
 use my_reader_core::api::content::{BookTransferService, BookUploadObserver, BookUploadProgress};
 
-use crate::{types::BookUploadTaskProgress, types::LibraryStorageConfig, CoreFfiError};
+use crate::{
+    storage::LibraryAccess, task_registry::TaskRegistry, types::BookUploadTaskProgress,
+    CoreFfiError,
+};
 
-struct BookUploadTaskState {
-    progress: Mutex<Option<BookUploadTaskProgress>>,
-}
+type BookUploadTaskState = Mutex<Option<BookUploadTaskProgress>>;
 
-static BOOK_UPLOAD_TASKS: LazyLock<Mutex<HashMap<String, Arc<BookUploadTaskState>>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static BOOK_UPLOAD_TASKS: TaskRegistry<BookUploadTaskState> = TaskRegistry::new();
 
 struct FfiBookUploadObserver {
     task_id: String,
@@ -22,58 +21,43 @@ struct FfiBookUploadObserver {
 
 impl BookUploadObserver for FfiBookUploadObserver {
     fn on_progress(&self, progress: BookUploadProgress) {
-        *self
-            .task
-            .progress
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = Some(BookUploadTaskProgress {
-            task_id: self.task_id.clone(),
-            book_uuid: progress.book_uuid,
-            completed: progress.completed as f64,
-            total: progress.total as f64,
-        });
+        *self.task.lock().unwrap_or_else(|error| error.into_inner()) =
+            Some(BookUploadTaskProgress {
+                task_id: self.task_id.clone(),
+                book_uuid: progress.book_uuid,
+                completed: progress.completed as f64,
+                total: progress.total as f64,
+            });
     }
 }
 
 #[uniffi::export]
 pub fn book_transfer_read_task_progress(task_id: String) -> Option<BookUploadTaskProgress> {
-    BOOK_UPLOAD_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(&task_id)
-        .and_then(|task| {
-            task.progress
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .clone()
-        })
+    BOOK_UPLOAD_TASKS.get(&task_id).and_then(|task| {
+        task.lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone()
+    })
 }
 
 #[uniffi::export]
 pub fn book_transfer_release_task(task_id: String) -> bool {
-    BOOK_UPLOAD_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .remove(&task_id)
-        .is_some()
+    BOOK_UPLOAD_TASKS.remove(&task_id).is_some()
 }
 
 #[uniffi::export(async_runtime = "tokio")]
 pub async fn book_transfer_run_pending_uploads(
     task_id: String,
+    access: LibraryAccess,
     sidecar_root_path: String,
-    library_root_path: String,
-    storage: LibraryStorageConfig,
 ) -> Result<Vec<String>, CoreFfiError> {
     let task = create_book_upload_task(&task_id)?;
+    let (_, storage) = access.resolve().await?;
     BookTransferService::upload_pending_books_observed(
         Path::new(&sidecar_root_path),
-        Path::new(&library_root_path),
-        &storage.try_into()?,
-        &FfiBookUploadObserver {
-            task_id,
-            task: task.clone(),
-        },
+        Path::new(&access.library_root_path),
+        &storage,
+        &FfiBookUploadObserver { task_id, task },
     )
     .await
     .map(|report| report.completed_book_uuids)
@@ -81,17 +65,36 @@ pub async fn book_transfer_run_pending_uploads(
 }
 
 fn create_book_upload_task(task_id: &str) -> Result<Arc<BookUploadTaskState>, CoreFfiError> {
-    let task = Arc::new(BookUploadTaskState {
-        progress: Mutex::new(None),
-    });
-    let mut tasks = BOOK_UPLOAD_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    if tasks.contains_key(task_id) {
-        return Err(CoreFfiError::core(format!(
-            "Book upload task already exists: {task_id}"
-        )));
+    BOOK_UPLOAD_TASKS
+        .register(task_id.to_owned(), Mutex::new(None))
+        .ok_or_else(|| CoreFfiError::core(format!("Book upload task already exists: {task_id}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upload_progress_detaches_when_a_task_is_released() {
+        let id = "upload-progress".to_string();
+        let observer = FfiBookUploadObserver {
+            task_id: id.clone(),
+            task: create_book_upload_task(&id).unwrap(),
+        };
+        assert!(create_book_upload_task(&id).is_err());
+        let progress = BookUploadProgress {
+            book_uuid: "book".into(),
+            completed: 12,
+            total: 42,
+        };
+        observer.on_progress(progress.clone());
+        let published = book_transfer_read_task_progress(id.clone()).unwrap();
+        assert_eq!(published.book_uuid, "book");
+        assert_eq!((published.completed, published.total), (12., 42.));
+        assert!(book_transfer_release_task(id.clone()));
+        create_book_upload_task(&id).unwrap();
+        observer.on_progress(progress);
+        assert!(book_transfer_read_task_progress(id.clone()).is_none());
+        assert!(book_transfer_release_task(id));
     }
-    tasks.insert(task_id.to_owned(), task.clone());
-    Ok(task)
 }

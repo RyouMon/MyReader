@@ -86,10 +86,14 @@ flowchart TB
 应用生命周期由平台实现。Core 只接收执行请求所需的临时凭据，持久配置保存凭据引用。
 移动 Core binding 与 Readium bridge 是两个独立边界：前者承载业务，后者承载阅读器能力。
 
-书库数据源统一经过 Core 的 `StorageService` 和 OpenDAL transport。供应商差异集中在数据源配置、
-凭据解析和 transport 构建，目录浏览、文件传输、预签名下载和同步复用同一套路径隔离、超时与
-重试策略。桌面与移动端只负责供应商授权、平台安全存储和类型转换；新增供应商时实现 Core
-transport、凭据映射和平台配置表单即可，不需要再为每个平台复制一套 HTTP 传输层。
+[ADR-0025](./adr/0025-shared-rust-api-bindings.md) 规定跨端出口。
+Core 通过可选 feature 为同构记录派生 UniFFI 和 Specta 元数据。移动 JSI 从一个库注册 Core 和移动适配器。
+[编译期生成器](../my-reader-core/bindings/src/lib.rs)从选中的服务方法和模型生成 FFI、桌面服务及命令。
+桌面按模块登记公开命令，运行、测试及 TypeScript 生成共用注册结果。普通配置查询共用一份导出清单。
+适配器注入平台资源并管理取消。新增接口的选择和边界见 [ADR-0025](./adr/0025-shared-rust-api-bindings.md)。
+
+书目操作使用具名书库上下文，Core 统一校验登记并更新书目计数。存储操作传入书库身份、操作参数和临时凭据，
+Core 按当前配置解析存储并统一归类同步错误。OneDrive 和 WebDAV 保留授权及后台下载所需的平台流程。
 
 ## 3. 数据所有权
 

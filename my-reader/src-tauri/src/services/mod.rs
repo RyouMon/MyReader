@@ -9,7 +9,7 @@ pub mod download_service;
 pub mod favorite_book_service;
 pub mod library_service;
 pub mod llm_service;
-pub mod narration_dto;
+pub mod narration_service;
 pub mod progress_service;
 pub mod reader_service;
 pub mod reader_window_service;
@@ -18,5 +18,3 @@ pub mod sidecar_sync_scheduler;
 pub mod sync_orchestration_service;
 pub mod sync_service;
 pub mod tts_service;
-
-pub mod tts_usage_dto;

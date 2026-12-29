@@ -3,14 +3,20 @@ use serde::{Deserialize, Serialize};
 use super::TtsVoiceRef;
 
 /// Effective voice IDs for a model in the edited provider.
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsModelVoicesDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsModelVoices {
     pub id: String,
     pub voices: Vec<String>,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsSelectionUsageDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsSelectionUsage {
     pub profile_id: String,

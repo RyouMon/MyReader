@@ -49,13 +49,6 @@ function managedContext(
     dataSourceId: "source-1",
     libraryRootUri: "file:///cache",
     librarySidecarRootUri: "file:///cache",
-    libraryStorage: {
-      kind: "webdav",
-      endpoint: "https://example.com",
-      username: "reader",
-      password: "secret",
-      root: "Library",
-    },
     backend: {
       kind: "webdav",
       dataSourceId: "source-1",

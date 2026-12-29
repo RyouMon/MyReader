@@ -6,7 +6,8 @@ use std::{
 };
 
 use my_reader_core::api::content::{BookUploadObserver, BookUploadProgress};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
+use tauri_specta::Event;
 use tracing::{error, info};
 
 use crate::{
@@ -20,14 +21,21 @@ use crate::{
     utils::paths::{library_root_path, library_sidecar_path},
 };
 
-const BOOK_UPLOAD_PROGRESS_EVENT: &str = "book_upload_progress";
+#[derive(Clone, serde::Serialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+enum BookUploadStatus {
+    Uploading,
+    Done,
+    Error,
+}
 
-#[derive(Clone, serde::Serialize)]
+#[derive(Clone, serde::Serialize, specta::Type, Event)]
+#[tauri_specta(event_name = "book_upload_progress")]
 #[serde(rename_all = "camelCase")]
-struct BookUploadProgressPayload {
+pub(crate) struct BookUploadProgressPayload {
     library_id: String,
     book_uuid: Option<String>,
-    status: String,
+    status: BookUploadStatus,
     completed: u64,
     total: u64,
     error: Option<String>,
@@ -50,7 +58,7 @@ impl BookUploadEventObserver {
     }
 
     fn emit(&self, payload: BookUploadProgressPayload) {
-        if let Err(error) = self.app.emit(BOOK_UPLOAD_PROGRESS_EVENT, payload) {
+        if let Err(error) = payload.emit(&self.app) {
             error!(
                 target: "myreader_book_transfer",
                 library_id = self.library_id,
@@ -69,7 +77,7 @@ impl BookUploadEventObserver {
         self.emit(BookUploadProgressPayload {
             library_id: self.library_id.clone(),
             book_uuid,
-            status: "error".into(),
+            status: BookUploadStatus::Error,
             completed: 0,
             total: 0,
             error: Some(error.to_string()),
@@ -89,7 +97,11 @@ impl BookUploadObserver for BookUploadEventObserver {
         self.emit(BookUploadProgressPayload {
             library_id: self.library_id.clone(),
             book_uuid: Some(progress.book_uuid),
-            status: if completed { "done" } else { "uploading" }.into(),
+            status: if completed {
+                BookUploadStatus::Done
+            } else {
+                BookUploadStatus::Uploading
+            },
             completed: progress.completed,
             total: progress.total,
             error: None,
@@ -158,7 +170,7 @@ impl BookTransferScheduler {
             BookUploadProgressPayload {
                 library_id: library_id.clone(),
                 book_uuid: Some(book_uuid.into()),
-                status: "uploading".into(),
+                status: BookUploadStatus::Uploading,
                 completed: 0,
                 total: 0,
                 error: None,
@@ -224,7 +236,7 @@ impl BookTransferScheduler {
                     observer.emit(BookUploadProgressPayload {
                         library_id: library_id.to_owned(),
                         book_uuid: None,
-                        status: "done".into(),
+                        status: BookUploadStatus::Done,
                         completed: 0,
                         total: 0,
                         error: None,
@@ -235,7 +247,7 @@ impl BookTransferScheduler {
                     observer.emit(BookUploadProgressPayload {
                         library_id: library_id.to_owned(),
                         book_uuid: Some(book_uuid.clone()),
-                        status: "error".into(),
+                        status: BookUploadStatus::Error,
                         completed: 0,
                         total: 0,
                         error: Some("PENDING_BOOK_FILE_UNAVAILABLE".into()),
@@ -264,7 +276,7 @@ impl BookTransferScheduler {
             Ok(None) => observer.emit(BookUploadProgressPayload {
                 library_id: library_id.to_owned(),
                 book_uuid: None,
-                status: "done".into(),
+                status: BookUploadStatus::Done,
                 completed: 0,
                 total: 0,
                 error: None,

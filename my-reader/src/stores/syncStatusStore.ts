@@ -7,12 +7,12 @@ import {
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
-export type SyncFailureKind =
-  | "connectivity"
-  | "configuration"
-  | "credential"
-  | "data_integrity"
-  | "unexpected"
+import type {
+  SyncFailureKind,
+  SyncStatusObservation_Serialize as SyncStatusObservation,
+} from "@/lib/tauri-specta"
+
+export type { SyncFailureKind, SyncStatusObservation }
 
 export type LibrarySyncActivity = {
   taskId: string
@@ -42,40 +42,6 @@ export type LibrarySyncTransientResult = {
   completedAt: number
   reason: SyncReason
 }
-
-export type SyncStatusObservation =
-  | {
-      type: "started"
-      libraryId: string
-      taskId: string
-      startedAt: number
-      reason: SyncReason
-    }
-  | {
-      type: "progress"
-      libraryId: string
-      taskId: string
-      stage: SyncStage
-      completed: number
-      total: number
-    }
-  | {
-      type: "succeeded" | "unchanged"
-      libraryId: string
-      taskId: string
-      completedAt: number
-      reason: SyncReason
-    }
-  | {
-      type: "failed"
-      libraryId: string
-      taskId: string
-      completedAt: number
-      failureKind: SyncFailureKind
-      failureStage?: SyncStage | null
-      message: string
-      reason: SyncReason
-    }
 
 type SyncStatusStore = {
   librarySyncActivityById: Record<string, LibrarySyncActivity>

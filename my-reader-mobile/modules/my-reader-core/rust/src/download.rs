@@ -11,11 +11,21 @@ static DOWNLOAD_COORDINATOR: LazyLock<my_reader_core::api::content::DownloadCoor
             .expect("mobile download concurrency must be positive")
     });
 
-#[uniffi::export]
-pub fn download_find_active(library_id: String, relative_path: String) -> Option<DownloadTask> {
-    DOWNLOAD_COORDINATOR
-        .find_active(&library_id, &relative_path)
-        .map(Into::into)
+my_reader_bindings::mobile_service! {
+    "services/download.rs";
+    my_reader_core::api::content::DownloadCoordinator;
+    receiver() => &*DOWNLOAD_COORDINATOR;
+    plain download_find_active = find_active;
+    plain download_claim_ready = claim_ready;
+    plain download_claim = claim;
+    plain download_mark_started = mark_started;
+    sync download_report_progress = report_progress;
+    plain download_complete = complete;
+    plain download_fail = fail;
+    plain download_cancel = cancel;
+    plain download_list = tasks;
+    plain download_release = release;
+    plain download_clear_finished = clear_finished;
 }
 
 #[uniffi::export]
@@ -41,70 +51,42 @@ pub fn download_enqueue(
         .into())
 }
 
-#[uniffi::export]
-pub fn download_claim_ready() -> Vec<DownloadTask> {
-    DOWNLOAD_COORDINATOR
-        .claim_ready()
-        .into_iter()
-        .map(Into::into)
-        .collect()
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[uniffi::export]
-pub fn download_claim(task_id: String) -> Option<DownloadTask> {
-    DOWNLOAD_COORDINATOR.claim(&task_id).map(Into::into)
-}
+    #[test]
+    fn exported_queue_deduplicates_and_rejects_invalid_progress_before_mutation() {
+        let enqueue = |id: &str| {
+            download_enqueue(
+                id.into(),
+                "queue-library".into(),
+                Some("book".into()),
+                Some("epub".into()),
+                "Book.epub".into(),
+                "Book".into(),
+            )
+            .unwrap()
+        };
+        let queued = enqueue("download-a");
+        let id = queued.task.id;
+        assert!(queued.inserted);
+        assert_eq!(queued.task.status.0, "queued");
+        let duplicate = enqueue("download-b");
+        assert!(!duplicate.inserted);
+        assert_eq!(duplicate.task.id, id);
 
-#[uniffi::export]
-pub fn download_mark_started(task_id: String) -> Option<DownloadTask> {
-    DOWNLOAD_COORDINATOR.mark_started(&task_id).map(Into::into)
-}
-
-#[uniffi::export]
-pub fn download_report_progress(
-    task_id: String,
-    received: f64,
-    total: f64,
-) -> Result<Option<DownloadTask>, CoreFfiError> {
-    Ok(DOWNLOAD_COORDINATOR
-        .report_progress(
-            &task_id,
-            crate::types::required_u64(received, "received")?,
-            crate::types::required_u64(total, "total")?,
-        )
-        .map(Into::into))
-}
-
-#[uniffi::export]
-pub fn download_complete(task_id: String) -> Option<DownloadTask> {
-    DOWNLOAD_COORDINATOR.complete(&task_id).map(Into::into)
-}
-
-#[uniffi::export]
-pub fn download_fail(task_id: String, error: String) -> Option<DownloadTask> {
-    DOWNLOAD_COORDINATOR.fail(&task_id, error).map(Into::into)
-}
-
-#[uniffi::export]
-pub fn download_cancel(task_id: String) -> bool {
-    DOWNLOAD_COORDINATOR.cancel(&task_id)
-}
-
-#[uniffi::export]
-pub fn download_list() -> Vec<DownloadTask> {
-    DOWNLOAD_COORDINATOR
-        .tasks()
-        .into_iter()
-        .map(Into::into)
-        .collect()
-}
-
-#[uniffi::export]
-pub fn download_release(task_id: String) -> bool {
-    DOWNLOAD_COORDINATOR.release(&task_id)
-}
-
-#[uniffi::export]
-pub fn download_clear_finished() {
-    DOWNLOAD_COORDINATOR.clear_finished();
+        assert_eq!(download_claim(id.clone()).unwrap().status.0, "starting");
+        assert!(download_report_progress(id.clone(), 1.5, 3.0).is_err());
+        assert_eq!(download_list()[0].status.0, "starting");
+        let progress = download_report_progress(id.clone(), 2., 4.)
+            .unwrap()
+            .unwrap();
+        assert_eq!(progress.status.0, "downloading");
+        assert_eq!(progress.progress, 0.5);
+        assert!(download_cancel(id.clone()));
+        assert!(download_find_active("queue-library".into(), "Book.epub".into()).is_none());
+        assert_eq!(download_complete(id.clone()).unwrap().status.0, "cancelled");
+        assert!(download_release(id));
+    }
 }

@@ -309,6 +309,13 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov@0.9.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare generated JSI and TurboModule bindings
+        run: |
+          python -m pip install clang-format==23.1.5
+          pnpm core:check-bindings
       - run: mkdir -p reports/rust
         if: always()
       - run: pnpm qa:rust:coverage

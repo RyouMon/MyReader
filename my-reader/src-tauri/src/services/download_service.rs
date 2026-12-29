@@ -6,6 +6,7 @@ use futures::AsyncReadExt;
 use my_reader_core::api::content::{DownloadCancellation, DownloadCoordinator};
 use my_reader_core::models::{DownloadTaskRequest, FileLocalState};
 use tauri::{AppHandle, Emitter, Runtime};
+use tauri_specta::Event;
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, info, warn};
 
@@ -15,19 +16,33 @@ use crate::models::{
 };
 use crate::services::library_service::LibraryService;
 use crate::storage::from_data_source;
-use crate::utils::paths::{compute_book_relative_path, library_root_path, library_sidecar_path};
+use crate::utils::paths::{
+    compute_book_relative_path, library_catalog, library_root_path, library_sidecar_path,
+};
 
 const DOWNLOAD_CHUNK_SIZE: usize = 256 * 1024;
 const DOWNLOAD_EVENT_THROTTLE_BYTES: u64 = 256 * 1024;
 
+#[derive(Debug, Clone, Copy, serde::Serialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadStatus {
+    RemoteOnly,
+    Starting,
+    Downloading,
+    Done,
+    Error,
+    Cancelled,
+}
+
 /// Progress payload emitted during book file downloads.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, specta::Type, Event)]
+#[tauri_specta(event_name = "download_progress")]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadProgressPayload {
     pub library_id: String,
     pub book_id: i64,
     pub format: String,
-    pub status: String,
+    pub status: DownloadStatus,
     pub bytes_written: i64,
     pub total_bytes: Option<i64>,
     pub error: Option<String>,
@@ -40,7 +55,7 @@ fn emit_download_progress<R: Runtime>(
     library_id: &str,
     book_id: i64,
     format: &str,
-    status: &str,
+    status: DownloadStatus,
     bytes_written: u64,
     total_bytes: Option<u64>,
     error: Option<&AppError>,
@@ -50,13 +65,13 @@ fn emit_download_progress<R: Runtime>(
         library_id: library_id.to_string(),
         book_id,
         format: format.to_string(),
-        status: status.to_string(),
+        status,
         bytes_written: bytes_written as i64,
         total_bytes: total_bytes.map(|v| v as i64),
         error: error.map(ToString::to_string),
         failure: error.map(AppError::as_kind),
     };
-    if let Err(e) = app.emit("download_progress", payload.clone()) {
+    if let Err(e) = payload.emit(app) {
         debug!("Failed to emit global download progress event. error: {e}");
     }
     if let Err(e) = app.emit(&event_name, payload) {
@@ -207,7 +222,16 @@ impl DownloadService {
             return Ok(String::new());
         };
 
-        emit_download_progress(app, library_id, book_id, &fmt, "starting", 0, None, None);
+        emit_download_progress(
+            app,
+            library_id,
+            book_id,
+            &fmt,
+            DownloadStatus::Starting,
+            0,
+            None,
+            None,
+        );
 
         let app_clone = app.clone();
         let app_data_dir = app_data_dir.to_path_buf();
@@ -315,7 +339,7 @@ impl DownloadService {
         let cancelled =
             self.cancel_download_path(library_id, &Self::book_download_key(book_id, &fmt));
         if cancelled {
-            Self::emit_download_status(app, library_id, book_id, &fmt, "cancelled");
+            Self::emit_download_status(app, library_id, book_id, &fmt, DownloadStatus::Cancelled);
         }
         Ok(cancelled)
     }
@@ -331,7 +355,7 @@ impl DownloadService {
     ) -> Result<(), AppError> {
         let fmt = Self::normalize_format(format);
         Self::delete_local_file(app_data_dir, config, library_id, book_id, &fmt).await?;
-        Self::emit_download_status(app, library_id, book_id, &fmt, "remote_only");
+        Self::emit_download_status(app, library_id, book_id, &fmt, DownloadStatus::RemoteOnly);
         Ok(())
     }
 
@@ -340,7 +364,7 @@ impl DownloadService {
         library_id: &str,
         book_id: i64,
         format: &str,
-        status: &str,
+        status: DownloadStatus,
     ) {
         emit_download_progress(app, library_id, book_id, format, status, 0, None, None);
     }
@@ -358,7 +382,7 @@ impl DownloadService {
             library_id,
             book_id,
             format,
-            "error",
+            DownloadStatus::Error,
             0,
             None,
             Some(error),
@@ -413,22 +437,16 @@ impl DownloadService {
         book_id: i64,
         format: &str,
     ) -> Result<PathBuf, AppError> {
-        let lib_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        let book_format = my_reader_core::api::catalog::CatalogService::get_library_book_format(
-            lib.library_type.into(),
-            &sidecar_root,
-            &lib_root,
-            book_id,
-            format,
-        )
-        .await?
-        .ok_or_else(|| {
-            AppError::NotFound(format!(
-                "BOOK_FORMAT_NOT_FOUND: book={book_id}, format={format}"
-            ))
-        })?;
-        Ok(lib_root.join(book_format.relative_path))
+        let catalog = library_catalog(lib, app_data_dir);
+        let book_format = catalog
+            .get_library_book_format(book_id, format)
+            .await?
+            .ok_or_else(|| {
+                AppError::NotFound(format!(
+                    "BOOK_FORMAT_NOT_FOUND: book={book_id}, format={format}"
+                ))
+            })?;
+        Ok(catalog.content_root.join(book_format.relative_path))
     }
 
     /// Resolve an existing, complete local book file for native file actions.
@@ -537,23 +555,21 @@ impl DownloadService {
         }
 
         let lib = LibraryService::resolve_library(Some(library_id), config)?;
-        let lib_root = library_root_path(&lib, app_data_dir);
-        let normalized_requests: Vec<(i64, String)> = requests
+        let catalog = library_catalog(&lib, app_data_dir);
+        let normalized_requests: Vec<_> = requests
             .iter()
-            .map(|item| (item.book_id, Self::normalize_format(&item.format)))
+            .map(|item| FileStateRequestDto {
+                book_id: item.book_id,
+                format: Self::normalize_format(&item.format),
+            })
             .collect();
-        let sidecar_root = library_sidecar_path(&lib, app_data_dir);
-        let file_paths = my_reader_core::api::catalog::CatalogService::get_library_book_file_paths(
-            lib.library_type.into(),
-            &sidecar_root,
-            &lib_root,
-            &normalized_requests,
-        )
-        .await?;
+        let file_paths = catalog
+            .get_library_book_file_paths(&normalized_requests)
+            .await?;
 
         let mut relative_paths = Vec::with_capacity(normalized_requests.len());
         let mut resolved_requests = Vec::with_capacity(normalized_requests.len());
-        for (book_id, format) in normalized_requests {
+        for FileStateRequestDto { book_id, format } in normalized_requests {
             let key = (book_id, format.clone());
             let file_path = file_paths.get(&key).cloned().ok_or_else(|| {
                 AppError::NotFound(format!(
@@ -561,15 +577,14 @@ impl DownloadService {
                     book_id, format
                 ))
             })?;
-            let relative_path = compute_book_relative_path(&file_path, &lib_root)?;
+            let relative_path = compute_book_relative_path(&file_path, &catalog.content_root)?;
             relative_paths.push(relative_path.clone());
             resolved_requests.push((book_id, format, file_path, relative_path));
         }
 
         let rows_by_path = if lib.is_remote() {
-            let sidecar_root = library_sidecar_path(&lib, app_data_dir);
             my_reader_core::api::content::ContentService::get_file_states(
-                &sidecar_root,
+                &catalog.sidecar_root,
                 &relative_paths,
             )
             .await?
@@ -769,7 +784,7 @@ impl DownloadService {
                 library_id,
                 book_id,
                 format,
-                "done",
+                DownloadStatus::Done,
                 local_size,
                 Some(local_size),
                 None,
@@ -831,7 +846,7 @@ impl DownloadService {
             library_id,
             book_id,
             format,
-            "done",
+            DownloadStatus::Done,
             bytes_written,
             total_bytes,
             None,
@@ -868,7 +883,7 @@ impl DownloadService {
         target: &BookDownloadTarget<'_>,
         expected_content: Option<&my_reader_core::models::BookContent>,
         cancellation: &Option<DownloadCancellation>,
-        on_progress: impl Fn(&str, u64, Option<u64>),
+        on_progress: impl Fn(DownloadStatus, u64, Option<u64>),
     ) -> Result<(opendal::FuturesAsyncReader, Option<u64>), AppError> {
         let BookDownloadTarget {
             local_path,
@@ -898,11 +913,11 @@ impl DownloadService {
             sidecar_root,
             book_relative_path,
             total_bytes,
-            || on_progress("cancelled", 0, total_bytes),
+            || on_progress(DownloadStatus::Cancelled, 0, total_bytes),
         )
         .await?;
 
-        on_progress("starting", 0, total_bytes);
+        on_progress(DownloadStatus::Starting, 0, total_bytes);
 
         let reader = Self::open_remote_book(
             op,
@@ -919,7 +934,7 @@ impl DownloadService {
             sidecar_root,
             book_relative_path,
             total_bytes,
-            || on_progress("cancelled", 0, total_bytes),
+            || on_progress(DownloadStatus::Cancelled, 0, total_bytes),
         )
         .await?;
 
@@ -934,7 +949,7 @@ impl DownloadService {
             sidecar_root,
             book_relative_path,
             total_bytes,
-            || on_progress("cancelled", 0, total_bytes),
+            || on_progress(DownloadStatus::Cancelled, 0, total_bytes),
         )
         .await?;
 
@@ -1032,7 +1047,7 @@ impl DownloadService {
         book_relative_path: &str,
         cancellation: &Option<DownloadCancellation>,
         total_bytes: Option<u64>,
-        on_progress: impl Fn(&str, u64, Option<u64>),
+        on_progress: impl Fn(DownloadStatus, u64, Option<u64>),
     ) -> Result<u64, AppError> {
         let mut file = tokio::fs::File::create(partial_path)
             .await
@@ -1052,7 +1067,7 @@ impl DownloadService {
                     total_bytes,
                 )
                 .await?;
-                on_progress("cancelled", bytes_written, total_bytes);
+                on_progress(DownloadStatus::Cancelled, bytes_written, total_bytes);
                 return Err(AppError::Config("BOOK_DOWNLOAD_CANCELLED".into()));
             }
 
@@ -1069,7 +1084,7 @@ impl DownloadService {
             bytes_written += n as u64;
 
             if bytes_written - last_reported >= DOWNLOAD_EVENT_THROTTLE_BYTES {
-                on_progress("downloading", bytes_written, total_bytes);
+                on_progress(DownloadStatus::Downloading, bytes_written, total_bytes);
                 last_reported = bytes_written;
             }
         }

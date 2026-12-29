@@ -147,6 +147,13 @@ async fn narration_commands_preserve_identity_and_route_exact_text_with_book_sco
             }}),
         );
     }
+    let capabilities: Value = invoke_ok(
+        &app,
+        "get_tts_provider_capabilities",
+        json!({"profileId": "tts-b"}),
+    );
+    assert_eq!(capabilities["voiceDiscovery"], true);
+    assert!(capabilities["outputMimeTypes"].is_array());
     let mut settings: Value = invoke_ok(
         &app,
         "get_book_narration",

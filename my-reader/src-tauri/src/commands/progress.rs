@@ -1,5 +1,6 @@
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
+use tauri_specta::Event;
 use tracing::{debug, error, info};
 
 use crate::commands::common;
@@ -7,11 +8,13 @@ use crate::commands::AppState;
 use crate::error::AppError;
 use crate::models::{JsonAny, ReadingProgressDto};
 use crate::services::library_service::LibraryService;
-use crate::services::progress_service::{ProgressService, ReadingPositionCandidateDto};
+use crate::services::progress_service::ProgressService;
+use my_reader_core::models::ReadingPositionCandidate;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, specta::Type, Event)]
+#[tauri_specta(event_name = "reading_progress")]
 #[serde(rename_all = "camelCase")]
-struct ReadingProgressChangedPayload {
+pub(crate) struct ReadingProgressChangedPayload {
     library_id: String,
     book_id: i64,
     format: String,
@@ -34,79 +37,21 @@ fn emit_reading_progress_changed<R: tauri::Runtime>(
         locator: locator.clone(),
         display_progression,
     };
-    if let Err(e) = app.emit("reading_progress", payload) {
+    if let Err(e) = payload.emit(app) {
         debug!("Failed to emit reading progress event. error: {e}");
     }
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn get_reading_progress<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    library_id: Option<String>,
-    book_id: i64,
-    format: String,
-) -> Result<Option<ReadingProgressDto>, AppError> {
-    info!("Start to get reading progress. library id: {library_id:?}, book id: {book_id}, format: \"{format}\"");
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-
-    let result = ProgressService::get_reading_progress_for_library(
-        &app_data_dir,
-        &config,
-        library_id.as_deref(),
-        book_id,
-        &format,
-    )
-    .await;
-
-    match &result {
-        Ok(progress) => info!(
-            "Success to get reading progress. found: {}, book id: {}, format: \"{}\"",
-            progress.is_some(),
-            book_id,
-            format
-        ),
-        Err(err) => error!(
-            "Failed to get reading progress. requested library id: {library_id:?}, book id: {book_id}, format: \"{}\", error: {err}",
-            format
-        ),
-    }
-
-    result
+my_reader_bindings::desktop_service! {
+    "services/progress_service.rs";
+    ProgressService;
+    context library;
+    get_reading_progress = get_reading_progress_for_library;
+    list_reading_progress = list_reading_progress_for_library;
+    list_reading_position_candidates = list_reading_position_candidates_for_library;
 }
 
 #[tauri::command]
-#[specta::specta]
-pub async fn list_reading_progress<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    library_id: Option<String>,
-) -> Result<Vec<ReadingProgressDto>, AppError> {
-    info!("Start to list reading progress. library id: {library_id:?}");
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-
-    let result = ProgressService::list_reading_progress_for_library(
-        &app_data_dir,
-        &config,
-        library_id.as_deref(),
-    )
-    .await;
-
-    match &result {
-        Ok(rows) => info!("Success to list reading progress. count: {}", rows.len()),
-        Err(err) => error!(
-            "Failed to list reading progress. requested library id: {library_id:?}, error: {err}"
-        ),
-    }
-
-    result
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn set_reading_progress<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -156,25 +101,4 @@ pub async fn set_reading_progress<R: tauri::Runtime>(
     }
 
     result
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn list_reading_position_candidates<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    library_id: Option<String>,
-    book_id: i64,
-    format: String,
-) -> Result<Vec<ReadingPositionCandidateDto>, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-    ProgressService::list_reading_position_candidates_for_library(
-        &app_data_dir,
-        &config,
-        library_id.as_deref(),
-        book_id,
-        &format,
-    )
-    .await
 }

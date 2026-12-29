@@ -90,10 +90,9 @@ fn finish_image_save(
 }
 
 #[tauri::command]
-#[specta::specta]
-pub async fn reader_image_action(
-    app: AppHandle,
-    window: WebviewWindow,
+pub async fn reader_image_action<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    window: WebviewWindow<R>,
     action: ReaderImageAction,
     name: String,
     data: Option<String>,

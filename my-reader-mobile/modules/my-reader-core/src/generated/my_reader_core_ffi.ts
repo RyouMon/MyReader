@@ -11,6 +11,29 @@ import {
   type UniffiVTableCallbackInterfaceMyReaderCoreFfiNarrationDraftProgress,
 } from "./my_reader_core_ffi-ffi";
 import {
+  type AppPreferences,
+  type BookIdentifier,
+  type CatalogContext,
+  type CharacterImportCandidate,
+  type CharacterSource,
+  type LlmCredential,
+  type LlmModel,
+  type LocalLibraryRequest,
+  type ManagedLocalLibraryRequest,
+  type NarrationMergePlan,
+  type RemoteDirectoryEntry,
+  type RemoteDownloadRequest,
+  type RemoteLibraryRequest,
+  type SecurityScopedBookmark,
+  type TtsModelVoices,
+  type TtsPlayback,
+  type TtsProviderCapabilities,
+  type TtsSelectionUsage,
+  type TtsVoice,
+  CharacterDraftInput,
+} from "./my_reader_core";
+import {
+  type Cursor as UniffiCursor,
   type FfiConverter,
   type RustBufferAllocator,
   type UniffiByteArray,
@@ -42,6 +65,29 @@ import {
   uniffiTypeNameSymbol,
   variantOrdinalSymbol,
 } from "@ubjs/core";
+import uniffiMyReaderCoreModule from "./my_reader_core";
+const {
+  FfiConverterTypeAppPreferences,
+  FfiConverterTypeBookIdentifier,
+  FfiConverterTypeCatalogContext,
+  FfiConverterTypeCharacterDraftInput,
+  FfiConverterTypeCharacterImportCandidate,
+  FfiConverterTypeCharacterSource,
+  FfiConverterTypeLlmCredential,
+  FfiConverterTypeLlmModel,
+  FfiConverterTypeLocalLibraryRequest,
+  FfiConverterTypeManagedLocalLibraryRequest,
+  FfiConverterTypeNarrationMergePlan,
+  FfiConverterTypeRemoteDirectoryEntry,
+  FfiConverterTypeRemoteDownloadRequest,
+  FfiConverterTypeRemoteLibraryRequest,
+  FfiConverterTypeSecurityScopedBookmark,
+  FfiConverterTypeTtsModelVoices,
+  FfiConverterTypeTtsPlayback,
+  FfiConverterTypeTtsProviderCapabilities,
+  FfiConverterTypeTtsSelectionUsage,
+  FfiConverterTypeTtsVoice,
+} = uniffiMyReaderCoreModule.converters;
 const uniffiCaller = new UniffiRustCaller(() => ({ code: 0 }));
 
 const uniffiIsDebug =
@@ -80,13 +126,18 @@ export async function appConfigInitialize(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -133,13 +184,18 @@ export async function appConfigWriteMobile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -178,13 +234,18 @@ export async function appUpdateCheck(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppUpdateSnapshot.lift.bind(
-        FfiConverterTypeAppUpdateSnapshot,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppUpdateSnapshot.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -218,13 +279,18 @@ export async function appUpdateDownload(asyncOpts_?: {
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppUpdateSnapshot.lift.bind(
-        FfiConverterTypeAppUpdateSnapshot,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppUpdateSnapshot.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -266,13 +332,18 @@ export async function appUpdateInitialize(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppUpdateSnapshot.lift.bind(
-        FfiConverterTypeAppUpdateSnapshot,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppUpdateSnapshot.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -306,11 +377,18 @@ export async function appUpdateInstallerPath(asyncOpts_?: {
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterString.lift.bind(FfiConverterString),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -349,13 +427,18 @@ export async function appUpdateSetPreferences(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppUpdateSnapshot.lift.bind(
-        FfiConverterTypeAppUpdateSnapshot,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppUpdateSnapshot.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -371,47 +454,41 @@ export async function appUpdateSetPreferences(
 }
 
 export function appUpdateSnapshot(): AppUpdateSnapshot /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeAppUpdateSnapshot.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_app_update_snapshot(
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_app_update_snapshot(
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeAppUpdateSnapshot.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function bookTransferReadTaskProgress(
   taskId: string,
 ): BookUploadTaskProgress | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeBookUploadTaskProgress.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_book_transfer_read_task_progress(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_book_transfer_read_task_progress(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeBookUploadTaskProgress.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function bookTransferReleaseTask(taskId: string): boolean {
@@ -430,9 +507,8 @@ export function bookTransferReleaseTask(taskId: string): boolean {
 
 export async function bookTransferRunPendingUploads(
   taskId: string,
+  access: LibraryAccess,
   sidecarRootPath: string,
-  libraryRootPath: string,
-  storage: LibraryStorageConfig,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<Array<string>> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -442,16 +518,12 @@ export async function bookTransferRunPendingUploads(
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_book_transfer_run_pending_uploads(
           FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+          FfiConverterTypeLibraryAccess.lower(
+            access,
+            nativeModule().rustbuffer_alloc,
+          ),
           FfiConverterString.lower(
             sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            libraryRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -465,13 +537,18 @@ export async function bookTransferRunPendingUploads(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceString.lift.bind(
-        FfiConverterSequenceString,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -511,10 +588,8 @@ export async function catalogCountBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_f64,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
       /*liftFunc:*/ FfiConverterFloat64.lift.bind(FfiConverterFloat64),
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
@@ -531,10 +606,7 @@ export async function catalogCountBooks(
 }
 
 export async function catalogCountLibraryBooks(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<number> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -543,14 +615,8 @@ export async function catalogCountLibraryBooks(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_count_library_books(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -564,10 +630,8 @@ export async function catalogCountLibraryBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_f64,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
       /*liftFunc:*/ FfiConverterFloat64.lift.bind(FfiConverterFloat64),
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
@@ -584,10 +648,7 @@ export async function catalogCountLibraryBooks(
 }
 
 export async function catalogDeleteLocalBook(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   bookId: number,
   recordedAtMs: number,
   asyncOpts_?: { signal: AbortSignal },
@@ -598,14 +659,8 @@ export async function catalogDeleteLocalBook(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_delete_local_book(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterFloat64.lower(bookId, nativeModule().rustbuffer_alloc),
@@ -665,13 +720,18 @@ export async function catalogGetBookDetail(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookDetail.lift.bind(
-        FfiConverterTypeBookDetail,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookDetail.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -715,13 +775,18 @@ export async function catalogGetBookFormat(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterOptionalTypeBookFormat.lift.bind(
-        FfiConverterOptionalTypeBookFormat,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterOptionalTypeBookFormat.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -737,10 +802,7 @@ export async function catalogGetBookFormat(
 }
 
 export async function catalogGetLibraryBookDetail(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   bookId: number,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<BookDetail> /*throws*/ {
@@ -750,14 +812,8 @@ export async function catalogGetLibraryBookDetail(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_book_detail(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterFloat64.lower(bookId, nativeModule().rustbuffer_alloc),
@@ -772,13 +828,18 @@ export async function catalogGetLibraryBookDetail(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookDetail.lift.bind(
-        FfiConverterTypeBookDetail,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookDetail.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -794,10 +855,7 @@ export async function catalogGetLibraryBookDetail(
 }
 
 export async function catalogGetLibraryBookFormat(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   bookId: number,
   format: string,
   asyncOpts_?: { signal: AbortSignal },
@@ -808,14 +866,8 @@ export async function catalogGetLibraryBookFormat(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_book_format(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterFloat64.lower(bookId, nativeModule().rustbuffer_alloc),
@@ -831,13 +883,18 @@ export async function catalogGetLibraryBookFormat(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterOptionalTypeBookFormat.lift.bind(
-        FfiConverterOptionalTypeBookFormat,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterOptionalTypeBookFormat.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -853,10 +910,7 @@ export async function catalogGetLibraryBookFormat(
 }
 
 export async function catalogGetLibraryIdentity(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<string> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -865,14 +919,8 @@ export async function catalogGetLibraryIdentity(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_identity(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -886,11 +934,18 @@ export async function catalogGetLibraryIdentity(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterString.lift.bind(FfiConverterString),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -930,11 +985,18 @@ export async function catalogGetLibraryUuid(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterString.lift.bind(FfiConverterString),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -983,13 +1045,18 @@ export async function catalogGetMyreaderBookContent(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookContent.lift.bind(
-        FfiConverterTypeBookContent,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookContent.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1005,10 +1072,7 @@ export async function catalogGetMyreaderBookContent(
 }
 
 export async function catalogImportLocalBook(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   request: ImportBookRequest,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<BookEntry> /*throws*/ {
@@ -1018,14 +1082,8 @@ export async function catalogImportLocalBook(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_import_local_book(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterTypeImportBookRequest.lower(
@@ -1043,13 +1101,18 @@ export async function catalogImportLocalBook(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookEntry.lift.bind(
-        FfiConverterTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1091,13 +1154,18 @@ export async function catalogListBookFormats(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookFormat.lift.bind(
-        FfiConverterSequenceTypeBookFormat,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookFormat.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1137,13 +1205,18 @@ export async function catalogListBookSummaries(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookSummary.lift.bind(
-        FfiConverterSequenceTypeBookSummary,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookSummary.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1183,13 +1256,18 @@ export async function catalogListBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookEntry.lift.bind(
-        FfiConverterSequenceTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1243,13 +1321,18 @@ export async function catalogListBooksPage(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypePaginatedBooks.lift.bind(
-        FfiConverterTypePaginatedBooks,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypePaginatedBooks.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1303,13 +1386,18 @@ export async function catalogListBooksPageByLastRead(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypePaginatedBooks.lift.bind(
-        FfiConverterTypePaginatedBooks,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypePaginatedBooks.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1325,10 +1413,7 @@ export async function catalogListBooksPageByLastRead(
 }
 
 export async function catalogListLibraryBookFormats(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   bookId: number,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<Array<BookFormat>> /*throws*/ {
@@ -1338,14 +1423,8 @@ export async function catalogListLibraryBookFormats(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_book_formats(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterFloat64.lower(bookId, nativeModule().rustbuffer_alloc),
@@ -1360,13 +1439,18 @@ export async function catalogListLibraryBookFormats(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookFormat.lift.bind(
-        FfiConverterSequenceTypeBookFormat,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookFormat.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1382,10 +1466,7 @@ export async function catalogListLibraryBookFormats(
 }
 
 export async function catalogListLibraryBookSummaries(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<Array<BookSummary>> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -1394,14 +1475,8 @@ export async function catalogListLibraryBookSummaries(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_book_summaries(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -1415,13 +1490,18 @@ export async function catalogListLibraryBookSummaries(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookSummary.lift.bind(
-        FfiConverterSequenceTypeBookSummary,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookSummary.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1437,10 +1517,7 @@ export async function catalogListLibraryBookSummaries(
 }
 
 export async function catalogListLibraryBooks(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<Array<BookEntry>> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -1449,14 +1526,8 @@ export async function catalogListLibraryBooks(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_books(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -1470,13 +1541,18 @@ export async function catalogListLibraryBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookEntry.lift.bind(
-        FfiConverterSequenceTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1492,10 +1568,7 @@ export async function catalogListLibraryBooks(
 }
 
 export async function catalogListLibraryBooksPage(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   offset: number,
   limit: number,
   sortBy: string | undefined,
@@ -1508,14 +1581,8 @@ export async function catalogListLibraryBooksPage(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_books_page(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterFloat64.lower(offset, nativeModule().rustbuffer_alloc),
@@ -1539,13 +1606,18 @@ export async function catalogListLibraryBooksPage(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypePaginatedBooks.lift.bind(
-        FfiConverterTypePaginatedBooks,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypePaginatedBooks.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1561,10 +1633,7 @@ export async function catalogListLibraryBooksPage(
 }
 
 export async function catalogListLibraryBooksPageByLastRead(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   offset: number,
   limit: number,
   search: string | undefined,
@@ -1576,14 +1645,8 @@ export async function catalogListLibraryBooksPageByLastRead(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_books_page_by_last_read(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterFloat64.lower(offset, nativeModule().rustbuffer_alloc),
@@ -1603,13 +1666,18 @@ export async function catalogListLibraryBooksPageByLastRead(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypePaginatedBooks.lift.bind(
-        FfiConverterTypePaginatedBooks,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypePaginatedBooks.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1625,10 +1693,7 @@ export async function catalogListLibraryBooksPageByLastRead(
 }
 
 export async function catalogListLibrarySeriesBooks(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   seriesName: string,
   excludeBookId: number | undefined,
   asyncOpts_?: { signal: AbortSignal },
@@ -1639,14 +1704,8 @@ export async function catalogListLibrarySeriesBooks(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_series_books(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(seriesName, nativeModule().rustbuffer_alloc),
@@ -1665,13 +1724,18 @@ export async function catalogListLibrarySeriesBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookEntry.lift.bind(
-        FfiConverterSequenceTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1718,13 +1782,18 @@ export async function catalogListSeriesBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookEntry.lift.bind(
-        FfiConverterSequenceTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1740,10 +1809,7 @@ export async function catalogListSeriesBooks(
 }
 
 export async function catalogNavigation(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<CatalogNavigation> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -1752,14 +1818,8 @@ export async function catalogNavigation(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -1773,13 +1833,18 @@ export async function catalogNavigation(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeCatalogNavigation.lift.bind(
-        FfiConverterTypeCatalogNavigation,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeCatalogNavigation.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1795,10 +1860,7 @@ export async function catalogNavigation(
 }
 
 export async function catalogQueryBooks(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   request: CatalogQuery,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<PaginatedBooks> /*throws*/ {
@@ -1808,14 +1870,8 @@ export async function catalogQueryBooks(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterTypeCatalogQuery.lower(
@@ -1833,13 +1889,60 @@ export async function catalogQueryBooks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypePaginatedBooks.lift.bind(
-        FfiConverterTypePaginatedBooks,
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypePaginatedBooks.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
+      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      /*asyncOpts:*/ asyncOpts_,
+      /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
+        FfiConverterTypeCoreFfiError,
       ),
+    );
+  } catch (__error: any) {
+    if (uniffiIsDebug && __error instanceof Error) {
+      __error.stack = __stack;
+    }
+    throw __error;
+  }
+}
+
+export async function catalogRefreshBookCount(
+  context: CatalogContext,
+  asyncOpts_?: { signal: AbortSignal },
+): Promise<number> /*throws*/ {
+  const __stack = uniffiIsDebug ? new Error().stack : undefined;
+  try {
+    return await uniffiRustCallAsync(
+      /*rustCaller:*/ uniffiCaller,
+      /*rustFutureFunc:*/ () => {
+        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_refresh_book_count(
+          FfiConverterTypeCatalogContext.lower(
+            context,
+            nativeModule().rustbuffer_alloc,
+          ),
+        );
+      },
+      /*pollFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_poll_f64,
+      /*cancelFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_cancel_f64,
+      /*completeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_complete_f64,
+      /*freeFunc:*/ nativeModule()
+        .ubrn_ffi_my_reader_core_ffi_rust_future_free_f64,
+      // Async returns always go through the JS-side converter: the
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      /*liftFunc:*/ FfiConverterFloat64.lift.bind(FfiConverterFloat64),
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1855,10 +1958,7 @@ export async function catalogQueryBooks(
 }
 
 export async function catalogStageRemoteBookImport(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   request: ImportBookRequest,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<BookEntry> /*throws*/ {
@@ -1868,14 +1968,8 @@ export async function catalogStageRemoteBookImport(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_stage_remote_book_import(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterTypeImportBookRequest.lower(
@@ -1893,13 +1987,18 @@ export async function catalogStageRemoteBookImport(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookEntry.lift.bind(
-        FfiConverterTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1915,10 +2014,7 @@ export async function catalogStageRemoteBookImport(
 }
 
 export async function catalogUpdateLocalBookMetadata(
-  configPath: string,
-  libraryId: string,
-  sidecarRootPath: string,
-  contentRootPath: string,
+  context: CatalogContext,
   request: UpdateBookMetadataRequest,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<BookEntry> /*throws*/ {
@@ -1928,14 +2024,8 @@ export async function catalogUpdateLocalBookMetadata(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_update_local_book_metadata(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            sidecarRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            contentRootPath,
+          FfiConverterTypeCatalogContext.lower(
+            context,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterTypeUpdateBookMetadataRequest.lower(
@@ -1953,13 +2043,18 @@ export async function catalogUpdateLocalBookMetadata(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookEntry.lift.bind(
-        FfiConverterTypeBookEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -1972,23 +2067,6 @@ export async function catalogUpdateLocalBookMetadata(
     }
     throw __error;
   }
-}
-
-export function catalogValidateLibrary(libraryRootPath: string): boolean {
-  return FfiConverterBool.lift(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_validate_library(
-          FfiConverterString.lower(
-            libraryRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
-  );
 }
 
 export async function contentClearCoverThumbnailCache(
@@ -2153,13 +2231,18 @@ export async function contentFinalizeDownloadedFile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeDownloadedFile.lift.bind(
-        FfiConverterTypeDownloadedFile,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeDownloadedFile.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2216,13 +2299,18 @@ export async function contentFinalizeVerifiedDownloadedFile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeDownloadedFile.lift.bind(
-        FfiConverterTypeDownloadedFile,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeDownloadedFile.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2264,13 +2352,18 @@ export async function contentGetFileState(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterOptionalTypeFileState.lift.bind(
-        FfiConverterOptionalTypeFileState,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterOptionalTypeFileState.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2332,13 +2425,18 @@ export async function contentInstallVerifiedDownloadedFile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeDownloadedFile.lift.bind(
-        FfiConverterTypeDownloadedFile,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeDownloadedFile.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2387,13 +2485,18 @@ export async function contentListCoverThumbnailCache(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookCoverThumbnailCache.lift.bind(
-        FfiConverterSequenceTypeBookCoverThumbnailCache,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookCoverThumbnailCache.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2433,13 +2536,18 @@ export async function contentListFileStates(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeFileState.lift.bind(
-        FfiConverterSequenceTypeFileState,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeFileState.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2484,13 +2592,18 @@ export async function contentListReadingFormats(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeReadingFormat.lift.bind(
-        FfiConverterSequenceTypeReadingFormat,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeReadingFormat.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2770,13 +2883,18 @@ export async function dataSourceCreateDirectory(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeRemoteDirectoryEntry.lift.bind(
-        FfiConverterTypeRemoteDirectoryEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeRemoteDirectoryEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2825,13 +2943,18 @@ export async function dataSourceListDirectories(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeRemoteDirectoryEntry.lift.bind(
-        FfiConverterSequenceTypeRemoteDirectoryEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeRemoteDirectoryEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2873,13 +2996,18 @@ export async function dataSourcePrepareForUpsert(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeDataSource.lift.bind(
-        FfiConverterTypeDataSource,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeDataSource.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -2921,13 +3049,18 @@ export async function dataSourceRemove(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3013,13 +3146,18 @@ export async function dataSourceUpsert(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3049,42 +3187,36 @@ export function downloadCancel(taskId: string): boolean {
 }
 
 export function downloadClaim(taskId: string): DownloadTask | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_claim(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_claim(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadClaimReady(): Array<DownloadTask> {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterSequenceTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_claim_ready(
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_claim_ready(
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterSequenceTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadClearFinished(): void {
@@ -3099,23 +3231,20 @@ export function downloadClearFinished(): void {
 }
 
 export function downloadComplete(taskId: string): DownloadTask | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_complete(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_complete(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadEnqueue(
@@ -3126,130 +3255,109 @@ export function downloadEnqueue(
   relativePath: string,
   label: string,
 ): EnqueuedDownloadTask /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeEnqueuedDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_enqueue(
-          FfiConverterString.lower(id, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterOptionalString.lower(
-            bookId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterOptionalString.lower(
-            format,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(
-            relativePath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(label, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_enqueue(
+        FfiConverterString.lower(id, nativeModule().rustbuffer_alloc),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterOptionalString.lower(
+          bookId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterOptionalString.lower(
+          format,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(relativePath, nativeModule().rustbuffer_alloc),
+        FfiConverterString.lower(label, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeEnqueuedDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadFail(
   taskId: string,
   error: string,
 ): DownloadTask | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_fail(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(error, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_fail(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        FfiConverterString.lower(error, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadFindActive(
   libraryId: string,
   relativePath: string,
 ): DownloadTask | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_find_active(
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            relativePath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_find_active(
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterString.lower(relativePath, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadList(): Array<DownloadTask> {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterSequenceTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_list(
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_list(
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterSequenceTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadMarkStarted(taskId: string): DownloadTask | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_mark_started(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_mark_started(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function downloadRelease(taskId: string): boolean {
@@ -3271,28 +3379,25 @@ export function downloadReportProgress(
   received: number,
   total: number,
 ): DownloadTask | undefined /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeDownloadTask.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_report_progress(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(received, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(total, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_download_report_progress(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(received, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(total, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeDownloadTask.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export async function libraryAddLocal(
@@ -3322,13 +3427,18 @@ export async function libraryAddLocal(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3375,13 +3485,18 @@ export async function libraryAddRemote(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3428,13 +3543,18 @@ export async function libraryCreateLocalMyreader(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3481,13 +3601,18 @@ export async function libraryCreateManagedLocalMyreader(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3539,13 +3664,18 @@ export async function libraryCreateRemoteMyreader(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3592,13 +3722,18 @@ export async function libraryOpenLocalMyreader(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3650,13 +3785,18 @@ export async function libraryOpenRemoteMyreader(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3705,13 +3845,18 @@ export async function libraryRefreshRemote(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibraryResult.lift.bind(
-        FfiConverterTypeLibraryResult,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibraryResult.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3750,61 +3895,18 @@ export async function libraryRemove(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-      /*asyncOpts:*/ asyncOpts_,
-      /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-    );
-  } catch (__error: any) {
-    if (uniffiIsDebug && __error instanceof Error) {
-      __error.stack = __stack;
-    }
-    throw __error;
-  }
-}
-
-export async function libraryReplace(
-  configPath: string,
-  library: Library,
-  asyncOpts_?: { signal: AbortSignal },
-): Promise<AppConfig> /*throws*/ {
-  const __stack = uniffiIsDebug ? new Error().stack : undefined;
-  try {
-    return await uniffiRustCallAsync(
-      /*rustCaller:*/ uniffiCaller,
-      /*rustFutureFunc:*/ () => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_library_replace(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterTypeLibrary.lower(
-            library,
-            nativeModule().rustbuffer_alloc,
-          ),
-        );
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
       },
-      /*pollFunc:*/ nativeModule()
-        .ubrn_ffi_my_reader_core_ffi_rust_future_poll_rust_buffer,
-      /*cancelFunc:*/ nativeModule()
-        .ubrn_ffi_my_reader_core_ffi_rust_future_cancel_rust_buffer,
-      /*completeFunc:*/ nativeModule()
-        .ubrn_ffi_my_reader_core_ffi_rust_future_complete_rust_buffer,
-      /*freeFunc:*/ nativeModule()
-        .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
-      // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3843,13 +3945,18 @@ export async function librarySwitch(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeAppConfig.lift.bind(
-        FfiConverterTypeAppConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeAppConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3886,13 +3993,18 @@ export async function llmGetConfig(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLlmConfig.lift.bind(
-        FfiConverterTypeLlmConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLlmConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -3937,13 +4049,18 @@ export async function llmListModels(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceString.lift.bind(
-        FfiConverterSequenceString,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4026,13 +4143,18 @@ export async function llmRemoveProfile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLlmConfig.lift.bind(
-        FfiConverterTypeLlmConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLlmConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4074,13 +4196,18 @@ export async function llmSaveProvider(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLlmConfig.lift.bind(
-        FfiConverterTypeLlmConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLlmConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4122,13 +4249,18 @@ export async function llmSelectProfile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLlmConfig.lift.bind(
-        FfiConverterTypeLlmConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLlmConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4170,13 +4302,18 @@ export async function llmUpsertProfile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLlmConfig.lift.bind(
-        FfiConverterTypeLlmConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLlmConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4283,13 +4420,18 @@ export async function narrationAutoCastCharacters(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookNarrationSettings.lift.bind(
-        FfiConverterTypeBookNarrationSettings,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookNarrationSettings.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4434,13 +4576,18 @@ export async function narrationDraftCharacters(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeBookCharacter.lift.bind(
-        FfiConverterSequenceTypeBookCharacter,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeBookCharacter.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4479,13 +4626,18 @@ export async function narrationGetSettings(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookNarrationSettings.lift.bind(
-        FfiConverterTypeBookNarrationSettings,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookNarrationSettings.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4534,13 +4686,18 @@ export async function narrationImport(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeCharacterImportCandidate.lift.bind(
-        FfiConverterSequenceTypeCharacterImportCandidate,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeCharacterImportCandidate.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4584,13 +4741,18 @@ export async function narrationMergeSettings(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookNarrationSettings.lift.bind(
-        FfiConverterTypeBookNarrationSettings,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookNarrationSettings.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4644,13 +4806,18 @@ export async function narrationPrepare(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeNarrationSpeech.lift.bind(
-        FfiConverterSequenceTypeNarrationSpeech,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeNarrationSpeech.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4698,13 +4865,18 @@ export async function narrationPreviewMerge(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeNarrationMergePlan.lift.bind(
-        FfiConverterTypeNarrationMergePlan,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeNarrationMergePlan.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4755,13 +4927,18 @@ export async function narrationReadingPlan(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeNarrationPlanEntry.lift.bind(
-        FfiConverterSequenceTypeNarrationPlanEntry,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeNarrationPlanEntry.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4862,13 +5039,18 @@ export async function narrationResolveSettings(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookNarrationSettings.lift.bind(
-        FfiConverterTypeBookNarrationSettings,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookNarrationSettings.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4910,13 +5092,18 @@ export async function narrationSaveSettings(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeBookNarrationSettings.lift.bind(
-        FfiConverterTypeBookNarrationSettings,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeBookNarrationSettings.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -4958,13 +5145,18 @@ export async function narrationSearchSources(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeCharacterSource.lift.bind(
-        FfiConverterSequenceTypeCharacterSource,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeCharacterSource.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5005,13 +5197,18 @@ export async function publicationPrepare(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypePreparedPublication.lift.bind(
-        FfiConverterTypePreparedPublication,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypePreparedPublication.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5077,13 +5274,18 @@ export async function readingAddAnnotation(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeReaderAnnotation.lift.bind(
-        FfiConverterTypeReaderAnnotation,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeReaderAnnotation.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5144,13 +5346,18 @@ export async function readingAddBookmark(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeReaderBookmark.lift.bind(
-        FfiConverterTypeReaderBookmark,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeReaderBookmark.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5261,13 +5468,18 @@ export async function readingGetPosition(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterOptionalTypeReadingPosition.lift.bind(
-        FfiConverterOptionalTypeReadingPosition,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterOptionalTypeReadingPosition.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5316,13 +5528,18 @@ export async function readingGetStatistics(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeReadingStatistics.lift.bind(
-        FfiConverterTypeReadingStatistics,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeReadingStatistics.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5366,13 +5583,18 @@ export async function readingListAnnotations(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeReaderAnnotation.lift.bind(
-        FfiConverterSequenceTypeReaderAnnotation,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeReaderAnnotation.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5416,13 +5638,18 @@ export async function readingListBookmarks(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeReaderBookmark.lift.bind(
-        FfiConverterSequenceTypeReaderBookmark,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeReaderBookmark.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5462,13 +5689,18 @@ export async function readingListFavoriteBookIds(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceFloat64.lift.bind(
-        FfiConverterSequenceFloat64,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceFloat64.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5519,13 +5751,18 @@ export async function readingListPositionCandidates(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeReadingPositionCandidate.lift.bind(
-        FfiConverterSequenceTypeReadingPositionCandidate,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeReadingPositionCandidate.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5565,13 +5802,18 @@ export async function readingListPositions(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeReadingPosition.lift.bind(
-        FfiConverterSequenceTypeReadingPosition,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeReadingPosition.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5860,13 +6102,18 @@ export async function readingUpdateAnnotation(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeReaderAnnotation.lift.bind(
-        FfiConverterTypeReaderAnnotation,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeReaderAnnotation.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5882,7 +6129,7 @@ export async function readingUpdateAnnotation(
 }
 
 export async function storageDelete(
-  storage: LibraryStorageConfig,
+  access: LibraryAccess,
   path: string,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<void> /*throws*/ {
@@ -5892,8 +6139,8 @@ export async function storageDelete(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_delete(
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
+          FfiConverterTypeLibraryAccess.lower(
+            access,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
@@ -5923,7 +6170,7 @@ export async function storageDelete(
 }
 
 export async function storageDownloadRequest(
-  storage: LibraryStorageConfig,
+  access: LibraryAccess,
   path: string,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<RemoteDownloadRequest> /*throws*/ {
@@ -5933,8 +6180,8 @@ export async function storageDownloadRequest(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_download_request(
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
+          FfiConverterTypeLibraryAccess.lower(
+            access,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
@@ -5949,13 +6196,18 @@ export async function storageDownloadRequest(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeRemoteDownloadRequest.lift.bind(
-        FfiConverterTypeRemoteDownloadRequest,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeRemoteDownloadRequest.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -5971,7 +6223,7 @@ export async function storageDownloadRequest(
 }
 
 export async function storageList(
-  storage: LibraryStorageConfig,
+  access: LibraryAccess,
   path: string,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<Array<string>> /*throws*/ {
@@ -5981,8 +6233,8 @@ export async function storageList(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_list(
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
+          FfiConverterTypeLibraryAccess.lower(
+            access,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
@@ -5997,13 +6249,18 @@ export async function storageList(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceString.lift.bind(
-        FfiConverterSequenceString,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6019,7 +6276,7 @@ export async function storageList(
 }
 
 export async function storageRead(
-  storage: LibraryStorageConfig,
+  access: LibraryAccess,
   path: string,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<ArrayBuffer> /*throws*/ {
@@ -6029,8 +6286,8 @@ export async function storageRead(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_read(
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
+          FfiConverterTypeLibraryAccess.lower(
+            access,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
@@ -6045,11 +6302,18 @@ export async function storageRead(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterArrayBuffer.lift.bind(FfiConverterArrayBuffer),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterArrayBuffer.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6064,8 +6328,32 @@ export async function storageRead(
   }
 }
 
+export function storageScopeRemoteRoot(
+  base: string | undefined,
+  library: string,
+): string /*throws*/ {
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
+    ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_scope_remote_root(
+        FfiConverterOptionalString.lower(base, nativeModule().rustbuffer_alloc),
+        FfiConverterString.lower(library, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  );
+  try {
+    return FfiConverterString.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
+}
+
 export async function storageStat(
-  storage: LibraryStorageConfig,
+  access: LibraryAccess,
   path: string,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<RemoteFileStat | undefined> /*throws*/ {
@@ -6075,8 +6363,8 @@ export async function storageStat(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_stat(
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
+          FfiConverterTypeLibraryAccess.lower(
+            access,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
@@ -6091,13 +6379,18 @@ export async function storageStat(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterOptionalTypeRemoteFileStat.lift.bind(
-        FfiConverterOptionalTypeRemoteFileStat,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterOptionalTypeRemoteFileStat.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6113,7 +6406,7 @@ export async function storageStat(
 }
 
 export async function storageWrite(
-  storage: LibraryStorageConfig,
+  access: LibraryAccess,
   path: string,
   bytes: ArrayBuffer,
   asyncOpts_?: { signal: AbortSignal },
@@ -6124,8 +6417,8 @@ export async function storageWrite(
       /*rustCaller:*/ uniffiCaller,
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_storage_write(
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
+          FfiConverterTypeLibraryAccess.lower(
+            access,
             nativeModule().rustbuffer_alloc,
           ),
           FfiConverterString.lower(path, nativeModule().rustbuffer_alloc),
@@ -6160,34 +6453,28 @@ export function syncBegin(
   libraryId: string,
   generation: number,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_begin(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(
-            generation,
-            nativeModule().rustbuffer_alloc,
-          ),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_begin(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(generation, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function syncCancelTask(taskId: string): boolean {
@@ -6209,31 +6496,28 @@ export function syncComplete(
   libraryId: string,
   nowMs: number,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_complete(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_complete(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function syncCreateCoordinator(coordinatorId: string): boolean {
@@ -6256,29 +6540,26 @@ export function syncCreateCoordinator(coordinatorId: string): boolean {
 export function syncDisposeCoordinator(
   coordinatorId: string,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_dispose_coordinator(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_dispose_coordinator(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export async function syncEffectiveExecution(
@@ -6318,13 +6599,18 @@ export async function syncEffectiveExecution(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterOptionalTypeSyncExecution.lift.bind(
-        FfiConverterOptionalTypeSyncExecution,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterOptionalTypeSyncExecution.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6388,13 +6674,18 @@ export async function syncFail(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeSchedulerTransition.lift.bind(
-        FfiConverterTypeSchedulerTransition,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeSchedulerTransition.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6415,76 +6706,67 @@ export function syncFlush(
   reason: string,
   nowMs: number,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_flush(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(reason, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_flush(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterString.lower(reason, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function syncReadTaskProgress(
   taskId: string,
 ): SyncTaskProgress | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeSyncTaskProgress.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_read_task_progress(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_read_task_progress(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeSyncTaskProgress.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export function syncReadTaskSidecarReport(
   taskId: string,
 ): SidecarSyncReport | undefined {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterOptionalTypeSidecarSyncReport.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCall(
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_read_task_sidecar_report(
-          FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
+  const __rb: Uint8Array = uniffiCaller.rustCall(
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_read_task_sidecar_report(
+        FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterOptionalTypeSidecarSyncReport.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export async function syncRecover(
@@ -6521,13 +6803,18 @@ export async function syncRecover(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeSchedulerTransition.lift.bind(
-        FfiConverterTypeSchedulerTransition,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeSchedulerTransition.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6564,40 +6851,37 @@ export function syncRequest(
   timing: SyncTiming,
   nowMs: number,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_request(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterTypeSidecarSyncMode.lower(
-            mode,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(reason, nativeModule().rustbuffer_alloc),
-          FfiConverterTypeSyncTiming.lower(
-            timing,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_request(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterTypeSidecarSyncMode.lower(
+          mode,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(reason, nativeModule().rustbuffer_alloc),
+        FfiConverterTypeSyncTiming.lower(
+          timing,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export async function syncRequestContextualPull(
@@ -6636,13 +6920,18 @@ export async function syncRequestContextualPull(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeSchedulerTransition.lift.bind(
-        FfiConverterTypeSchedulerTransition,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeSchedulerTransition.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6657,86 +6946,43 @@ export async function syncRequestContextualPull(
   }
 }
 
-export function syncResolveLibraryStorage(
-  configPath: string,
-  libraryId: string,
-  localRootPath: string,
-  credential: RemoteCredential | undefined,
-): LibraryStorageConfig /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeLibraryStorageConfig.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_resolve_library_storage(
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(
-            localRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterOptionalTypeRemoteCredential.lower(
-            credential,
-            nativeModule().rustbuffer_alloc,
-          ),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    ),
-  );
-}
-
 export function syncResume(
   coordinatorId: string,
   libraryId: string,
   nowMs: number,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_resume(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_resume(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export async function syncRunLibrary(
   taskId: string,
-  configPath: string,
+  access: LibraryAccess,
   sidecarRootPath: string,
-  libraryRootPath: string,
-  libraryId: string,
   nowMs: number,
   scope: LibrarySyncScope,
   forceCalibre: boolean,
   mode: SidecarSyncMode,
-  storage: LibraryStorageConfig,
   asyncOpts_?: { signal: AbortSignal },
 ): Promise<LibrarySyncReport> /*throws*/ {
   const __stack = uniffiIsDebug ? new Error().stack : undefined;
@@ -6746,16 +6992,14 @@ export async function syncRunLibrary(
       /*rustFutureFunc:*/ () => {
         return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_run_library(
           FfiConverterString.lower(taskId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(configPath, nativeModule().rustbuffer_alloc),
+          FfiConverterTypeLibraryAccess.lower(
+            access,
+            nativeModule().rustbuffer_alloc,
+          ),
           FfiConverterString.lower(
             sidecarRootPath,
             nativeModule().rustbuffer_alloc,
           ),
-          FfiConverterString.lower(
-            libraryRootPath,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
           FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
           FfiConverterTypeLibrarySyncScope.lower(
             scope,
@@ -6764,10 +7008,6 @@ export async function syncRunLibrary(
           FfiConverterBool.lower(forceCalibre, nativeModule().rustbuffer_alloc),
           FfiConverterTypeSidecarSyncMode.lower(
             mode,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterTypeLibraryStorageConfig.lower(
-            storage,
             nativeModule().rustbuffer_alloc,
           ),
         );
@@ -6781,13 +7021,18 @@ export async function syncRunLibrary(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeLibrarySyncReport.lift.bind(
-        FfiConverterTypeLibrarySyncReport,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeLibrarySyncReport.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6835,32 +7080,29 @@ export function syncSetLibraryOnline(
   online: boolean,
   nowMs: number,
 ): SchedulerTransition /*throws*/ {
-  return ((__rb: Uint8Array) => {
-    try {
-      return FfiConverterTypeSchedulerTransition.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  })(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
-        FfiConverterTypeCoreFfiError,
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_set_library_online(
-          FfiConverterString.lower(
-            coordinatorId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
-          FfiConverterBool.lower(online, nativeModule().rustbuffer_alloc),
-          FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCoreFfiError.lift.bind(
+      FfiConverterTypeCoreFfiError,
     ),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().ubrn_uniffi_my_reader_core_ffi_fn_func_sync_set_library_online(
+        FfiConverterString.lower(
+          coordinatorId,
+          nativeModule().rustbuffer_alloc,
+        ),
+        FfiConverterString.lower(libraryId, nativeModule().rustbuffer_alloc),
+        FfiConverterBool.lower(online, nativeModule().rustbuffer_alloc),
+        FfiConverterFloat64.lower(nowMs, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
   );
+  try {
+    return FfiConverterTypeSchedulerTransition.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
 }
 
 export async function ttsChangeUsage(
@@ -6892,13 +7134,18 @@ export async function ttsChangeUsage(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeTtsSelectionUsage.lift.bind(
-        FfiConverterSequenceTypeTtsSelectionUsage,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeTtsSelectionUsage.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6943,13 +7190,18 @@ export async function ttsDiscoverModels(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceString.lift.bind(
-        FfiConverterSequenceString,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceString.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -6993,13 +7245,18 @@ export async function ttsDiscoverQwenVoices(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeTtsVoice.lift.bind(
-        FfiConverterSequenceTypeTtsVoice,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeTtsVoice.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7044,13 +7301,18 @@ export async function ttsDiscoverVoices(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeTtsVoice.lift.bind(
-        FfiConverterSequenceTypeTtsVoice,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeTtsVoice.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7087,13 +7349,18 @@ export async function ttsGetConfig(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7137,13 +7404,18 @@ export async function ttsListVoices(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeTtsVoice.lift.bind(
-        FfiConverterSequenceTypeTtsVoice,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeTtsVoice.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7197,13 +7469,18 @@ export async function ttsPreviewProvider(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsAudioArtifact.lift.bind(
-        FfiConverterTypeTtsAudioArtifact,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsAudioArtifact.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7247,13 +7524,18 @@ export async function ttsProbeProvider(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsProviderCapabilities.lift.bind(
-        FfiConverterTypeTtsProviderCapabilities,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsProviderCapabilities.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7292,13 +7574,18 @@ export async function ttsProviderCapabilities(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsProviderCapabilities.lift.bind(
-        FfiConverterTypeTtsProviderCapabilities,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsProviderCapabilities.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7340,13 +7627,18 @@ export async function ttsQwenModels(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterSequenceTypeQwenTtsModel.lift.bind(
-        FfiConverterSequenceTypeQwenTtsModel,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterSequenceTypeQwenTtsModel.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7385,13 +7677,18 @@ export async function ttsRemoveProfile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7433,13 +7730,18 @@ export async function ttsSaveProvider(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7483,13 +7785,18 @@ export async function ttsSetArchetypeVoice(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7531,13 +7838,18 @@ export async function ttsSetDefaultEngine(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7579,13 +7891,18 @@ export async function ttsSetPlayback(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7629,13 +7946,18 @@ export async function ttsSetVoice(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7687,13 +8009,18 @@ export async function ttsSynthesize(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsAudioArtifact.lift.bind(
-        FfiConverterTypeTtsAudioArtifact,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsAudioArtifact.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7783,13 +8110,18 @@ export async function ttsUpsertProfile(
       /*freeFunc:*/ nativeModule()
         .ubrn_ffi_my_reader_core_ffi_rust_future_free_rust_buffer,
       // Async returns always go through the JS-side converter: the
-      // FFI symbol returns the future handle (u64), and the user-level
-      // RustBuffer comes back via the shared `rust_future_complete_*`
-      // export. The bytes the runtime hands back must be deserialized
-      // here using the per-callable return-type converter.
-      /*liftFunc:*/ FfiConverterTypeTtsConfig.lift.bind(
-        FfiConverterTypeTtsConfig,
-      ),
+      // completed future's value is deserialized here by the
+      // per-callable return-type converter.
+      // Borrowed view over foreign memory: the call site owns the free,
+      // as on the sync paths. Unconditional — a no-op where buffers are
+      // already JS-owned.
+      /*liftFunc:*/ (__rb) => {
+        try {
+          return FfiConverterTypeTtsConfig.lift(__rb);
+        } finally {
+          nativeModule().rustbuffer_free(__rb);
+        }
+      },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
       /*asyncOpts:*/ asyncOpts_,
       /*errorHandler:*/ FfiConverterTypeCoreFfiError.lift.bind(
@@ -7866,51 +8198,6 @@ const stringConverter = (() => {
 })();
 const FfiConverterString = uniffiCreateFfiConverterString(stringConverter);
 
-export type AppPreferences = {
-  theme: string;
-  language: string;
-};
-
-/**
- * Generated factory for {@link AppPreferences} record objects.
- */
-export const AppPreferences = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<AppPreferences, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<AppPreferences>,
-  });
-})();
-
-const FfiConverterTypeAppPreferences = (() => {
-  type TypeName = AppPreferences;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        theme: FfiConverterString.read(from),
-        language: FfiConverterString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.theme, into);
-      FfiConverterString.write(value.language, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.theme) +
-        FfiConverterString.allocationSize(value.language)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 export type DataSource = {
   accountId?: string;
   kind: string;
@@ -7956,55 +8243,55 @@ export const DataSource = (() => {
 const FfiConverterTypeDataSource = (() => {
   type TypeName = DataSource;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        accountId: FfiConverterOptionalString.read(from),
-        kind: FfiConverterString.read(from),
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        enabled: FfiConverterBool.read(from),
-        rootPath: FfiConverterOptionalString.read(from),
-        readonly: FfiConverterOptionalBoolean.read(from),
-        createdAt: FfiConverterOptionalFloat64.read(from),
-        endpoint: FfiConverterOptionalString.read(from),
-        username: FfiConverterOptionalString.read(from),
-        hasPassword: FfiConverterOptionalBoolean.read(from),
-        credentialReference: FfiConverterOptionalString.read(from),
-        clientId: FfiConverterOptionalString.read(from),
-        tenantId: FfiConverterOptionalString.read(from),
-        displayName: FfiConverterOptionalString.read(from),
-        email: FfiConverterOptionalString.read(from),
-        hasRefreshToken: FfiConverterOptionalBoolean.read(from),
-        rootFolderId: FfiConverterOptionalString.read(from),
-        bucket: FfiConverterOptionalString.read(from),
-        region: FfiConverterOptionalString.read(from),
-        virtualHostStyle: FfiConverterOptionalBoolean.read(from),
-        hasCredentials: FfiConverterOptionalBoolean.read(from),
+        accountId: FfiConverterOptionalString.readFromCursor(c),
+        kind: FfiConverterString.readFromCursor(c),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        enabled: FfiConverterBool.readFromCursor(c),
+        rootPath: FfiConverterOptionalString.readFromCursor(c),
+        readonly: FfiConverterOptionalBoolean.readFromCursor(c),
+        createdAt: FfiConverterOptionalFloat64.readFromCursor(c),
+        endpoint: FfiConverterOptionalString.readFromCursor(c),
+        username: FfiConverterOptionalString.readFromCursor(c),
+        hasPassword: FfiConverterOptionalBoolean.readFromCursor(c),
+        credentialReference: FfiConverterOptionalString.readFromCursor(c),
+        clientId: FfiConverterOptionalString.readFromCursor(c),
+        tenantId: FfiConverterOptionalString.readFromCursor(c),
+        displayName: FfiConverterOptionalString.readFromCursor(c),
+        email: FfiConverterOptionalString.readFromCursor(c),
+        hasRefreshToken: FfiConverterOptionalBoolean.readFromCursor(c),
+        rootFolderId: FfiConverterOptionalString.readFromCursor(c),
+        bucket: FfiConverterOptionalString.readFromCursor(c),
+        region: FfiConverterOptionalString.readFromCursor(c),
+        virtualHostStyle: FfiConverterOptionalBoolean.readFromCursor(c),
+        hasCredentials: FfiConverterOptionalBoolean.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterOptionalString.write(value.accountId, into);
-      FfiConverterString.write(value.kind, into);
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterBool.write(value.enabled, into);
-      FfiConverterOptionalString.write(value.rootPath, into);
-      FfiConverterOptionalBoolean.write(value.readonly, into);
-      FfiConverterOptionalFloat64.write(value.createdAt, into);
-      FfiConverterOptionalString.write(value.endpoint, into);
-      FfiConverterOptionalString.write(value.username, into);
-      FfiConverterOptionalBoolean.write(value.hasPassword, into);
-      FfiConverterOptionalString.write(value.credentialReference, into);
-      FfiConverterOptionalString.write(value.clientId, into);
-      FfiConverterOptionalString.write(value.tenantId, into);
-      FfiConverterOptionalString.write(value.displayName, into);
-      FfiConverterOptionalString.write(value.email, into);
-      FfiConverterOptionalBoolean.write(value.hasRefreshToken, into);
-      FfiConverterOptionalString.write(value.rootFolderId, into);
-      FfiConverterOptionalString.write(value.bucket, into);
-      FfiConverterOptionalString.write(value.region, into);
-      FfiConverterOptionalBoolean.write(value.virtualHostStyle, into);
-      FfiConverterOptionalBoolean.write(value.hasCredentials, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterOptionalString.writeIntoCursor(value.accountId, c);
+      FfiConverterString.writeIntoCursor(value.kind, c);
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterBool.writeIntoCursor(value.enabled, c);
+      FfiConverterOptionalString.writeIntoCursor(value.rootPath, c);
+      FfiConverterOptionalBoolean.writeIntoCursor(value.readonly, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.createdAt, c);
+      FfiConverterOptionalString.writeIntoCursor(value.endpoint, c);
+      FfiConverterOptionalString.writeIntoCursor(value.username, c);
+      FfiConverterOptionalBoolean.writeIntoCursor(value.hasPassword, c);
+      FfiConverterOptionalString.writeIntoCursor(value.credentialReference, c);
+      FfiConverterOptionalString.writeIntoCursor(value.clientId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.tenantId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.displayName, c);
+      FfiConverterOptionalString.writeIntoCursor(value.email, c);
+      FfiConverterOptionalBoolean.writeIntoCursor(value.hasRefreshToken, c);
+      FfiConverterOptionalString.writeIntoCursor(value.rootFolderId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.bucket, c);
+      FfiConverterOptionalString.writeIntoCursor(value.region, c);
+      FfiConverterOptionalBoolean.writeIntoCursor(value.virtualHostStyle, c);
+      FfiConverterOptionalBoolean.writeIntoCursor(value.hasCredentials, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8030,57 +8317,6 @@ const FfiConverterTypeDataSource = (() => {
         FfiConverterOptionalString.allocationSize(value.region) +
         FfiConverterOptionalBoolean.allocationSize(value.virtualHostStyle) +
         FfiConverterOptionalBoolean.allocationSize(value.hasCredentials)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type SecurityScopedBookmark = {
-  bookmarkBase64: string;
-  resolvedUri: string;
-  stale: boolean;
-};
-
-/**
- * Generated factory for {@link SecurityScopedBookmark} record objects.
- */
-export const SecurityScopedBookmark = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      SecurityScopedBookmark,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () =>
-      Object.freeze(defaults()) as Partial<SecurityScopedBookmark>,
-  });
-})();
-
-const FfiConverterTypeSecurityScopedBookmark = (() => {
-  type TypeName = SecurityScopedBookmark;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        bookmarkBase64: FfiConverterString.read(from),
-        resolvedUri: FfiConverterString.read(from),
-        stale: FfiConverterBool.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.bookmarkBase64, into);
-      FfiConverterString.write(value.resolvedUri, into);
-      FfiConverterBool.write(value.stale, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.bookmarkBase64) +
-        FfiConverterString.allocationSize(value.resolvedUri) +
-        FfiConverterBool.allocationSize(value.stale)
       );
     }
   }
@@ -8120,38 +8356,38 @@ export const Library = (() => {
 const FfiConverterTypeLibrary = (() => {
   type TypeName = Library;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        path: FfiConverterString.read(from),
-        libraryType: FfiConverterString.read(from),
-        bookCount: FfiConverterFloat64.read(from),
-        metadataUri: FfiConverterOptionalString.read(from),
-        addedAt: FfiConverterOptionalFloat64.read(from),
-        dataSourceId: FfiConverterOptionalString.read(from),
-        sourceType: FfiConverterOptionalString.read(from),
-        sourcePath: FfiConverterOptionalString.read(from),
-        metadataEtag: FfiConverterOptionalString.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        path: FfiConverterString.readFromCursor(c),
+        libraryType: FfiConverterString.readFromCursor(c),
+        bookCount: FfiConverterFloat64.readFromCursor(c),
+        metadataUri: FfiConverterOptionalString.readFromCursor(c),
+        addedAt: FfiConverterOptionalFloat64.readFromCursor(c),
+        dataSourceId: FfiConverterOptionalString.readFromCursor(c),
+        sourceType: FfiConverterOptionalString.readFromCursor(c),
+        sourcePath: FfiConverterOptionalString.readFromCursor(c),
+        metadataEtag: FfiConverterOptionalString.readFromCursor(c),
         securityScopedBookmark:
-          FfiConverterOptionalTypeSecurityScopedBookmark.read(from),
+          FfiConverterOptionalTypeSecurityScopedBookmark.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterString.write(value.libraryType, into);
-      FfiConverterFloat64.write(value.bookCount, into);
-      FfiConverterOptionalString.write(value.metadataUri, into);
-      FfiConverterOptionalFloat64.write(value.addedAt, into);
-      FfiConverterOptionalString.write(value.dataSourceId, into);
-      FfiConverterOptionalString.write(value.sourceType, into);
-      FfiConverterOptionalString.write(value.sourcePath, into);
-      FfiConverterOptionalString.write(value.metadataEtag, into);
-      FfiConverterOptionalTypeSecurityScopedBookmark.write(
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterString.writeIntoCursor(value.libraryType, c);
+      FfiConverterFloat64.writeIntoCursor(value.bookCount, c);
+      FfiConverterOptionalString.writeIntoCursor(value.metadataUri, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.addedAt, c);
+      FfiConverterOptionalString.writeIntoCursor(value.dataSourceId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.sourceType, c);
+      FfiConverterOptionalString.writeIntoCursor(value.sourcePath, c);
+      FfiConverterOptionalString.writeIntoCursor(value.metadataEtag, c);
+      FfiConverterOptionalTypeSecurityScopedBookmark.writeIntoCursor(
         value.securityScopedBookmark,
-        into,
+        c,
       );
     }
     allocationSize(value: TypeName): number {
@@ -8204,25 +8440,25 @@ export const AppConfig = (() => {
 const FfiConverterTypeAppConfig = (() => {
   type TypeName = AppConfig;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        schemaVersion: FfiConverterUInt32.read(from),
-        deviceId: FfiConverterOptionalString.read(from),
-        preferences: FfiConverterTypeAppPreferences.read(from),
-        dataSources: FfiConverterSequenceTypeDataSource.read(from),
-        libraries: FfiConverterSequenceTypeLibrary.read(from),
-        activeLibraryId: FfiConverterOptionalString.read(from),
-        mobileJson: FfiConverterOptionalString.read(from),
+        schemaVersion: FfiConverterUInt32.readFromCursor(c),
+        deviceId: FfiConverterOptionalString.readFromCursor(c),
+        preferences: FfiConverterTypeAppPreferences.readFromCursor(c),
+        dataSources: FfiConverterSequenceTypeDataSource.readFromCursor(c),
+        libraries: FfiConverterSequenceTypeLibrary.readFromCursor(c),
+        activeLibraryId: FfiConverterOptionalString.readFromCursor(c),
+        mobileJson: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterUInt32.write(value.schemaVersion, into);
-      FfiConverterOptionalString.write(value.deviceId, into);
-      FfiConverterTypeAppPreferences.write(value.preferences, into);
-      FfiConverterSequenceTypeDataSource.write(value.dataSources, into);
-      FfiConverterSequenceTypeLibrary.write(value.libraries, into);
-      FfiConverterOptionalString.write(value.activeLibraryId, into);
-      FfiConverterOptionalString.write(value.mobileJson, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterUInt32.writeIntoCursor(value.schemaVersion, c);
+      FfiConverterOptionalString.writeIntoCursor(value.deviceId, c);
+      FfiConverterTypeAppPreferences.writeIntoCursor(value.preferences, c);
+      FfiConverterSequenceTypeDataSource.writeIntoCursor(value.dataSources, c);
+      FfiConverterSequenceTypeLibrary.writeIntoCursor(value.libraries, c);
+      FfiConverterOptionalString.writeIntoCursor(value.activeLibraryId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.mobileJson, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8273,33 +8509,33 @@ export const AppUpdateSnapshot = (() => {
 const FfiConverterTypeAppUpdateSnapshot = (() => {
   type TypeName = AppUpdateSnapshot;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        currentVersion: FfiConverterString.read(from),
-        autoCheck: FfiConverterBool.read(from),
-        autoDownload: FfiConverterBool.read(from),
-        status: FfiConverterString.read(from),
-        version: FfiConverterOptionalString.read(from),
-        releaseUrl: FfiConverterOptionalString.read(from),
-        notes: FfiConverterOptionalString.read(from),
-        assetName: FfiConverterOptionalString.read(from),
-        downloadedBytes: FfiConverterFloat64.read(from),
-        totalBytes: FfiConverterFloat64.read(from),
-        error: FfiConverterOptionalString.read(from),
+        currentVersion: FfiConverterString.readFromCursor(c),
+        autoCheck: FfiConverterBool.readFromCursor(c),
+        autoDownload: FfiConverterBool.readFromCursor(c),
+        status: FfiConverterString.readFromCursor(c),
+        version: FfiConverterOptionalString.readFromCursor(c),
+        releaseUrl: FfiConverterOptionalString.readFromCursor(c),
+        notes: FfiConverterOptionalString.readFromCursor(c),
+        assetName: FfiConverterOptionalString.readFromCursor(c),
+        downloadedBytes: FfiConverterFloat64.readFromCursor(c),
+        totalBytes: FfiConverterFloat64.readFromCursor(c),
+        error: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.currentVersion, into);
-      FfiConverterBool.write(value.autoCheck, into);
-      FfiConverterBool.write(value.autoDownload, into);
-      FfiConverterString.write(value.status, into);
-      FfiConverterOptionalString.write(value.version, into);
-      FfiConverterOptionalString.write(value.releaseUrl, into);
-      FfiConverterOptionalString.write(value.notes, into);
-      FfiConverterOptionalString.write(value.assetName, into);
-      FfiConverterFloat64.write(value.downloadedBytes, into);
-      FfiConverterFloat64.write(value.totalBytes, into);
-      FfiConverterOptionalString.write(value.error, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.currentVersion, c);
+      FfiConverterBool.writeIntoCursor(value.autoCheck, c);
+      FfiConverterBool.writeIntoCursor(value.autoDownload, c);
+      FfiConverterString.writeIntoCursor(value.status, c);
+      FfiConverterOptionalString.writeIntoCursor(value.version, c);
+      FfiConverterOptionalString.writeIntoCursor(value.releaseUrl, c);
+      FfiConverterOptionalString.writeIntoCursor(value.notes, c);
+      FfiConverterOptionalString.writeIntoCursor(value.assetName, c);
+      FfiConverterFloat64.writeIntoCursor(value.downloadedBytes, c);
+      FfiConverterFloat64.writeIntoCursor(value.totalBytes, c);
+      FfiConverterOptionalString.writeIntoCursor(value.error, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8346,68 +8582,23 @@ export const NarrationVoice = (() => {
 const FfiConverterTypeNarrationVoice = (() => {
   type TypeName = NarrationVoice;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        engine: FfiConverterString.read(from),
-        profileId: FfiConverterOptionalString.read(from),
-        voiceId: FfiConverterString.read(from),
+        engine: FfiConverterString.readFromCursor(c),
+        profileId: FfiConverterOptionalString.readFromCursor(c),
+        voiceId: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.engine, into);
-      FfiConverterOptionalString.write(value.profileId, into);
-      FfiConverterString.write(value.voiceId, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.engine, c);
+      FfiConverterOptionalString.writeIntoCursor(value.profileId, c);
+      FfiConverterString.writeIntoCursor(value.voiceId, c);
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterString.allocationSize(value.engine) +
         FfiConverterOptionalString.allocationSize(value.profileId) +
         FfiConverterString.allocationSize(value.voiceId)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type CharacterSource = {
-  title: string;
-  url: string;
-};
-
-/**
- * Generated factory for {@link CharacterSource} record objects.
- */
-export const CharacterSource = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<CharacterSource, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<CharacterSource>,
-  });
-})();
-
-const FfiConverterTypeCharacterSource = (() => {
-  type TypeName = CharacterSource;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        title: FfiConverterString.read(from),
-        url: FfiConverterString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.title, into);
-      FfiConverterString.write(value.url, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.title) +
-        FfiConverterString.allocationSize(value.url)
       );
     }
   }
@@ -8445,27 +8636,27 @@ export const BookCharacter = (() => {
 const FfiConverterTypeBookCharacter = (() => {
   type TypeName = BookCharacter;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        nicknames: FfiConverterSequenceString.read(from),
-        description: FfiConverterString.read(from),
-        archetype: FfiConverterOptionalString.read(from),
-        voice: FfiConverterOptionalTypeNarrationVoice.read(from),
-        instructions: FfiConverterString.read(from),
-        source: FfiConverterOptionalTypeCharacterSource.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        nicknames: FfiConverterSequenceString.readFromCursor(c),
+        description: FfiConverterString.readFromCursor(c),
+        archetype: FfiConverterOptionalString.readFromCursor(c),
+        voice: FfiConverterOptionalTypeNarrationVoice.readFromCursor(c),
+        instructions: FfiConverterString.readFromCursor(c),
+        source: FfiConverterOptionalTypeCharacterSource.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterSequenceString.write(value.nicknames, into);
-      FfiConverterString.write(value.description, into);
-      FfiConverterOptionalString.write(value.archetype, into);
-      FfiConverterOptionalTypeNarrationVoice.write(value.voice, into);
-      FfiConverterString.write(value.instructions, into);
-      FfiConverterOptionalTypeCharacterSource.write(value.source, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterSequenceString.writeIntoCursor(value.nicknames, c);
+      FfiConverterString.writeIntoCursor(value.description, c);
+      FfiConverterOptionalString.writeIntoCursor(value.archetype, c);
+      FfiConverterOptionalTypeNarrationVoice.writeIntoCursor(value.voice, c);
+      FfiConverterString.writeIntoCursor(value.instructions, c);
+      FfiConverterOptionalTypeCharacterSource.writeIntoCursor(value.source, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8511,21 +8702,21 @@ export const BookContent = (() => {
 const FfiConverterTypeBookContent = (() => {
   type TypeName = BookContent;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        format: FfiConverterString.read(from),
-        relativePath: FfiConverterString.read(from),
-        size: FfiConverterFloat64.read(from),
-        sha256: FfiConverterString.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        format: FfiConverterString.readFromCursor(c),
+        relativePath: FfiConverterString.readFromCursor(c),
+        size: FfiConverterFloat64.readFromCursor(c),
+        sha256: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.format, into);
-      FfiConverterString.write(value.relativePath, into);
-      FfiConverterFloat64.write(value.size, into);
-      FfiConverterString.write(value.sha256, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.relativePath, c);
+      FfiConverterFloat64.writeIntoCursor(value.size, c);
+      FfiConverterString.writeIntoCursor(value.sha256, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8575,31 +8766,31 @@ export const BookCoverThumbnailCache = (() => {
 const FfiConverterTypeBookCoverThumbnailCache = (() => {
   type TypeName = BookCoverThumbnailCache;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        bookId: FfiConverterFloat64.read(from),
-        coverIdentity: FfiConverterString.read(from),
-        thumbnailVersion: FfiConverterString.read(from),
-        widthPx: FfiConverterFloat64.read(from),
-        heightPx: FfiConverterFloat64.read(from),
-        fileName: FfiConverterString.read(from),
-        fileSizeBytes: FfiConverterFloat64.read(from),
-        createdAt: FfiConverterFloat64.read(from),
-        updatedAt: FfiConverterFloat64.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        coverIdentity: FfiConverterString.readFromCursor(c),
+        thumbnailVersion: FfiConverterString.readFromCursor(c),
+        widthPx: FfiConverterFloat64.readFromCursor(c),
+        heightPx: FfiConverterFloat64.readFromCursor(c),
+        fileName: FfiConverterString.readFromCursor(c),
+        fileSizeBytes: FfiConverterFloat64.readFromCursor(c),
+        createdAt: FfiConverterFloat64.readFromCursor(c),
+        updatedAt: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.coverIdentity, into);
-      FfiConverterString.write(value.thumbnailVersion, into);
-      FfiConverterFloat64.write(value.widthPx, into);
-      FfiConverterFloat64.write(value.heightPx, into);
-      FfiConverterString.write(value.fileName, into);
-      FfiConverterFloat64.write(value.fileSizeBytes, into);
-      FfiConverterFloat64.write(value.createdAt, into);
-      FfiConverterFloat64.write(value.updatedAt, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.coverIdentity, c);
+      FfiConverterString.writeIntoCursor(value.thumbnailVersion, c);
+      FfiConverterFloat64.writeIntoCursor(value.widthPx, c);
+      FfiConverterFloat64.writeIntoCursor(value.heightPx, c);
+      FfiConverterString.writeIntoCursor(value.fileName, c);
+      FfiConverterFloat64.writeIntoCursor(value.fileSizeBytes, c);
+      FfiConverterFloat64.writeIntoCursor(value.createdAt, c);
+      FfiConverterFloat64.writeIntoCursor(value.updatedAt, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8651,25 +8842,25 @@ export const BookCoverThumbnailCachePatch = (() => {
 const FfiConverterTypeBookCoverThumbnailCachePatch = (() => {
   type TypeName = BookCoverThumbnailCachePatch;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        coverIdentity: FfiConverterString.read(from),
-        thumbnailVersion: FfiConverterString.read(from),
-        widthPx: FfiConverterFloat64.read(from),
-        heightPx: FfiConverterFloat64.read(from),
-        fileName: FfiConverterString.read(from),
-        fileSizeBytes: FfiConverterFloat64.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        coverIdentity: FfiConverterString.readFromCursor(c),
+        thumbnailVersion: FfiConverterString.readFromCursor(c),
+        widthPx: FfiConverterFloat64.readFromCursor(c),
+        heightPx: FfiConverterFloat64.readFromCursor(c),
+        fileName: FfiConverterString.readFromCursor(c),
+        fileSizeBytes: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.coverIdentity, into);
-      FfiConverterString.write(value.thumbnailVersion, into);
-      FfiConverterFloat64.write(value.widthPx, into);
-      FfiConverterFloat64.write(value.heightPx, into);
-      FfiConverterString.write(value.fileName, into);
-      FfiConverterFloat64.write(value.fileSizeBytes, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.coverIdentity, c);
+      FfiConverterString.writeIntoCursor(value.thumbnailVersion, c);
+      FfiConverterFloat64.writeIntoCursor(value.widthPx, c);
+      FfiConverterFloat64.writeIntoCursor(value.heightPx, c);
+      FfiConverterString.writeIntoCursor(value.fileName, c);
+      FfiConverterFloat64.writeIntoCursor(value.fileSizeBytes, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8711,65 +8902,20 @@ export const FormatSize = (() => {
 const FfiConverterTypeFormatSize = (() => {
   type TypeName = FormatSize;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        format: FfiConverterString.read(from),
-        sizeBytes: FfiConverterFloat64.read(from),
+        format: FfiConverterString.readFromCursor(c),
+        sizeBytes: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.format, into);
-      FfiConverterFloat64.write(value.sizeBytes, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterFloat64.writeIntoCursor(value.sizeBytes, c);
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterString.allocationSize(value.format) +
         FfiConverterFloat64.allocationSize(value.sizeBytes)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type BookIdentifier = {
-  idType: string;
-  value: string;
-};
-
-/**
- * Generated factory for {@link BookIdentifier} record objects.
- */
-export const BookIdentifier = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<BookIdentifier, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<BookIdentifier>,
-  });
-})();
-
-const FfiConverterTypeBookIdentifier = (() => {
-  type TypeName = BookIdentifier;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        idType: FfiConverterString.read(from),
-        value: FfiConverterString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.idType, into);
-      FfiConverterString.write(value.value, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.idType) +
-        FfiConverterString.allocationSize(value.value)
       );
     }
   }
@@ -8822,57 +8968,60 @@ export const BookDetail = (() => {
 const FfiConverterTypeBookDetail = (() => {
   type TypeName = BookDetail;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterFloat64.read(from),
-        title: FfiConverterString.read(from),
-        titleSort: FfiConverterString.read(from),
-        authorSort: FfiConverterString.read(from),
-        authors: FfiConverterSequenceString.read(from),
-        tags: FfiConverterSequenceString.read(from),
-        series: FfiConverterOptionalString.read(from),
-        seriesIndex: FfiConverterOptionalFloat64.read(from),
-        formats: FfiConverterSequenceString.read(from),
-        readableFormats: FfiConverterSequenceString.read(from),
-        preferredFormat: FfiConverterOptionalString.read(from),
-        hasCover: FfiConverterBool.read(from),
-        path: FfiConverterString.read(from),
-        timestamp: FfiConverterOptionalString.read(from),
-        pubdate: FfiConverterOptionalString.read(from),
-        lastModified: FfiConverterOptionalString.read(from),
-        comment: FfiConverterOptionalString.read(from),
-        publisher: FfiConverterOptionalString.read(from),
-        languages: FfiConverterSequenceString.read(from),
-        rating: FfiConverterOptionalInt32.read(from),
-        uuid: FfiConverterOptionalString.read(from),
-        formatSizes: FfiConverterSequenceTypeFormatSize.read(from),
-        identifiers: FfiConverterSequenceTypeBookIdentifier.read(from),
+        id: FfiConverterFloat64.readFromCursor(c),
+        title: FfiConverterString.readFromCursor(c),
+        titleSort: FfiConverterString.readFromCursor(c),
+        authorSort: FfiConverterString.readFromCursor(c),
+        authors: FfiConverterSequenceString.readFromCursor(c),
+        tags: FfiConverterSequenceString.readFromCursor(c),
+        series: FfiConverterOptionalString.readFromCursor(c),
+        seriesIndex: FfiConverterOptionalFloat64.readFromCursor(c),
+        formats: FfiConverterSequenceString.readFromCursor(c),
+        readableFormats: FfiConverterSequenceString.readFromCursor(c),
+        preferredFormat: FfiConverterOptionalString.readFromCursor(c),
+        hasCover: FfiConverterBool.readFromCursor(c),
+        path: FfiConverterString.readFromCursor(c),
+        timestamp: FfiConverterOptionalString.readFromCursor(c),
+        pubdate: FfiConverterOptionalString.readFromCursor(c),
+        lastModified: FfiConverterOptionalString.readFromCursor(c),
+        comment: FfiConverterOptionalString.readFromCursor(c),
+        publisher: FfiConverterOptionalString.readFromCursor(c),
+        languages: FfiConverterSequenceString.readFromCursor(c),
+        rating: FfiConverterOptionalInt32.readFromCursor(c),
+        uuid: FfiConverterOptionalString.readFromCursor(c),
+        formatSizes: FfiConverterSequenceTypeFormatSize.readFromCursor(c),
+        identifiers: FfiConverterSequenceTypeBookIdentifier.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.id, into);
-      FfiConverterString.write(value.title, into);
-      FfiConverterString.write(value.titleSort, into);
-      FfiConverterString.write(value.authorSort, into);
-      FfiConverterSequenceString.write(value.authors, into);
-      FfiConverterSequenceString.write(value.tags, into);
-      FfiConverterOptionalString.write(value.series, into);
-      FfiConverterOptionalFloat64.write(value.seriesIndex, into);
-      FfiConverterSequenceString.write(value.formats, into);
-      FfiConverterSequenceString.write(value.readableFormats, into);
-      FfiConverterOptionalString.write(value.preferredFormat, into);
-      FfiConverterBool.write(value.hasCover, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterOptionalString.write(value.timestamp, into);
-      FfiConverterOptionalString.write(value.pubdate, into);
-      FfiConverterOptionalString.write(value.lastModified, into);
-      FfiConverterOptionalString.write(value.comment, into);
-      FfiConverterOptionalString.write(value.publisher, into);
-      FfiConverterSequenceString.write(value.languages, into);
-      FfiConverterOptionalInt32.write(value.rating, into);
-      FfiConverterOptionalString.write(value.uuid, into);
-      FfiConverterSequenceTypeFormatSize.write(value.formatSizes, into);
-      FfiConverterSequenceTypeBookIdentifier.write(value.identifiers, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.title, c);
+      FfiConverterString.writeIntoCursor(value.titleSort, c);
+      FfiConverterString.writeIntoCursor(value.authorSort, c);
+      FfiConverterSequenceString.writeIntoCursor(value.authors, c);
+      FfiConverterSequenceString.writeIntoCursor(value.tags, c);
+      FfiConverterOptionalString.writeIntoCursor(value.series, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.seriesIndex, c);
+      FfiConverterSequenceString.writeIntoCursor(value.formats, c);
+      FfiConverterSequenceString.writeIntoCursor(value.readableFormats, c);
+      FfiConverterOptionalString.writeIntoCursor(value.preferredFormat, c);
+      FfiConverterBool.writeIntoCursor(value.hasCover, c);
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterOptionalString.writeIntoCursor(value.timestamp, c);
+      FfiConverterOptionalString.writeIntoCursor(value.pubdate, c);
+      FfiConverterOptionalString.writeIntoCursor(value.lastModified, c);
+      FfiConverterOptionalString.writeIntoCursor(value.comment, c);
+      FfiConverterOptionalString.writeIntoCursor(value.publisher, c);
+      FfiConverterSequenceString.writeIntoCursor(value.languages, c);
+      FfiConverterOptionalInt32.writeIntoCursor(value.rating, c);
+      FfiConverterOptionalString.writeIntoCursor(value.uuid, c);
+      FfiConverterSequenceTypeFormatSize.writeIntoCursor(value.formatSizes, c);
+      FfiConverterSequenceTypeBookIdentifier.writeIntoCursor(
+        value.identifiers,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -8947,53 +9096,53 @@ export const BookEntry = (() => {
 const FfiConverterTypeBookEntry = (() => {
   type TypeName = BookEntry;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterFloat64.read(from),
-        title: FfiConverterString.read(from),
-        titleSort: FfiConverterString.read(from),
-        authorSort: FfiConverterString.read(from),
-        authors: FfiConverterSequenceString.read(from),
-        tags: FfiConverterSequenceString.read(from),
-        series: FfiConverterOptionalString.read(from),
-        seriesIndex: FfiConverterOptionalFloat64.read(from),
-        formats: FfiConverterSequenceString.read(from),
-        readableFormats: FfiConverterSequenceString.read(from),
-        preferredFormat: FfiConverterOptionalString.read(from),
-        hasCover: FfiConverterBool.read(from),
-        path: FfiConverterString.read(from),
-        timestamp: FfiConverterOptionalString.read(from),
-        pubdate: FfiConverterOptionalString.read(from),
-        lastModified: FfiConverterOptionalString.read(from),
-        comment: FfiConverterOptionalString.read(from),
-        publisher: FfiConverterOptionalString.read(from),
-        languages: FfiConverterSequenceString.read(from),
-        rating: FfiConverterOptionalInt32.read(from),
-        uuid: FfiConverterOptionalString.read(from),
+        id: FfiConverterFloat64.readFromCursor(c),
+        title: FfiConverterString.readFromCursor(c),
+        titleSort: FfiConverterString.readFromCursor(c),
+        authorSort: FfiConverterString.readFromCursor(c),
+        authors: FfiConverterSequenceString.readFromCursor(c),
+        tags: FfiConverterSequenceString.readFromCursor(c),
+        series: FfiConverterOptionalString.readFromCursor(c),
+        seriesIndex: FfiConverterOptionalFloat64.readFromCursor(c),
+        formats: FfiConverterSequenceString.readFromCursor(c),
+        readableFormats: FfiConverterSequenceString.readFromCursor(c),
+        preferredFormat: FfiConverterOptionalString.readFromCursor(c),
+        hasCover: FfiConverterBool.readFromCursor(c),
+        path: FfiConverterString.readFromCursor(c),
+        timestamp: FfiConverterOptionalString.readFromCursor(c),
+        pubdate: FfiConverterOptionalString.readFromCursor(c),
+        lastModified: FfiConverterOptionalString.readFromCursor(c),
+        comment: FfiConverterOptionalString.readFromCursor(c),
+        publisher: FfiConverterOptionalString.readFromCursor(c),
+        languages: FfiConverterSequenceString.readFromCursor(c),
+        rating: FfiConverterOptionalInt32.readFromCursor(c),
+        uuid: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.id, into);
-      FfiConverterString.write(value.title, into);
-      FfiConverterString.write(value.titleSort, into);
-      FfiConverterString.write(value.authorSort, into);
-      FfiConverterSequenceString.write(value.authors, into);
-      FfiConverterSequenceString.write(value.tags, into);
-      FfiConverterOptionalString.write(value.series, into);
-      FfiConverterOptionalFloat64.write(value.seriesIndex, into);
-      FfiConverterSequenceString.write(value.formats, into);
-      FfiConverterSequenceString.write(value.readableFormats, into);
-      FfiConverterOptionalString.write(value.preferredFormat, into);
-      FfiConverterBool.write(value.hasCover, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterOptionalString.write(value.timestamp, into);
-      FfiConverterOptionalString.write(value.pubdate, into);
-      FfiConverterOptionalString.write(value.lastModified, into);
-      FfiConverterOptionalString.write(value.comment, into);
-      FfiConverterOptionalString.write(value.publisher, into);
-      FfiConverterSequenceString.write(value.languages, into);
-      FfiConverterOptionalInt32.write(value.rating, into);
-      FfiConverterOptionalString.write(value.uuid, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.title, c);
+      FfiConverterString.writeIntoCursor(value.titleSort, c);
+      FfiConverterString.writeIntoCursor(value.authorSort, c);
+      FfiConverterSequenceString.writeIntoCursor(value.authors, c);
+      FfiConverterSequenceString.writeIntoCursor(value.tags, c);
+      FfiConverterOptionalString.writeIntoCursor(value.series, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.seriesIndex, c);
+      FfiConverterSequenceString.writeIntoCursor(value.formats, c);
+      FfiConverterSequenceString.writeIntoCursor(value.readableFormats, c);
+      FfiConverterOptionalString.writeIntoCursor(value.preferredFormat, c);
+      FfiConverterBool.writeIntoCursor(value.hasCover, c);
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterOptionalString.writeIntoCursor(value.timestamp, c);
+      FfiConverterOptionalString.writeIntoCursor(value.pubdate, c);
+      FfiConverterOptionalString.writeIntoCursor(value.lastModified, c);
+      FfiConverterOptionalString.writeIntoCursor(value.comment, c);
+      FfiConverterOptionalString.writeIntoCursor(value.publisher, c);
+      FfiConverterSequenceString.writeIntoCursor(value.languages, c);
+      FfiConverterOptionalInt32.writeIntoCursor(value.rating, c);
+      FfiConverterOptionalString.writeIntoCursor(value.uuid, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9051,19 +9200,19 @@ export const BookFormat = (() => {
 const FfiConverterTypeBookFormat = (() => {
   type TypeName = BookFormat;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        format: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        sizeBytes: FfiConverterFloat64.read(from),
-        relativePath: FfiConverterString.read(from),
+        format: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        sizeBytes: FfiConverterFloat64.readFromCursor(c),
+        relativePath: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.format, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterFloat64.write(value.sizeBytes, into);
-      FfiConverterString.write(value.relativePath, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterFloat64.writeIntoCursor(value.sizeBytes, c);
+      FfiConverterString.writeIntoCursor(value.relativePath, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9104,17 +9253,20 @@ export const NarrationMergeSource = (() => {
 const FfiConverterTypeNarrationMergeSource = (() => {
   type TypeName = NarrationMergeSource;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        scopeId: FfiConverterString.read(from),
-        title: FfiConverterString.read(from),
-        characters: FfiConverterSequenceTypeBookCharacter.read(from),
+        scopeId: FfiConverterString.readFromCursor(c),
+        title: FfiConverterString.readFromCursor(c),
+        characters: FfiConverterSequenceTypeBookCharacter.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.scopeId, into);
-      FfiConverterString.write(value.title, into);
-      FfiConverterSequenceTypeBookCharacter.write(value.characters, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.scopeId, c);
+      FfiConverterString.writeIntoCursor(value.title, c);
+      FfiConverterSequenceTypeBookCharacter.writeIntoCursor(
+        value.characters,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9131,11 +9283,11 @@ export type BookNarrationSettings = {
   bookId: number;
   scopeId: string;
   scopeName?: string;
-  mergeSources: Array<NarrationMergeSource>;
   enabled: boolean;
   revision: number;
   identityRevision: number;
   characters: Array<BookCharacter>;
+  mergeSources: Array<NarrationMergeSource>;
 };
 
 /**
@@ -9159,43 +9311,47 @@ export const BookNarrationSettings = (() => {
 const FfiConverterTypeBookNarrationSettings = (() => {
   type TypeName = BookNarrationSettings;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        scopeId: FfiConverterString.read(from),
-        scopeName: FfiConverterOptionalString.read(from),
-        mergeSources: FfiConverterSequenceTypeNarrationMergeSource.read(from),
-        enabled: FfiConverterBool.read(from),
-        revision: FfiConverterUInt32.read(from),
-        identityRevision: FfiConverterUInt32.read(from),
-        characters: FfiConverterSequenceTypeBookCharacter.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        scopeId: FfiConverterString.readFromCursor(c),
+        scopeName: FfiConverterOptionalString.readFromCursor(c),
+        enabled: FfiConverterBool.readFromCursor(c),
+        revision: FfiConverterUInt32.readFromCursor(c),
+        identityRevision: FfiConverterUInt32.readFromCursor(c),
+        characters: FfiConverterSequenceTypeBookCharacter.readFromCursor(c),
+        mergeSources:
+          FfiConverterSequenceTypeNarrationMergeSource.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.scopeId, into);
-      FfiConverterOptionalString.write(value.scopeName, into);
-      FfiConverterSequenceTypeNarrationMergeSource.write(
-        value.mergeSources,
-        into,
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.scopeId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.scopeName, c);
+      FfiConverterBool.writeIntoCursor(value.enabled, c);
+      FfiConverterUInt32.writeIntoCursor(value.revision, c);
+      FfiConverterUInt32.writeIntoCursor(value.identityRevision, c);
+      FfiConverterSequenceTypeBookCharacter.writeIntoCursor(
+        value.characters,
+        c,
       );
-      FfiConverterBool.write(value.enabled, into);
-      FfiConverterUInt32.write(value.revision, into);
-      FfiConverterUInt32.write(value.identityRevision, into);
-      FfiConverterSequenceTypeBookCharacter.write(value.characters, into);
+      FfiConverterSequenceTypeNarrationMergeSource.writeIntoCursor(
+        value.mergeSources,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterFloat64.allocationSize(value.bookId) +
         FfiConverterString.allocationSize(value.scopeId) +
         FfiConverterOptionalString.allocationSize(value.scopeName) +
-        FfiConverterSequenceTypeNarrationMergeSource.allocationSize(
-          value.mergeSources,
-        ) +
         FfiConverterBool.allocationSize(value.enabled) +
         FfiConverterUInt32.allocationSize(value.revision) +
         FfiConverterUInt32.allocationSize(value.identityRevision) +
-        FfiConverterSequenceTypeBookCharacter.allocationSize(value.characters)
+        FfiConverterSequenceTypeBookCharacter.allocationSize(value.characters) +
+        FfiConverterSequenceTypeNarrationMergeSource.allocationSize(
+          value.mergeSources,
+        )
       );
     }
   }
@@ -9232,25 +9388,25 @@ export const BookSummary = (() => {
 const FfiConverterTypeBookSummary = (() => {
   type TypeName = BookSummary;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterFloat64.read(from),
-        path: FfiConverterString.read(from),
-        hasCover: FfiConverterBool.read(from),
-        formats: FfiConverterSequenceString.read(from),
-        readableFormats: FfiConverterSequenceString.read(from),
-        preferredFormat: FfiConverterOptionalString.read(from),
-        formatPaths: FfiConverterSequenceString.read(from),
+        id: FfiConverterFloat64.readFromCursor(c),
+        path: FfiConverterString.readFromCursor(c),
+        hasCover: FfiConverterBool.readFromCursor(c),
+        formats: FfiConverterSequenceString.readFromCursor(c),
+        readableFormats: FfiConverterSequenceString.readFromCursor(c),
+        preferredFormat: FfiConverterOptionalString.readFromCursor(c),
+        formatPaths: FfiConverterSequenceString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.id, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterBool.write(value.hasCover, into);
-      FfiConverterSequenceString.write(value.formats, into);
-      FfiConverterSequenceString.write(value.readableFormats, into);
-      FfiConverterOptionalString.write(value.preferredFormat, into);
-      FfiConverterSequenceString.write(value.formatPaths, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterBool.writeIntoCursor(value.hasCover, c);
+      FfiConverterSequenceString.writeIntoCursor(value.formats, c);
+      FfiConverterSequenceString.writeIntoCursor(value.readableFormats, c);
+      FfiConverterOptionalString.writeIntoCursor(value.preferredFormat, c);
+      FfiConverterSequenceString.writeIntoCursor(value.formatPaths, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9296,19 +9452,19 @@ export const BookUploadTaskProgress = (() => {
 const FfiConverterTypeBookUploadTaskProgress = (() => {
   type TypeName = BookUploadTaskProgress;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        taskId: FfiConverterString.read(from),
-        bookUuid: FfiConverterString.read(from),
-        completed: FfiConverterFloat64.read(from),
-        total: FfiConverterFloat64.read(from),
+        taskId: FfiConverterString.readFromCursor(c),
+        bookUuid: FfiConverterString.readFromCursor(c),
+        completed: FfiConverterFloat64.readFromCursor(c),
+        total: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.taskId, into);
-      FfiConverterString.write(value.bookUuid, into);
-      FfiConverterFloat64.write(value.completed, into);
-      FfiConverterFloat64.write(value.total, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.taskId, c);
+      FfiConverterString.writeIntoCursor(value.bookUuid, c);
+      FfiConverterFloat64.writeIntoCursor(value.completed, c);
+      FfiConverterFloat64.writeIntoCursor(value.total, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9350,21 +9506,21 @@ export const CalibreSyncReport = (() => {
 const FfiConverterTypeCalibreSyncReport = (() => {
   type TypeName = CalibreSyncReport;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        skipped: FfiConverterBool.read(from),
-        skipReason: FfiConverterOptionalString.read(from),
-        changed: FfiConverterBool.read(from),
-        library: FfiConverterTypeLibrary.read(from),
-        error: FfiConverterOptionalString.read(from),
+        skipped: FfiConverterBool.readFromCursor(c),
+        skipReason: FfiConverterOptionalString.readFromCursor(c),
+        changed: FfiConverterBool.readFromCursor(c),
+        library: FfiConverterTypeLibrary.readFromCursor(c),
+        error: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterBool.write(value.skipped, into);
-      FfiConverterOptionalString.write(value.skipReason, into);
-      FfiConverterBool.write(value.changed, into);
-      FfiConverterTypeLibrary.write(value.library, into);
-      FfiConverterOptionalString.write(value.error, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterBool.writeIntoCursor(value.skipped, c);
+      FfiConverterOptionalString.writeIntoCursor(value.skipReason, c);
+      FfiConverterBool.writeIntoCursor(value.changed, c);
+      FfiConverterTypeLibrary.writeIntoCursor(value.library, c);
+      FfiConverterOptionalString.writeIntoCursor(value.error, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9406,19 +9562,19 @@ export const CatalogCover = (() => {
 const FfiConverterTypeCatalogCover = (() => {
   type TypeName = CatalogCover;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterFloat64.read(from),
-        title: FfiConverterString.read(from),
-        path: FfiConverterString.read(from),
-        hasCover: FfiConverterBool.read(from),
+        id: FfiConverterFloat64.readFromCursor(c),
+        title: FfiConverterString.readFromCursor(c),
+        path: FfiConverterString.readFromCursor(c),
+        hasCover: FfiConverterBool.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.id, into);
-      FfiConverterString.write(value.title, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterBool.write(value.hasCover, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.title, c);
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterBool.writeIntoCursor(value.hasCover, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9458,17 +9614,17 @@ export const CatalogFacet = (() => {
 const FfiConverterTypeCatalogFacet = (() => {
   type TypeName = CatalogFacet;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        name: FfiConverterString.read(from),
-        bookCount: FfiConverterFloat64.read(from),
-        covers: FfiConverterSequenceTypeCatalogCover.read(from),
+        name: FfiConverterString.readFromCursor(c),
+        bookCount: FfiConverterFloat64.readFromCursor(c),
+        covers: FfiConverterSequenceTypeCatalogCover.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.name, into);
-      FfiConverterFloat64.write(value.bookCount, into);
-      FfiConverterSequenceTypeCatalogCover.write(value.covers, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterFloat64.writeIntoCursor(value.bookCount, c);
+      FfiConverterSequenceTypeCatalogCover.writeIntoCursor(value.covers, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9507,17 +9663,17 @@ export const CatalogNavigation = (() => {
 const FfiConverterTypeCatalogNavigation = (() => {
   type TypeName = CatalogNavigation;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        authors: FfiConverterSequenceTypeCatalogFacet.read(from),
-        tags: FfiConverterSequenceTypeCatalogFacet.read(from),
-        series: FfiConverterSequenceTypeCatalogFacet.read(from),
+        authors: FfiConverterSequenceTypeCatalogFacet.readFromCursor(c),
+        tags: FfiConverterSequenceTypeCatalogFacet.readFromCursor(c),
+        series: FfiConverterSequenceTypeCatalogFacet.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeCatalogFacet.write(value.authors, into);
-      FfiConverterSequenceTypeCatalogFacet.write(value.tags, into);
-      FfiConverterSequenceTypeCatalogFacet.write(value.series, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeCatalogFacet.writeIntoCursor(value.authors, c);
+      FfiConverterSequenceTypeCatalogFacet.writeIntoCursor(value.tags, c);
+      FfiConverterSequenceTypeCatalogFacet.writeIntoCursor(value.series, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9530,10 +9686,6 @@ const FfiConverterTypeCatalogNavigation = (() => {
   return new FFIConverter();
 })();
 
-/**
- * Every selected value must match. Names are stable across rebuilt projections;
- * database-local author/tag IDs are deliberately not part of this contract.
- */
 export type CatalogQuery = {
   authors: Array<string>;
   tags: Array<string>;
@@ -9565,27 +9717,27 @@ export const CatalogQuery = (() => {
 const FfiConverterTypeCatalogQuery = (() => {
   type TypeName = CatalogQuery;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        authors: FfiConverterSequenceString.read(from),
-        tags: FfiConverterSequenceString.read(from),
-        series: FfiConverterSequenceString.read(from),
-        search: FfiConverterOptionalString.read(from),
-        bookIds: FfiConverterOptionalSequenceFloat64.read(from),
-        sortBy: FfiConverterOptionalString.read(from),
-        offset: FfiConverterFloat64.read(from),
-        limit: FfiConverterOptionalFloat64.read(from),
+        authors: FfiConverterSequenceString.readFromCursor(c),
+        tags: FfiConverterSequenceString.readFromCursor(c),
+        series: FfiConverterSequenceString.readFromCursor(c),
+        search: FfiConverterOptionalString.readFromCursor(c),
+        bookIds: FfiConverterOptionalSequenceFloat64.readFromCursor(c),
+        sortBy: FfiConverterOptionalString.readFromCursor(c),
+        offset: FfiConverterFloat64.readFromCursor(c),
+        limit: FfiConverterOptionalFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceString.write(value.authors, into);
-      FfiConverterSequenceString.write(value.tags, into);
-      FfiConverterSequenceString.write(value.series, into);
-      FfiConverterOptionalString.write(value.search, into);
-      FfiConverterOptionalSequenceFloat64.write(value.bookIds, into);
-      FfiConverterOptionalString.write(value.sortBy, into);
-      FfiConverterFloat64.write(value.offset, into);
-      FfiConverterOptionalFloat64.write(value.limit, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceString.writeIntoCursor(value.authors, c);
+      FfiConverterSequenceString.writeIntoCursor(value.tags, c);
+      FfiConverterSequenceString.writeIntoCursor(value.series, c);
+      FfiConverterOptionalString.writeIntoCursor(value.search, c);
+      FfiConverterOptionalSequenceFloat64.writeIntoCursor(value.bookIds, c);
+      FfiConverterOptionalString.writeIntoCursor(value.sortBy, c);
+      FfiConverterFloat64.writeIntoCursor(value.offset, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.limit, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9597,61 +9749,6 @@ const FfiConverterTypeCatalogQuery = (() => {
         FfiConverterOptionalString.allocationSize(value.sortBy) +
         FfiConverterFloat64.allocationSize(value.offset) +
         FfiConverterOptionalFloat64.allocationSize(value.limit)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type CharacterImportCandidate = {
-  name: string;
-  nicknames: Array<string>;
-  description: string;
-  source: CharacterSource;
-};
-
-/**
- * Generated factory for {@link CharacterImportCandidate} record objects.
- */
-export const CharacterImportCandidate = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      CharacterImportCandidate,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () =>
-      Object.freeze(defaults()) as Partial<CharacterImportCandidate>,
-  });
-})();
-
-const FfiConverterTypeCharacterImportCandidate = (() => {
-  type TypeName = CharacterImportCandidate;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        name: FfiConverterString.read(from),
-        nicknames: FfiConverterSequenceString.read(from),
-        description: FfiConverterString.read(from),
-        source: FfiConverterTypeCharacterSource.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.name, into);
-      FfiConverterSequenceString.write(value.nicknames, into);
-      FfiConverterString.write(value.description, into);
-      FfiConverterTypeCharacterSource.write(value.source, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.name) +
-        FfiConverterSequenceString.allocationSize(value.nicknames) +
-        FfiConverterString.allocationSize(value.description) +
-        FfiConverterTypeCharacterSource.allocationSize(value.source)
       );
     }
   }
@@ -9687,19 +9784,19 @@ export const CharacterImportRequest = (() => {
 const FfiConverterTypeCharacterImportRequest = (() => {
   type TypeName = CharacterImportRequest;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        title: FfiConverterString.read(from),
-        authors: FfiConverterSequenceString.read(from),
-        language: FfiConverterString.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        title: FfiConverterString.readFromCursor(c),
+        authors: FfiConverterSequenceString.readFromCursor(c),
+        language: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.title, into);
-      FfiConverterSequenceString.write(value.authors, into);
-      FfiConverterString.write(value.language, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.title, c);
+      FfiConverterSequenceString.writeIntoCursor(value.authors, c);
+      FfiConverterString.writeIntoCursor(value.language, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9707,51 +9804,6 @@ const FfiConverterTypeCharacterImportRequest = (() => {
         FfiConverterString.allocationSize(value.title) +
         FfiConverterSequenceString.allocationSize(value.authors) +
         FfiConverterString.allocationSize(value.language)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type CharacterPassage = {
-  title: string;
-  text: string;
-};
-
-/**
- * Generated factory for {@link CharacterPassage} record objects.
- */
-export const CharacterPassage = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<CharacterPassage, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<CharacterPassage>,
-  });
-})();
-
-const FfiConverterTypeCharacterPassage = (() => {
-  type TypeName = CharacterPassage;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        title: FfiConverterString.read(from),
-        text: FfiConverterString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.title, into);
-      FfiConverterString.write(value.text, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.title) +
-        FfiConverterString.allocationSize(value.text)
       );
     }
   }
@@ -9790,8 +9842,8 @@ const FfiConverterTypeDownloadTaskStatus = (() => {
       const intermediate = value;
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as
         | "queued"
         | "starting"
@@ -9800,9 +9852,9 @@ const FfiConverterTypeDownloadTaskStatus = (() => {
         | "error"
         | "cancelled";
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = value;
@@ -9845,29 +9897,29 @@ export const DownloadTask = (() => {
 const FfiConverterTypeDownloadTask = (() => {
   type TypeName = DownloadTask;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        libraryId: FfiConverterString.read(from),
-        bookId: FfiConverterOptionalString.read(from),
-        format: FfiConverterOptionalString.read(from),
-        relativePath: FfiConverterString.read(from),
-        label: FfiConverterString.read(from),
-        status: FfiConverterTypeDownloadTaskStatus.read(from),
-        progress: FfiConverterFloat64.read(from),
-        error: FfiConverterOptionalString.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        libraryId: FfiConverterString.readFromCursor(c),
+        bookId: FfiConverterOptionalString.readFromCursor(c),
+        format: FfiConverterOptionalString.readFromCursor(c),
+        relativePath: FfiConverterString.readFromCursor(c),
+        label: FfiConverterString.readFromCursor(c),
+        status: FfiConverterTypeDownloadTaskStatus.readFromCursor(c),
+        progress: FfiConverterFloat64.readFromCursor(c),
+        error: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.libraryId, into);
-      FfiConverterOptionalString.write(value.bookId, into);
-      FfiConverterOptionalString.write(value.format, into);
-      FfiConverterString.write(value.relativePath, into);
-      FfiConverterString.write(value.label, into);
-      FfiConverterTypeDownloadTaskStatus.write(value.status, into);
-      FfiConverterFloat64.write(value.progress, into);
-      FfiConverterOptionalString.write(value.error, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.libraryId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.bookId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.relativePath, c);
+      FfiConverterString.writeIntoCursor(value.label, c);
+      FfiConverterTypeDownloadTaskStatus.writeIntoCursor(value.status, c);
+      FfiConverterFloat64.writeIntoCursor(value.progress, c);
+      FfiConverterOptionalString.writeIntoCursor(value.error, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9912,17 +9964,17 @@ export const DownloadedFile = (() => {
 const FfiConverterTypeDownloadedFile = (() => {
   type TypeName = DownloadedFile;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        size: FfiConverterFloat64.read(from),
-        sha256: FfiConverterString.read(from),
-        mtimeMs: FfiConverterFloat64.read(from),
+        size: FfiConverterFloat64.readFromCursor(c),
+        sha256: FfiConverterString.readFromCursor(c),
+        mtimeMs: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.size, into);
-      FfiConverterString.write(value.sha256, into);
-      FfiConverterFloat64.write(value.mtimeMs, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.size, c);
+      FfiConverterString.writeIntoCursor(value.sha256, c);
+      FfiConverterFloat64.writeIntoCursor(value.mtimeMs, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -9961,15 +10013,15 @@ export const EnqueuedDownloadTask = (() => {
 const FfiConverterTypeEnqueuedDownloadTask = (() => {
   type TypeName = EnqueuedDownloadTask;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        task: FfiConverterTypeDownloadTask.read(from),
-        inserted: FfiConverterBool.read(from),
+        task: FfiConverterTypeDownloadTask.readFromCursor(c),
+        inserted: FfiConverterBool.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterTypeDownloadTask.write(value.task, into);
-      FfiConverterBool.write(value.inserted, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterTypeDownloadTask.writeIntoCursor(value.task, c);
+      FfiConverterBool.writeIntoCursor(value.inserted, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10013,8 +10065,8 @@ const FfiConverterTypeFileLocalState = (() => {
       const intermediate = value;
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as
         | "present"
         | "remote_only"
@@ -10023,9 +10075,9 @@ const FfiConverterTypeFileLocalState = (() => {
         | "local_only"
         | "dirty_push";
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = value;
@@ -10065,27 +10117,27 @@ export const FileState = (() => {
 const FfiConverterTypeFileState = (() => {
   type TypeName = FileState;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        path: FfiConverterString.read(from),
-        localState: FfiConverterTypeFileLocalState.read(from),
-        isLocallyAvailable: FfiConverterBool.read(from),
-        localSha256: FfiConverterOptionalString.read(from),
-        localSize: FfiConverterOptionalFloat64.read(from),
-        localMtime: FfiConverterOptionalFloat64.read(from),
-        updatedAt: FfiConverterFloat64.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        path: FfiConverterString.readFromCursor(c),
+        localState: FfiConverterTypeFileLocalState.readFromCursor(c),
+        isLocallyAvailable: FfiConverterBool.readFromCursor(c),
+        localSha256: FfiConverterOptionalString.readFromCursor(c),
+        localSize: FfiConverterOptionalFloat64.readFromCursor(c),
+        localMtime: FfiConverterOptionalFloat64.readFromCursor(c),
+        updatedAt: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterTypeFileLocalState.write(value.localState, into);
-      FfiConverterBool.write(value.isLocallyAvailable, into);
-      FfiConverterOptionalString.write(value.localSha256, into);
-      FfiConverterOptionalFloat64.write(value.localSize, into);
-      FfiConverterOptionalFloat64.write(value.localMtime, into);
-      FfiConverterFloat64.write(value.updatedAt, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterTypeFileLocalState.writeIntoCursor(value.localState, c);
+      FfiConverterBool.writeIntoCursor(value.isLocallyAvailable, c);
+      FfiConverterOptionalString.writeIntoCursor(value.localSha256, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.localSize, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.localMtime, c);
+      FfiConverterFloat64.writeIntoCursor(value.updatedAt, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10130,19 +10182,19 @@ export const FileStateUpdate = (() => {
 const FfiConverterTypeFileStateUpdate = (() => {
   type TypeName = FileStateUpdate;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        localState: FfiConverterTypeFileLocalState.read(from),
-        localSha256: FfiConverterOptionalString.read(from),
-        localSize: FfiConverterOptionalFloat64.read(from),
-        localMtime: FfiConverterOptionalFloat64.read(from),
+        localState: FfiConverterTypeFileLocalState.readFromCursor(c),
+        localSha256: FfiConverterOptionalString.readFromCursor(c),
+        localSize: FfiConverterOptionalFloat64.readFromCursor(c),
+        localMtime: FfiConverterOptionalFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterTypeFileLocalState.write(value.localState, into);
-      FfiConverterOptionalString.write(value.localSha256, into);
-      FfiConverterOptionalFloat64.write(value.localSize, into);
-      FfiConverterOptionalFloat64.write(value.localMtime, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterTypeFileLocalState.writeIntoCursor(value.localState, c);
+      FfiConverterOptionalString.writeIntoCursor(value.localSha256, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.localSize, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.localMtime, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10185,23 +10237,23 @@ export const ImportBookRequest = (() => {
 const FfiConverterTypeImportBookRequest = (() => {
   type TypeName = ImportBookRequest;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        sourceFilePath: FfiConverterString.read(from),
-        sourceFileName: FfiConverterOptionalString.read(from),
-        title: FfiConverterOptionalString.read(from),
-        authors: FfiConverterSequenceString.read(from),
-        recordedAtMs: FfiConverterFloat64.read(from),
-        consumeSourceFile: FfiConverterBool.read(from),
+        sourceFilePath: FfiConverterString.readFromCursor(c),
+        sourceFileName: FfiConverterOptionalString.readFromCursor(c),
+        title: FfiConverterOptionalString.readFromCursor(c),
+        authors: FfiConverterSequenceString.readFromCursor(c),
+        recordedAtMs: FfiConverterFloat64.readFromCursor(c),
+        consumeSourceFile: FfiConverterBool.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.sourceFilePath, into);
-      FfiConverterOptionalString.write(value.sourceFileName, into);
-      FfiConverterOptionalString.write(value.title, into);
-      FfiConverterSequenceString.write(value.authors, into);
-      FfiConverterFloat64.write(value.recordedAtMs, into);
-      FfiConverterBool.write(value.consumeSourceFile, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.sourceFilePath, c);
+      FfiConverterOptionalString.writeIntoCursor(value.sourceFileName, c);
+      FfiConverterOptionalString.writeIntoCursor(value.title, c);
+      FfiConverterSequenceString.writeIntoCursor(value.authors, c);
+      FfiConverterFloat64.writeIntoCursor(value.recordedAtMs, c);
+      FfiConverterBool.writeIntoCursor(value.consumeSourceFile, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10211,6 +10263,132 @@ const FfiConverterTypeImportBookRequest = (() => {
         FfiConverterSequenceString.allocationSize(value.authors) +
         FfiConverterFloat64.allocationSize(value.recordedAtMs) +
         FfiConverterBool.allocationSize(value.consumeSourceFile)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+export type RemoteCredential = {
+  kind: string;
+  password?: string;
+  accessToken?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  sessionToken?: string;
+};
+
+/**
+ * Generated factory for {@link RemoteCredential} record objects.
+ */
+export const RemoteCredential = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<RemoteCredential, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<RemoteCredential>,
+  });
+})();
+
+const FfiConverterTypeRemoteCredential = (() => {
+  type TypeName = RemoteCredential;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        kind: FfiConverterString.readFromCursor(c),
+        password: FfiConverterOptionalString.readFromCursor(c),
+        accessToken: FfiConverterOptionalString.readFromCursor(c),
+        accessKeyId: FfiConverterOptionalString.readFromCursor(c),
+        secretAccessKey: FfiConverterOptionalString.readFromCursor(c),
+        sessionToken: FfiConverterOptionalString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.kind, c);
+      FfiConverterOptionalString.writeIntoCursor(value.password, c);
+      FfiConverterOptionalString.writeIntoCursor(value.accessToken, c);
+      FfiConverterOptionalString.writeIntoCursor(value.accessKeyId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.secretAccessKey, c);
+      FfiConverterOptionalString.writeIntoCursor(value.sessionToken, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.kind) +
+        FfiConverterOptionalString.allocationSize(value.password) +
+        FfiConverterOptionalString.allocationSize(value.accessToken) +
+        FfiConverterOptionalString.allocationSize(value.accessKeyId) +
+        FfiConverterOptionalString.allocationSize(value.secretAccessKey) +
+        FfiConverterOptionalString.allocationSize(value.sessionToken)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
+/**
+ * One operation's registered library and platform-granted access. Never returned to JS.
+ */
+export type LibraryAccess = {
+  configPath: string;
+  libraryId: string;
+  libraryRootPath: string;
+  dataSourceId?: string;
+  credential?: RemoteCredential;
+};
+
+/**
+ * Generated factory for {@link LibraryAccess} record objects.
+ */
+export const LibraryAccess = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<LibraryAccess, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<LibraryAccess>,
+  });
+})();
+
+const FfiConverterTypeLibraryAccess = (() => {
+  type TypeName = LibraryAccess;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        configPath: FfiConverterString.readFromCursor(c),
+        libraryId: FfiConverterString.readFromCursor(c),
+        libraryRootPath: FfiConverterString.readFromCursor(c),
+        dataSourceId: FfiConverterOptionalString.readFromCursor(c),
+        credential: FfiConverterOptionalTypeRemoteCredential.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.configPath, c);
+      FfiConverterString.writeIntoCursor(value.libraryId, c);
+      FfiConverterString.writeIntoCursor(value.libraryRootPath, c);
+      FfiConverterOptionalString.writeIntoCursor(value.dataSourceId, c);
+      FfiConverterOptionalTypeRemoteCredential.writeIntoCursor(
+        value.credential,
+        c,
+      );
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.configPath) +
+        FfiConverterString.allocationSize(value.libraryId) +
+        FfiConverterString.allocationSize(value.libraryRootPath) +
+        FfiConverterOptionalString.allocationSize(value.dataSourceId) +
+        FfiConverterOptionalTypeRemoteCredential.allocationSize(
+          value.credential,
+        )
       );
     }
   }
@@ -10242,110 +10420,20 @@ export const LibraryResult = (() => {
 const FfiConverterTypeLibraryResult = (() => {
   type TypeName = LibraryResult;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        config: FfiConverterTypeAppConfig.read(from),
-        library: FfiConverterTypeLibrary.read(from),
+        config: FfiConverterTypeAppConfig.readFromCursor(c),
+        library: FfiConverterTypeLibrary.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterTypeAppConfig.write(value.config, into);
-      FfiConverterTypeLibrary.write(value.library, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterTypeAppConfig.writeIntoCursor(value.config, c);
+      FfiConverterTypeLibrary.writeIntoCursor(value.library, c);
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterTypeAppConfig.allocationSize(value.config) +
         FfiConverterTypeLibrary.allocationSize(value.library)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type LibraryStorageConfig = {
-  rootFolderId?: string;
-  kind: string;
-  root?: string;
-  endpoint?: string;
-  username?: string;
-  password?: string;
-  accessToken?: string;
-  bucket?: string;
-  region?: string;
-  virtualHostStyle?: boolean;
-  accessKeyId?: string;
-  secretAccessKey?: string;
-  sessionToken?: string;
-};
-
-/**
- * Generated factory for {@link LibraryStorageConfig} record objects.
- */
-export const LibraryStorageConfig = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      LibraryStorageConfig,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<LibraryStorageConfig>,
-  });
-})();
-
-const FfiConverterTypeLibraryStorageConfig = (() => {
-  type TypeName = LibraryStorageConfig;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        rootFolderId: FfiConverterOptionalString.read(from),
-        kind: FfiConverterString.read(from),
-        root: FfiConverterOptionalString.read(from),
-        endpoint: FfiConverterOptionalString.read(from),
-        username: FfiConverterOptionalString.read(from),
-        password: FfiConverterOptionalString.read(from),
-        accessToken: FfiConverterOptionalString.read(from),
-        bucket: FfiConverterOptionalString.read(from),
-        region: FfiConverterOptionalString.read(from),
-        virtualHostStyle: FfiConverterOptionalBoolean.read(from),
-        accessKeyId: FfiConverterOptionalString.read(from),
-        secretAccessKey: FfiConverterOptionalString.read(from),
-        sessionToken: FfiConverterOptionalString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterOptionalString.write(value.rootFolderId, into);
-      FfiConverterString.write(value.kind, into);
-      FfiConverterOptionalString.write(value.root, into);
-      FfiConverterOptionalString.write(value.endpoint, into);
-      FfiConverterOptionalString.write(value.username, into);
-      FfiConverterOptionalString.write(value.password, into);
-      FfiConverterOptionalString.write(value.accessToken, into);
-      FfiConverterOptionalString.write(value.bucket, into);
-      FfiConverterOptionalString.write(value.region, into);
-      FfiConverterOptionalBoolean.write(value.virtualHostStyle, into);
-      FfiConverterOptionalString.write(value.accessKeyId, into);
-      FfiConverterOptionalString.write(value.secretAccessKey, into);
-      FfiConverterOptionalString.write(value.sessionToken, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterOptionalString.allocationSize(value.rootFolderId) +
-        FfiConverterString.allocationSize(value.kind) +
-        FfiConverterOptionalString.allocationSize(value.root) +
-        FfiConverterOptionalString.allocationSize(value.endpoint) +
-        FfiConverterOptionalString.allocationSize(value.username) +
-        FfiConverterOptionalString.allocationSize(value.password) +
-        FfiConverterOptionalString.allocationSize(value.accessToken) +
-        FfiConverterOptionalString.allocationSize(value.bucket) +
-        FfiConverterOptionalString.allocationSize(value.region) +
-        FfiConverterOptionalBoolean.allocationSize(value.virtualHostStyle) +
-        FfiConverterOptionalString.allocationSize(value.accessKeyId) +
-        FfiConverterOptionalString.allocationSize(value.secretAccessKey) +
-        FfiConverterOptionalString.allocationSize(value.sessionToken)
       );
     }
   }
@@ -10372,13 +10460,13 @@ const FfiConverterTypeSidecarSyncMode = (() => {
       const intermediate = value;
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as "push_only" | "full";
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = value;
@@ -10419,8 +10507,8 @@ const FfiConverterTypeSyncFailureKind = (() => {
       const intermediate = value;
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as
         | "connectivity"
         | "configuration"
@@ -10428,9 +10516,9 @@ const FfiConverterTypeSyncFailureKind = (() => {
         | "data_integrity"
         | "unexpected";
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = value;
@@ -10471,25 +10559,28 @@ export const MyReaderSyncReport = (() => {
 const FfiConverterTypeMyReaderSyncReport = (() => {
   type TypeName = MyReaderSyncReport;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        skipped: FfiConverterBool.read(from),
-        skipReason: FfiConverterOptionalString.read(from),
-        mode: FfiConverterTypeSidecarSyncMode.read(from),
-        pushed: FfiConverterFloat64.read(from),
-        pulled: FfiConverterFloat64.read(from),
-        error: FfiConverterOptionalString.read(from),
-        failureKind: FfiConverterOptionalTypeSyncFailureKind.read(from),
+        skipped: FfiConverterBool.readFromCursor(c),
+        skipReason: FfiConverterOptionalString.readFromCursor(c),
+        mode: FfiConverterTypeSidecarSyncMode.readFromCursor(c),
+        pushed: FfiConverterFloat64.readFromCursor(c),
+        pulled: FfiConverterFloat64.readFromCursor(c),
+        error: FfiConverterOptionalString.readFromCursor(c),
+        failureKind: FfiConverterOptionalTypeSyncFailureKind.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterBool.write(value.skipped, into);
-      FfiConverterOptionalString.write(value.skipReason, into);
-      FfiConverterTypeSidecarSyncMode.write(value.mode, into);
-      FfiConverterFloat64.write(value.pushed, into);
-      FfiConverterFloat64.write(value.pulled, into);
-      FfiConverterOptionalString.write(value.error, into);
-      FfiConverterOptionalTypeSyncFailureKind.write(value.failureKind, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterBool.writeIntoCursor(value.skipped, c);
+      FfiConverterOptionalString.writeIntoCursor(value.skipReason, c);
+      FfiConverterTypeSidecarSyncMode.writeIntoCursor(value.mode, c);
+      FfiConverterFloat64.writeIntoCursor(value.pushed, c);
+      FfiConverterFloat64.writeIntoCursor(value.pulled, c);
+      FfiConverterOptionalString.writeIntoCursor(value.error, c);
+      FfiConverterOptionalTypeSyncFailureKind.writeIntoCursor(
+        value.failureKind,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10538,25 +10629,28 @@ export const LibrarySyncReport = (() => {
 const FfiConverterTypeLibrarySyncReport = (() => {
   type TypeName = LibrarySyncReport;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        libraryId: FfiConverterString.read(from),
-        libraryName: FfiConverterString.read(from),
-        calibre: FfiConverterTypeCalibreSyncReport.read(from),
-        myreader: FfiConverterTypeMyReaderSyncReport.read(from),
-        durationMs: FfiConverterFloat64.read(from),
-        error: FfiConverterOptionalString.read(from),
-        failureKind: FfiConverterOptionalTypeSyncFailureKind.read(from),
+        libraryId: FfiConverterString.readFromCursor(c),
+        libraryName: FfiConverterString.readFromCursor(c),
+        calibre: FfiConverterTypeCalibreSyncReport.readFromCursor(c),
+        myreader: FfiConverterTypeMyReaderSyncReport.readFromCursor(c),
+        durationMs: FfiConverterFloat64.readFromCursor(c),
+        error: FfiConverterOptionalString.readFromCursor(c),
+        failureKind: FfiConverterOptionalTypeSyncFailureKind.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.libraryId, into);
-      FfiConverterString.write(value.libraryName, into);
-      FfiConverterTypeCalibreSyncReport.write(value.calibre, into);
-      FfiConverterTypeMyReaderSyncReport.write(value.myreader, into);
-      FfiConverterFloat64.write(value.durationMs, into);
-      FfiConverterOptionalString.write(value.error, into);
-      FfiConverterOptionalTypeSyncFailureKind.write(value.failureKind, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.libraryId, c);
+      FfiConverterString.writeIntoCursor(value.libraryName, c);
+      FfiConverterTypeCalibreSyncReport.writeIntoCursor(value.calibre, c);
+      FfiConverterTypeMyReaderSyncReport.writeIntoCursor(value.myreader, c);
+      FfiConverterFloat64.writeIntoCursor(value.durationMs, c);
+      FfiConverterOptionalString.writeIntoCursor(value.error, c);
+      FfiConverterOptionalTypeSyncFailureKind.writeIntoCursor(
+        value.failureKind,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10569,57 +10663,6 @@ const FfiConverterTypeLibrarySyncReport = (() => {
         FfiConverterOptionalTypeSyncFailureKind.allocationSize(
           value.failureKind,
         )
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type LlmModel = {
-  id: string;
-  model: string;
-  maxOutputTokens?: number;
-  contextWindow: number;
-};
-
-/**
- * Generated factory for {@link LlmModel} record objects.
- */
-export const LlmModel = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<LlmModel, ReturnType<typeof defaults>>(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<LlmModel>,
-  });
-})();
-
-const FfiConverterTypeLlmModel = (() => {
-  type TypeName = LlmModel;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        id: FfiConverterString.read(from),
-        model: FfiConverterString.read(from),
-        maxOutputTokens: FfiConverterOptionalUInt32.read(from),
-        contextWindow: FfiConverterUInt32.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.model, into);
-      FfiConverterOptionalUInt32.write(value.maxOutputTokens, into);
-      FfiConverterUInt32.write(value.contextWindow, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterString.allocationSize(value.model) +
-        FfiConverterOptionalUInt32.allocationSize(value.maxOutputTokens) +
-        FfiConverterUInt32.allocationSize(value.contextWindow)
       );
     }
   }
@@ -10655,23 +10698,23 @@ export const LlmProvider = (() => {
 const FfiConverterTypeLlmProvider = (() => {
   type TypeName = LlmProvider;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        protocol: FfiConverterString.read(from),
-        endpoint: FfiConverterString.read(from),
-        credentialReference: FfiConverterOptionalString.read(from),
-        models: FfiConverterSequenceTypeLlmModel.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        protocol: FfiConverterString.readFromCursor(c),
+        endpoint: FfiConverterString.readFromCursor(c),
+        credentialReference: FfiConverterOptionalString.readFromCursor(c),
+        models: FfiConverterSequenceTypeLlmModel.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterString.write(value.protocol, into);
-      FfiConverterString.write(value.endpoint, into);
-      FfiConverterOptionalString.write(value.credentialReference, into);
-      FfiConverterSequenceTypeLlmModel.write(value.models, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterString.writeIntoCursor(value.protocol, c);
+      FfiConverterString.writeIntoCursor(value.endpoint, c);
+      FfiConverterOptionalString.writeIntoCursor(value.credentialReference, c);
+      FfiConverterSequenceTypeLlmModel.writeIntoCursor(value.models, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10693,9 +10736,9 @@ export type LlmProviderProfile = {
   protocol: string;
   endpoint: string;
   model: string;
+  credentialReference?: string;
   contextWindow: number;
   maxOutputTokens?: number;
-  credentialReference?: string;
   revision: number;
 };
 
@@ -10719,29 +10762,29 @@ export const LlmProviderProfile = (() => {
 const FfiConverterTypeLlmProviderProfile = (() => {
   type TypeName = LlmProviderProfile;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        protocol: FfiConverterString.read(from),
-        endpoint: FfiConverterString.read(from),
-        model: FfiConverterString.read(from),
-        contextWindow: FfiConverterUInt32.read(from),
-        maxOutputTokens: FfiConverterOptionalUInt32.read(from),
-        credentialReference: FfiConverterOptionalString.read(from),
-        revision: FfiConverterUInt32.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        protocol: FfiConverterString.readFromCursor(c),
+        endpoint: FfiConverterString.readFromCursor(c),
+        model: FfiConverterString.readFromCursor(c),
+        credentialReference: FfiConverterOptionalString.readFromCursor(c),
+        contextWindow: FfiConverterUInt32.readFromCursor(c),
+        maxOutputTokens: FfiConverterOptionalUInt32.readFromCursor(c),
+        revision: FfiConverterUInt32.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterString.write(value.protocol, into);
-      FfiConverterString.write(value.endpoint, into);
-      FfiConverterString.write(value.model, into);
-      FfiConverterUInt32.write(value.contextWindow, into);
-      FfiConverterOptionalUInt32.write(value.maxOutputTokens, into);
-      FfiConverterOptionalString.write(value.credentialReference, into);
-      FfiConverterUInt32.write(value.revision, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterString.writeIntoCursor(value.protocol, c);
+      FfiConverterString.writeIntoCursor(value.endpoint, c);
+      FfiConverterString.writeIntoCursor(value.model, c);
+      FfiConverterOptionalString.writeIntoCursor(value.credentialReference, c);
+      FfiConverterUInt32.writeIntoCursor(value.contextWindow, c);
+      FfiConverterOptionalUInt32.writeIntoCursor(value.maxOutputTokens, c);
+      FfiConverterUInt32.writeIntoCursor(value.revision, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10750,9 +10793,9 @@ const FfiConverterTypeLlmProviderProfile = (() => {
         FfiConverterString.allocationSize(value.protocol) +
         FfiConverterString.allocationSize(value.endpoint) +
         FfiConverterString.allocationSize(value.model) +
+        FfiConverterOptionalString.allocationSize(value.credentialReference) +
         FfiConverterUInt32.allocationSize(value.contextWindow) +
         FfiConverterOptionalUInt32.allocationSize(value.maxOutputTokens) +
-        FfiConverterOptionalString.allocationSize(value.credentialReference) +
         FfiConverterUInt32.allocationSize(value.revision)
       );
     }
@@ -10784,17 +10827,20 @@ export const LlmConfig = (() => {
 const FfiConverterTypeLlmConfig = (() => {
   type TypeName = LlmConfig;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        providers: FfiConverterSequenceTypeLlmProvider.read(from),
-        profiles: FfiConverterSequenceTypeLlmProviderProfile.read(from),
-        defaultProfileId: FfiConverterOptionalString.read(from),
+        providers: FfiConverterSequenceTypeLlmProvider.readFromCursor(c),
+        profiles: FfiConverterSequenceTypeLlmProviderProfile.readFromCursor(c),
+        defaultProfileId: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeLlmProvider.write(value.providers, into);
-      FfiConverterSequenceTypeLlmProviderProfile.write(value.profiles, into);
-      FfiConverterOptionalString.write(value.defaultProfileId, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeLlmProvider.writeIntoCursor(value.providers, c);
+      FfiConverterSequenceTypeLlmProviderProfile.writeIntoCursor(
+        value.profiles,
+        c,
+      );
+      FfiConverterOptionalString.writeIntoCursor(value.defaultProfileId, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -10803,187 +10849,6 @@ const FfiConverterTypeLlmConfig = (() => {
           value.profiles,
         ) +
         FfiConverterOptionalString.allocationSize(value.defaultProfileId)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type LlmCredential = {
-  profileId: string;
-  profileRevision: number;
-  value?: string;
-};
-
-/**
- * Generated factory for {@link LlmCredential} record objects.
- */
-export const LlmCredential = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<LlmCredential, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<LlmCredential>,
-  });
-})();
-
-const FfiConverterTypeLlmCredential = (() => {
-  type TypeName = LlmCredential;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        profileId: FfiConverterString.read(from),
-        profileRevision: FfiConverterUInt32.read(from),
-        value: FfiConverterOptionalString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.profileId, into);
-      FfiConverterUInt32.write(value.profileRevision, into);
-      FfiConverterOptionalString.write(value.value, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.profileId) +
-        FfiConverterUInt32.allocationSize(value.profileRevision) +
-        FfiConverterOptionalString.allocationSize(value.value)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type LocalLibraryRequest = {
-  libraryRootPath: string;
-  path: string;
-  sourcePath?: string;
-  sidecarContainerParentPath?: string;
-  name?: string;
-  metadataUri?: string;
-  addedAt?: number;
-  securityScopedBookmark?: SecurityScopedBookmark;
-};
-
-/**
- * Generated factory for {@link LocalLibraryRequest} record objects.
- */
-export const LocalLibraryRequest = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<LocalLibraryRequest, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<LocalLibraryRequest>,
-  });
-})();
-
-const FfiConverterTypeLocalLibraryRequest = (() => {
-  type TypeName = LocalLibraryRequest;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        libraryRootPath: FfiConverterString.read(from),
-        path: FfiConverterString.read(from),
-        sourcePath: FfiConverterOptionalString.read(from),
-        sidecarContainerParentPath: FfiConverterOptionalString.read(from),
-        name: FfiConverterOptionalString.read(from),
-        metadataUri: FfiConverterOptionalString.read(from),
-        addedAt: FfiConverterOptionalFloat64.read(from),
-        securityScopedBookmark:
-          FfiConverterOptionalTypeSecurityScopedBookmark.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.libraryRootPath, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterOptionalString.write(value.sourcePath, into);
-      FfiConverterOptionalString.write(value.sidecarContainerParentPath, into);
-      FfiConverterOptionalString.write(value.name, into);
-      FfiConverterOptionalString.write(value.metadataUri, into);
-      FfiConverterOptionalFloat64.write(value.addedAt, into);
-      FfiConverterOptionalTypeSecurityScopedBookmark.write(
-        value.securityScopedBookmark,
-        into,
-      );
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.libraryRootPath) +
-        FfiConverterString.allocationSize(value.path) +
-        FfiConverterOptionalString.allocationSize(value.sourcePath) +
-        FfiConverterOptionalString.allocationSize(
-          value.sidecarContainerParentPath,
-        ) +
-        FfiConverterOptionalString.allocationSize(value.name) +
-        FfiConverterOptionalString.allocationSize(value.metadataUri) +
-        FfiConverterOptionalFloat64.allocationSize(value.addedAt) +
-        FfiConverterOptionalTypeSecurityScopedBookmark.allocationSize(
-          value.securityScopedBookmark,
-        )
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type ManagedLocalLibraryRequest = {
-  librariesRootPath: string;
-  librariesRootUri?: string;
-  name: string;
-  addedAt?: number;
-};
-
-/**
- * Generated factory for {@link ManagedLocalLibraryRequest} record objects.
- */
-export const ManagedLocalLibraryRequest = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      ManagedLocalLibraryRequest,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () =>
-      Object.freeze(defaults()) as Partial<ManagedLocalLibraryRequest>,
-  });
-})();
-
-const FfiConverterTypeManagedLocalLibraryRequest = (() => {
-  type TypeName = ManagedLocalLibraryRequest;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        librariesRootPath: FfiConverterString.read(from),
-        librariesRootUri: FfiConverterOptionalString.read(from),
-        name: FfiConverterString.read(from),
-        addedAt: FfiConverterOptionalFloat64.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.librariesRootPath, into);
-      FfiConverterOptionalString.write(value.librariesRootUri, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterOptionalFloat64.write(value.addedAt, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.librariesRootPath) +
-        FfiConverterOptionalString.allocationSize(value.librariesRootUri) +
-        FfiConverterString.allocationSize(value.name) +
-        FfiConverterOptionalFloat64.allocationSize(value.addedAt)
       );
     }
   }
@@ -11076,39 +10941,38 @@ export type NarrationCastTarget = InstanceType<
 
 // FfiConverter for enum NarrationCastTarget
 const FfiConverterTypeNarrationCastTarget = (() => {
-  const ordinalConverter = FfiConverterInt32;
   type TypeName = NarrationCastTarget;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      switch (ordinalConverter.read(from)) {
+    readFromCursor(c: UniffiCursor): TypeName {
+      switch (c.readI32()) {
         case 1:
           return new NarrationCastTarget.Archetype({
-            archetype: FfiConverterString.read(from),
+            archetype: FfiConverterString.readFromCursor(c),
           });
         case 2:
           return new NarrationCastTarget.Voice({
-            voice: FfiConverterTypeNarrationVoice.read(from),
-            label: FfiConverterString.read(from),
-            gender: FfiConverterOptionalString.read(from),
+            voice: FfiConverterTypeNarrationVoice.readFromCursor(c),
+            label: FfiConverterString.readFromCursor(c),
+            gender: FfiConverterOptionalString.readFromCursor(c),
           });
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
     }
-    write(value: TypeName, into: RustBuffer): void {
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
       switch (value.tag) {
         case NarrationCastTarget_Tags.Archetype: {
-          ordinalConverter.write(1, into);
+          c.writeI32(1);
           const inner = value.inner;
-          FfiConverterString.write(inner.archetype, into);
+          FfiConverterString.writeIntoCursor(inner.archetype, c);
           return;
         }
         case NarrationCastTarget_Tags.Voice: {
-          ordinalConverter.write(2, into);
+          c.writeI32(2);
           const inner = value.inner;
-          FfiConverterTypeNarrationVoice.write(inner.voice, into);
-          FfiConverterString.write(inner.label, into);
-          FfiConverterOptionalString.write(inner.gender, into);
+          FfiConverterTypeNarrationVoice.writeIntoCursor(inner.voice, c);
+          FfiConverterString.writeIntoCursor(inner.label, c);
+          FfiConverterOptionalString.writeIntoCursor(inner.gender, c);
           return;
         }
         default:
@@ -11120,13 +10984,13 @@ const FfiConverterTypeNarrationCastTarget = (() => {
       switch (value.tag) {
         case NarrationCastTarget_Tags.Archetype: {
           const inner = value.inner;
-          let size = ordinalConverter.allocationSize(1);
+          let size = 4;
           size += FfiConverterString.allocationSize(inner.archetype);
           return size;
         }
         case NarrationCastTarget_Tags.Voice: {
           const inner = value.inner;
-          let size = ordinalConverter.allocationSize(2);
+          let size = 4;
           size += FfiConverterTypeNarrationVoice.allocationSize(inner.voice);
           size += FfiConverterString.allocationSize(inner.label);
           size += FfiConverterOptionalString.allocationSize(inner.gender);
@@ -11168,17 +11032,20 @@ export const NarrationAutoCastRequest = (() => {
 const FfiConverterTypeNarrationAutoCastRequest = (() => {
   type TypeName = NarrationAutoCastRequest;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        language: FfiConverterString.read(from),
-        targets: FfiConverterSequenceTypeNarrationCastTarget.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        language: FfiConverterString.readFromCursor(c),
+        targets: FfiConverterSequenceTypeNarrationCastTarget.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.language, into);
-      FfiConverterSequenceTypeNarrationCastTarget.write(value.targets, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.language, c);
+      FfiConverterSequenceTypeNarrationCastTarget.writeIntoCursor(
+        value.targets,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11186,111 +11053,6 @@ const FfiConverterTypeNarrationAutoCastRequest = (() => {
         FfiConverterString.allocationSize(value.language) +
         FfiConverterSequenceTypeNarrationCastTarget.allocationSize(
           value.targets,
-        )
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type NarrationMergeChoice = {
-  characterId: string;
-  targetCharacterId?: string;
-  preferIncoming: boolean;
-};
-
-/**
- * Generated factory for {@link NarrationMergeChoice} record objects.
- */
-export const NarrationMergeChoice = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      NarrationMergeChoice,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<NarrationMergeChoice>,
-  });
-})();
-
-const FfiConverterTypeNarrationMergeChoice = (() => {
-  type TypeName = NarrationMergeChoice;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        characterId: FfiConverterString.read(from),
-        targetCharacterId: FfiConverterOptionalString.read(from),
-        preferIncoming: FfiConverterBool.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.characterId, into);
-      FfiConverterOptionalString.write(value.targetCharacterId, into);
-      FfiConverterBool.write(value.preferIncoming, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.characterId) +
-        FfiConverterOptionalString.allocationSize(value.targetCharacterId) +
-        FfiConverterBool.allocationSize(value.preferIncoming)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type NarrationMergePlan = {
-  scopeId: string;
-  sourceScopeId: string;
-  revision: number;
-  choices: Array<NarrationMergeChoice>;
-};
-
-/**
- * Generated factory for {@link NarrationMergePlan} record objects.
- */
-export const NarrationMergePlan = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<NarrationMergePlan, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<NarrationMergePlan>,
-  });
-})();
-
-const FfiConverterTypeNarrationMergePlan = (() => {
-  type TypeName = NarrationMergePlan;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        scopeId: FfiConverterString.read(from),
-        sourceScopeId: FfiConverterString.read(from),
-        revision: FfiConverterUInt32.read(from),
-        choices: FfiConverterSequenceTypeNarrationMergeChoice.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.scopeId, into);
-      FfiConverterString.write(value.sourceScopeId, into);
-      FfiConverterUInt32.write(value.revision, into);
-      FfiConverterSequenceTypeNarrationMergeChoice.write(value.choices, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.scopeId) +
-        FfiConverterString.allocationSize(value.sourceScopeId) +
-        FfiConverterUInt32.allocationSize(value.revision) +
-        FfiConverterSequenceTypeNarrationMergeChoice.allocationSize(
-          value.choices,
         )
       );
     }
@@ -11326,21 +11088,21 @@ export const NarrationSpeech = (() => {
 const FfiConverterTypeNarrationSpeech = (() => {
   type TypeName = NarrationSpeech;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        text: FfiConverterString.read(from),
-        startUtf16: FfiConverterUInt32.read(from),
-        endUtf16: FfiConverterUInt32.read(from),
-        voice: FfiConverterTypeNarrationVoice.read(from),
-        instructions: FfiConverterString.read(from),
+        text: FfiConverterString.readFromCursor(c),
+        startUtf16: FfiConverterUInt32.readFromCursor(c),
+        endUtf16: FfiConverterUInt32.readFromCursor(c),
+        voice: FfiConverterTypeNarrationVoice.readFromCursor(c),
+        instructions: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.text, into);
-      FfiConverterUInt32.write(value.startUtf16, into);
-      FfiConverterUInt32.write(value.endUtf16, into);
-      FfiConverterTypeNarrationVoice.write(value.voice, into);
-      FfiConverterString.write(value.instructions, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.text, c);
+      FfiConverterUInt32.writeIntoCursor(value.startUtf16, c);
+      FfiConverterUInt32.writeIntoCursor(value.endUtf16, c);
+      FfiConverterTypeNarrationVoice.writeIntoCursor(value.voice, c);
+      FfiConverterString.writeIntoCursor(value.instructions, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11384,23 +11146,23 @@ export const NarrationPlanEntry = (() => {
 const FfiConverterTypeNarrationPlanEntry = (() => {
   type TypeName = NarrationPlanEntry;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        sourceKey: FfiConverterString.read(from),
-        position: FfiConverterFloat64.read(from),
-        characterId: FfiConverterString.read(from),
-        characterName: FfiConverterString.read(from),
-        speech: FfiConverterTypeNarrationSpeech.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        sourceKey: FfiConverterString.readFromCursor(c),
+        position: FfiConverterFloat64.readFromCursor(c),
+        characterId: FfiConverterString.readFromCursor(c),
+        characterName: FfiConverterString.readFromCursor(c),
+        speech: FfiConverterTypeNarrationSpeech.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.sourceKey, into);
-      FfiConverterFloat64.write(value.position, into);
-      FfiConverterString.write(value.characterId, into);
-      FfiConverterString.write(value.characterName, into);
-      FfiConverterTypeNarrationSpeech.write(value.speech, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.sourceKey, c);
+      FfiConverterFloat64.writeIntoCursor(value.position, c);
+      FfiConverterString.writeIntoCursor(value.characterId, c);
+      FfiConverterString.writeIntoCursor(value.characterName, c);
+      FfiConverterTypeNarrationSpeech.writeIntoCursor(value.speech, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11446,25 +11208,25 @@ export const NarrationRequest = (() => {
 const FfiConverterTypeNarrationRequest = (() => {
   type TypeName = NarrationRequest;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        contentVersion: FfiConverterString.read(from),
-        sourceKey: FfiConverterString.read(from),
-        position: FfiConverterFloat64.read(from),
-        text: FfiConverterString.read(from),
-        before: FfiConverterString.read(from),
-        after: FfiConverterString.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        contentVersion: FfiConverterString.readFromCursor(c),
+        sourceKey: FfiConverterString.readFromCursor(c),
+        position: FfiConverterFloat64.readFromCursor(c),
+        text: FfiConverterString.readFromCursor(c),
+        before: FfiConverterString.readFromCursor(c),
+        after: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.contentVersion, into);
-      FfiConverterString.write(value.sourceKey, into);
-      FfiConverterFloat64.write(value.position, into);
-      FfiConverterString.write(value.text, into);
-      FfiConverterString.write(value.before, into);
-      FfiConverterString.write(value.after, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.contentVersion, c);
+      FfiConverterString.writeIntoCursor(value.sourceKey, c);
+      FfiConverterFloat64.writeIntoCursor(value.position, c);
+      FfiConverterString.writeIntoCursor(value.text, c);
+      FfiConverterString.writeIntoCursor(value.before, c);
+      FfiConverterString.writeIntoCursor(value.after, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11506,15 +11268,15 @@ export const PaginatedBooks = (() => {
 const FfiConverterTypePaginatedBooks = (() => {
   type TypeName = PaginatedBooks;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        items: FfiConverterSequenceTypeBookEntry.read(from),
-        total: FfiConverterFloat64.read(from),
+        items: FfiConverterSequenceTypeBookEntry.readFromCursor(c),
+        total: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeBookEntry.write(value.items, into);
-      FfiConverterFloat64.write(value.total, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeBookEntry.writeIntoCursor(value.items, c);
+      FfiConverterFloat64.writeIntoCursor(value.total, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11551,71 +11313,20 @@ export const PreparedPublication = (() => {
 const FfiConverterTypePreparedPublication = (() => {
   type TypeName = PreparedPublication;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        packagePath: FfiConverterString.read(from),
-        parserUrl: FfiConverterOptionalString.read(from),
+        packagePath: FfiConverterString.readFromCursor(c),
+        parserUrl: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.packagePath, into);
-      FfiConverterOptionalString.write(value.parserUrl, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.packagePath, c);
+      FfiConverterOptionalString.writeIntoCursor(value.parserUrl, c);
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterString.allocationSize(value.packagePath) +
         FfiConverterOptionalString.allocationSize(value.parserUrl)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TtsVoice = {
-  id: string;
-  name?: string;
-  language: string;
-  gender?: string;
-};
-
-/**
- * Generated factory for {@link TtsVoice} record objects.
- */
-export const TtsVoice = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<TtsVoice, ReturnType<typeof defaults>>(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TtsVoice>,
-  });
-})();
-
-const FfiConverterTypeTtsVoice = (() => {
-  type TypeName = TtsVoice;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        id: FfiConverterString.read(from),
-        name: FfiConverterOptionalString.read(from),
-        language: FfiConverterString.read(from),
-        gender: FfiConverterOptionalString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterOptionalString.write(value.name, into);
-      FfiConverterString.write(value.language, into);
-      FfiConverterOptionalString.write(value.gender, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterOptionalString.allocationSize(value.name) +
-        FfiConverterString.allocationSize(value.language) +
-        FfiConverterOptionalString.allocationSize(value.gender)
       );
     }
   }
@@ -11650,21 +11361,21 @@ export const QwenTtsModel = (() => {
 const FfiConverterTypeQwenTtsModel = (() => {
   type TypeName = QwenTtsModel;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        supportsInstructions: FfiConverterBool.read(from),
-        voiceDiscovery: FfiConverterBool.read(from),
-        audioFormats: FfiConverterSequenceString.read(from),
-        voices: FfiConverterSequenceTypeTtsVoice.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        supportsInstructions: FfiConverterBool.readFromCursor(c),
+        voiceDiscovery: FfiConverterBool.readFromCursor(c),
+        audioFormats: FfiConverterSequenceString.readFromCursor(c),
+        voices: FfiConverterSequenceTypeTtsVoice.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterBool.write(value.supportsInstructions, into);
-      FfiConverterBool.write(value.voiceDiscovery, into);
-      FfiConverterSequenceString.write(value.audioFormats, into);
-      FfiConverterSequenceTypeTtsVoice.write(value.voices, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterBool.writeIntoCursor(value.supportsInstructions, c);
+      FfiConverterBool.writeIntoCursor(value.voiceDiscovery, c);
+      FfiConverterSequenceString.writeIntoCursor(value.audioFormats, c);
+      FfiConverterSequenceTypeTtsVoice.writeIntoCursor(value.voices, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11702,15 +11413,15 @@ const FfiConverterTypeReaderLocatorJson = (() => {
       const intermediate = JSON.stringify(value);
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return JSON.parse(
         intermediate,
       ) as import("@my-reader/tools/reader-toc").ReaderLocator;
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = JSON.stringify(value);
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = JSON.stringify(value);
@@ -11753,29 +11464,29 @@ export const ReaderAnnotation = (() => {
 const FfiConverterTypeReaderAnnotation = (() => {
   type TypeName = ReaderAnnotation;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        bookId: FfiConverterFloat64.read(from),
-        format: FfiConverterString.read(from),
-        kind: FfiConverterString.read(from),
-        locator: FfiConverterTypeReaderLocatorJson.read(from),
-        color: FfiConverterString.read(from),
-        note: FfiConverterOptionalString.read(from),
-        createdAt: FfiConverterFloat64.read(from),
-        updatedAt: FfiConverterFloat64.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        format: FfiConverterString.readFromCursor(c),
+        kind: FfiConverterString.readFromCursor(c),
+        locator: FfiConverterTypeReaderLocatorJson.readFromCursor(c),
+        color: FfiConverterString.readFromCursor(c),
+        note: FfiConverterOptionalString.readFromCursor(c),
+        createdAt: FfiConverterFloat64.readFromCursor(c),
+        updatedAt: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.format, into);
-      FfiConverterString.write(value.kind, into);
-      FfiConverterTypeReaderLocatorJson.write(value.locator, into);
-      FfiConverterString.write(value.color, into);
-      FfiConverterOptionalString.write(value.note, into);
-      FfiConverterFloat64.write(value.createdAt, into);
-      FfiConverterFloat64.write(value.updatedAt, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.kind, c);
+      FfiConverterTypeReaderLocatorJson.writeIntoCursor(value.locator, c);
+      FfiConverterString.writeIntoCursor(value.color, c);
+      FfiConverterOptionalString.writeIntoCursor(value.note, c);
+      FfiConverterFloat64.writeIntoCursor(value.createdAt, c);
+      FfiConverterFloat64.writeIntoCursor(value.updatedAt, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11824,25 +11535,25 @@ export const ReaderBookmark = (() => {
 const FfiConverterTypeReaderBookmark = (() => {
   type TypeName = ReaderBookmark;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        bookId: FfiConverterFloat64.read(from),
-        format: FfiConverterString.read(from),
-        locatorKey: FfiConverterString.read(from),
-        locator: FfiConverterTypeReaderLocatorJson.read(from),
-        createdAt: FfiConverterFloat64.read(from),
-        updatedAt: FfiConverterFloat64.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        format: FfiConverterString.readFromCursor(c),
+        locatorKey: FfiConverterString.readFromCursor(c),
+        locator: FfiConverterTypeReaderLocatorJson.readFromCursor(c),
+        createdAt: FfiConverterFloat64.readFromCursor(c),
+        updatedAt: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.format, into);
-      FfiConverterString.write(value.locatorKey, into);
-      FfiConverterTypeReaderLocatorJson.write(value.locator, into);
-      FfiConverterFloat64.write(value.createdAt, into);
-      FfiConverterFloat64.write(value.updatedAt, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.locatorKey, c);
+      FfiConverterTypeReaderLocatorJson.writeIntoCursor(value.locator, c);
+      FfiConverterFloat64.writeIntoCursor(value.createdAt, c);
+      FfiConverterFloat64.writeIntoCursor(value.updatedAt, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11884,15 +11595,15 @@ export const ReadingDay = (() => {
 const FfiConverterTypeReadingDay = (() => {
   type TypeName = ReadingDay;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        day: FfiConverterString.read(from),
-        durationSeconds: FfiConverterFloat64.read(from),
+        day: FfiConverterString.readFromCursor(c),
+        durationSeconds: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.day, into);
-      FfiConverterFloat64.write(value.durationSeconds, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.day, c);
+      FfiConverterFloat64.writeIntoCursor(value.durationSeconds, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11929,15 +11640,15 @@ export const ReadingFormat = (() => {
 const FfiConverterTypeReadingFormat = (() => {
   type TypeName = ReadingFormat;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterString.read(from),
-        format: FfiConverterString.read(from),
+        bookId: FfiConverterString.readFromCursor(c),
+        format: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.bookId, into);
-      FfiConverterString.write(value.format, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.format, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -11978,23 +11689,23 @@ export const ReadingPosition = (() => {
 const FfiConverterTypeReadingPosition = (() => {
   type TypeName = ReadingPosition;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        format: FfiConverterString.read(from),
-        locator: FfiConverterTypeReaderLocatorJson.read(from),
-        displayProgression: FfiConverterOptionalFloat64.read(from),
-        updatedAt: FfiConverterFloat64.read(from),
-        conflictCount: FfiConverterFloat64.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        format: FfiConverterString.readFromCursor(c),
+        locator: FfiConverterTypeReaderLocatorJson.readFromCursor(c),
+        displayProgression: FfiConverterOptionalFloat64.readFromCursor(c),
+        updatedAt: FfiConverterFloat64.readFromCursor(c),
+        conflictCount: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.format, into);
-      FfiConverterTypeReaderLocatorJson.write(value.locator, into);
-      FfiConverterOptionalFloat64.write(value.displayProgression, into);
-      FfiConverterFloat64.write(value.updatedAt, into);
-      FfiConverterFloat64.write(value.conflictCount, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterTypeReaderLocatorJson.writeIntoCursor(value.locator, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.displayProgression, c);
+      FfiConverterFloat64.writeIntoCursor(value.updatedAt, c);
+      FfiConverterFloat64.writeIntoCursor(value.conflictCount, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12041,23 +11752,23 @@ export const ReadingPositionCandidate = (() => {
 const FfiConverterTypeReadingPositionCandidate = (() => {
   type TypeName = ReadingPositionCandidate;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        operationId: FfiConverterString.read(from),
-        locator: FfiConverterTypeReaderLocatorJson.read(from),
-        displayProgression: FfiConverterOptionalFloat64.read(from),
-        recordedAt: FfiConverterFloat64.read(from),
-        replicaId: FfiConverterString.read(from),
-        isLocal: FfiConverterBool.read(from),
+        operationId: FfiConverterString.readFromCursor(c),
+        locator: FfiConverterTypeReaderLocatorJson.readFromCursor(c),
+        displayProgression: FfiConverterOptionalFloat64.readFromCursor(c),
+        recordedAt: FfiConverterFloat64.readFromCursor(c),
+        replicaId: FfiConverterString.readFromCursor(c),
+        isLocal: FfiConverterBool.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.operationId, into);
-      FfiConverterTypeReaderLocatorJson.write(value.locator, into);
-      FfiConverterOptionalFloat64.write(value.displayProgression, into);
-      FfiConverterFloat64.write(value.recordedAt, into);
-      FfiConverterString.write(value.replicaId, into);
-      FfiConverterBool.write(value.isLocal, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.operationId, c);
+      FfiConverterTypeReaderLocatorJson.writeIntoCursor(value.locator, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.displayProgression, c);
+      FfiConverterFloat64.writeIntoCursor(value.recordedAt, c);
+      FfiConverterString.writeIntoCursor(value.replicaId, c);
+      FfiConverterBool.writeIntoCursor(value.isLocal, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12100,19 +11811,19 @@ export const ReadingStatistics = (() => {
 const FfiConverterTypeReadingStatistics = (() => {
   type TypeName = ReadingStatistics;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        days: FfiConverterSequenceTypeReadingDay.read(from),
-        totalDurationSeconds: FfiConverterFloat64.read(from),
-        longestStreakDays: FfiConverterUInt32.read(from),
-        completedBooks: FfiConverterFloat64.read(from),
+        days: FfiConverterSequenceTypeReadingDay.readFromCursor(c),
+        totalDurationSeconds: FfiConverterFloat64.readFromCursor(c),
+        longestStreakDays: FfiConverterUInt32.readFromCursor(c),
+        completedBooks: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeReadingDay.write(value.days, into);
-      FfiConverterFloat64.write(value.totalDurationSeconds, into);
-      FfiConverterUInt32.write(value.longestStreakDays, into);
-      FfiConverterFloat64.write(value.completedBooks, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeReadingDay.writeIntoCursor(value.days, c);
+      FfiConverterFloat64.writeIntoCursor(value.totalDurationSeconds, c);
+      FfiConverterUInt32.writeIntoCursor(value.longestStreakDays, c);
+      FfiConverterFloat64.writeIntoCursor(value.completedBooks, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12120,163 +11831,6 @@ const FfiConverterTypeReadingStatistics = (() => {
         FfiConverterFloat64.allocationSize(value.totalDurationSeconds) +
         FfiConverterUInt32.allocationSize(value.longestStreakDays) +
         FfiConverterFloat64.allocationSize(value.completedBooks)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type RemoteCredential = {
-  kind: string;
-  password?: string;
-  accessToken?: string;
-  accessKeyId?: string;
-  secretAccessKey?: string;
-  sessionToken?: string;
-};
-
-/**
- * Generated factory for {@link RemoteCredential} record objects.
- */
-export const RemoteCredential = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<RemoteCredential, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<RemoteCredential>,
-  });
-})();
-
-const FfiConverterTypeRemoteCredential = (() => {
-  type TypeName = RemoteCredential;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        kind: FfiConverterString.read(from),
-        password: FfiConverterOptionalString.read(from),
-        accessToken: FfiConverterOptionalString.read(from),
-        accessKeyId: FfiConverterOptionalString.read(from),
-        secretAccessKey: FfiConverterOptionalString.read(from),
-        sessionToken: FfiConverterOptionalString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.kind, into);
-      FfiConverterOptionalString.write(value.password, into);
-      FfiConverterOptionalString.write(value.accessToken, into);
-      FfiConverterOptionalString.write(value.accessKeyId, into);
-      FfiConverterOptionalString.write(value.secretAccessKey, into);
-      FfiConverterOptionalString.write(value.sessionToken, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.kind) +
-        FfiConverterOptionalString.allocationSize(value.password) +
-        FfiConverterOptionalString.allocationSize(value.accessToken) +
-        FfiConverterOptionalString.allocationSize(value.accessKeyId) +
-        FfiConverterOptionalString.allocationSize(value.secretAccessKey) +
-        FfiConverterOptionalString.allocationSize(value.sessionToken)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type RemoteDirectoryEntry = {
-  name: string;
-  path: string;
-  isDirectory: boolean;
-};
-
-/**
- * Generated factory for {@link RemoteDirectoryEntry} record objects.
- */
-export const RemoteDirectoryEntry = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      RemoteDirectoryEntry,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<RemoteDirectoryEntry>,
-  });
-})();
-
-const FfiConverterTypeRemoteDirectoryEntry = (() => {
-  type TypeName = RemoteDirectoryEntry;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        name: FfiConverterString.read(from),
-        path: FfiConverterString.read(from),
-        isDirectory: FfiConverterBool.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.name, into);
-      FfiConverterString.write(value.path, into);
-      FfiConverterBool.write(value.isDirectory, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.name) +
-        FfiConverterString.allocationSize(value.path) +
-        FfiConverterBool.allocationSize(value.isDirectory)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type RemoteDownloadRequest = {
-  url: string;
-  headers: Map<string, string>;
-};
-
-/**
- * Generated factory for {@link RemoteDownloadRequest} record objects.
- */
-export const RemoteDownloadRequest = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      RemoteDownloadRequest,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<RemoteDownloadRequest>,
-  });
-})();
-
-const FfiConverterTypeRemoteDownloadRequest = (() => {
-  type TypeName = RemoteDownloadRequest;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        url: FfiConverterString.read(from),
-        headers: FfiConverterMapStringString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.url, into);
-      FfiConverterMapStringString.write(value.headers, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.url) +
-        FfiConverterMapStringString.allocationSize(value.headers)
       );
     }
   }
@@ -12309,85 +11863,23 @@ export const RemoteFileStat = (() => {
 const FfiConverterTypeRemoteFileStat = (() => {
   type TypeName = RemoteFileStat;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        etag: FfiConverterString.read(from),
-        size: FfiConverterFloat64.read(from),
-        mtimeMs: FfiConverterFloat64.read(from),
+        etag: FfiConverterString.readFromCursor(c),
+        size: FfiConverterFloat64.readFromCursor(c),
+        mtimeMs: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.etag, into);
-      FfiConverterFloat64.write(value.size, into);
-      FfiConverterFloat64.write(value.mtimeMs, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.etag, c);
+      FfiConverterFloat64.writeIntoCursor(value.size, c);
+      FfiConverterFloat64.writeIntoCursor(value.mtimeMs, c);
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterString.allocationSize(value.etag) +
         FfiConverterFloat64.allocationSize(value.size) +
         FfiConverterFloat64.allocationSize(value.mtimeMs)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type RemoteLibraryRequest = {
-  dataSourceId: string;
-  sourcePath: string;
-  librariesRootPath: string;
-  librariesRootUri?: string;
-  name?: string;
-  addedAt?: number;
-};
-
-/**
- * Generated factory for {@link RemoteLibraryRequest} record objects.
- */
-export const RemoteLibraryRequest = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      RemoteLibraryRequest,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<RemoteLibraryRequest>,
-  });
-})();
-
-const FfiConverterTypeRemoteLibraryRequest = (() => {
-  type TypeName = RemoteLibraryRequest;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        dataSourceId: FfiConverterString.read(from),
-        sourcePath: FfiConverterString.read(from),
-        librariesRootPath: FfiConverterString.read(from),
-        librariesRootUri: FfiConverterOptionalString.read(from),
-        name: FfiConverterOptionalString.read(from),
-        addedAt: FfiConverterOptionalFloat64.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.dataSourceId, into);
-      FfiConverterString.write(value.sourcePath, into);
-      FfiConverterString.write(value.librariesRootPath, into);
-      FfiConverterOptionalString.write(value.librariesRootUri, into);
-      FfiConverterOptionalString.write(value.name, into);
-      FfiConverterOptionalFloat64.write(value.addedAt, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.dataSourceId) +
-        FfiConverterString.allocationSize(value.sourcePath) +
-        FfiConverterString.allocationSize(value.librariesRootPath) +
-        FfiConverterOptionalString.allocationSize(value.librariesRootUri) +
-        FfiConverterOptionalString.allocationSize(value.name) +
-        FfiConverterOptionalFloat64.allocationSize(value.addedAt)
       );
     }
   }
@@ -12419,15 +11911,15 @@ export const RetrySchedule = (() => {
 const FfiConverterTypeRetrySchedule = (() => {
   type TypeName = RetrySchedule;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        retryCount: FfiConverterUInt32.read(from),
-        nextRetryAt: FfiConverterFloat64.read(from),
+        retryCount: FfiConverterUInt32.readFromCursor(c),
+        nextRetryAt: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterUInt32.write(value.retryCount, into);
-      FfiConverterFloat64.write(value.nextRetryAt, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterUInt32.writeIntoCursor(value.retryCount, c);
+      FfiConverterFloat64.writeIntoCursor(value.nextRetryAt, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12465,17 +11957,17 @@ export const ScheduledSync = (() => {
 const FfiConverterTypeScheduledSync = (() => {
   type TypeName = ScheduledSync;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        libraryId: FfiConverterString.read(from),
-        generation: FfiConverterFloat64.read(from),
-        deadline: FfiConverterFloat64.read(from),
+        libraryId: FfiConverterString.readFromCursor(c),
+        generation: FfiConverterFloat64.readFromCursor(c),
+        deadline: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.libraryId, into);
-      FfiConverterFloat64.write(value.generation, into);
-      FfiConverterFloat64.write(value.deadline, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.libraryId, c);
+      FfiConverterFloat64.writeIntoCursor(value.generation, c);
+      FfiConverterFloat64.writeIntoCursor(value.deadline, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12514,17 +12006,17 @@ export const SyncExecution = (() => {
 const FfiConverterTypeSyncExecution = (() => {
   type TypeName = SyncExecution;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        libraryId: FfiConverterString.read(from),
-        mode: FfiConverterTypeSidecarSyncMode.read(from),
-        reasons: FfiConverterSequenceString.read(from),
+        libraryId: FfiConverterString.readFromCursor(c),
+        mode: FfiConverterTypeSidecarSyncMode.readFromCursor(c),
+        reasons: FfiConverterSequenceString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.libraryId, into);
-      FfiConverterTypeSidecarSyncMode.write(value.mode, into);
-      FfiConverterSequenceString.write(value.reasons, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.libraryId, c);
+      FfiConverterTypeSidecarSyncMode.writeIntoCursor(value.mode, c);
+      FfiConverterSequenceString.writeIntoCursor(value.reasons, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12564,19 +12056,19 @@ export const SchedulerTransition = (() => {
 const FfiConverterTypeSchedulerTransition = (() => {
   type TypeName = SchedulerTransition;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        schedules: FfiConverterSequenceTypeScheduledSync.read(from),
-        cancelTimersFor: FfiConverterSequenceString.read(from),
-        execution: FfiConverterOptionalTypeSyncExecution.read(from),
-        retry: FfiConverterOptionalTypeRetrySchedule.read(from),
+        schedules: FfiConverterSequenceTypeScheduledSync.readFromCursor(c),
+        cancelTimersFor: FfiConverterSequenceString.readFromCursor(c),
+        execution: FfiConverterOptionalTypeSyncExecution.readFromCursor(c),
+        retry: FfiConverterOptionalTypeRetrySchedule.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeScheduledSync.write(value.schedules, into);
-      FfiConverterSequenceString.write(value.cancelTimersFor, into);
-      FfiConverterOptionalTypeSyncExecution.write(value.execution, into);
-      FfiConverterOptionalTypeRetrySchedule.write(value.retry, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeScheduledSync.writeIntoCursor(value.schedules, c);
+      FfiConverterSequenceString.writeIntoCursor(value.cancelTimersFor, c);
+      FfiConverterOptionalTypeSyncExecution.writeIntoCursor(value.execution, c);
+      FfiConverterOptionalTypeRetrySchedule.writeIntoCursor(value.retry, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12619,21 +12111,21 @@ export const SyncedReadingPosition = (() => {
 const FfiConverterTypeSyncedReadingPosition = (() => {
   type TypeName = SyncedReadingPosition;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        format: FfiConverterString.read(from),
-        operationId: FfiConverterString.read(from),
-        locator: FfiConverterTypeReaderLocatorJson.read(from),
-        recordedAt: FfiConverterFloat64.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        format: FfiConverterString.readFromCursor(c),
+        operationId: FfiConverterString.readFromCursor(c),
+        locator: FfiConverterTypeReaderLocatorJson.readFromCursor(c),
+        recordedAt: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.format, into);
-      FfiConverterString.write(value.operationId, into);
-      FfiConverterTypeReaderLocatorJson.write(value.locator, into);
-      FfiConverterFloat64.write(value.recordedAt, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.format, c);
+      FfiConverterString.writeIntoCursor(value.operationId, c);
+      FfiConverterTypeReaderLocatorJson.writeIntoCursor(value.locator, c);
+      FfiConverterFloat64.writeIntoCursor(value.recordedAt, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12674,21 +12166,21 @@ export const SidecarSyncReport = (() => {
 const FfiConverterTypeSidecarSyncReport = (() => {
   type TypeName = SidecarSyncReport;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
         readingPositions:
-          FfiConverterSequenceTypeSyncedReadingPosition.read(from),
-        pushed: FfiConverterFloat64.read(from),
-        pulled: FfiConverterFloat64.read(from),
+          FfiConverterSequenceTypeSyncedReadingPosition.readFromCursor(c),
+        pushed: FfiConverterFloat64.readFromCursor(c),
+        pulled: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeSyncedReadingPosition.write(
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeSyncedReadingPosition.writeIntoCursor(
         value.readingPositions,
-        into,
+        c,
       );
-      FfiConverterFloat64.write(value.pushed, into);
-      FfiConverterFloat64.write(value.pulled, into);
+      FfiConverterFloat64.writeIntoCursor(value.pushed, c);
+      FfiConverterFloat64.writeIntoCursor(value.pulled, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12730,19 +12222,19 @@ export const SyncTaskProgress = (() => {
 const FfiConverterTypeSyncTaskProgress = (() => {
   type TypeName = SyncTaskProgress;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        taskId: FfiConverterString.read(from),
-        stage: FfiConverterString.read(from),
-        completed: FfiConverterUInt32.read(from),
-        total: FfiConverterUInt32.read(from),
+        taskId: FfiConverterString.readFromCursor(c),
+        stage: FfiConverterString.readFromCursor(c),
+        completed: FfiConverterUInt32.readFromCursor(c),
+        total: FfiConverterUInt32.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.taskId, into);
-      FfiConverterString.write(value.stage, into);
-      FfiConverterUInt32.write(value.completed, into);
-      FfiConverterUInt32.write(value.total, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.taskId, c);
+      FfiConverterString.writeIntoCursor(value.stage, c);
+      FfiConverterUInt32.writeIntoCursor(value.completed, c);
+      FfiConverterUInt32.writeIntoCursor(value.total, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12783,19 +12275,19 @@ export const TtsArchetypeVoice = (() => {
 const FfiConverterTypeTtsArchetypeVoice = (() => {
   type TypeName = TtsArchetypeVoice;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        archetype: FfiConverterString.read(from),
-        engine: FfiConverterString.read(from),
-        profileId: FfiConverterOptionalString.read(from),
-        voiceId: FfiConverterString.read(from),
+        archetype: FfiConverterString.readFromCursor(c),
+        engine: FfiConverterString.readFromCursor(c),
+        profileId: FfiConverterOptionalString.readFromCursor(c),
+        voiceId: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.archetype, into);
-      FfiConverterString.write(value.engine, into);
-      FfiConverterOptionalString.write(value.profileId, into);
-      FfiConverterString.write(value.voiceId, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.archetype, c);
+      FfiConverterString.writeIntoCursor(value.engine, c);
+      FfiConverterOptionalString.writeIntoCursor(value.profileId, c);
+      FfiConverterString.writeIntoCursor(value.voiceId, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12834,19 +12326,19 @@ export const TtsTiming = (() => {
 const FfiConverterTypeTtsTiming = (() => {
   type TypeName = TtsTiming;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        startUtf16: FfiConverterUInt32.read(from),
-        endUtf16: FfiConverterUInt32.read(from),
-        startMs: FfiConverterFloat64.read(from),
-        endMs: FfiConverterFloat64.read(from),
+        startUtf16: FfiConverterUInt32.readFromCursor(c),
+        endUtf16: FfiConverterUInt32.readFromCursor(c),
+        startMs: FfiConverterFloat64.readFromCursor(c),
+        endMs: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterUInt32.write(value.startUtf16, into);
-      FfiConverterUInt32.write(value.endUtf16, into);
-      FfiConverterFloat64.write(value.startMs, into);
-      FfiConverterFloat64.write(value.endMs, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterUInt32.writeIntoCursor(value.startUtf16, c);
+      FfiConverterUInt32.writeIntoCursor(value.endUtf16, c);
+      FfiConverterFloat64.writeIntoCursor(value.startMs, c);
+      FfiConverterFloat64.writeIntoCursor(value.endMs, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12890,25 +12382,25 @@ export const TtsAudioArtifact = (() => {
 const FfiConverterTypeTtsAudioArtifact = (() => {
   type TypeName = TtsAudioArtifact;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        path: FfiConverterString.read(from),
-        mimeType: FfiConverterString.read(from),
-        durationMs: FfiConverterOptionalFloat64.read(from),
-        synthesisMs: FfiConverterOptionalFloat64.read(from),
-        timings: FfiConverterSequenceTypeTtsTiming.read(from),
-        cacheKey: FfiConverterOptionalString.read(from),
-        playbackRate: FfiConverterOptionalFloat64.read(from),
+        path: FfiConverterString.readFromCursor(c),
+        mimeType: FfiConverterString.readFromCursor(c),
+        durationMs: FfiConverterOptionalFloat64.readFromCursor(c),
+        synthesisMs: FfiConverterOptionalFloat64.readFromCursor(c),
+        timings: FfiConverterSequenceTypeTtsTiming.readFromCursor(c),
+        cacheKey: FfiConverterOptionalString.readFromCursor(c),
+        playbackRate: FfiConverterOptionalFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.path, into);
-      FfiConverterString.write(value.mimeType, into);
-      FfiConverterOptionalFloat64.write(value.durationMs, into);
-      FfiConverterOptionalFloat64.write(value.synthesisMs, into);
-      FfiConverterSequenceTypeTtsTiming.write(value.timings, into);
-      FfiConverterOptionalString.write(value.cacheKey, into);
-      FfiConverterOptionalFloat64.write(value.playbackRate, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.path, c);
+      FfiConverterString.writeIntoCursor(value.mimeType, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.durationMs, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.synthesisMs, c);
+      FfiConverterSequenceTypeTtsTiming.writeIntoCursor(value.timings, c);
+      FfiConverterOptionalString.writeIntoCursor(value.cacheKey, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.playbackRate, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -12952,23 +12444,23 @@ export const TtsModel = (() => {
 const FfiConverterTypeTtsModel = (() => {
   type TypeName = TtsModel;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        model: FfiConverterString.read(from),
-        responseFormat: FfiConverterString.read(from),
-        instructions: FfiConverterOptionalString.read(from),
-        voices: FfiConverterSequenceString.read(from),
-        voiceNames: FfiConverterOptionalMapStringString.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        model: FfiConverterString.readFromCursor(c),
+        responseFormat: FfiConverterString.readFromCursor(c),
+        instructions: FfiConverterOptionalString.readFromCursor(c),
+        voices: FfiConverterSequenceString.readFromCursor(c),
+        voiceNames: FfiConverterOptionalMapStringString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.model, into);
-      FfiConverterString.write(value.responseFormat, into);
-      FfiConverterOptionalString.write(value.instructions, into);
-      FfiConverterSequenceString.write(value.voices, into);
-      FfiConverterOptionalMapStringString.write(value.voiceNames, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.model, c);
+      FfiConverterString.writeIntoCursor(value.responseFormat, c);
+      FfiConverterOptionalString.writeIntoCursor(value.instructions, c);
+      FfiConverterSequenceString.writeIntoCursor(value.voices, c);
+      FfiConverterOptionalMapStringString.writeIntoCursor(value.voiceNames, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13016,29 +12508,29 @@ export const TtsProvider = (() => {
 const FfiConverterTypeTtsProvider = (() => {
   type TypeName = TtsProvider;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        modelScopedVoices: FfiConverterBool.read(from),
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        kind: FfiConverterString.read(from),
-        endpoint: FfiConverterString.read(from),
-        credentialReference: FfiConverterOptionalString.read(from),
-        voices: FfiConverterSequenceString.read(from),
-        voiceNames: FfiConverterOptionalMapStringString.read(from),
-        models: FfiConverterSequenceTypeTtsModel.read(from),
+        modelScopedVoices: FfiConverterBool.readFromCursor(c),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        kind: FfiConverterString.readFromCursor(c),
+        endpoint: FfiConverterString.readFromCursor(c),
+        credentialReference: FfiConverterOptionalString.readFromCursor(c),
+        voices: FfiConverterSequenceString.readFromCursor(c),
+        voiceNames: FfiConverterOptionalMapStringString.readFromCursor(c),
+        models: FfiConverterSequenceTypeTtsModel.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterBool.write(value.modelScopedVoices, into);
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterString.write(value.kind, into);
-      FfiConverterString.write(value.endpoint, into);
-      FfiConverterOptionalString.write(value.credentialReference, into);
-      FfiConverterSequenceString.write(value.voices, into);
-      FfiConverterOptionalMapStringString.write(value.voiceNames, into);
-      FfiConverterSequenceTypeTtsModel.write(value.models, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterBool.writeIntoCursor(value.modelScopedVoices, c);
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterString.writeIntoCursor(value.kind, c);
+      FfiConverterString.writeIntoCursor(value.endpoint, c);
+      FfiConverterOptionalString.writeIntoCursor(value.credentialReference, c);
+      FfiConverterSequenceString.writeIntoCursor(value.voices, c);
+      FfiConverterOptionalMapStringString.writeIntoCursor(value.voiceNames, c);
+      FfiConverterSequenceTypeTtsModel.writeIntoCursor(value.models, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13080,15 +12572,15 @@ export const TtsEngine = (() => {
 const FfiConverterTypeTtsEngine = (() => {
   type TypeName = TtsEngine;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        kind: FfiConverterString.read(from),
-        profileId: FfiConverterOptionalString.read(from),
+        kind: FfiConverterString.readFromCursor(c),
+        profileId: FfiConverterOptionalString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.kind, into);
-      FfiConverterOptionalString.write(value.profileId, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.kind, c);
+      FfiConverterOptionalString.writeIntoCursor(value.profileId, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13134,33 +12626,33 @@ export const TtsProviderProfile = (() => {
 const FfiConverterTypeTtsProviderProfile = (() => {
   type TypeName = TtsProviderProfile;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        id: FfiConverterString.read(from),
-        name: FfiConverterString.read(from),
-        kind: FfiConverterString.read(from),
-        endpoint: FfiConverterString.read(from),
-        model: FfiConverterOptionalString.read(from),
-        credentialReference: FfiConverterOptionalString.read(from),
-        responseFormat: FfiConverterOptionalString.read(from),
-        instructions: FfiConverterOptionalString.read(from),
-        voices: FfiConverterSequenceString.read(from),
-        voiceNames: FfiConverterOptionalMapStringString.read(from),
-        revision: FfiConverterFloat64.read(from),
+        id: FfiConverterString.readFromCursor(c),
+        name: FfiConverterString.readFromCursor(c),
+        kind: FfiConverterString.readFromCursor(c),
+        endpoint: FfiConverterString.readFromCursor(c),
+        model: FfiConverterOptionalString.readFromCursor(c),
+        credentialReference: FfiConverterOptionalString.readFromCursor(c),
+        responseFormat: FfiConverterOptionalString.readFromCursor(c),
+        instructions: FfiConverterOptionalString.readFromCursor(c),
+        voices: FfiConverterSequenceString.readFromCursor(c),
+        voiceNames: FfiConverterOptionalMapStringString.readFromCursor(c),
+        revision: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterString.write(value.name, into);
-      FfiConverterString.write(value.kind, into);
-      FfiConverterString.write(value.endpoint, into);
-      FfiConverterOptionalString.write(value.model, into);
-      FfiConverterOptionalString.write(value.credentialReference, into);
-      FfiConverterOptionalString.write(value.responseFormat, into);
-      FfiConverterOptionalString.write(value.instructions, into);
-      FfiConverterSequenceString.write(value.voices, into);
-      FfiConverterOptionalMapStringString.write(value.voiceNames, into);
-      FfiConverterFloat64.write(value.revision, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.id, c);
+      FfiConverterString.writeIntoCursor(value.name, c);
+      FfiConverterString.writeIntoCursor(value.kind, c);
+      FfiConverterString.writeIntoCursor(value.endpoint, c);
+      FfiConverterOptionalString.writeIntoCursor(value.model, c);
+      FfiConverterOptionalString.writeIntoCursor(value.credentialReference, c);
+      FfiConverterOptionalString.writeIntoCursor(value.responseFormat, c);
+      FfiConverterOptionalString.writeIntoCursor(value.instructions, c);
+      FfiConverterSequenceString.writeIntoCursor(value.voices, c);
+      FfiConverterOptionalMapStringString.writeIntoCursor(value.voiceNames, c);
+      FfiConverterFloat64.writeIntoCursor(value.revision, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13208,19 +12700,19 @@ export const TtsLanguageVoice = (() => {
 const FfiConverterTypeTtsLanguageVoice = (() => {
   type TypeName = TtsLanguageVoice;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        language: FfiConverterString.read(from),
-        engine: FfiConverterString.read(from),
-        profileId: FfiConverterOptionalString.read(from),
-        voiceId: FfiConverterString.read(from),
+        language: FfiConverterString.readFromCursor(c),
+        engine: FfiConverterString.readFromCursor(c),
+        profileId: FfiConverterOptionalString.readFromCursor(c),
+        voiceId: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.language, into);
-      FfiConverterString.write(value.engine, into);
-      FfiConverterOptionalString.write(value.profileId, into);
-      FfiConverterString.write(value.voiceId, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.language, c);
+      FfiConverterString.writeIntoCursor(value.engine, c);
+      FfiConverterOptionalString.writeIntoCursor(value.profileId, c);
+      FfiConverterString.writeIntoCursor(value.voiceId, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13228,63 +12720,6 @@ const FfiConverterTypeTtsLanguageVoice = (() => {
         FfiConverterString.allocationSize(value.engine) +
         FfiConverterOptionalString.allocationSize(value.profileId) +
         FfiConverterString.allocationSize(value.voiceId)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TtsPlayback = {
-  speed: number;
-  pitch: number;
-  skipPageBreaks: boolean;
-  skipFootnotes: boolean;
-  announceContext: boolean;
-};
-
-/**
- * Generated factory for {@link TtsPlayback} record objects.
- */
-export const TtsPlayback = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<TtsPlayback, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TtsPlayback>,
-  });
-})();
-
-const FfiConverterTypeTtsPlayback = (() => {
-  type TypeName = TtsPlayback;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        speed: FfiConverterFloat64.read(from),
-        pitch: FfiConverterFloat64.read(from),
-        skipPageBreaks: FfiConverterBool.read(from),
-        skipFootnotes: FfiConverterBool.read(from),
-        announceContext: FfiConverterBool.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.speed, into);
-      FfiConverterFloat64.write(value.pitch, into);
-      FfiConverterBool.write(value.skipPageBreaks, into);
-      FfiConverterBool.write(value.skipFootnotes, into);
-      FfiConverterBool.write(value.announceContext, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterFloat64.allocationSize(value.speed) +
-        FfiConverterFloat64.allocationSize(value.pitch) +
-        FfiConverterBool.allocationSize(value.skipPageBreaks) +
-        FfiConverterBool.allocationSize(value.skipFootnotes) +
-        FfiConverterBool.allocationSize(value.announceContext)
       );
     }
   }
@@ -13319,29 +12754,32 @@ export const TtsConfig = (() => {
 const FfiConverterTypeTtsConfig = (() => {
   type TypeName = TtsConfig;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        providers: FfiConverterSequenceTypeTtsProvider.read(from),
-        schemaVersion: FfiConverterUInt32.read(from),
-        defaultEngine: FfiConverterTypeTtsEngine.read(from),
-        profiles: FfiConverterSequenceTypeTtsProviderProfile.read(from),
-        voices: FfiConverterSequenceTypeTtsLanguageVoice.read(from),
+        providers: FfiConverterSequenceTypeTtsProvider.readFromCursor(c),
+        schemaVersion: FfiConverterUInt32.readFromCursor(c),
+        defaultEngine: FfiConverterTypeTtsEngine.readFromCursor(c),
+        profiles: FfiConverterSequenceTypeTtsProviderProfile.readFromCursor(c),
+        voices: FfiConverterSequenceTypeTtsLanguageVoice.readFromCursor(c),
         archetypeVoices:
-          FfiConverterOptionalSequenceTypeTtsArchetypeVoice.read(from),
-        playback: FfiConverterTypeTtsPlayback.read(from),
+          FfiConverterOptionalSequenceTypeTtsArchetypeVoice.readFromCursor(c),
+        playback: FfiConverterTypeTtsPlayback.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterSequenceTypeTtsProvider.write(value.providers, into);
-      FfiConverterUInt32.write(value.schemaVersion, into);
-      FfiConverterTypeTtsEngine.write(value.defaultEngine, into);
-      FfiConverterSequenceTypeTtsProviderProfile.write(value.profiles, into);
-      FfiConverterSequenceTypeTtsLanguageVoice.write(value.voices, into);
-      FfiConverterOptionalSequenceTypeTtsArchetypeVoice.write(
-        value.archetypeVoices,
-        into,
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterSequenceTypeTtsProvider.writeIntoCursor(value.providers, c);
+      FfiConverterUInt32.writeIntoCursor(value.schemaVersion, c);
+      FfiConverterTypeTtsEngine.writeIntoCursor(value.defaultEngine, c);
+      FfiConverterSequenceTypeTtsProviderProfile.writeIntoCursor(
+        value.profiles,
+        c,
       );
-      FfiConverterTypeTtsPlayback.write(value.playback, into);
+      FfiConverterSequenceTypeTtsLanguageVoice.writeIntoCursor(value.voices, c);
+      FfiConverterOptionalSequenceTypeTtsArchetypeVoice.writeIntoCursor(
+        value.archetypeVoices,
+        c,
+      );
+      FfiConverterTypeTtsPlayback.writeIntoCursor(value.playback, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13356,195 +12794,6 @@ const FfiConverterTypeTtsConfig = (() => {
           value.archetypeVoices,
         ) +
         FfiConverterTypeTtsPlayback.allocationSize(value.playback)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TtsModelVoices = {
-  id: string;
-  voices: Array<string>;
-};
-
-/**
- * Generated factory for {@link TtsModelVoices} record objects.
- */
-export const TtsModelVoices = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<TtsModelVoices, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TtsModelVoices>,
-  });
-})();
-
-const FfiConverterTypeTtsModelVoices = (() => {
-  type TypeName = TtsModelVoices;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        id: FfiConverterString.read(from),
-        voices: FfiConverterSequenceString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.id, into);
-      FfiConverterSequenceString.write(value.voices, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.id) +
-        FfiConverterSequenceString.allocationSize(value.voices)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TtsProviderCapabilities = {
-  voiceDiscovery: boolean;
-  preview: boolean;
-  plainText: boolean;
-  ssml: boolean;
-  streaming: boolean;
-  wordTimings: boolean;
-  synthesisRate: boolean;
-  synthesisPitch: boolean;
-  maxInputChars?: number;
-  outputMimeTypes: Array<string>;
-};
-
-/**
- * Generated factory for {@link TtsProviderCapabilities} record objects.
- */
-export const TtsProviderCapabilities = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      TtsProviderCapabilities,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () =>
-      Object.freeze(defaults()) as Partial<TtsProviderCapabilities>,
-  });
-})();
-
-const FfiConverterTypeTtsProviderCapabilities = (() => {
-  type TypeName = TtsProviderCapabilities;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        voiceDiscovery: FfiConverterBool.read(from),
-        preview: FfiConverterBool.read(from),
-        plainText: FfiConverterBool.read(from),
-        ssml: FfiConverterBool.read(from),
-        streaming: FfiConverterBool.read(from),
-        wordTimings: FfiConverterBool.read(from),
-        synthesisRate: FfiConverterBool.read(from),
-        synthesisPitch: FfiConverterBool.read(from),
-        maxInputChars: FfiConverterOptionalUInt32.read(from),
-        outputMimeTypes: FfiConverterSequenceString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterBool.write(value.voiceDiscovery, into);
-      FfiConverterBool.write(value.preview, into);
-      FfiConverterBool.write(value.plainText, into);
-      FfiConverterBool.write(value.ssml, into);
-      FfiConverterBool.write(value.streaming, into);
-      FfiConverterBool.write(value.wordTimings, into);
-      FfiConverterBool.write(value.synthesisRate, into);
-      FfiConverterBool.write(value.synthesisPitch, into);
-      FfiConverterOptionalUInt32.write(value.maxInputChars, into);
-      FfiConverterSequenceString.write(value.outputMimeTypes, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterBool.allocationSize(value.voiceDiscovery) +
-        FfiConverterBool.allocationSize(value.preview) +
-        FfiConverterBool.allocationSize(value.plainText) +
-        FfiConverterBool.allocationSize(value.ssml) +
-        FfiConverterBool.allocationSize(value.streaming) +
-        FfiConverterBool.allocationSize(value.wordTimings) +
-        FfiConverterBool.allocationSize(value.synthesisRate) +
-        FfiConverterBool.allocationSize(value.synthesisPitch) +
-        FfiConverterOptionalUInt32.allocationSize(value.maxInputChars) +
-        FfiConverterSequenceString.allocationSize(value.outputMimeTypes)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TtsSelectionUsage = {
-  profileId: string;
-  voiceId?: string;
-  language?: string;
-  libraryName?: string;
-  scopeName?: string;
-  bookId?: number;
-  characterName?: string;
-};
-
-/**
- * Generated factory for {@link TtsSelectionUsage} record objects.
- */
-export const TtsSelectionUsage = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<TtsSelectionUsage, ReturnType<typeof defaults>>(
-      defaults,
-    );
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TtsSelectionUsage>,
-  });
-})();
-
-const FfiConverterTypeTtsSelectionUsage = (() => {
-  type TypeName = TtsSelectionUsage;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      return {
-        profileId: FfiConverterString.read(from),
-        voiceId: FfiConverterOptionalString.read(from),
-        language: FfiConverterOptionalString.read(from),
-        libraryName: FfiConverterOptionalString.read(from),
-        scopeName: FfiConverterOptionalString.read(from),
-        bookId: FfiConverterOptionalFloat64.read(from),
-        characterName: FfiConverterOptionalString.read(from),
-      };
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.profileId, into);
-      FfiConverterOptionalString.write(value.voiceId, into);
-      FfiConverterOptionalString.write(value.language, into);
-      FfiConverterOptionalString.write(value.libraryName, into);
-      FfiConverterOptionalString.write(value.scopeName, into);
-      FfiConverterOptionalFloat64.write(value.bookId, into);
-      FfiConverterOptionalString.write(value.characterName, into);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.profileId) +
-        FfiConverterOptionalString.allocationSize(value.voiceId) +
-        FfiConverterOptionalString.allocationSize(value.language) +
-        FfiConverterOptionalString.allocationSize(value.libraryName) +
-        FfiConverterOptionalString.allocationSize(value.scopeName) +
-        FfiConverterOptionalFloat64.allocationSize(value.bookId) +
-        FfiConverterOptionalString.allocationSize(value.characterName)
       );
     }
   }
@@ -13583,29 +12832,29 @@ export const TtsSynthesisRequest = (() => {
 const FfiConverterTypeTtsSynthesisRequest = (() => {
   type TypeName = TtsSynthesisRequest;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        profileId: FfiConverterString.read(from),
-        text: FfiConverterString.read(from),
-        language: FfiConverterOptionalString.read(from),
-        voiceId: FfiConverterString.read(from),
-        instructions: FfiConverterOptionalString.read(from),
-        speed: FfiConverterOptionalFloat64.read(from),
-        pitch: FfiConverterOptionalFloat64.read(from),
-        acceptedMimeTypes: FfiConverterSequenceString.read(from),
-        cachePolicy: FfiConverterString.read(from),
+        profileId: FfiConverterString.readFromCursor(c),
+        text: FfiConverterString.readFromCursor(c),
+        language: FfiConverterOptionalString.readFromCursor(c),
+        voiceId: FfiConverterString.readFromCursor(c),
+        instructions: FfiConverterOptionalString.readFromCursor(c),
+        speed: FfiConverterOptionalFloat64.readFromCursor(c),
+        pitch: FfiConverterOptionalFloat64.readFromCursor(c),
+        acceptedMimeTypes: FfiConverterSequenceString.readFromCursor(c),
+        cachePolicy: FfiConverterString.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterString.write(value.profileId, into);
-      FfiConverterString.write(value.text, into);
-      FfiConverterOptionalString.write(value.language, into);
-      FfiConverterString.write(value.voiceId, into);
-      FfiConverterOptionalString.write(value.instructions, into);
-      FfiConverterOptionalFloat64.write(value.speed, into);
-      FfiConverterOptionalFloat64.write(value.pitch, into);
-      FfiConverterSequenceString.write(value.acceptedMimeTypes, into);
-      FfiConverterString.write(value.cachePolicy, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.profileId, c);
+      FfiConverterString.writeIntoCursor(value.text, c);
+      FfiConverterOptionalString.writeIntoCursor(value.language, c);
+      FfiConverterString.writeIntoCursor(value.voiceId, c);
+      FfiConverterOptionalString.writeIntoCursor(value.instructions, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.speed, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.pitch, c);
+      FfiConverterSequenceString.writeIntoCursor(value.acceptedMimeTypes, c);
+      FfiConverterString.writeIntoCursor(value.cachePolicy, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13664,29 +12913,29 @@ export const UpdateBookMetadataRequest = (() => {
 const FfiConverterTypeUpdateBookMetadataRequest = (() => {
   type TypeName = UpdateBookMetadataRequest;
   class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
+    readFromCursor(c: UniffiCursor): TypeName {
       return {
-        bookId: FfiConverterFloat64.read(from),
-        title: FfiConverterString.read(from),
-        authors: FfiConverterSequenceString.read(from),
-        comment: FfiConverterOptionalString.read(from),
-        tags: FfiConverterOptionalSequenceString.read(from),
-        series: FfiConverterOptionalString.read(from),
-        seriesIndex: FfiConverterOptionalFloat64.read(from),
-        publisher: FfiConverterOptionalString.read(from),
-        recordedAtMs: FfiConverterFloat64.read(from),
+        bookId: FfiConverterFloat64.readFromCursor(c),
+        title: FfiConverterString.readFromCursor(c),
+        authors: FfiConverterSequenceString.readFromCursor(c),
+        comment: FfiConverterOptionalString.readFromCursor(c),
+        tags: FfiConverterOptionalSequenceString.readFromCursor(c),
+        series: FfiConverterOptionalString.readFromCursor(c),
+        seriesIndex: FfiConverterOptionalFloat64.readFromCursor(c),
+        publisher: FfiConverterOptionalString.readFromCursor(c),
+        recordedAtMs: FfiConverterFloat64.readFromCursor(c),
       };
     }
-    write(value: TypeName, into: RustBuffer): void {
-      FfiConverterFloat64.write(value.bookId, into);
-      FfiConverterString.write(value.title, into);
-      FfiConverterSequenceString.write(value.authors, into);
-      FfiConverterOptionalString.write(value.comment, into);
-      FfiConverterOptionalSequenceString.write(value.tags, into);
-      FfiConverterOptionalString.write(value.series, into);
-      FfiConverterOptionalFloat64.write(value.seriesIndex, into);
-      FfiConverterOptionalString.write(value.publisher, into);
-      FfiConverterFloat64.write(value.recordedAtMs, into);
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterFloat64.writeIntoCursor(value.bookId, c);
+      FfiConverterString.writeIntoCursor(value.title, c);
+      FfiConverterSequenceString.writeIntoCursor(value.authors, c);
+      FfiConverterOptionalString.writeIntoCursor(value.comment, c);
+      FfiConverterOptionalSequenceString.writeIntoCursor(value.tags, c);
+      FfiConverterOptionalString.writeIntoCursor(value.series, c);
+      FfiConverterOptionalFloat64.writeIntoCursor(value.seriesIndex, c);
+      FfiConverterOptionalString.writeIntoCursor(value.publisher, c);
+      FfiConverterFloat64.writeIntoCursor(value.recordedAtMs, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13700,184 +12949,6 @@ const FfiConverterTypeUpdateBookMetadataRequest = (() => {
         FfiConverterOptionalString.allocationSize(value.publisher) +
         FfiConverterFloat64.allocationSize(value.recordedAtMs)
       );
-    }
-  }
-  return new FFIConverter();
-})();
-
-// Enum: CharacterDraftInput
-export enum CharacterDraftInput_Tags {
-  Encyclopedia = "Encyclopedia",
-  Book = "Book",
-  Prompt = "Prompt",
-}
-export const CharacterDraftInput = (() => {
-  type Encyclopedia__interface = {
-    tag: CharacterDraftInput_Tags.Encyclopedia;
-    inner: Readonly<{ source: CharacterSource }>;
-  };
-  class Encyclopedia_ extends UniffiEnum implements Encyclopedia__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = "CharacterDraftInput";
-    readonly tag = CharacterDraftInput_Tags.Encyclopedia;
-    readonly inner: Readonly<{ source: CharacterSource }>;
-    constructor(inner: { source: CharacterSource }) {
-      super("CharacterDraftInput", "Encyclopedia");
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { source: CharacterSource }): Encyclopedia_ {
-      return new Encyclopedia_(inner);
-    }
-
-    static instanceOf(obj: any): obj is Encyclopedia_ {
-      return obj.tag === CharacterDraftInput_Tags.Encyclopedia;
-    }
-  }
-
-  type Book__interface = {
-    tag: CharacterDraftInput_Tags.Book;
-    inner: Readonly<{ passages: Array<CharacterPassage> }>;
-  };
-  class Book_ extends UniffiEnum implements Book__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = "CharacterDraftInput";
-    readonly tag = CharacterDraftInput_Tags.Book;
-    readonly inner: Readonly<{ passages: Array<CharacterPassage> }>;
-    constructor(inner: { passages: Array<CharacterPassage> }) {
-      super("CharacterDraftInput", "Book");
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { passages: Array<CharacterPassage> }): Book_ {
-      return new Book_(inner);
-    }
-
-    static instanceOf(obj: any): obj is Book_ {
-      return obj.tag === CharacterDraftInput_Tags.Book;
-    }
-  }
-
-  type Prompt__interface = {
-    tag: CharacterDraftInput_Tags.Prompt;
-    inner: Readonly<{ prompt: string }>;
-  };
-  class Prompt_ extends UniffiEnum implements Prompt__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = "CharacterDraftInput";
-    readonly tag = CharacterDraftInput_Tags.Prompt;
-    readonly inner: Readonly<{ prompt: string }>;
-    constructor(inner: { prompt: string }) {
-      super("CharacterDraftInput", "Prompt");
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { prompt: string }): Prompt_ {
-      return new Prompt_(inner);
-    }
-
-    static instanceOf(obj: any): obj is Prompt_ {
-      return obj.tag === CharacterDraftInput_Tags.Prompt;
-    }
-  }
-
-  function instanceOf(obj: any): obj is CharacterDraftInput {
-    return obj[uniffiTypeNameSymbol] === "CharacterDraftInput";
-  }
-
-  return Object.freeze({
-    instanceOf,
-    Encyclopedia: Encyclopedia_,
-    Book: Book_,
-    Prompt: Prompt_,
-  });
-})();
-export type CharacterDraftInput = InstanceType<
-  (typeof CharacterDraftInput)["Encyclopedia" | "Book" | "Prompt"]
->;
-
-// FfiConverter for enum CharacterDraftInput
-const FfiConverterTypeCharacterDraftInput = (() => {
-  const ordinalConverter = FfiConverterInt32;
-  type TypeName = CharacterDraftInput;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      switch (ordinalConverter.read(from)) {
-        case 1:
-          return new CharacterDraftInput.Encyclopedia({
-            source: FfiConverterTypeCharacterSource.read(from),
-          });
-        case 2:
-          return new CharacterDraftInput.Book({
-            passages: FfiConverterSequenceTypeCharacterPassage.read(from),
-          });
-        case 3:
-          return new CharacterDraftInput.Prompt({
-            prompt: FfiConverterString.read(from),
-          });
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    write(value: TypeName, into: RustBuffer): void {
-      switch (value.tag) {
-        case CharacterDraftInput_Tags.Encyclopedia: {
-          ordinalConverter.write(1, into);
-          const inner = value.inner;
-          FfiConverterTypeCharacterSource.write(inner.source, into);
-          return;
-        }
-        case CharacterDraftInput_Tags.Book: {
-          ordinalConverter.write(2, into);
-          const inner = value.inner;
-          FfiConverterSequenceTypeCharacterPassage.write(inner.passages, into);
-          return;
-        }
-        case CharacterDraftInput_Tags.Prompt: {
-          ordinalConverter.write(3, into);
-          const inner = value.inner;
-          FfiConverterString.write(inner.prompt, into);
-          return;
-        }
-        default:
-          // Throwing from here means that CharacterDraftInput_Tags hasn't matched an ordinal.
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    allocationSize(value: TypeName): number {
-      switch (value.tag) {
-        case CharacterDraftInput_Tags.Encyclopedia: {
-          const inner = value.inner;
-          let size = ordinalConverter.allocationSize(1);
-          size += FfiConverterTypeCharacterSource.allocationSize(inner.source);
-          return size;
-        }
-        case CharacterDraftInput_Tags.Book: {
-          const inner = value.inner;
-          let size = ordinalConverter.allocationSize(2);
-          size += FfiConverterSequenceTypeCharacterPassage.allocationSize(
-            inner.passages,
-          );
-          return size;
-        }
-        case CharacterDraftInput_Tags.Prompt: {
-          const inner = value.inner;
-          let size = ordinalConverter.allocationSize(3);
-          size += FfiConverterString.allocationSize(inner.prompt);
-          return size;
-        }
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
     }
   }
   return new FFIConverter();
@@ -14428,103 +13499,112 @@ export type CoreFfiError = InstanceType<
 >;
 
 const FfiConverterTypeCoreFfiError = (() => {
-  const intConverter = FfiConverterInt32;
   type TypeName = CoreFfiError;
   class FfiConverter extends AbstractFfiConverterByteArray<TypeName> {
-    read(from: RustBuffer): TypeName {
-      switch (intConverter.read(from)) {
+    readFromCursor(c: UniffiCursor): TypeName {
+      switch (c.readI32()) {
         case 1:
-          return new CoreFfiError.Core(FfiConverterString.read(from));
+          return new CoreFfiError.Core(FfiConverterString.readFromCursor(c));
 
         case 2:
-          return new CoreFfiError.Sync(FfiConverterString.read(from));
+          return new CoreFfiError.Sync(FfiConverterString.readFromCursor(c));
 
         case 3:
-          return new CoreFfiError.DataIntegrity(FfiConverterString.read(from));
+          return new CoreFfiError.DataIntegrity(
+            FfiConverterString.readFromCursor(c),
+          );
 
         case 4:
-          return new CoreFfiError.Io(FfiConverterString.read(from));
+          return new CoreFfiError.Io(FfiConverterString.readFromCursor(c));
 
         case 5:
-          return new CoreFfiError.Database(FfiConverterString.read(from));
+          return new CoreFfiError.Database(
+            FfiConverterString.readFromCursor(c),
+          );
 
         case 6:
-          return new CoreFfiError.Config(FfiConverterString.read(from));
+          return new CoreFfiError.Config(FfiConverterString.readFromCursor(c));
 
         case 7:
-          return new CoreFfiError.NotFound(FfiConverterString.read(from));
+          return new CoreFfiError.NotFound(
+            FfiConverterString.readFromCursor(c),
+          );
 
         case 8:
-          return new CoreFfiError.Serialize(FfiConverterString.read(from));
+          return new CoreFfiError.Serialize(
+            FfiConverterString.readFromCursor(c),
+          );
 
         case 9:
-          return new CoreFfiError.Storage(FfiConverterString.read(from));
+          return new CoreFfiError.Storage(FfiConverterString.readFromCursor(c));
 
         case 10:
-          return new CoreFfiError.Tts(FfiConverterString.read(from));
+          return new CoreFfiError.Tts(FfiConverterString.readFromCursor(c));
 
         case 11:
-          return new CoreFfiError.Credential(FfiConverterString.read(from));
+          return new CoreFfiError.Credential(
+            FfiConverterString.readFromCursor(c),
+          );
 
         case 12:
-          return new CoreFfiError.Request(FfiConverterString.read(from));
+          return new CoreFfiError.Request(FfiConverterString.readFromCursor(c));
 
         case 13:
           return new CoreFfiError.LibraryAlreadyExists(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 14:
           return new CoreFfiError.LibraryNotFound(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 15:
           return new CoreFfiError.NoActiveLibrary(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 16:
           return new CoreFfiError.MetadataDbNotFound(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 17:
           return new CoreFfiError.LibraryMarkerNotFound(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 18:
           return new CoreFfiError.LibraryContainsMetadataDb(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 19:
           return new CoreFfiError.LibraryRootNotEmpty(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 20:
           return new CoreFfiError.LibraryFolderAlreadyExists(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         case 21:
           return new CoreFfiError.DataSourceInUse(
-            FfiConverterString.read(from),
+            FfiConverterString.readFromCursor(c),
           );
 
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
     }
-    write(value: TypeName, into: RustBuffer): void {
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
       const obj = value as any;
       const index = obj[variantOrdinalSymbol] as number;
-      intConverter.write(index, into);
+      c.writeI32(index);
     }
     allocationSize(value: TypeName): number {
-      return intConverter.allocationSize(0);
+      return 4;
     }
   }
   return new FfiConverter();
@@ -14550,13 +13630,13 @@ const FfiConverterTypeLibrarySyncScope = (() => {
       const intermediate = value;
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as "all" | "calibre" | "myreader";
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = value;
@@ -14587,13 +13667,13 @@ const FfiConverterTypeSyncTiming = (() => {
       const intermediate = value;
       return intermediateConverter.lower(intermediate, alloc);
     }
-    read(from: RustBuffer): TsType {
-      const intermediate = intermediateConverter.read(from);
+    readFromCursor(c: UniffiCursor): TsType {
+      const intermediate = intermediateConverter.readFromCursor(c);
       return intermediate as "debounced" | "immediate";
     }
-    write(value: TsType, into: RustBuffer): void {
+    writeIntoCursor(value: TsType, c: UniffiCursor): void {
       const intermediate = value;
-      intermediateConverter.write(intermediate, into);
+      intermediateConverter.writeIntoCursor(intermediate, c);
     }
     allocationSize(value: TsType): number {
       const intermediate = value;
@@ -14742,13 +13822,15 @@ const FfiConverterOptionalSequenceFloat64 = new FfiConverterOptional(
   FfiConverterSequenceFloat64,
 );
 
+// FfiConverter for RemoteCredential | undefined
+const FfiConverterOptionalTypeRemoteCredential = new FfiConverterOptional(
+  FfiConverterTypeRemoteCredential,
+);
+
 // FfiConverter for SyncFailureKind | undefined
 const FfiConverterOptionalTypeSyncFailureKind = new FfiConverterOptional(
   FfiConverterTypeSyncFailureKind,
 );
-
-// FfiConverter for number | undefined
-const FfiConverterOptionalUInt32 = new FfiConverterOptional(FfiConverterUInt32);
 
 // FfiConverter for Array<LlmModel>
 const FfiConverterSequenceTypeLlmModel = new FfiConverterArray(
@@ -14760,6 +13842,9 @@ const FfiConverterSequenceTypeLlmProvider = new FfiConverterArray(
   FfiConverterTypeLlmProvider,
 );
 
+// FfiConverter for number | undefined
+const FfiConverterOptionalUInt32 = new FfiConverterOptional(FfiConverterUInt32);
+
 // FfiConverter for Array<LlmProviderProfile>
 const FfiConverterSequenceTypeLlmProviderProfile = new FfiConverterArray(
   FfiConverterTypeLlmProviderProfile,
@@ -14768,11 +13853,6 @@ const FfiConverterSequenceTypeLlmProviderProfile = new FfiConverterArray(
 // FfiConverter for Array<NarrationCastTarget>
 const FfiConverterSequenceTypeNarrationCastTarget = new FfiConverterArray(
   FfiConverterTypeNarrationCastTarget,
-);
-
-// FfiConverter for Array<NarrationMergeChoice>
-const FfiConverterSequenceTypeNarrationMergeChoice = new FfiConverterArray(
-  FfiConverterTypeNarrationMergeChoice,
 );
 
 // FfiConverter for Array<BookEntry>
@@ -14788,12 +13868,6 @@ const FfiConverterSequenceTypeTtsVoice = new FfiConverterArray(
 // FfiConverter for Array<ReadingDay>
 const FfiConverterSequenceTypeReadingDay = new FfiConverterArray(
   FfiConverterTypeReadingDay,
-);
-
-// FfiConverter for Map<string, string>
-const FfiConverterMapStringString = new FfiConverterMap(
-  FfiConverterString,
-  FfiConverterString,
 );
 
 // FfiConverter for Array<ScheduledSync>
@@ -14819,6 +13893,12 @@ const FfiConverterSequenceTypeSyncedReadingPosition = new FfiConverterArray(
 // FfiConverter for Array<TtsTiming>
 const FfiConverterSequenceTypeTtsTiming = new FfiConverterArray(
   FfiConverterTypeTtsTiming,
+);
+
+// FfiConverter for Map<string, string>
+const FfiConverterMapStringString = new FfiConverterMap(
+  FfiConverterString,
+  FfiConverterString,
 );
 
 // FfiConverter for Map<string, string> | undefined
@@ -14858,11 +13938,6 @@ const FfiConverterOptionalSequenceTypeTtsArchetypeVoice =
 // FfiConverter for Array<string> | undefined
 const FfiConverterOptionalSequenceString = new FfiConverterOptional(
   FfiConverterSequenceString,
-);
-
-// FfiConverter for Array<CharacterPassage>
-const FfiConverterSequenceTypeCharacterPassage = new FfiConverterArray(
-  FfiConverterTypeCharacterPassage,
 );
 
 // FfiConverter for AppConfig | undefined
@@ -14995,11 +14070,6 @@ const FfiConverterOptionalTypeSidecarSyncReport = new FfiConverterOptional(
   FfiConverterTypeSidecarSyncReport,
 );
 
-// FfiConverter for RemoteCredential | undefined
-const FfiConverterOptionalTypeRemoteCredential = new FfiConverterOptional(
-  FfiConverterTypeRemoteCredential,
-);
-
 // FfiConverter for Array<TtsModelVoices>
 const FfiConverterSequenceTypeTtsModelVoices = new FfiConverterArray(
   FfiConverterTypeTtsModelVoices,
@@ -15057,7 +14127,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_app_config_write_mobile() !==
-    51123
+    56384
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_app_config_write_mobile",
@@ -15129,7 +14199,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_book_transfer_run_pending_uploads() !==
-    12774
+    27861
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_book_transfer_run_pending_uploads",
@@ -15145,7 +14215,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_count_library_books() !==
-    165
+    13685
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_count_library_books",
@@ -15153,7 +14223,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_delete_local_book() !==
-    36271
+    26410
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_delete_local_book",
@@ -15177,7 +14247,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_get_library_book_detail() !==
-    34797
+    21796
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_get_library_book_detail",
@@ -15185,7 +14255,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_get_library_book_format() !==
-    59922
+    63742
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_get_library_book_format",
@@ -15193,7 +14263,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_get_library_identity() !==
-    60755
+    60728
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_get_library_identity",
@@ -15217,7 +14287,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_import_local_book() !==
-    42780
+    37482
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_import_local_book",
@@ -15265,7 +14335,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_book_formats() !==
-    51657
+    21543
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_book_formats",
@@ -15273,7 +14343,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_book_summaries() !==
-    38552
+    28637
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_book_summaries",
@@ -15281,7 +14351,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books() !==
-    10386
+    44136
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books",
@@ -15289,7 +14359,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books_page() !==
-    54699
+    12726
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books_page",
@@ -15297,7 +14367,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books_page_by_last_read() !==
-    1432
+    54347
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_books_page_by_last_read",
@@ -15305,7 +14375,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_series_books() !==
-    58898
+    53154
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_list_library_series_books",
@@ -15321,7 +14391,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation() !==
-    5341
+    47765
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_navigation",
@@ -15329,15 +14399,23 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books() !==
-    53004
+    17625
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_query_books",
     );
   }
   if (
+    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_refresh_book_count() !==
+    32637
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      "uniffi_my_reader_core_ffi_checksum_func_catalog_refresh_book_count",
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_stage_remote_book_import() !==
-    26864
+    47373
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_stage_remote_book_import",
@@ -15345,18 +14423,10 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_update_local_book_metadata() !==
-    23809
+    3703
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_catalog_update_local_book_metadata",
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_validate_library() !==
-    20763
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      "uniffi_my_reader_core_ffi_checksum_func_catalog_validate_library",
     );
   }
   if (
@@ -15481,7 +14551,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_data_source_create_directory() !==
-    20411
+    20304
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_data_source_create_directory",
@@ -15489,7 +14559,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_data_source_list_directories() !==
-    21236
+    14350
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_data_source_list_directories",
@@ -15625,7 +14695,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_add_local() !==
-    34512
+    24069
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_add_local",
@@ -15633,7 +14703,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_add_remote() !==
-    55728
+    36518
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_add_remote",
@@ -15641,7 +14711,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_create_local_myreader() !==
-    54578
+    53747
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_create_local_myreader",
@@ -15649,7 +14719,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_create_managed_local_myreader() !==
-    33564
+    42738
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_create_managed_local_myreader",
@@ -15657,7 +14727,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_create_remote_myreader() !==
-    13111
+    10823
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_create_remote_myreader",
@@ -15665,7 +14735,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_open_local_myreader() !==
-    60071
+    37740
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_open_local_myreader",
@@ -15673,7 +14743,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_open_remote_myreader() !==
-    28906
+    58507
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_open_remote_myreader",
@@ -15693,14 +14763,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_library_remove",
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_library_replace() !==
-    20778
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      "uniffi_my_reader_core_ffi_checksum_func_library_replace",
     );
   }
   if (
@@ -15769,7 +14831,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_analyze_batch() !==
-    53161
+    13781
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_analyze_batch",
@@ -15777,7 +14839,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters() !==
-    1624
+    10524
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_auto_cast_characters",
@@ -15801,7 +14863,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_draft_characters() !==
-    44815
+    17472
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_draft_characters",
@@ -15817,7 +14879,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_import() !==
-    65126
+    39314
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_import",
@@ -15825,7 +14887,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_merge_settings() !==
-    38359
+    8637
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_merge_settings",
@@ -15833,7 +14895,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_prepare() !==
-    63719
+    17491
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_prepare",
@@ -15841,7 +14903,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_preview_merge() !==
-    6535
+    57241
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_preview_merge",
@@ -15881,7 +14943,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_narration_search_sources() !==
-    33265
+    49845
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_narration_search_sources",
@@ -16017,7 +15079,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_delete() !==
-    59287
+    26824
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_storage_delete",
@@ -16025,7 +15087,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_download_request() !==
-    2857
+    33213
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_storage_download_request",
@@ -16033,7 +15095,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_list() !==
-    13439
+    37324
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_storage_list",
@@ -16041,15 +15103,23 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_read() !==
-    19227
+    46507
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_storage_read",
     );
   }
   if (
+    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_scope_remote_root() !==
+    13248
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      "uniffi_my_reader_core_ffi_checksum_func_storage_scope_remote_root",
+    );
+  }
+  if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_stat() !==
-    6736
+    64436
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_storage_stat",
@@ -16057,7 +15127,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_write() !==
-    20312
+    57883
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_storage_write",
@@ -16176,14 +15246,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_resolve_library_storage() !==
-    20218
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      "uniffi_my_reader_core_ffi_checksum_func_sync_resolve_library_storage",
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_resume() !==
     31310
   ) {
@@ -16193,7 +15255,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_run_library() !==
-    19750
+    55547
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_sync_run_library",
@@ -16217,7 +15279,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_change_usage() !==
-    9510
+    59431
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_change_usage",
@@ -16233,7 +15295,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_discover_qwen_voices() !==
-    7599
+    21569
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_discover_qwen_voices",
@@ -16241,7 +15303,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_discover_voices() !==
-    12056
+    49637
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_discover_voices",
@@ -16257,7 +15319,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_list_voices() !==
-    35255
+    42298
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_list_voices",
@@ -16273,7 +15335,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_probe_provider() !==
-    15972
+    18711
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_probe_provider",
@@ -16281,7 +15343,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_provider_capabilities() !==
-    32860
+    12733
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_provider_capabilities",
@@ -16329,7 +15391,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_my_reader_core_ffi_checksum_func_tts_set_playback() !==
-    40215
+    16343
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       "uniffi_my_reader_core_ffi_checksum_func_tts_set_playback",
@@ -16375,7 +15437,6 @@ export default Object.freeze({
   initialize: uniffiEnsureInitialized,
   converters: {
     FfiConverterTypeAppConfig,
-    FfiConverterTypeAppPreferences,
     FfiConverterTypeAppUpdateSnapshot,
     FfiConverterTypeBookCharacter,
     FfiConverterTypeBookContent,
@@ -16384,7 +15445,6 @@ export default Object.freeze({
     FfiConverterTypeBookDetail,
     FfiConverterTypeBookEntry,
     FfiConverterTypeBookFormat,
-    FfiConverterTypeBookIdentifier,
     FfiConverterTypeBookNarrationSettings,
     FfiConverterTypeBookSummary,
     FfiConverterTypeBookUploadTaskProgress,
@@ -16393,11 +15453,7 @@ export default Object.freeze({
     FfiConverterTypeCatalogFacet,
     FfiConverterTypeCatalogNavigation,
     FfiConverterTypeCatalogQuery,
-    FfiConverterTypeCharacterDraftInput,
-    FfiConverterTypeCharacterImportCandidate,
     FfiConverterTypeCharacterImportRequest,
-    FfiConverterTypeCharacterPassage,
-    FfiConverterTypeCharacterSource,
     FfiConverterTypeCoreFfiError,
     FfiConverterTypeDataSource,
     FfiConverterTypeDownloadTask,
@@ -16410,22 +15466,16 @@ export default Object.freeze({
     FfiConverterTypeFormatSize,
     FfiConverterTypeImportBookRequest,
     FfiConverterTypeLibrary,
+    FfiConverterTypeLibraryAccess,
     FfiConverterTypeLibraryResult,
-    FfiConverterTypeLibraryStorageConfig,
     FfiConverterTypeLibrarySyncReport,
     FfiConverterTypeLibrarySyncScope,
     FfiConverterTypeLlmConfig,
-    FfiConverterTypeLlmCredential,
-    FfiConverterTypeLlmModel,
     FfiConverterTypeLlmProvider,
     FfiConverterTypeLlmProviderProfile,
-    FfiConverterTypeLocalLibraryRequest,
-    FfiConverterTypeManagedLocalLibraryRequest,
     FfiConverterTypeMyReaderSyncReport,
     FfiConverterTypeNarrationAutoCastRequest,
     FfiConverterTypeNarrationCastTarget,
-    FfiConverterTypeNarrationMergeChoice,
-    FfiConverterTypeNarrationMergePlan,
     FfiConverterTypeNarrationMergeSource,
     FfiConverterTypeNarrationPlanEntry,
     FfiConverterTypeNarrationRequest,
@@ -16443,14 +15493,10 @@ export default Object.freeze({
     FfiConverterTypeReadingPositionCandidate,
     FfiConverterTypeReadingStatistics,
     FfiConverterTypeRemoteCredential,
-    FfiConverterTypeRemoteDirectoryEntry,
-    FfiConverterTypeRemoteDownloadRequest,
     FfiConverterTypeRemoteFileStat,
-    FfiConverterTypeRemoteLibraryRequest,
     FfiConverterTypeRetrySchedule,
     FfiConverterTypeScheduledSync,
     FfiConverterTypeSchedulerTransition,
-    FfiConverterTypeSecurityScopedBookmark,
     FfiConverterTypeSidecarSyncMode,
     FfiConverterTypeSidecarSyncReport,
     FfiConverterTypeSyncExecution,
@@ -16464,15 +15510,10 @@ export default Object.freeze({
     FfiConverterTypeTtsEngine,
     FfiConverterTypeTtsLanguageVoice,
     FfiConverterTypeTtsModel,
-    FfiConverterTypeTtsModelVoices,
-    FfiConverterTypeTtsPlayback,
     FfiConverterTypeTtsProvider,
-    FfiConverterTypeTtsProviderCapabilities,
     FfiConverterTypeTtsProviderProfile,
-    FfiConverterTypeTtsSelectionUsage,
     FfiConverterTypeTtsSynthesisRequest,
     FfiConverterTypeTtsTiming,
-    FfiConverterTypeTtsVoice,
     FfiConverterTypeUpdateBookMetadataRequest,
   },
 });

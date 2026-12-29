@@ -1,131 +1,121 @@
-use crate::{
-    types::{required_i64, required_usize, PaginatedBooks},
-    CoreFfiError,
-};
-use my_reader_core::api::catalog::CatalogService;
-use std::path::Path;
+use crate::types::PaginatedBooks;
+use my_reader_core::api::catalog::CatalogContext;
 
-/// Every selected value must match. Names are stable across rebuilt projections;
-/// database-local author/tag IDs are deliberately not part of this contract.
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct CatalogQuery {
-    pub authors: Vec<String>,
-    pub tags: Vec<String>,
-    pub series: Vec<String>,
-    pub search: Option<String>,
-    pub book_ids: Option<Vec<f64>>,
-    pub sort_by: Option<String>,
-    pub offset: f64,
-    pub limit: Option<f64>,
+my_reader_bindings::mobile_records! {
+    "models/catalog.rs";
+    input CatalogQuery;
+    output CatalogCover;
+    output CatalogFacet;
+    output CatalogNavigation;
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct CatalogCover {
-    pub id: f64,
-    pub title: String,
-    pub path: String,
-    pub has_cover: bool,
+my_reader_bindings::mobile_service! {
+    "services/catalog.rs";
+    my_reader_core::api::catalog::CatalogLibrary;
+    receiver(context: CatalogContext) => context.resolve().await.map_err(crate::CoreFfiError::from_core)?;
+    catalog_navigation;
+    catalog_query_books = query_library_books;
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct CatalogFacet {
-    pub name: String,
-    pub book_count: f64,
-    pub covers: Vec<CatalogCover>,
-}
+#[cfg(test)]
+mod tests {
+    use super::{catalog_query_books, CatalogContext, CatalogQuery};
+    use crate::catalog::{catalog_get_library_book_detail, catalog_import_local_book};
+    use crate::library::library_create_managed_local_myreader;
+    use crate::types::{ImportBookRequest, ManagedLocalLibraryRequest};
+    use crate::CoreFfiError;
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct CatalogNavigation {
-    pub authors: Vec<CatalogFacet>,
-    pub tags: Vec<CatalogFacet>,
-    pub series: Vec<CatalogFacet>,
-}
-
-impl From<my_reader_core::models::CatalogCover> for CatalogCover {
-    fn from(v: my_reader_core::models::CatalogCover) -> Self {
-        Self {
-            id: v.id as f64,
-            title: v.title,
-            path: v.path,
-            has_cover: v.has_cover,
-        }
+    #[tokio::test]
+    async fn imported_book_keeps_its_id_and_formats_across_query_and_flattened_detail() {
+        let documents = tempfile::tempdir().unwrap();
+        let config_path = documents.path().join("config.json").display().to_string();
+        let libraries = documents.path().join("libraries");
+        let result = library_create_managed_local_myreader(
+            config_path.clone(),
+            ManagedLocalLibraryRequest {
+                libraries_root_path: libraries.display().to_string(),
+                libraries_root_uri: None,
+                name: "Travel".into(),
+                added_at: Some(1.0),
+            },
+            100.0,
+        )
+        .await
+        .unwrap();
+        let root = libraries.join(&result.library.id).display().to_string();
+        let context = CatalogContext {
+            config_path,
+            library_id: result.library.id,
+            content_root_path: root.clone(),
+            sidecar_root_path: root,
+        };
+        let source = documents.path().join("Journey.epub");
+        std::fs::write(&source, b"book content").unwrap();
+        let imported = catalog_import_local_book(
+            context.clone(),
+            ImportBookRequest {
+                source_file_path: source.display().to_string(),
+                source_file_name: None,
+                title: Some("Journey".into()),
+                authors: vec!["Traveler".into()],
+                recorded_at_ms: 200.0,
+                consume_source_file: false,
+            },
+        )
+        .await
+        .unwrap();
+        let page = catalog_query_books(
+            context.clone(),
+            CatalogQuery {
+                authors: imported.authors.clone(),
+                tags: vec![],
+                series: vec![],
+                search: None,
+                book_ids: Some(vec![imported.id]),
+                sort_by: None,
+                offset: 0.0,
+                limit: Some(1.0),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(page.total, 1.0);
+        assert_eq!(page.items[0].id, imported.id);
+        assert_eq!(page.items[0].readable_formats, ["EPUB"]);
+        let detail = catalog_get_library_book_detail(context, imported.id)
+            .await
+            .unwrap();
+        assert_eq!(detail.id, imported.id);
+        assert_eq!(detail.title, "Journey");
+        assert_eq!(detail.preferred_format.as_deref(), Some("EPUB"));
+        assert_eq!(detail.format_sizes[0].format, "EPUB");
+        assert_eq!(detail.format_sizes[0].size_bytes, 12.0);
     }
-}
-impl From<my_reader_core::models::CatalogFacet> for CatalogFacet {
-    fn from(v: my_reader_core::models::CatalogFacet) -> Self {
-        Self {
-            name: v.name,
-            book_count: v.book_count as f64,
-            covers: v.covers.into_iter().map(Into::into).collect(),
-        }
-    }
-}
-impl From<my_reader_core::models::CatalogNavigation> for CatalogNavigation {
-    fn from(v: my_reader_core::models::CatalogNavigation) -> Self {
-        Self {
-            authors: v.authors.into_iter().map(Into::into).collect(),
-            tags: v.tags.into_iter().map(Into::into).collect(),
-            series: v.series.into_iter().map(Into::into).collect(),
-        }
-    }
-}
 
-impl TryFrom<CatalogQuery> for my_reader_core::models::CatalogQuery {
-    type Error = CoreFfiError;
-    fn try_from(v: CatalogQuery) -> Result<Self, Self::Error> {
-        Ok(Self {
-            authors: v.authors,
-            tags: v.tags,
-            series: v.series,
-            search: v.search,
-            sort_by: v.sort_by,
-            book_ids: v
-                .book_ids
-                .map(|ids| {
-                    ids.into_iter()
-                        .map(|id| required_i64(id, "bookId"))
-                        .collect::<Result<Vec<_>, _>>()
-                })
-                .transpose()?,
-            offset: required_usize(v.offset, "offset")?,
-            limit: v.limit.map(|n| required_usize(n, "limit")).transpose()?,
-        })
+    #[test]
+    fn catalog_request_rejects_unsafe_book_ids_and_invalid_page_sizes() {
+        let request = CatalogQuery {
+            authors: vec![],
+            tags: vec![],
+            series: vec![],
+            search: None,
+            book_ids: Some(vec![2.0, 9_007_199_254_740_992.0]),
+            sort_by: None,
+            offset: 0.0,
+            limit: Some(20.0),
+        };
+        assert!(matches!(
+            my_reader_core::models::CatalogQuery::try_from(request.clone()),
+            Err(CoreFfiError::Core(message)) if message == "bookId must be a safe integer number"
+        ));
+        let request = CatalogQuery {
+            book_ids: None,
+            limit: Some(-1.0),
+            ..request
+        };
+        assert!(matches!(
+            my_reader_core::models::CatalogQuery::try_from(request),
+            Err(CoreFfiError::Core(message)) if message == "limit must be a non-negative safe integer number"
+        ));
     }
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn catalog_navigation(
-    config_path: String,
-    library_id: String,
-    sidecar_root_path: String,
-    content_root_path: String,
-) -> Result<CatalogNavigation, CoreFfiError> {
-    Ok(CatalogService::registered_catalog_navigation(
-        Path::new(&config_path),
-        &library_id,
-        Path::new(&sidecar_root_path),
-        Path::new(&content_root_path),
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?
-    .into())
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn catalog_query_books(
-    config_path: String,
-    library_id: String,
-    sidecar_root_path: String,
-    content_root_path: String,
-    request: CatalogQuery,
-) -> Result<PaginatedBooks, CoreFfiError> {
-    Ok(CatalogService::query_registered_library_books(
-        Path::new(&config_path),
-        &library_id,
-        Path::new(&sidecar_root_path),
-        Path::new(&content_root_path),
-        request.try_into()?,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?
-    .into())
 }

@@ -57,6 +57,8 @@ async fn get_books_should_return_seeded_book_when_calibre_library_has_one_entry(
     assert_eq!(arr.len(), 1);
     assert_eq!(arr[0]["id"], json!(book_id));
     assert_eq!(arr[0]["formats"], json!([format]));
+    assert_eq!(arr[0]["readableFormats"], json!([format]));
+    assert_eq!(arr[0]["preferredFormat"], json!(format));
 }
 
 #[tokio::test]
@@ -109,6 +111,19 @@ async fn get_books_page_should_paginate_results_when_library_has_books() {
             .len(),
         1
     );
+
+    let recent: Value = invoke_ok(
+        &app,
+        "get_books_page",
+        json!({
+            "libraryId": "lib-a",
+            "offset": 0,
+            "limit": 10,
+            "sortBy": "lastRead",
+            "search": null,
+        }),
+    );
+    assert_eq!(recent, json!({"total": 0, "items": []}));
 }
 
 #[tokio::test]
@@ -123,6 +138,8 @@ async fn get_book_detail_should_return_format_sizes_when_book_exists() {
 
     // `BookDetail` flattens `BookEntry`, so `id` lives at the top level.
     assert_eq!(detail["id"], json!(book_id));
+    assert_eq!(detail["readableFormats"], json!([format]));
+    assert_eq!(detail["preferredFormat"], json!(format));
     let formats = detail["formatSizes"]
         .as_array()
         .expect("formatSizes should be an array");
@@ -160,8 +177,7 @@ async fn get_series_books_should_return_empty_when_series_has_no_matches() {
     assert_eq!(books.as_array().expect("books should be an array").len(), 0);
 }
 
-#[tokio::test]
-async fn myreader_commands_should_import_edit_favorite_and_delete_one_file() {
+fn app_with_imported_book() -> (TestApp, tempfile::TempDir, LibraryInfo, Value) {
     let app = TestApp::new();
     let parent = tempfile::tempdir().unwrap();
     let library_root = parent.path().join("Managed");
@@ -183,6 +199,92 @@ async fn myreader_commands_should_import_edit_favorite_and_delete_one_file() {
             "authors": ["Ursula K. Le Guin"],
         }),
     );
+    (app, parent, library, imported)
+}
+
+#[tokio::test]
+async fn catalog_query_filters_by_navigation_facet_and_selected_book_ids() {
+    let (app, _parent, library, imported) = app_with_imported_book();
+    let facets: Value = invoke_ok(
+        &app,
+        "get_catalog_navigation",
+        json!({ "libraryId": library.id }),
+    );
+    let author = &facets["authors"][0];
+    assert_eq!(author["name"], "Ursula K. Le Guin");
+    assert_eq!(author["bookCount"], 1);
+
+    let query = |book_ids: Value| -> Value {
+        invoke_ok(
+            &app,
+            "query_catalog_books",
+            json!({
+                "libraryId": library.id,
+                "request": {
+                    "authors": [author["name"]],
+                    "tags": [],
+                    "series": [],
+                    "search": null,
+                    "bookIds": book_ids,
+                    "sortBy": null,
+                    "offset": 0,
+                    "limit": 10,
+                },
+            }),
+        )
+    };
+    let page = query(json!([imported["book"]["id"]]));
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["id"], imported["book"]["id"]);
+    assert_eq!(page["items"][0]["preferredFormat"], "EPUB");
+    assert_eq!(query(json!([]))["total"], 0);
+}
+
+#[tokio::test]
+async fn update_book_metadata_should_clear_null_fields_and_preserve_omitted_fields() {
+    let (app, _parent, library, imported) = app_with_imported_book();
+    let book = &imported["book"];
+    let update = |patch: Value| -> Value {
+        invoke_ok(
+            &app,
+            "update_book_metadata",
+            json!({
+                "libraryId": library.id,
+                "bookId": book["id"],
+                "title": book["title"],
+                "authors": book["authors"],
+                "patch": patch,
+            }),
+        )
+    };
+    let fields = json!({
+        "comment": "First novel",
+        "series": "Earthsea",
+        "seriesIndex": 1.0,
+        "publisher": "Parnassus Press",
+    });
+    update(fields.clone());
+    let unchanged = update(json!({"tags": ["Fantasy"]}));
+    for (key, value) in fields.as_object().unwrap() {
+        assert_eq!(&unchanged[key], value, "{key}");
+    }
+
+    update(json!({"comment": null, "series": null, "seriesIndex": null, "publisher": null}));
+    let detail: Value = invoke_ok(
+        &app,
+        "get_book_detail",
+        json!({"libraryId": library.id, "bookId": book["id"]}),
+    );
+    for key in fields.as_object().unwrap().keys() {
+        assert_eq!(detail.get(key), Some(&Value::Null), "{key}");
+    }
+    assert_eq!(detail["tags"], json!(["Fantasy"]));
+}
+
+#[tokio::test]
+async fn myreader_commands_should_import_edit_favorite_and_delete_one_file() {
+    let (app, parent, library, imported) = app_with_imported_book();
+    let library_root = parent.path().join("Managed");
     assert_eq!(imported["queued"], json!(false));
     let book = &imported["book"];
     let book_id = book["id"].as_i64().expect("book id");

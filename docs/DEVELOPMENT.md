@@ -117,10 +117,15 @@ pnpm --filter my-reader-mobile test:e2e:android /absolute/path/app-release.apk e
 
 ### 共享 Rust 原生验证
 
-移动端通过 `modules/my-reader-core` 中生成的 UniFFI/JSI binding 使用 `my-reader-core`；内部的 `my-reader-core-ffi` crate 拥有 typed FFI 边界。二进制产物应在本地构建，不应提交：
+选择服务方法后，生成器从 Rust 定义推导签名。Core 导出共享记录和纯值函数，移动专用适配器位于 `modules/my-reader-core/rust`。
+新增接口按 [ADR-0025](./adr/0025-shared-rust-api-bindings.md) 选择出口。
+在装有 clang-format 23.1.5 的 macOS 或 Linux 主机上生成并提交源码。检查命令只做比对。
+单端生成可用 `desktop:generate-bindings` 或 `core:generate-bindings`。原生构建读取已提交的绑定并重建本地二进制。
 
 ```bash
-cargo test -p my-reader-core -p my-reader-core-ffi
+pnpm bindings:generate
+pnpm bindings:check
+cargo test --locked -p my-reader-bindings -p my-reader-core -p my-reader-core-ffi
 pnpm core:build-bindings:ios
 pnpm core:build-bindings:android
 ```

@@ -27,23 +27,12 @@ import {
 } from "../../services/core/downloads"
 import { useAppStore } from "../../store/app-store"
 import { notifyDownloadState } from "../notifications/download-notifications"
-import { checkConnectivity } from "../sync/connectivity"
-import { isRemoteBackend, resolveSyncTarget } from "../sync/resolve"
 import type { DataSource, Library } from "../types"
 import {
   downloadContextFile,
   finalizeRecoveredDownload,
   openDownloadContextForLibrary,
 } from "./download-service"
-
-async function checkLibraryConnectivity(libraryId: string): Promise<void> {
-  const snapshot = useAppStore.getState()
-  const { libraries, dataSources } = snapshot
-  const library = libraries.find((l) => l.id === libraryId)
-  if (!library) throw new SyncConfigError(`Library not found: ${libraryId}`)
-  const target = await resolveSyncTarget(library, dataSources)
-  if (isRemoteBackend(target.backend)) await checkConnectivity(target.backend)
-}
 
 function getStoreLibraries(): Library[] {
   return useAppStore.getState().libraries
@@ -361,7 +350,9 @@ export async function enqueue(opts: EnqueueOptions): Promise<string> {
     return existing.id
   }
 
-  await checkLibraryConnectivity(opts.libraryId)
+  if (!getStoreLibraries().some((library) => library.id === opts.libraryId)) {
+    throw new SyncConfigError(`Library not found: ${opts.libraryId}`)
+  }
 
   const id = stableTaskId(opts.libraryId, opts.relativePath)
   const enqueued = enqueueDownloadTask({
@@ -468,14 +459,6 @@ async function _startTask(taskId: string): Promise<void> {
   if (!task || task.status !== "starting") return
 
   try {
-    const current = state.tasks.find((t) => t.id === taskId)
-    if (!current || current.status === "cancelled") return
-
-    await checkLibraryConnectivity(task.libraryId)
-
-    const afterCheck = state.tasks.find((t) => t.id === taskId)
-    if (!afterCheck || afterCheck.status === "cancelled") return
-
     const ctx = await openDownloadContextForLibrary(
       task.libraryId,
       getStoreLibraries(),

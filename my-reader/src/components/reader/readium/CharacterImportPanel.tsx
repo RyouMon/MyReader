@@ -15,7 +15,7 @@ import type {
   BookCharacterDto,
   CharacterDraftInputDto,
   CharacterSourceDto,
-} from "@/lib/tauri-specta"
+} from "@/lib/tauri-api"
 import type { NarrationBook } from "./BookNarrationSettings"
 
 export type CharacterImportMode = "book" | "encyclopedia"

@@ -7,6 +7,8 @@ jest.mock("my-reader-core", () => ({
   ).CoreFfiError,
 }))
 
+jest.mock("./app-config", () => ({ appConfigPath: "/config.json" }))
+
 jest.mock("@/src/services/fs/library-paths", () => ({
   librarySidecarRootUri: () => "file:///sidecar",
 }))
@@ -53,12 +55,11 @@ describe("core book transfer adapter", () => {
     const onProgress = jest.fn()
 
     const upload = runPendingBookUploads({
-      library: { id: "library-1" } as Library,
+      library: { id: "library-1", dataSourceId: "onedrive-1" } as Library,
       libraryRootUri: "file:///library",
-      storage: {
+      credential: {
         kind: "onedrive",
         accessToken: "token",
-        root: "/Library",
       },
       onProgress,
     })
@@ -75,9 +76,14 @@ describe("core book transfer adapter", () => {
     await expect(upload).resolves.toEqual(["book-uuid"])
     expect(bookTransferRunPendingUploads).toHaveBeenCalledWith(
       "book-upload:library-1:100:1",
+      {
+        configPath: "/config.json",
+        libraryRootPath: "/library",
+        libraryId: "library-1",
+        dataSourceId: "onedrive-1",
+        credential: { kind: "onedrive", accessToken: "token" },
+      },
       "/sidecar",
-      "/library",
-      { kind: "onedrive", accessToken: "token", root: "/Library" },
     )
     expect(bookTransferReleaseTask).toHaveBeenCalledWith(
       "book-upload:library-1:100:1",

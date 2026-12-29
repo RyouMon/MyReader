@@ -62,6 +62,7 @@ fn default_schema_version() -> u32 {
     APP_CONFIG_SCHEMA_VERSION
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppPreferences {
@@ -296,6 +297,7 @@ pub fn is_remote_library_source_type(source_type: Option<&str>) -> bool {
     source_type.is_some_and(|value| LibrarySourceType::from(value).is_remote())
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LibraryType {
@@ -309,6 +311,28 @@ impl LibraryType {
         match self {
             Self::Calibre => "calibre",
             Self::MyReader => "myreader",
+        }
+    }
+}
+
+impl From<LibraryType> for String {
+    fn from(value: LibraryType) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("Unsupported library type: {0}")]
+pub struct UnsupportedLibraryType(String);
+
+impl TryFrom<String> for LibraryType {
+    type Error = UnsupportedLibraryType;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        match value.as_str() {
+            "calibre" => Ok(Self::Calibre),
+            "myreader" => Ok(Self::MyReader),
+            _ => Err(UnsupportedLibraryType(value)),
         }
     }
 }
@@ -481,6 +505,7 @@ impl Library {
     }
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityScopedBookmark {

@@ -3,78 +3,78 @@ jest.mock("my-reader-core", () => ({
     "../../../modules/my-reader-core/src/generated/my_reader_core_ffi",
   ).CoreFfiError,
   syncRunLibrary: jest.fn(),
-  syncResolveLibraryStorage: jest.fn(),
+  syncRequest: jest.fn(),
+  syncFail: jest.fn(),
 }))
 
 import {
   CoreFfiError,
   syncRunLibrary,
-  syncResolveLibraryStorage,
+  syncRequest,
+  syncFail,
 } from "my-reader-core"
 import { DataIntegrityError } from "@/src/errors"
 import { classifySyncFailure } from "@/src/domain/sync/failure"
 
 import {
   syncLibraryData,
-  resolveLibraryStorage,
-  toCoreLibraryStorage,
-  type LibraryStorageConfig,
+  requestCoordinatedSync,
+  failCoordinatedSync,
 } from "./sync"
 
+const localAccess = {
+  configPath: "/app/config.json",
+  libraryRootPath: "/library",
+  libraryId: "library-1",
+}
 describe("core sync adapter", () => {
-  it.each<LibraryStorageConfig>([
-    {
-      kind: "gdrive",
-      accessToken: "access",
-      root: "/Books",
-      rootFolderId: "folder",
-    },
-    { kind: "dropbox", accessToken: "access", root: "/Books" },
-    {
-      kind: "s3",
-      endpoint: "https://storage.example",
-      bucket: "books",
-      region: "us-east-1",
-      root: "/Books",
-      virtualHostStyle: true,
-      accessKeyId: "key",
-      secretAccessKey: " secret ",
-      sessionToken: "session",
-    },
-  ])("preserves scoped $kind storage through the native sync boundary", (storage) => {
-    const wire = toCoreLibraryStorage(storage)
-    jest.mocked(syncResolveLibraryStorage).mockReturnValue(wire)
-    const input = {
-      configPath: "/config.json",
+  it("keeps named scheduler inputs in native order and normalizes absent decisions", async () => {
+    const transition = { schedules: [], cancelTimersFor: [] }
+    jest.mocked(syncRequest).mockReturnValue(transition)
+    const result = requestCoordinatedSync({
+      coordinatorId: "owner",
       libraryId: "library",
-      localRootPath: "/cache",
-      credential: { kind: storage.kind, accessToken: "access" },
-    }
-    expect(resolveLibraryStorage(input)).toEqual(storage)
-    expect(syncResolveLibraryStorage).toHaveBeenCalledWith(
-      input.configPath,
-      input.libraryId,
-      input.localRootPath,
-      input.credential,
+      mode: "push_only",
+      reason: "changed",
+      timing: "immediate",
+      nowMs: 123,
+    })
+    expect(syncRequest).toHaveBeenCalledWith(
+      "owner",
+      "library",
+      "push_only",
+      "changed",
+      "immediate",
+      123,
     )
-  })
+    expect(result).toEqual({ ...transition, execution: null, retry: null })
 
-  it.each([
-    "gdrive",
-    "dropbox",
-    "s3",
-  ])("rejects an incomplete %s storage record", (kind) => {
-    jest.mocked(syncResolveLibraryStorage).mockReturnValue({ kind })
-    expect(() =>
-      resolveLibraryStorage({
-        configPath: "/config.json",
-        libraryId: "library",
-        localRootPath: "/cache",
+    const execution = {
+      libraryId: "library",
+      mode: "full" as const,
+      reasons: ["changed"],
+    }
+    const retry = { retryCount: 2, nextRetryAt: 999 }
+    jest.mocked(syncFail).mockResolvedValue({ ...transition, retry })
+    await expect(
+      failCoordinatedSync({
+        coordinatorId: "owner",
+        sidecarRootPath: "/sidecar",
+        execution,
+        failureKind: "connectivity",
+        reason: "offline",
+        nowMs: 321,
+        randomFraction: 0.4,
       }),
-    ).toThrow(
-      kind === "s3"
-        ? "S3_STORAGE_CONFIG_INVALID"
-        : "OAUTH_ACCESS_TOKEN_REQUIRED",
+    ).resolves.toEqual({ ...transition, retry, execution: null })
+    expect(syncFail).toHaveBeenCalledWith(
+      "owner",
+      "/sidecar",
+      execution,
+      "connectivity",
+      "offline",
+      321,
+      0.4,
     )
   })
 
@@ -87,15 +87,12 @@ describe("core sync adapter", () => {
     await expect(
       syncLibraryData({
         taskId: "task-1",
-        configPath: "/app/config.json",
+        access: localAccess,
         sidecarRootPath: "/sidecar",
-        libraryRootPath: "/library",
-        libraryId: "library-1",
         nowMs: 100,
         scope: "all",
         forceCalibre: false,
         mode: "full",
-        storage: { kind: "local-direct", root: "/library" },
       }),
     ).rejects.toEqual(new DataIntegrityError(error.message, { cause: error }))
   })
@@ -134,28 +131,22 @@ describe("core sync adapter", () => {
 
     await syncLibraryData({
       taskId: "task-1",
-      configPath: "/app/config.json",
+      access: localAccess,
       sidecarRootPath: "/sidecar",
-      libraryRootPath: "/library",
-      libraryId: "library-1",
       nowMs: 100,
       scope: "all",
       forceCalibre: false,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
     })
 
     expect(syncRunLibrary).toHaveBeenCalledWith(
       "task-1",
-      "/app/config.json",
+      localAccess,
       "/sidecar",
-      "/library",
-      "library-1",
       100,
       "all",
       false,
       "full",
-      { kind: "local-direct", root: "/library" },
     )
   })
 
@@ -165,15 +156,12 @@ describe("core sync adapter", () => {
 
     const error: unknown = await syncLibraryData({
       taskId: "task-credential",
-      configPath: "/app/config.json",
+      access: localAccess,
       sidecarRootPath: "/sidecar",
-      libraryRootPath: "/library",
-      libraryId: "library-1",
       nowMs: 100,
       scope: "all",
       forceCalibre: false,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
     }).catch((error: unknown) => error)
 
     expect(classifySyncFailure(error)).toBe("credential")

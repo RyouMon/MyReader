@@ -9,7 +9,7 @@ use crate::commands::AppState;
 use crate::error::AppError;
 use crate::models::{AppConfig, DataSourceConfig, LibraryConfig};
 use crate::storage::from_data_source;
-use crate::utils::paths::{library_book_file_path, library_root_path, library_sidecar_path};
+use crate::utils::paths::{library_book_file_path, library_catalog, library_root_path};
 
 fn build_response(status: u16, headers: Vec<(&str, &str)>, body: Vec<u8>) -> Response<Vec<u8>> {
     let mut builder = Response::builder().status(status);
@@ -290,27 +290,19 @@ async fn serve_local_book_file(
     book_id: i64,
     format: &str,
 ) -> Result<Response<Vec<u8>>, AppError> {
-    let lib_path = library_root_path(lib, app_data_dir);
-    let lib_path = dunce::canonicalize(&lib_path)
+    let mut catalog = library_catalog(lib, app_data_dir);
+    catalog.content_root = dunce::canonicalize(&catalog.content_root)
         .map_err(|e| AppError::Config(format!("LIB_PATH_CANONICALIZE_FAILED: {e}")))?;
-    let lib_path_str = lib_path
-        .to_str()
-        .ok_or_else(|| AppError::Config("LIB_PATH_INVALID_UTF8".into()))?;
-    let sidecar_root = library_sidecar_path(lib, app_data_dir);
-    let book_format = my_reader_core::api::catalog::CatalogService::get_library_book_format(
-        lib.library_type.into(),
-        &sidecar_root,
-        Path::new(lib_path_str),
-        book_id,
-        format,
-    )
-    .await?
-    .ok_or_else(|| AppError::NotFound(format!("BOOK_FILE_NOT_FOUND: {book_id}")))?;
+    let lib_path = &catalog.content_root;
+    let book_format = catalog
+        .get_library_book_format(book_id, format)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("BOOK_FILE_NOT_FOUND: {book_id}")))?;
     let file_path = lib_path.join(book_format.relative_path);
 
     let file_path = dunce::canonicalize(&file_path)
         .map_err(|e| AppError::Config(format!("BOOK_FILE_CANONICALIZE_FAILED: {e}")))?;
-    if !file_path.starts_with(&lib_path) {
+    if !file_path.starts_with(lib_path) {
         return Err(AppError::Config("BOOK_FILE_PATH_TRAVERSAL_BLOCKED".into()));
     }
 

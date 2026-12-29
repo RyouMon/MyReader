@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 pub const TTS_CONFIG_SCHEMA_VERSION: u32 = 2;
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "VoiceArchetypeDto"))]
 #[serde(rename_all = "camelCase")]
 pub enum VoiceArchetype {
     ChildMale,
@@ -266,7 +268,9 @@ fn default_tts_schema_version() -> u32 {
     TTS_CONFIG_SCHEMA_VERSION
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsEngineSelectionDto"))]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -280,7 +284,9 @@ pub enum TtsEngineSelection {
     },
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsProviderKindDto"))]
 #[serde(rename_all = "camelCase")]
 pub enum TtsProviderKind {
     OpenAiCompatible,
@@ -376,13 +382,15 @@ fn initial_profile_revision() -> u64 {
     1
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsProviderOptionsDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsProviderOptions {
     pub kind: TtsProviderKind,
     #[serde(default)]
     pub response_format: TtsAudioFormat,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub instructions: Option<String>,
     #[serde(default)]
     pub voices: Vec<String>,
@@ -398,7 +406,9 @@ impl TtsProviderOptions {
     }
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "QwenTtsModelDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct QwenTtsModel {
     pub id: String,
@@ -408,7 +418,9 @@ pub struct QwenTtsModel {
     pub voices: Vec<TtsVoice>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsAudioFormatDto"))]
 #[serde(rename_all = "lowercase")]
 pub enum TtsAudioFormat {
     #[default]
@@ -417,6 +429,12 @@ pub enum TtsAudioFormat {
     Aac,
     Flac,
     Wav,
+}
+
+impl From<TtsAudioFormat> for String {
+    fn from(format: TtsAudioFormat) -> Self {
+        format.as_str().into()
+    }
 }
 
 impl TtsAudioFormat {
@@ -441,7 +459,14 @@ impl TtsAudioFormat {
     }
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "mobile-bindings", uniffi(name = "TtsPlayback"))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "TtsPlaybackPreferencesDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct TtsPlaybackPreferences {
     #[serde(default = "default_speed")]
@@ -476,7 +501,9 @@ fn default_pitch() -> f64 {
     1.0
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsVoiceRefDto"))]
 #[serde(
     tag = "engine",
     rename_all = "camelCase",
@@ -492,7 +519,9 @@ pub enum TtsVoiceRef {
     },
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsCachePolicyDto"))]
 #[serde(rename_all = "camelCase")]
 pub enum TtsCachePolicy {
     #[default]
@@ -501,7 +530,9 @@ pub enum TtsCachePolicy {
     Bypass,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsSynthesisInput"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsSynthesisRequest {
     pub profile_id: String,
@@ -517,28 +548,33 @@ pub struct TtsSynthesisRequest {
     pub pitch: Option<f64>,
     #[serde(default)]
     pub accepted_mime_types: Vec<String>,
+    #[serde(default)]
     pub cache_policy: TtsCachePolicy,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsAudioArtifactDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsAudioArtifact {
     pub path: String,
     pub mime_type: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub duration_ms: Option<u64>,
     /// Present only for an actual provider request, never for a cache hit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub synthesis_ms: Option<u64>,
     #[serde(default)]
     pub timings: Vec<TtsTiming>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub cache_key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub playback_rate: Option<f64>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsTimingDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsTiming {
     pub start_utf16: u32,
@@ -547,18 +583,27 @@ pub struct TtsTiming {
     pub end_ms: u64,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "TtsVoiceDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct TtsVoice {
     pub id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub name: Option<String>,
     pub language: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub gender: Option<String>,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "TtsProviderCapabilitiesDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct TtsProviderCapabilities {
     pub voice_discovery: bool,
@@ -569,7 +614,6 @@ pub struct TtsProviderCapabilities {
     pub word_timings: bool,
     pub synthesis_rate: bool,
     pub synthesis_pitch: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_input_chars: Option<u32>,
     pub output_mime_types: Vec<String>,
 }

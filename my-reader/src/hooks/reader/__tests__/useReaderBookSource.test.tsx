@@ -3,11 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { applySidecarSyncCompleted } from "@/hooks/useSidecarSync"
 import {
   flushReaderProgress,
   scheduleReaderProgressSave,
 } from "@/lib/readerProgressPersistence"
-import { applySidecarSyncCompleted } from "@/hooks/useSidecarSync"
 import type { ReadingPositionCandidateDto } from "@/lib/tauri-api"
 import { useLibraryUiStore } from "@/stores/libraryUiStore"
 import { useReaderBookSource } from "../useReaderBookSource"
@@ -126,6 +126,7 @@ describe("useReaderBookSource", () => {
         {
           libraryId: "library",
           mode: "full",
+          readingPositions: [],
           pulled: 1,
           pushed: 0,
         },

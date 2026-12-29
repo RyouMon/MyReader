@@ -123,6 +123,16 @@ pub async fn close_database_file(path: &Path) -> Result<LibraryDatabaseRemoval, 
     Ok(LibraryDatabaseRemoval { lifecycle })
 }
 
+pub(crate) async fn close_library_store(
+    sidecar_root: &Path,
+) -> Result<LibraryDatabaseRemoval, CoreError> {
+    // Unlike opening a store, removal must never create a missing container.
+    let path = sidecar_root
+        .join(MYREADER_LIBRARY_DIR_NAME)
+        .join(MYREADER_LIBRARY_DB_FILE_NAME);
+    close_database_file(&path).await
+}
+
 pub async fn migrate_database_file(path: &Path) -> Result<(), CoreError> {
     open_database_file(path).await.map(|_| ())
 }

@@ -1,7 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 import { api } from "@/lib/tauri-api"
-import type { BookFileStateDto, FileStateRequestDto } from "@/lib/tauri-specta"
+import type {
+  BookFileStateDto_Serialize as BookFileStateDto,
+  FileStateRequestDto,
+} from "@/lib/tauri-specta"
 
 const BOOK_FILE_STATE_GC_TIME = 30 * 60 * 1000
 

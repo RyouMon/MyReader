@@ -1,13 +1,45 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import { Channel, invoke } from "@tauri-apps/api/core"
+import { type Channel, invoke } from "@tauri-apps/api/core"
 import { mockIPC } from "@tauri-apps/api/mocks"
-import type { LlmStreamEventDto } from "../tauri-specta"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { api, formatApiError } from "../tauri-api"
+import type { LlmStreamEventDto } from "../tauri-specta"
 
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tauri-apps/api/core")>()),
   invoke: vi.fn(),
 }))
+
+describe("generated command facade", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset())
+
+  it("unwraps ordinary results and keeps raw cancellation booleans", async () => {
+    vi.mocked(invoke)
+      .mockResolvedValueOnce("library")
+      .mockResolvedValueOnce(false)
+    await expect(api.getActiveLibraryId()).resolves.toBe("library")
+    await expect(api.cancelTtsSynthesis("request")).resolves.toBe(false)
+  })
+
+  it("preserves the structured failure and forwards command arguments", async () => {
+    const cause = { kind: "Database", message: "disk I/O error" }
+    vi.mocked(invoke).mockRejectedValueOnce(cause)
+    await expect(api.getBookDetail("library", 17)).rejects.toMatchObject({
+      ...cause,
+      cause,
+    })
+    expect(vi.mocked(invoke).mock.calls[0]?.slice(0, 2)).toEqual([
+      "get_book_detail",
+      { libraryId: "library", bookId: 17 },
+    ])
+  })
+
+  it("keeps diagnostics when IPC rejects before entering a command", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce("invalid command arguments")
+    await expect(api.getActiveLibraryId()).rejects.toThrow(
+      "invalid command arguments",
+    )
+  })
+})
 
 describe("formatApiError", () => {
   it("should preserve the error kind and message when a Tauri command fails", () => {
@@ -18,6 +50,33 @@ describe("formatApiError", () => {
       "Database: DATABASE_ERROR: disk I/O error",
     )
   })
+})
+
+it("preserves native analysis errors while suppressing progress after cancellation", async () => {
+  mockIPC(() => undefined)
+  const cause = { kind: "Config", message: "NARRATION_CANCELLED" }
+  vi.mocked(invoke)
+    .mockReset()
+    .mockRejectedValueOnce(cause)
+    .mockResolvedValueOnce(true)
+  const controller = new AbortController()
+  const onProgress = vi.fn()
+  const result = api.analyzeBookNarration(
+    "library",
+    [],
+    controller.signal,
+    onProgress,
+  )
+  const channel = (
+    vi.mocked(invoke).mock.calls[0]![1] as {
+      onProgress: Channel<LlmStreamEventDto>
+    }
+  ).onProgress
+  channel.onmessage({ kind: "started" })
+  controller.abort()
+  channel.onmessage({ kind: "text", delta: "late" })
+  await expect(result).rejects.toMatchObject({ ...cause, cause })
+  expect(onProgress).toHaveBeenCalledExactlyOnceWith({ kind: "started" })
 })
 
 it("keeps draft progress request-scoped and detaches it after the command settles", async () => {
@@ -82,7 +141,10 @@ it("cancels the matching native draft and ignores progress after cancellation", 
     onProgress: Channel<LlmStreamEventDto>
   }
   controller.abort()
-  expect(invoke).toHaveBeenLastCalledWith("cancel_tts_synthesis", { requestId })
+  expect(vi.mocked(invoke).mock.calls.slice(-1)[0]?.slice(0, 2)).toEqual([
+    "cancel_tts_synthesis",
+    { requestId },
+  ])
   channel.onmessage({ kind: "text", delta: "late" })
   expect(onProgress).not.toHaveBeenCalled()
   reject({ kind: "Config", message: "NARRATION_CANCELLED" })

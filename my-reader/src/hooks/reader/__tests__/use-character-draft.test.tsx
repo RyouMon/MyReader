@@ -1,9 +1,12 @@
-import { act, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, renderHook, waitFor } from "@testing-library/react"
 import type { PropsWithChildren } from "react"
 import { beforeEach, expect, it, vi } from "vitest"
 import { api } from "@/lib/tauri-api"
-import type { BookCharacterDto, LlmStreamEventDto } from "@/lib/tauri-specta"
+import type {
+  BookCharacterDto_Serialize as BookCharacterDto,
+  LlmStreamEventDto,
+} from "@/lib/tauri-specta"
 import { useCharacterDraft } from "../use-character-draft"
 
 vi.mock("@/lib/tauri-api", () => ({ api: { draftBookCharacters: vi.fn() } }))

@@ -1,5 +1,8 @@
 //! Shared backend for MyReader desktop and mobile applications.
 
+#[cfg(feature = "mobile-bindings")]
+uniffi::setup_scaffolding!();
+
 pub mod api;
 pub mod models;
 
@@ -16,7 +19,7 @@ mod sync;
 
 pub use error::{CoreError, TtsErrorKind};
 
-#[cfg(feature = "test-support")]
+#[cfg(any(test, feature = "test-support"))]
 pub mod test_support {
     pub use crate::database::{open_db, sqlite_file_url};
     pub use crate::sync::{document, persistence};

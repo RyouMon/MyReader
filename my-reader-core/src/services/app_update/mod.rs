@@ -23,8 +23,10 @@ pub struct UpdateTarget {
     pub package: String,
 }
 
-#[derive(Debug, Clone)]
-pub struct UpdateSnapshot {
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateSnapshot {
     pub current_version: String,
     pub auto_check: bool,
     pub auto_download: bool,
@@ -33,10 +35,12 @@ pub struct UpdateSnapshot {
     pub release_url: Option<String>,
     pub notes: Option<String>,
     pub asset_name: Option<String>,
-    pub downloaded_bytes: f64,
-    pub total_bytes: f64,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
     pub error: Option<String>,
 }
+
+pub use AppUpdateSnapshot as UpdateSnapshot;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SavedState {
@@ -116,7 +120,7 @@ impl AppUpdateService {
         self.state.lock().unwrap_or_else(|error| error.into_inner())
     }
 
-    pub fn snapshot(&self) -> UpdateSnapshot {
+    pub fn snapshot(&self) -> AppUpdateSnapshot {
         let state = self.state();
         self.snapshot_unlocked(&state)
     }
@@ -198,7 +202,7 @@ impl AppUpdateService {
         &self,
         auto_check: bool,
         auto_download: bool,
-    ) -> Result<UpdateSnapshot, CoreError> {
+    ) -> Result<AppUpdateSnapshot, CoreError> {
         let _operation = self.operation.lock().await;
         let previous = self.state().saved.clone();
         {
@@ -219,7 +223,7 @@ impl AppUpdateService {
         Ok(self.snapshot())
     }
 
-    pub async fn check(&self, manual: bool, now_ms: i64) -> Result<UpdateSnapshot, CoreError> {
+    pub async fn check(&self, manual: bool, now_ms: i64) -> Result<AppUpdateSnapshot, CoreError> {
         self.check_from(manual, now_ms, LATEST_RELEASE).await
     }
 
@@ -228,7 +232,7 @@ impl AppUpdateService {
         manual: bool,
         now_ms: i64,
         endpoint: &str,
-    ) -> Result<UpdateSnapshot, CoreError> {
+    ) -> Result<AppUpdateSnapshot, CoreError> {
         let Ok(_operation) = self.operation.try_lock() else {
             return Ok(self.snapshot());
         };
@@ -278,9 +282,9 @@ impl AppUpdateService {
         Ok(self.snapshot())
     }
 
-    fn snapshot_unlocked(&self, state: &State) -> UpdateSnapshot {
+    fn snapshot_unlocked(&self, state: &State) -> AppUpdateSnapshot {
         let release = state.saved.release.as_ref();
-        UpdateSnapshot {
+        AppUpdateSnapshot {
             current_version: self.current_version.clone(),
             auto_check: state.saved.auto_check,
             auto_download: state.saved.auto_download,
@@ -289,8 +293,8 @@ impl AppUpdateService {
             release_url: release.map(Release::page_url),
             notes: release.map(|r| r.notes.clone()),
             asset_name: release.map(|r| r.asset_name.clone()),
-            downloaded_bytes: state.downloaded_bytes as f64,
-            total_bytes: release.map_or(0., |r| r.size as f64),
+            downloaded_bytes: state.downloaded_bytes,
+            total_bytes: release.map_or(0, |r| r.size),
             error: state.error.clone(),
         }
     }
@@ -316,7 +320,7 @@ impl AppUpdateService {
         state.error = Some(code.into());
     }
 
-    pub async fn download(&self) -> Result<UpdateSnapshot, CoreError> {
+    pub async fn download(&self) -> Result<AppUpdateSnapshot, CoreError> {
         let Ok(_operation) = self.operation.try_lock() else {
             return Ok(self.snapshot());
         };

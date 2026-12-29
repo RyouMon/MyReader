@@ -123,7 +123,10 @@ export type EpubTtsSession = {
   setSpeed: (speed: number) => void
 }
 
-function finitePreference(value: number | null, fallback: number): number {
+function finitePreference(
+  value: number | null | undefined,
+  fallback: number,
+): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback
 }
 

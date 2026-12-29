@@ -1,5 +1,5 @@
 use super::*;
-use my_reader_core::api::llm::LlmService;
+use my_reader_core::{api::llm::LlmService, models::CharacterPassage};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

@@ -1,142 +1,29 @@
-//! Regenerates `src/lib/tauri-specta.ts` from the live command list. Keep the
-//! `collect_commands!` invocation here in lock-step with `lib::run()` — drift between
-//! the two leaves the TS bindings stale and silently strips commands from the frontend
-//! API surface on the next test run.
+use std::path::{Path, PathBuf};
+
+fn bindings_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/tauri-specta.ts")
+}
+
+fn export(path: &Path) {
+    my_reader_lib::specta_builder::<tauri::Wry>()
+        .export(specta_typescript::Typescript::default(), path)
+        .unwrap();
+}
 
 #[test]
+fn checked_in_bindings_should_match_runtime_commands_and_events() {
+    let temp = tempfile::tempdir().unwrap();
+    let generated = temp.path().join("tauri-specta.ts");
+    export(&generated);
+    let read = |path| std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+    assert!(
+        read(bindings_path()) == read(generated),
+        "Stale Tauri bindings. Run cargo test -p my-reader --test export_bindings -- --ignored"
+    );
+}
+
+#[test]
+#[ignore = "explicitly regenerate the checked-in bindings"]
 fn export_tauri_specta_typescript_bindings() {
-    tauri_specta::Builder::<tauri::Wry>::new()
-        .dangerously_cast_bigints_to_number()
-        .commands(tauri_specta::collect_commands![
-            my_reader_lib::commands::app_update::get_app_update::<tauri::Wry>,
-            my_reader_lib::commands::app_update::check_app_update::<tauri::Wry>,
-            my_reader_lib::commands::app_update::download_app_update::<tauri::Wry>,
-            my_reader_lib::commands::app_update::set_app_update_preferences::<tauri::Wry>,
-            my_reader_lib::commands::app_update::open_app_update_installer::<tauri::Wry>,
-            my_reader_lib::commands::library::list_libraries::<tauri::Wry>,
-            my_reader_lib::commands::source::list_data_sources,
-            my_reader_lib::commands::cloud_source::connect_cloud_source::<tauri::Wry>,
-            my_reader_lib::commands::cloud_source::add_s3_source::<tauri::Wry>,
-            my_reader_lib::commands::cloud_source::remote_list_folders::<tauri::Wry>,
-            my_reader_lib::commands::cloud_source::remote_create_folder::<tauri::Wry>,
-            my_reader_lib::commands::source::test_webdav_connection,
-            my_reader_lib::commands::library::add_library::<tauri::Wry>,
-            my_reader_lib::commands::library::create_myreader_library::<tauri::Wry>,
-            my_reader_lib::commands::library::create_default_myreader_library::<tauri::Wry>,
-            my_reader_lib::commands::library::open_myreader_library::<tauri::Wry>,
-            my_reader_lib::commands::library::create_remote_myreader_library::<tauri::Wry>,
-            my_reader_lib::commands::library::open_remote_myreader_library::<tauri::Wry>,
-            my_reader_lib::commands::library::add_webdav_library::<tauri::Wry>,
-            my_reader_lib::commands::library::add_onedrive_library::<tauri::Wry>,
-            my_reader_lib::commands::library::add_remote_library::<tauri::Wry>,
-            my_reader_lib::commands::library::refresh_library::<tauri::Wry>,
-            my_reader_lib::commands::library::refresh_webdav_library::<tauri::Wry>,
-            my_reader_lib::commands::library::refresh_onedrive_library::<tauri::Wry>,
-            my_reader_lib::commands::library::refresh_remote_library::<tauri::Wry>,
-            my_reader_lib::commands::source::add_local_data_source::<tauri::Wry>,
-            my_reader_lib::commands::source::add_webdav_data_source::<tauri::Wry>,
-            my_reader_lib::commands::library::remove_library::<tauri::Wry>,
-            my_reader_lib::commands::source::remove_data_source::<tauri::Wry>,
-            my_reader_lib::commands::library::switch_library::<tauri::Wry>,
-            my_reader_lib::commands::library::get_active_library_id,
-            my_reader_lib::commands::source::webdav_list_folders::<tauri::Wry>,
-            my_reader_lib::commands::source::onedrive_start_auth,
-            my_reader_lib::commands::source::add_onedrive_data_source::<tauri::Wry>,
-            my_reader_lib::commands::source::onedrive_list_folders::<tauri::Wry>,
-            my_reader_lib::commands::book::get_books::<tauri::Wry>,
-            my_reader_lib::commands::book::list_pending_book_uploads::<tauri::Wry>,
-            my_reader_lib::commands::book::has_local_only_books::<tauri::Wry>,
-            my_reader_lib::commands::book::get_books_page::<tauri::Wry>,
-            my_reader_lib::commands::book::query_catalog_books::<tauri::Wry>,
-            my_reader_lib::commands::book::get_catalog_navigation::<tauri::Wry>,
-            my_reader_lib::commands::book::get_book_detail::<tauri::Wry>,
-            my_reader_lib::commands::book::get_series_books::<tauri::Wry>,
-            my_reader_lib::commands::book::import_book::<tauri::Wry>,
-            my_reader_lib::commands::book::request_book_upload,
-            my_reader_lib::commands::book::update_book_metadata::<tauri::Wry>,
-            my_reader_lib::commands::book::delete_book::<tauri::Wry>,
-            my_reader_lib::commands::book_file::copy_book_file_path::<tauri::Wry>,
-            my_reader_lib::commands::book_file::reveal_book_file::<tauri::Wry>,
-            my_reader_lib::commands::book_file::save_book_file_as::<tauri::Wry>,
-            my_reader_lib::commands::reader_image::reader_image_action,
-            my_reader_lib::commands::book_reading_format::list_book_reading_formats::<tauri::Wry>,
-            my_reader_lib::commands::book_reading_format::set_book_reading_format::<tauri::Wry>,
-            my_reader_lib::commands::favorite::list_favorite_book_ids::<tauri::Wry>,
-            my_reader_lib::commands::favorite::add_favorite_book::<tauri::Wry>,
-            my_reader_lib::commands::favorite::remove_favorite_book::<tauri::Wry>,
-            my_reader_lib::commands::progress::get_reading_progress::<tauri::Wry>,
-            my_reader_lib::commands::progress::list_reading_progress::<tauri::Wry>,
-            my_reader_lib::commands::progress::set_reading_progress::<tauri::Wry>,
-            my_reader_lib::commands::progress::list_reading_position_candidates::<tauri::Wry>,
-            my_reader_lib::commands::reading_statistics::add_reading_session_interval::<tauri::Wry>,
-            my_reader_lib::commands::reading_statistics::get_reading_statistics::<tauri::Wry>,
-            my_reader_lib::commands::annotation::list_reader_annotations::<tauri::Wry>,
-            my_reader_lib::commands::annotation::add_reader_annotation::<tauri::Wry>,
-            my_reader_lib::commands::annotation::update_reader_annotation::<tauri::Wry>,
-            my_reader_lib::commands::annotation::delete_reader_annotation::<tauri::Wry>,
-            my_reader_lib::commands::bookmark::list_reader_bookmarks::<tauri::Wry>,
-            my_reader_lib::commands::bookmark::add_reader_bookmark::<tauri::Wry>,
-            my_reader_lib::commands::bookmark::delete_reader_bookmark::<tauri::Wry>,
-            my_reader_lib::commands::reader::get_reader_ui_preferences,
-            my_reader_lib::commands::reader::set_reader_ui_preferences::<tauri::Wry>,
-            my_reader_lib::commands::reader::prepare_book_source::<tauri::Wry>,
-            my_reader_lib::commands::reader::write_epub_readium_manifest,
-            my_reader_lib::commands::reader::set_reader_traffic_lights_visible::<tauri::Wry>,
-            my_reader_lib::commands::reader::close_book_streamer,
-            my_reader_lib::commands::tts::get_tts_config::<tauri::Wry>,
-            my_reader_lib::commands::tts::get_tts_credential::<tauri::Wry>,
-            my_reader_lib::commands::tts::get_tts_change_usage::<tauri::Wry>,
-            my_reader_lib::commands::tts::save_tts_provider::<tauri::Wry>,
-            my_reader_lib::commands::llm::get_llm_config::<tauri::Wry>,
-            my_reader_lib::commands::llm::get_llm_credential::<tauri::Wry>,
-            my_reader_lib::commands::llm::save_llm_provider::<tauri::Wry>,
-            my_reader_lib::commands::llm::upsert_llm_profile::<tauri::Wry>,
-            my_reader_lib::commands::llm::remove_llm_profile::<tauri::Wry>,
-            my_reader_lib::commands::llm::select_llm_profile::<tauri::Wry>,
-            my_reader_lib::commands::llm::list_llm_models::<tauri::Wry>,
-            my_reader_lib::commands::llm::probe_llm_profile::<tauri::Wry>,
-            my_reader_lib::commands::narration::get_book_narration::<tauri::Wry>,
-            my_reader_lib::commands::narration::save_book_narration::<tauri::Wry>,
-            my_reader_lib::commands::narration::cancel_book_narration::<tauri::Wry>,
-            my_reader_lib::commands::narration::import_book_characters::<tauri::Wry>,
-            my_reader_lib::commands::narration::search_book_character_sources::<tauri::Wry>,
-            my_reader_lib::commands::narration::draft_book_characters::<tauri::Wry>,
-            my_reader_lib::commands::narration::auto_cast_book_characters::<tauri::Wry>,
-            my_reader_lib::commands::narration::prepare_book_narration::<tauri::Wry>,
-            my_reader_lib::commands::narration::analyze_book_narration::<tauri::Wry>,
-            my_reader_lib::commands::narration::get_book_reading_plan::<tauri::Wry>,
-            my_reader_lib::commands::narration::clear_book_reading_plan::<tauri::Wry>,
-            my_reader_lib::commands::narration::reassign_book_reading_plan_entry::<tauri::Wry>,
-            my_reader_lib::commands::narration::preview_book_narration_merge::<tauri::Wry>,
-            my_reader_lib::commands::narration::merge_book_narration::<tauri::Wry>,
-            my_reader_lib::commands::tts::list_qwen_tts_models::<tauri::Wry>,
-            my_reader_lib::commands::tts::discover_qwen_tts_voices::<tauri::Wry>,
-            my_reader_lib::commands::tts::upsert_tts_profile::<tauri::Wry>,
-            my_reader_lib::commands::tts::remove_tts_profile::<tauri::Wry>,
-            my_reader_lib::commands::tts::set_tts_default_engine::<tauri::Wry>,
-            my_reader_lib::commands::tts::set_tts_playback_preferences::<tauri::Wry>,
-            my_reader_lib::commands::tts::set_tts_voice_for_language::<tauri::Wry>,
-            my_reader_lib::commands::tts::set_tts_archetype_voice::<tauri::Wry>,
-            my_reader_lib::commands::tts::get_tts_provider_capabilities::<tauri::Wry>,
-            my_reader_lib::commands::tts::probe_tts_provider::<tauri::Wry>,
-            my_reader_lib::commands::tts::test_tts_provider::<tauri::Wry>,
-            my_reader_lib::commands::tts::discover_tts_models::<tauri::Wry>,
-            my_reader_lib::commands::tts::discover_tts_voices::<tauri::Wry>,
-            my_reader_lib::commands::tts::list_tts_voices::<tauri::Wry>,
-            my_reader_lib::commands::tts::synthesize_tts::<tauri::Wry>,
-            my_reader_lib::commands::tts::synthesize_tts_request::<tauri::Wry>,
-            my_reader_lib::commands::tts::cancel_tts_synthesis,
-            my_reader_lib::commands::sync::sync_db_for_library::<tauri::Wry>,
-            my_reader_lib::commands::sync::notify_sidecar_network_reconnected,
-            my_reader_lib::commands::download::check_book_file_state::<tauri::Wry>,
-            my_reader_lib::commands::download::check_book_file_states::<tauri::Wry>,
-            my_reader_lib::commands::download::download_book_file::<tauri::Wry>,
-            my_reader_lib::commands::download::delete_local_book_file::<tauri::Wry>,
-            my_reader_lib::commands::download::cancel_book_download::<tauri::Wry>,
-        ])
-        .export(
-            specta_typescript::Typescript::default(),
-            "../src/lib/tauri-specta.ts",
-        )
-        .unwrap();
+    export(&bindings_path());
 }

@@ -5,12 +5,16 @@ edition.workspace = true
 
 [features]
 test-support = []
+mobile-bindings = ["dep:uniffi"]
+desktop-bindings = ["dep:specta"]
 
 [[example]]
 name = "executor_baseline"
 required-features = ["test-support"]
 
 [dependencies]
+specta = { workspace = true, optional = true }
+uniffi = { workspace = true, optional = true, features = ["tokio"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 chardetng = "0.1"
 encoding_rs = "0.8"

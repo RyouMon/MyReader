@@ -27,20 +27,9 @@ const MAX_REMOTE_OBJECT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_REMOTE_OBJECTS_PER_SYNC: usize = 10_000;
 const COMPACTION_OBJECT_COUNT_THRESHOLD: usize = 256;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SyncMode {
-    PushOnly,
-    Full,
-}
+pub use crate::models::{SidecarSyncMode as SyncMode, SidecarSyncReport as SyncReport};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SyncReport {
-    pub reading_positions: Vec<crate::models::SyncedReadingPosition>,
-    pub pushed: usize,
-    pub pulled: usize,
-}
-
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncStage {

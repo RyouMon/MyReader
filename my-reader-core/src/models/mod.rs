@@ -17,12 +17,12 @@ pub use tts_usage::{TtsModelVoices, TtsSelectionUsage};
 
 pub use app_config::{
     is_remote_library_source_type, AppConfig, AppPreferences, DataSource, Library, LibraryType,
-    SecurityScopedBookmark, APP_CONFIG_SCHEMA_VERSION,
+    SecurityScopedBookmark, UnsupportedLibraryType, APP_CONFIG_SCHEMA_VERSION,
 };
 pub use catalog::{
-    BookContent, BookDetail, BookEntry, BookFormat, BookIdentifier, BookSummary, CatalogCover,
-    CatalogFacet, CatalogNavigation, CatalogQuery, FormatSize, ImportBookRequest, PaginatedBooks,
-    ReadingFormatPolicy, UpdateBookMetadataRequest,
+    BookContent, BookDetail, BookEntry, BookFilePathRequest, BookFormat, BookIdentifier,
+    BookSummary, CatalogCover, CatalogFacet, CatalogNavigation, CatalogQuery, FormatSize,
+    ImportBookRequest, PaginatedBooks, ReadingFormatPolicy, UpdateBookMetadataRequest,
 };
 pub use content::{
     BookCoverThumbnailCache, BookCoverThumbnailCachePatch, DownloadedFile, FileDigest, FileState,

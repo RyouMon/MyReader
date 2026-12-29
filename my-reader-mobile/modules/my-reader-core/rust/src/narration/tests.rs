@@ -119,8 +119,10 @@ fn ffi_rejects_unknown_voice_engines_and_keeps_import_provenance() {
             url: "https://en.wikipedia.org/wiki/Cast".into(),
         },
     };
-    let dto: CharacterImportCandidate = candidate.into();
-    let restored: core::CharacterImportCandidate = dto.try_into().unwrap();
+    // Exercise the actual UniFFI wire format, including the nested Core record.
+    use uniffi::{Lift, Lower};
+    let wire = <CharacterImportCandidate as Lower<crate::UniFfiTag>>::lower(candidate);
+    let restored = <CharacterImportCandidate as Lift<crate::UniFfiTag>>::try_lift(wire).unwrap();
     assert_eq!(restored.source.url, "https://en.wikipedia.org/wiki/Cast");
     assert_eq!(restored.nicknames, ["A"]);
     let request: CharacterImportRequest = core::CharacterImportRequest {
