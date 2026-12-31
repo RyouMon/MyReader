@@ -17,27 +17,36 @@ const release = workflow("release")
 test("only release PRs into main can build or promote; no tag or manual entry point", () => {
   assert.deepEqual(Object.keys(release.on), ["pull_request"])
   assert.deepEqual(release.on.pull_request.branches, ["main"])
-  for (const name of ["verify", "stage"]) {
-    assert.match(
-      release.jobs[name].if,
-      /startsWith\(github.head_ref, 'release\/'\)/,
-    )
-    assert.match(
-      release.jobs[name].if,
-      /head.repo.full_name == github.repository/,
-    )
+  // In Gitea, jobs with needs are queued before their if is evaluated.
+  // Non-release PRs must be able to skip the entire graph at creation.
+  assert.deepEqual(Object.keys(release.jobs).sort(), ["candidate", "promote"])
+  for (const [name, job] of Object.entries(release.jobs)) {
+    assert.equal(job.needs, undefined)
+    assert.equal(job.uses, `./.gitea/workflows/release-${name}.yml`)
+    assert.deepEqual(Object.keys(workflow(`release-${name}`).on), [
+      "workflow_call",
+    ])
+    assert.match(job.if, /startsWith\(github.head_ref, 'release\/'\)/)
+    assert.match(job.if, /head.repo.full_name == github.repository/)
   }
+  assert.match(release.jobs.candidate.if, /github.event.action != 'closed'/)
   assert.match(
-    release.jobs.stage.if,
+    release.jobs.promote.if,
     /github.event.action == 'closed' && github.event.pull_request.merged/,
   )
-  assert.equal(release.jobs["submit-ios"].needs, "stage")
-  assert.deepEqual(release.jobs.publish.needs, ["stage", "submit-ios"])
+  const candidate = workflow("release-candidate").jobs
+  const promote = workflow("release-promote").jobs
+  assert.equal(candidate.windows.needs, "verify")
+  assert.equal(candidate.windows.uses, "./.gitea/workflows/desktop-build.yml")
+  assert.equal(promote["submit-ios"].needs, "stage")
+  assert.deepEqual(promote.publish.needs, ["stage", "submit-ios"])
   assert.ok(
-    !Object.values(release.jobs).some((j) => j.uses?.includes("mobile-build")),
+    !Object.values({ ...candidate, ...promote }).some((j) =>
+      j.uses?.includes("mobile-build"),
+    ),
   )
   assert.equal(workflow("desktop-build").jobs.windows["runs-on"], "windows-11")
-  const steps = release.jobs.publish.steps
+  const steps = promote.publish.steps
   const publish = steps.findIndex((step) =>
     step.run?.includes("publish.mjs publish"),
   )
@@ -46,13 +55,20 @@ test("only release PRs into main can build or promote; no tag or manual entry po
   )
   assert.ok(publish >= 0 && schedule > publish)
   assert.equal(steps[schedule]["continue-on-error"], true)
-  for (const name of ["quality", "release", "mobile-build", "desktop-build"]) {
+  for (const name of [
+    "quality",
+    "release",
+    "release-candidate",
+    "release-promote",
+    "mobile-build",
+    "desktop-build",
+  ]) {
     assert.doesNotMatch(
       JSON.stringify(workflow(name).jobs),
       /test:e2e|advisory\.sh|simulator\.tar|build:e2e|workflow.*-e2e\.yml/,
     )
   }
-  const verifyRun = release.jobs.verify.steps.find((s) =>
+  const verifyRun = candidate.verify.steps.find((s) =>
     s.run?.includes("CHANGELOG.md"),
   )?.run
   assert.match(verifyRun, /CHANGELOG\.md/)

@@ -1,0 +1,91 @@
+name: Promote release
+
+on:
+  workflow_call:
+    secrets:
+      EXPO_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    name: Verify merged candidate and stage public installers
+    runs-on: mbpm5m
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    env:
+      GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    outputs:
+      tag: ${{ steps.verify.outputs.tag }}
+      candidate: ${{ steps.verify.outputs.candidate }}
+      ipa: ${{ steps.verify.outputs.ipa }}
+      public_assets: ${{ steps.verify.outputs.public_assets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - name: Bind PR, merged tree, required checks and verified bytes
+        id: verify
+        run: node scripts/release/finalize-candidate.mjs
+
+  submit-ios:
+    name: Submit the verified IPA to TestFlight
+    needs: stage
+    runs-on: mbpm5m
+    permissions:
+      contents: write
+    env:
+      GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      CANDIDATE: ${{ needs.stage.outputs.candidate }}
+      EXPECTED: ${{ needs.stage.outputs.ipa }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - name: Check for a previous submission of the same IPA
+        id: prior
+        run: node scripts/release/publish.mjs prepare
+      - name: Resolve Expo project plugins only for a new submission
+        if: steps.prior.outputs.submitted != 'true'
+        run: HUSKY=0 pnpm install --frozen-lockfile --prefer-offline
+      - name: Submit the same binary and record Apple's accepted submission
+        if: steps.prior.outputs.submitted != 'true'
+        working-directory: my-reader-mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_INTERNAL_GROUP || 'Team (Expo)' }}
+        run: |
+          npx --yes eas-cli@27.11.0 submit --platform ios --profile production --path "$RUNNER_TEMP/MyReader.ipa" --groups "$TESTFLIGHT_GROUP" --non-interactive --wait
+          node ../scripts/release/publish.mjs submitted
+
+  publish:
+    name: Publish at the merge commit
+    needs: [stage, submit-ios]
+    runs-on: mbpm5m
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    env:
+      GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EXPECTED: ${{ needs.stage.outputs.public_assets }}
+      TAG: ${{ needs.stage.outputs.tag }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      CANDIDATE: ${{ needs.stage.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - name: Check staged bytes and publish the final tag
+        run: node scripts/release/publish.mjs publish
+      - name: Schedule independent checks of the published tag
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node scripts/release/post-release.mjs dispatch
