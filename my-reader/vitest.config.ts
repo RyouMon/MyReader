@@ -39,7 +39,6 @@ export default defineConfig({
         "src/routeTree.gen.ts",
         "src/lib/tauri-specta.ts",
         "**/*.generated.*",
-        "src/main.tsx",
         "**/*.d.ts",
         "**/*.config.*",
       ],

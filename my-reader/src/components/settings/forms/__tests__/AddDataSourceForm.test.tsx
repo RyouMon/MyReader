@@ -6,8 +6,10 @@ import { AddDataSourceForm } from "../AddDataSourcePanel"
 
 const onedriveStartAuth = vi.hoisted(() => vi.fn())
 
+const connection = vi.hoisted(() => ({ isTauri: vi.fn(), test: vi.fn() }))
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: connection.isTauri }))
 vi.mock("@/hooks/queries/useDataSourcesQuery", () => ({
-  useDataSourceMutations: () => ({ testConnection: vi.fn() }),
+  useDataSourceMutations: () => ({ testConnection: connection.test }),
 }))
 
 vi.mock("@/lib/tauri-api", () => ({
@@ -59,6 +61,52 @@ describe("AddDataSourceForm", () => {
         sessionToken: "session",
       }),
     )
+  })
+
+  it("tests a saved WebDAV endpoint with its edited port, path and stored credentials", async () => {
+    const create = vi.fn()
+    const initialSource = {
+      type: "webdav" as const,
+      id: "dav",
+      name: "Archive",
+      enabled: true,
+      endpoint: "https://example.org:8443/dav/books/",
+      username: "reader",
+      hasPassword: true,
+      rootPath: null,
+    }
+    render(
+      <AddDataSourceForm
+        type="webdav"
+        initialSource={initialSource}
+        onCreateDataSource={create}
+      />,
+    )
+    expect(screen.getByLabelText("服务器地址")).toHaveValue(
+      "https://example.org/dav/books/",
+    )
+    const port = screen.getByLabelText("端口")
+    expect(port).toHaveValue("8443")
+    const test = screen.getByRole("button", { name: "测试连接" })
+    connection.isTauri.mockReturnValue(false)
+    fireEvent.click(test)
+    expect(await screen.findByText("仅桌面端支持测试连接")).toBeInTheDocument()
+    expect(connection.test).not.toHaveBeenCalled()
+    connection.isTauri.mockReturnValue(true)
+    connection.test.mockResolvedValue({ ok: true })
+    fireEvent.change(port, { target: { value: "9443" } })
+    fireEvent.click(test)
+    expect(await screen.findByText(/连接成功/)).toBeInTheDocument()
+    expect(connection.test).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "dav",
+        endpoint: "https://example.org:9443/dav/books/",
+        username: "reader",
+        password: "",
+        hasPassword: true,
+      }),
+    )
+    expect(create).not.toHaveBeenCalled()
   })
 
   it("should keep the WebDAV path in the server address", async () => {

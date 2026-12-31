@@ -315,7 +315,7 @@ export class PdfNavigator {
               ? dest
               : null
         const ref = resolved?.[0]
-        if (!ref) return null
+        if (ref == null) return null
         if (typeof ref === "number" && Number.isFinite(ref)) {
           return Math.max(1, Math.min(this._totalPages, Math.floor(ref) + 1))
         }

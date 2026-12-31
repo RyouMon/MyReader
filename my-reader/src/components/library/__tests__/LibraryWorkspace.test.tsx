@@ -21,6 +21,12 @@ const mocks = vi.hoisted(() => ({
   favorites: vi.fn(),
   special: vi.fn(),
   deleteBook: vi.fn(),
+  isTauri: vi.fn(),
+  onDragDropEvent: vi.fn(),
+  open: vi.fn(),
+  importBook: vi.fn(),
+  syncDbForLibrary: vi.fn(),
+  toastInfo: vi.fn(),
   toastError: vi.fn(),
   refresh: vi.fn(),
   refetchFavorites: vi.fn(),
@@ -46,9 +52,24 @@ vi.mock("@/hooks/queries/useCatalogNavigation", () => ({
     refetch: vi.fn(),
   }),
 }))
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }))
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isTauri: mocks.isTauri,
+}))
+vi.mock("@tauri-apps/api/window", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getCurrentWindow: () => ({ onDragDropEvent: mocks.onDragDropEvent }),
+}))
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.open }))
+vi.mock("sonner", () => ({
+  toast: { error: mocks.toastError, info: mocks.toastInfo },
+}))
 vi.mock("@/lib/tauri-api", () => ({
-  api: { deleteBook: mocks.deleteBook },
+  api: {
+    deleteBook: mocks.deleteBook,
+    importBook: mocks.importBook,
+    syncDbForLibrary: mocks.syncDbForLibrary,
+  },
   formatApiError: String,
 }))
 vi.mock("@/hooks/queries/useLibrariesQuery", async (importOriginal) => ({
@@ -142,10 +163,10 @@ function collectionResult(title: string, refresh = mocks.refresh) {
   }
 }
 
-function renderWorkspace(activeBookId: string | null = null) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+function renderWorkspace(
+  activeBookId: string | null = null,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <LibraryWorkspace
       activeBookId={activeBookId}
@@ -166,6 +187,7 @@ function renderWorkspace(activeBookId: string | null = null) {
 describe("LibraryWorkspace", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.isTauri.mockReturnValue(false)
     mocks.canGoBack.mockReturnValue(false)
     mocks.locationSearch = {}
     mocks.windowSizeClass.mockReturnValue("large")
@@ -187,6 +209,82 @@ describe("LibraryWorkspace", () => {
       librarySortBy: "title",
     })
     useAppUiStore.setState({ detailFullScreen: false, libraryViewMode: "grid" })
+  })
+
+  it("imports supported drops, counts only immediate additions and detaches the listener", async () => {
+    const client = new QueryClient()
+    const libraries = [
+      { id: "lib-1", bookCount: 1 },
+      { id: "lib-2", bookCount: 5 },
+    ]
+    client.setQueryData(["libraries"], libraries)
+    const unlisten = vi.fn()
+    mocks.isTauri.mockReturnValue(true)
+    mocks.onDragDropEvent.mockResolvedValue(unlisten)
+    mocks.importBook
+      .mockResolvedValueOnce({ queued: false })
+      .mockResolvedValueOnce({ queued: true })
+    const { unmount } = renderWorkspace(null, client)
+    const listener = mocks.onDragDropEvent.mock.calls[0][0]
+    const drag = (type: string, paths: string[] = []) =>
+      act(() => {
+        listener({ payload: { type, paths } })
+      })
+
+    drag("enter")
+    expect(screen.getByText(i18n.t("library.importBook"))).toBeVisible()
+    drag("leave")
+    expect(screen.queryByText(i18n.t("library.importBook"))).toBeNull()
+    drag("drop", ["a.PDF", "notes.exe", "b.epub"])
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce())
+    expect(mocks.importBook.mock.calls.map(([id, path]) => [id, path])).toEqual(
+      [
+        ["lib-1", "a.PDF"],
+        ["lib-1", "b.epub"],
+      ],
+    )
+    expect(client.getQueryData(["libraries"])).toEqual([
+      { id: "lib-1", bookCount: 2 },
+      libraries[1],
+    ])
+    expect(mocks.toastInfo).toHaveBeenCalledWith(i18n.t("library.importQueued"))
+    unmount()
+    expect(unlisten).toHaveBeenCalled()
+    drag("drop", ["late.pdf"])
+    expect(mocks.importBook).toHaveBeenCalledTimes(2)
+  })
+
+  it("routes native menu actions and recovers from cancelled or failed imports", async () => {
+    const { APP_MENU_ACTION_DOM_EVENT } = await import("@/lib/settingsWindow")
+    const menu = async (detail: string) =>
+      act(async () => {
+        window.dispatchEvent(
+          new CustomEvent(APP_MENU_ACTION_DOM_EVENT, { detail }),
+        )
+      })
+    renderWorkspace()
+    await menu("search")
+    expect(screen.getByRole("combobox")).toHaveFocus()
+    await menu("sync")
+    expect(mocks.syncDbForLibrary).toHaveBeenCalledWith("lib-1")
+    mocks.open.mockResolvedValueOnce(null)
+    await menu("import")
+    expect(mocks.importBook).not.toHaveBeenCalled()
+    mocks.open.mockResolvedValueOnce(["", "bad.pdf"])
+    mocks.importBook.mockRejectedValueOnce(new Error("corrupt"))
+    await menu("import")
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      i18n.t("library.importFailed"),
+      expect.objectContaining({
+        description: expect.stringContaining("corrupt"),
+      }),
+    )
+    expect(mocks.refresh).not.toHaveBeenCalled()
+    mocks.open.mockResolvedValueOnce("retry.epub")
+    mocks.importBook.mockResolvedValueOnce({ queued: false })
+    await menu("import")
+    expect(mocks.importBook).toHaveBeenCalledTimes(2)
+    expect(mocks.refresh).toHaveBeenCalledOnce()
   })
 
   it("connects search, view mode and sorting from the window title bar", async () => {

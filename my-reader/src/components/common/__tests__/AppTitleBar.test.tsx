@@ -14,6 +14,7 @@ const win = vi.hoisted(() => ({
   toggleMaximize: vi.fn(async () => {}),
   isMaximized: vi.fn(async () => false),
   isFocused: vi.fn(async () => true),
+  isFullscreen: vi.fn(async () => false),
   unlistenFocus: vi.fn(),
   onFocusChanged: vi.fn(
     async (_listener: (event: { payload: boolean }) => void) => vi.fn(),
@@ -69,6 +70,19 @@ describe("AppTitleBar", () => {
 
     expect(screen.getAllByRole("button")).toHaveLength(1)
     expect(screen.queryByRole("button", { name: "reader.close" })).toBeNull()
+  })
+
+  it("stops tracking macOS fullscreen changes when the title bar closes", async () => {
+    platform.isMacPlatform.mockReturnValue(true)
+    const unlisten = vi.fn()
+    win.onResized.mockResolvedValueOnce(unlisten)
+    const { unmount } = renderTitleBar()
+    await waitFor(() => expect(win.isFullscreen).toHaveBeenCalledOnce())
+    win.isFullscreen.mockResolvedValueOnce(true)
+    await act(async () => win.onResized.mock.calls[0][0]())
+    expect(win.isFullscreen).toHaveBeenCalledTimes(2)
+    unmount()
+    expect(unlisten).toHaveBeenCalledOnce()
   })
 
   it("places the Windows sidebar toggle first and connects the trailing window controls", async () => {

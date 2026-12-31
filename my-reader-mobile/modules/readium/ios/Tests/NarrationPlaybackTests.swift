@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MediaPlayer
 @testable import ReadiumNavigator
 import ReadiumShared
 import Testing
@@ -207,6 +208,98 @@ extension ReaderWindowTests {
     #expect(player.delegate == nil)
   }
 
+  @Test(.timeLimit(.minutes(1)))
+  @MainActor
+  func resume_reuses_the_current_segment_and_skips_elapsed_highlights() async throws {
+    let url = try narrationAudioFixture()
+    defer { try? FileManager.default.removeItem(at: url) }
+    let text = "One. Two words."
+    var players: [NarrationTestAudioPlayer] = []
+    var requests: [RemoteTtsSynthesisRequest] = []
+    let requested = XCTestExpectation(description: "Audio requested")
+    let engine = RemoteTTSEngine(
+      profileId: "provider", voiceId: "voice", speed: 1, pitch: 1,
+      onRequest: { requests.append($0); requested.fulfill() },
+      onCancel: { _ in }, onBuffering: { _, _ in },
+      makeAudioPlayer: { url in
+        let player = try NarrationTestAudioPlayer(contentsOf: url)
+        players.append(player)
+        return player
+      })
+    defer { engine.cancelAll() }
+    let initial = Task { await engine.speak(text: text, language: "en", onSpeakRange: { _ in }) }
+    try #require(await XCTWaiter.fulfillment(of: [requested], timeout: 5) == .completed)
+    let first = TtsPlaybackSegmentRecord()
+    first.text = "One. "; first.endUtf16 = 5; first.path = url.path
+    let second = TtsPlaybackSegmentRecord()
+    second.text = "Two words."; second.startUtf16 = 5; second.endUtf16 = text.utf16.count
+    second.path = url.path
+    let elapsed = TtsTimingRecord()
+    elapsed.startUtf16 = 0; elapsed.endUtf16 = 3; elapsed.startMs = 0; elapsed.endMs = 10
+    let remaining = TtsTimingRecord()
+    remaining.startUtf16 = 4; remaining.endUtf16 = 9; remaining.startMs = 30; remaining.endMs = 80
+    second.timings = [elapsed, remaining]
+    let completion = TtsSynthesisCompletionRecord()
+    completion.requestId = requests[0].requestId
+    completion.segments = [first, second]
+    engine.complete(completion)
+    try #require(players.count == 1)
+    players[0].delegate?.audioPlayerDidFinishPlaying?(players[0], successfully: true)
+    try #require(players.count == 2)
+    players[1].currentTime = 0.04
+    engine.markPausing()
+    initial.cancel()
+    _ = await initial.value
+    engine.setPrefetchWindow([])
+
+    var highlights: [String] = []
+    let highlighted = XCTestExpectation(description: "Remaining word highlighted")
+    let resumed = Task {
+      await engine.speak(text: text, language: "en") { range in
+        let spoken = String(text[range])
+        highlights.append(spoken)
+        if spoken == "words" { highlighted.fulfill() }
+      }
+    }
+    try #require(await XCTWaiter.fulfillment(of: [highlighted], timeout: 5) == .completed)
+    #expect(requests.count == 1)
+    try #require(players.count == 3)
+    #expect(abs(players[2].currentTime - 0.04) < 0.001)
+    #expect(highlights == ["Two words.", "words"])
+    players[2].delegate?.audioPlayerDidFinishPlaying?(players[2], successfully: true)
+    if case let .failure(error) = await resumed.value { Issue.record("Resume failed: \(error)") }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  @MainActor
+  func changing_utterances_releases_paused_requests_and_cancels_active_synthesis() async throws {
+    var requests: [RemoteTtsSynthesisRequest] = []
+    var cancelled: [String] = []
+    let first = XCTestExpectation(description: "First request")
+    let second = XCTestExpectation(description: "Replacement request")
+    let engine = RemoteTTSEngine(
+      profileId: "narration", voiceId: "narration", speed: 1, pitch: 1,
+      onRequest: {
+        requests.append($0)
+        if requests.count == 1 { first.fulfill() } else { second.fulfill() }
+      },
+      onCancel: { cancelled += $0 }, onBuffering: { _, _ in })
+    defer { engine.cancelAll() }
+    let initial = Task { await engine.speak(text: "First.", language: "en", onSpeakRange: { _ in }) }
+    try #require(await XCTWaiter.fulfillment(of: [first], timeout: 5) == .completed)
+    engine.markPausing()
+    initial.cancel()
+    _ = await initial.value
+    #expect(cancelled.isEmpty)
+
+    let replacement = Task { await engine.speak(text: "Second.", language: "en", onSpeakRange: { _ in }) }
+    try #require(await XCTWaiter.fulfillment(of: [second], timeout: 5) == .completed)
+    #expect(cancelled == [requests[0].requestId])
+    replacement.cancel()
+    _ = await replacement.value
+    #expect(cancelled == requests.map(\.requestId))
+  }
+
   private func narrationAudioFixture() throws -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("narration-\(UUID().uuidString).wav")
     let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
@@ -300,7 +393,7 @@ extension ReaderWindowTests {
     let start = Locator(href: href, mediaType: .xhtml)
     let html = Data("<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><p>First speaker.</p><p>Second speaker.</p></body></html>".utf8)
     let publication = Publication(
-      manifest: Manifest(metadata: Metadata(languages: ["en"]), readingOrder: [Link(href: href.string, mediaType: .xhtml)]),
+      manifest: Manifest(metadata: Metadata(title: "Example", languages: ["en"], authors: [Contributor(name: "Author")]), readingOrder: [Link(href: href.string, mediaType: .xhtml)]),
       container: SingleResourceContainer(resource: DataResource(data: html), at: href),
       servicesBuilder: .init(
         content: DefaultContentService.makeFactory(resourceContentIteratorFactories: [HTMLResourceContentIterator.Factory()]),
@@ -314,11 +407,13 @@ extension ReaderWindowTests {
     let requested = XCTestExpectation(description: "First paragraph requested")
     let paused = XCTestExpectation(description: "First paragraph paused")
     let followed = XCTestExpectation(description: "Paused next paragraph followed without audio")
+    let returned = XCTestExpectation(description: "Previous paragraph selected while paused")
+    var navigatingBack = false
     let controller = try #require(EPUBTtsController(
       publication: publication, navigator: reader.epubNavigator, config: config,
       onStateChange: { payload in
         if payload["state"] as? String == "paused", payload["utterance"] as? String == "First speaker." {
-          paused.fulfill()
+          if navigatingBack { returned.fulfill() } else { paused.fulfill() }
         }
       },
       onSynthesisRequest: { payload in
@@ -335,9 +430,20 @@ extension ReaderWindowTests {
     try #require(await XCTWaiter.fulfillment(of: [requested], timeout: 15) == .completed)
     controller.pause()
     try #require(await XCTWaiter.fulfillment(of: [paused], timeout: 5) == .completed)
+    let center = MPNowPlayingInfoCenter.default()
+    #expect(center.nowPlayingInfo?[MPMediaItemPropertyArtist] as? String == "Author")
+    #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
     controller.next()
     #expect(await XCTWaiter.fulfillment(of: [followed], timeout: 5) == .completed)
     #expect(controller.playbackLocator?.text.highlight == "Second speaker.")
+    navigatingBack = true
+    controller.previous()
+    try #require(await XCTWaiter.fulfillment(of: [returned], timeout: 5) == .completed)
+    #expect(controller.playbackLocator?.text.highlight == "First speaker.")
+    controller.play()
+    #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1)
+    controller.stop()
+    #expect(center.nowPlayingInfo == nil)
   }
 
   @Test

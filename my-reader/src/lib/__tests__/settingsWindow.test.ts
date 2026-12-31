@@ -1,14 +1,20 @@
 import { renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, expect, it, vi } from "vitest"
 import readerCapability from "../../../src-tauri/capabilities/reader.json"
-import { useSettingsWindowNavigation } from "@/hooks/useSettingsWindowNavigation"
-import { openTtsProviderSettings } from "../settingsWindow"
+import {
+  useAppMenuActionNavigation,
+  useSettingsWindowNavigation,
+} from "@/hooks/useSettingsWindowNavigation"
+import {
+  APP_MENU_ACTION_DOM_EVENT,
+  openTtsProviderSettings,
+} from "../settingsWindow"
 
 const mocks = vi.hoisted(() => ({
   getByLabel: vi.fn(),
   navigate: vi.fn(),
   unlisten: vi.fn(),
-  listener: undefined as (() => void) | undefined,
+  listener: undefined as ((event?: { payload: string }) => void) | undefined,
 }))
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }))
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
@@ -69,4 +75,23 @@ it("surfaces a missing main window instead of opening management in the reader",
   await expect(openTtsProviderSettings()).rejects.toThrow(
     "MAIN_WINDOW_NOT_FOUND",
   )
+})
+
+it("routes native settings to the router and forwards other actions only while mounted", async () => {
+  const actions: string[] = []
+  const collect = (event: Event) =>
+    actions.push((event as CustomEvent<string>).detail)
+  window.addEventListener(APP_MENU_ACTION_DOM_EVENT, collect)
+  try {
+    const { unmount } = renderHook(useAppMenuActionNavigation)
+    mocks.listener?.({ payload: "settings" })
+    mocks.listener?.({ payload: "search" })
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/settings" })
+    unmount()
+    mocks.listener?.({ payload: "import" })
+    expect(actions).toEqual(["search"])
+    await waitFor(() => expect(mocks.unlisten).toHaveBeenCalledOnce())
+  } finally {
+    window.removeEventListener(APP_MENU_ACTION_DOM_EVENT, collect)
+  }
 })
