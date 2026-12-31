@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use futures::AsyncReadExt;
 use my_reader_core::api::content::{DownloadCancellation, DownloadCoordinator};
+use my_reader_core::api::library::LibraryService as CoreLibraryService;
 use my_reader_core::models::{DownloadTaskRequest, FileLocalState, FileState};
 use tauri::{AppHandle, Emitter, Runtime};
 use tauri_specta::Event;
@@ -43,8 +44,8 @@ pub struct DownloadProgressPayload {
     pub book_id: i64,
     pub format: String,
     pub status: DownloadStatus,
-    pub bytes_written: i64,
-    pub total_bytes: Option<i64>,
+    pub bytes_written: u64,
+    pub total_bytes: Option<u64>,
     pub error: Option<String>,
     pub failure: Option<ErrorKind>,
 }
@@ -66,8 +67,8 @@ fn emit_download_progress<R: Runtime>(
         book_id,
         format: format.to_string(),
         status,
-        bytes_written: bytes_written as i64,
-        total_bytes: total_bytes.map(|v| v as i64),
+        bytes_written,
+        total_bytes,
         error: error.map(ToString::to_string),
         failure: error.map(AppError::as_kind),
     };
@@ -614,6 +615,7 @@ impl DownloadService {
         let relative_path = compute_book_relative_path(&file_path, &lib_root)?;
         let sidecar_root = library_sidecar_path(&lib, app_data_dir);
 
+        let _operation = CoreLibraryService::operation(&sidecar_root)?;
         if tokio::fs::try_exists(&file_path).await.unwrap_or(false) {
             tokio::fs::remove_file(&file_path)
                 .await
@@ -696,6 +698,8 @@ impl DownloadService {
         expected_content: Option<&my_reader_core::models::BookContent>,
         cancellation: Option<DownloadCancellation>,
     ) -> Result<PathBuf, AppError> {
+        // Keep the container registered through both installation and failure cleanup.
+        let _operation = CoreLibraryService::operation(sidecar_root)?;
         let relative_local = book_relative_path.replace('\\', "/");
         info!(
             "Start to download book file. library id: \"{}\", book id: {}, format: \"{}\", local: \"{}\", relative: \"{}\"",

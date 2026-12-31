@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use my_reader_lib::models::{AppConfig, LibraryConfig};
 
 use crate::common::app::TestApp;
-use crate::common::config::read_persisted_config;
+use crate::common::config::{read_persisted_config, seed_config_file};
 use crate::common::ipc::{invoke_err, invoke_ok};
 
 #[tokio::test]
@@ -26,6 +26,8 @@ async fn get_reader_ui_preferences_should_return_defaults_when_config_is_fresh()
 #[tokio::test]
 async fn set_then_get_reader_ui_preferences_should_round_trip_custom_values() {
     let app = TestApp::new();
+    // Normal startup initializes the configuration before accepting commands.
+    seed_config_file(&app, &app.config_snapshot());
     let custom = json!({
         "version": 7,
         "appTheme": "dark",
@@ -47,6 +49,32 @@ async fn set_then_get_reader_ui_preferences_should_round_trip_custom_values() {
     assert_eq!(prefs["appLanguage"], json!("en"));
     assert_eq!(prefs["libraryViewMode"], json!("list"));
     assert_eq!(prefs["detailFullScreen"], json!(true));
+}
+
+#[tokio::test]
+async fn reader_preferences_should_not_recreate_a_missing_registry_after_startup() {
+    let app = TestApp::with_config(
+        serde_json::from_value(json!({
+            "libraries": [{"id": "lib", "name": "Books", "path": "/books"}],
+            "activeLibraryId": "lib"
+        }))
+        .unwrap(),
+    );
+    let original = app.config_snapshot();
+    seed_config_file(&app, &original);
+    let path = my_reader_lib::config_path(&app.app_data_dir());
+    std::fs::remove_file(&path).unwrap();
+
+    let error = invoke_err(
+        &app,
+        "set_reader_ui_preferences",
+        json!({"preferences": {"appTheme": "dark"}}),
+    );
+    assert!(error.message.contains("APP_CONFIG_NOT_FOUND"));
+    assert!(!path.exists());
+    let current = app.config_snapshot();
+    assert_eq!(current.active_library_id.as_deref(), Some("lib"));
+    assert_eq!(current.reader_ui.app_theme, original.reader_ui.app_theme);
 }
 
 #[tokio::test]

@@ -74,11 +74,11 @@ fn seed_sync_config(app: &Path) {
 }
 
 async fn sync_catalog(app: &Path) -> LibrarySyncReport {
-    std::fs::create_dir_all(app.join("sidecar")).unwrap();
+    std::fs::create_dir_all(app.join("libraries/library-1")).unwrap();
     SyncService::sync_library(
         &app.join("config.json"),
-        &app.join("sidecar"),
-        &app.join("cache"),
+        &app.join("libraries/library-1"),
+        &app.join("libraries/library-1"),
         "library-1",
         1_000,
         LibrarySyncOptions {
@@ -318,7 +318,7 @@ async fn rejects_missing_required_columns_with_schema_diagnostics() {
 #[tokio::test]
 async fn keeps_the_cached_catalog_and_files_when_the_remote_schema_is_incompatible() {
     let app = tempfile::tempdir().unwrap();
-    let cache = app.path().join("cache");
+    let cache = app.path().join("libraries/library-1");
     let remote = app.path().join("remote");
     seed_library(&cache, SCHEMAS[0].1);
     seed_library(&remote, SCHEMAS[3].1);
@@ -405,7 +405,7 @@ async fn file_queries_do_not_decode_unrelated_book_metadata() {
 async fn syncs_between_old_and_new_official_schemas() {
     for (old, new) in [(0, 3), (3, 0)] {
         let app = tempfile::tempdir().unwrap();
-        let cache = app.path().join("cache");
+        let cache = app.path().join("libraries/library-1");
         let remote = app.path().join("remote");
         seed_library(&cache, SCHEMAS[old].1);
         seed_library(&remote, SCHEMAS[new].1);
@@ -437,7 +437,7 @@ async fn syncs_between_old_and_new_official_schemas() {
 #[tokio::test]
 async fn replaces_an_incompatible_old_cache_with_a_valid_remote_catalog() {
     let app = tempfile::tempdir().unwrap();
-    let cache = app.path().join("cache");
+    let cache = app.path().join("libraries/library-1");
     seed_library(&cache, SCHEMAS[0].1);
     seed_library(&app.path().join("remote"), SCHEMAS[3].1);
     seed_sync_config(app.path());
@@ -473,7 +473,7 @@ async fn does_not_register_an_incompatible_local_library_as_empty() {
             path: library.to_string_lossy().into_owned(),
             source_path: None,
             sidecar_container_parent_path: Some(
-                app.path().join("sidecars").to_string_lossy().into_owned(),
+                app.path().join("libraries").to_string_lossy().into_owned(),
             ),
             name: Some("Incompatible library".into()),
             metadata_uri: None,

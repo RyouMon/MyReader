@@ -88,6 +88,7 @@ export async function downloadFileDirectWithProgress(
   const backend = requireRemoteBackend(ctx)
   const fileUri = localFileUri(ctx, relativePath)
   const expected = await expectedManagedContent(ctx, relativePath, identity)
+  options.assertActive?.()
   if (!expected) {
     await downloadRemoteToLocalUri(
       backend,
@@ -96,6 +97,7 @@ export async function downloadFileDirectWithProgress(
       onProgress,
       options,
     )
+    options.assertActive?.()
     const downloaded = await finalizeDownloadedFile(
       ctx.library,
       relativePath,
@@ -105,6 +107,7 @@ export async function downloadFileDirectWithProgress(
   }
 
   const remoteStat = await backend.statRemoteFile(relativePath)
+  options.assertActive?.()
   if (!remoteStat) {
     await markMissingManagedSource(ctx, relativePath)
     throw new DataIntegrityError(`REMOTE_BOOK_FILE_NOT_FOUND: ${relativePath}`)
@@ -122,6 +125,7 @@ export async function downloadFileDirectWithProgress(
       onProgress,
       options,
     )
+    options.assertActive?.()
     return await installVerifiedDownloadedFile(
       ctx.library,
       relativePath,
@@ -132,8 +136,10 @@ export async function downloadFileDirectWithProgress(
     )
   } catch (error) {
     await removeLocalFile(partialUri)
+    options.assertActive?.()
     try {
       if ((await backend.statRemoteFile(relativePath)) === null) {
+        options.assertActive?.()
         await markMissingManagedSource(ctx, relativePath)
       }
     } catch {
@@ -147,9 +153,11 @@ export async function finalizeRecoveredFile(
   ctx: SyncTargetContext,
   relativePath: string,
   identity?: BookDownloadIdentity,
+  assertActive?: () => void,
 ): Promise<DownloadOutcome> {
   const fileUri = localFileUri(ctx, relativePath)
   const expected = await expectedManagedContent(ctx, relativePath, identity)
+  assertActive?.()
   if (!expected) {
     const downloaded = await finalizeDownloadedFile(
       ctx.library,

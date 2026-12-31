@@ -78,13 +78,19 @@ export async function runCoreLibrarySync(input: {
     publishSidecarResult()
   }, 100)
   try {
-    const report = await sync
+    const report = await sync.catch((error) => {
+      try {
+        publishProgress()
+      } catch {
+        // A failed observer must not replace the original sync error.
+      }
+      throw error
+    })
     publishProgress()
     publishSidecarResult()
     return report
   } finally {
     clearInterval(resultTimer)
-    publishProgress()
     releaseSyncTask(taskId)
   }
 }

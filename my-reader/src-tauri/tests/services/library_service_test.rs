@@ -2,7 +2,10 @@ use std::path::{Path, PathBuf};
 
 use my_reader_lib::auth::test_support as credentials;
 use my_reader_lib::models::{AppConfig, DataSourceConfig, DataSourceDetail, LibraryConfig};
+use my_reader_lib::services::download_service::DownloadService;
 use my_reader_lib::services::library_service::LibraryService;
+use my_reader_lib::services::reader_service::ReaderService;
+use my_reader_lib::{cache, config_path, save_config, AppError};
 use warp::Filter;
 
 use crate::common::app::TestApp;
@@ -388,6 +391,39 @@ async fn refresh_library_should_return_updated_info_and_reject_remote_or_missing
 }
 
 #[tokio::test]
+async fn stale_local_refresh_and_reader_requests_should_not_restore_removed_caches() {
+    let app_data = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    let book = seed_minimal_calibre_library(source.path()).await;
+    let mut config = AppConfig {
+        libraries: vec![local_library("stale-refresh", source.path())],
+        ..Default::default()
+    };
+    let stale = config.clone();
+    save_config(&config_path(app_data.path()), &config).unwrap();
+    LibraryService::remove_library(app_data.path(), "stale-refresh", &mut config)
+        .await
+        .unwrap();
+
+    let result = LibraryService::refresh_library(app_data.path(), "stale-refresh", &stale).await;
+    assert!(result.is_err());
+    let result = ReaderService::prepare_library_book_source(
+        &stale.libraries[0],
+        app_data.path(),
+        book.book_id,
+        &book.format,
+    )
+    .await;
+    assert!(matches!(result, Err(AppError::NotFound(_))));
+    let cache_key = cache::build_archive_cache_key("stale-refresh", book.book_id, &book.format);
+    assert!(!cache::reader_cache_extracted_root()
+        .join(cache_key)
+        .exists());
+    assert!(book.file_path.is_file());
+    assert!(!app_data.path().join("libraries/stale-refresh").exists());
+}
+
+#[tokio::test]
 async fn refresh_remote_library_should_redownload_metadata_and_report_config_errors() {
     let _guard = credentials::use_test_backend(credentials::MemoryBackend::default());
     let app_data = tempfile::tempdir().unwrap();
@@ -456,6 +492,66 @@ async fn refresh_remote_library_should_redownload_metadata_and_report_config_err
 }
 
 #[tokio::test]
+async fn removal_should_wait_for_a_detached_download_to_finish_cancellation() {
+    use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::time::timeout;
+
+    let app = TestApp::new();
+    let app_data = tempfile::tempdir().unwrap();
+    let container = app_data.path().join("libraries/downloading");
+    std::fs::create_dir_all(&container).unwrap();
+    let book = seed_minimal_calibre_library(&container).await;
+    std::fs::remove_file(book.file_path).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let mut config = AppConfig {
+        libraries: vec![webdav_library("downloading")],
+        data_sources: vec![webdav_data_source("ds-1", &endpoint)],
+        ..Default::default()
+    };
+    save_config(&config_path(app_data.path()), &config).unwrap();
+    let service = DownloadService::new();
+    service
+        .enqueue_book_file_download(
+            app.app.handle(),
+            app_data.path(),
+            &config,
+            "downloading",
+            book.book_id,
+            &book.format,
+        )
+        .await
+        .unwrap();
+
+    // Stall WebDAV's first request while the background task owns the file.
+    let mut stream = timeout(Duration::from_secs(10), async {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut buf = [0; 4096];
+        assert!(stream.read(&mut buf).await.unwrap() > 0);
+        stream
+    })
+    .await
+    .unwrap();
+    let removal = LibraryService::remove_library(app_data.path(), "downloading", &mut config);
+    tokio::pin!(removal);
+    let pending = timeout(Duration::from_millis(250), &mut removal)
+        .await
+        .is_err();
+    assert!(service.cancel("downloading", book.book_id, &book.format));
+    stream
+        .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    assert!(pending, "removed the library before its download drained");
+    timeout(Duration::from_secs(10), removal)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!container.exists());
+}
+
+#[tokio::test]
 async fn remove_library_should_remove_config_container_cache_and_update_active_library() {
     let app_data = tempfile::tempdir().unwrap();
     let local_root = tempfile::tempdir().unwrap();
@@ -469,6 +565,7 @@ async fn remove_library_should_remove_config_container_cache_and_update_active_l
         active_library_id: Some("lib-a".into()),
         ..Default::default()
     };
+    save_config(&config_path(app_data.path()), &config).unwrap();
 
     LibraryService::remove_library(app_data.path(), "lib-a", &mut config)
         .await

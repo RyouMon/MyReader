@@ -184,31 +184,27 @@ impl Service {
         } else {
             &result
         };
-        let value = if fallible {
-            quote!(output)
+        // Plain operations return native UniFFI types (including bigint) directly.
+        let (result, mut body) = if mode == Mode::Plain {
+            (quote!(#result), call)
         } else {
-            call.clone()
-        };
-        let (ty, body, direct) = if let Some(ty) = &self.output {
-            (quote!(#ty), quote!(#value.into()), false)
-        } else {
-            let item = self
-                .map
-                .convert(result, Direction::Output, "result", value)?;
-            (item.ty, item.value, item.identity)
-        };
-        let result = if mode == Mode::Plain {
-            quote!(#ty)
-        } else {
-            quote!(Result<#ty,crate::CoreFfiError>)
-        };
-        let mut body = if fallible {
-            let map = (!direct).then(|| quote!(.map(|output| #body)));
-            quote!(#call.map_err(crate::CoreFfiError::from_core) #map)
-        } else if mode == Mode::Plain {
-            body
-        } else {
-            quote!(Ok(#body))
+            let (ty, body) = if let Some(ty) = &self.output {
+                (quote!(#ty), quote!(output.try_into()?))
+            } else {
+                let item = self
+                    .map
+                    .convert(result, Direction::Output, "result", quote!(output))?;
+                (item.ty, item.value)
+            };
+            let check = fallible.then(|| quote!(.map_err(crate::CoreFfiError::from_core)?));
+            (
+                quote!(Result<#ty,crate::CoreFfiError>),
+                quote!({
+                    let output = #call #check;
+                    let converted = #body;
+                    Ok(converted)
+                }),
+            )
         };
         let mut attrs = quote!(#[uniffi::export]);
         let mut async_token = TokenStream::new();

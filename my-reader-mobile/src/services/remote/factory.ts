@@ -6,7 +6,6 @@ import type { Library } from "@my-reader/tools/types/library"
 import { refreshAccessToken } from "../auth/onedrive"
 import { storageScopeRemoteRoot, type RemoteCredential } from "my-reader-core"
 import { resolveRemoteCredential } from "../core/remote-credentials"
-import { setCachedAuth } from "./auth-cache"
 import type { RemoteBackend } from "./backend"
 import {
   readWebDavPassword,
@@ -51,12 +50,7 @@ async function resolveOneDriveBackend(
   library: Library,
 ): Promise<ResolvedRemoteBackend | null> {
   if (!(await readOneDriveRefreshToken(dataSource.id))) return null
-  const { accessToken, expiresAt } = await refreshAccessToken(dataSource.id)
-  setCachedAuth(
-    dataSource.id,
-    { Authorization: `Bearer ${accessToken}` },
-    expiresAt,
-  )
+  const { accessToken } = await refreshAccessToken(dataSource.id)
   return {
     backend: new OneDriveRemoteBackend(
       dataSource.id,

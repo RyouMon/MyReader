@@ -122,7 +122,7 @@ impl Mapping {
                     if input {
                         quote!(crate::types::#check(#value, #label)?)
                     } else {
-                        quote!(#value as f64)
+                        quote!(crate::types::js_integer(#value as i128, #label)?)
                     },
                 )
             }
@@ -136,7 +136,7 @@ impl Mapping {
                 })?;
                 Conversion::mapped(
                     quote!(Vec<#entry>),
-                    quote!(#value.into_iter().map(Into::into).collect()),
+                    quote!(#value.into_iter().map(TryInto::try_into).collect::<Result<Vec<#entry>,_>>()?),
                 )
             }
             "Path" => Conversion::mapped(quote!(String), quote!(std::path::Path::new(&#value))),
@@ -146,13 +146,12 @@ impl Mapping {
                 quote!(ReaderLocatorJson(#value.to_string())),
             ),
             "Option" | "Vec" | "BTreeSet" => return self.collection(ty, direction, field, value),
-            // Rust's reflexive Into/TryInto also handles native UniFFI records.
+            // TryInto also accepts native UniFFI records and infallible conversions.
             _ => {
                 let wire = self.aliases.get(name).unwrap_or(name);
                 let converted = match (input, self.parsers.get(name)) {
                     (true, Some(parser)) => quote!(#parser(#value)?),
-                    (true, None) => quote!(#value.try_into()?),
-                    (false, _) => quote!(#value.into()),
+                    _ => quote!(#value.try_into()?),
                 };
                 Conversion::mapped(quote!(#wire), converted)
             }
@@ -200,14 +199,12 @@ impl Mapping {
         if item.identity && name != "BTreeSet" {
             return Ok(Conversion::identity(wire, value));
         }
-        let expr = match (option, direction) {
-            (true, Direction::Output) => quote!(#value.map(|item| #body)),
-            (true, Direction::Input) => {
+        let expr = match option {
+            true => {
                 quote!(#value.map(|item| -> Result<_, crate::CoreFfiError> { let converted = #body; Ok(converted) }).transpose()?)
             }
-            (false, _) if item.identity => quote!(#value.into_iter().collect()),
-            (false, Direction::Output) => quote!(#value.into_iter().map(|item| #body).collect()),
-            (false, Direction::Input) => {
+            false if item.identity => quote!(#value.into_iter().collect()),
+            false => {
                 // A slice borrows a temporary Vec of Core values, whose element
                 // type can differ from the wire type (e.g. f64 to i64).
                 let collection = if name == "Vec" {

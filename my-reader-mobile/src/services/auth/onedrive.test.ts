@@ -12,8 +12,7 @@ jest.mock("react-native-app-auth", () => ({
 }))
 
 jest.mock("../storage/credentials", () => ({
-  deleteOneDriveAccessToken: jest.fn(),
-  deleteOneDriveRefreshToken: jest.fn(),
+  deleteSecrets: jest.fn(),
   readOneDriveAccessToken: (...args: unknown[]) => mockReadAccessToken(...args),
   readOneDriveRefreshToken: (...args: unknown[]) =>
     mockReadRefreshToken(...args),
@@ -23,11 +22,22 @@ jest.mock("../storage/credentials", () => ({
     mockWriteRefreshToken(...args),
 }))
 
+import { getCachedAuth, setCachedAuth } from "../remote/auth-cache"
+import { deleteSecrets } from "../storage/credentials"
 import {
+  deleteOneDriveAuthorization,
   invalidateOneDriveAccessToken,
   refreshAccessToken,
   isUserCancelled,
 } from "./onedrive"
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((finish) => {
+    resolve = finish
+  })
+  return { promise, resolve }
+}
 
 function accessToken(expirationMs: number): string {
   const payload = btoa(JSON.stringify({ exp: Math.floor(expirationMs / 1000) }))
@@ -39,7 +49,7 @@ function accessToken(expirationMs: number): string {
 
 describe("OneDrive access token refresh", () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    jest.resetAllMocks()
   })
 
   it("should reuse a stored access token when it is still valid", async () => {
@@ -110,6 +120,90 @@ describe("OneDrive access token refresh", () => {
       expect.objectContaining({ accessToken: "replacement-token" }),
     )
     expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it("rejects a late SecureStore read after a source is deleted", async () => {
+    const id = "deleted-during-read"
+    const read = deferred<string>()
+    mockReadAccessToken.mockReturnValueOnce(read.promise)
+    const pending = refreshAccessToken(id)
+    await deleteOneDriveAuthorization(id)
+    read.resolve(accessToken(Date.now() + 60 * 60 * 1000))
+    await expect(pending).rejects.toMatchObject({ name: "CredentialError" })
+    expect(getCachedAuth(id)).toBeNull()
+    expect(mockRefresh).not.toHaveBeenCalled()
+  })
+
+  it("forgets both a fresh access token and its cached HTTP header on deletion", async () => {
+    const id = "deleted-after-refresh"
+    const token = accessToken(Date.now() + 60 * 60 * 1000)
+    mockReadAccessToken.mockResolvedValueOnce(token)
+    await refreshAccessToken(id)
+    expect(getCachedAuth(id)).toEqual({ Authorization: `Bearer ${token}` })
+    await deleteOneDriveAuthorization(id)
+    expect(getCachedAuth(id)).toBeNull()
+    await expect(refreshAccessToken(id)).rejects.toMatchObject({
+      name: "CredentialError",
+    })
+  })
+
+  it("clears a source without waiting for OAuth and never persists the late rotation", async () => {
+    const id = "deleted-during-refresh"
+    setCachedAuth(id, { Authorization: "Bearer previous" }, null)
+    const started = deferred<void>()
+    const oauth = deferred<{ accessToken: string; refreshToken: string }>()
+    mockReadRefreshToken.mockResolvedValueOnce("old")
+    mockRefresh.mockImplementationOnce(() => {
+      started.resolve()
+      return oauth.promise
+    })
+    const pending = refreshAccessToken(id)
+    await started.promise
+    await deleteOneDriveAuthorization(id)
+    expect(deleteSecrets).toHaveBeenCalledWith(id, "onedrive")
+    expect(getCachedAuth(id)).toBeNull()
+
+    oauth.resolve({ accessToken: "late", refreshToken: "rotated" })
+    await expect(pending).rejects.toMatchObject({ name: "CredentialError" })
+    expect(mockWriteAccessToken).not.toHaveBeenCalled()
+    expect(mockWriteRefreshToken).not.toHaveBeenCalled()
+    expect(getCachedAuth(id)).toBeNull()
+    await expect(refreshAccessToken(id)).rejects.toMatchObject({
+      name: "CredentialError",
+    })
+  })
+
+  it.each([
+    "access",
+    "refresh",
+  ])("deletes after the in-flight %s token write finishes", async (stage) => {
+    const id = `deleted-during-${stage}-write`
+    const writing = deferred<void>()
+    const stored = deferred<void>()
+    mockReadRefreshToken.mockResolvedValueOnce("old")
+    mockRefresh.mockResolvedValueOnce({
+      accessToken: "late",
+      refreshToken: "rotated",
+    })
+    const write =
+      stage === "access" ? mockWriteAccessToken : mockWriteRefreshToken
+    write.mockImplementationOnce(() => {
+      writing.resolve()
+      return stored.promise
+    })
+    const pending = refreshAccessToken(id)
+    await writing.promise
+    const removal = deleteOneDriveAuthorization(id)
+    await expect(refreshAccessToken(id)).rejects.toMatchObject({
+      name: "CredentialError",
+    })
+    expect(deleteSecrets).not.toHaveBeenCalled()
+    stored.resolve()
+    await expect(pending).rejects.toMatchObject({ name: "CredentialError" })
+    await removal
+    expect(deleteSecrets).toHaveBeenCalledWith(id, "onedrive")
+    if (stage === "access") expect(mockWriteRefreshToken).not.toHaveBeenCalled()
+    expect(getCachedAuth(id)).toBeNull()
   })
 })
 

@@ -1,4 +1,5 @@
 import type { EventCallback, UnlistenFn } from "@tauri-apps/api/event"
+import { checkIpcNumbers } from "./tauri-numbers"
 
 export { events } from "./tauri-specta"
 
@@ -10,7 +11,14 @@ export function subscribe<T>(
   let unlisten: UnlistenFn | undefined
   void source
     .listen(({ payload }) => {
-      if (active) onPayload(payload)
+      if (!active) return
+      try {
+        checkIpcNumbers(payload)
+      } catch (error) {
+        console.error("Rejected invalid Tauri event payload.", error)
+        return
+      }
+      onPayload(payload)
     })
     .then((stop) => {
       if (active) unlisten = stop

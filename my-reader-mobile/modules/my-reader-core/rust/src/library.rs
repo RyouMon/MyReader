@@ -2,17 +2,19 @@ use crate::types::{
     AppConfig, LibraryResult, LocalLibraryRequest, ManagedLocalLibraryRequest, RemoteCredential,
     RemoteLibraryRequest,
 };
-#[cfg(test)]
 use crate::CoreFfiError;
 
 use my_reader_core::models;
 
-impl From<(models::AppConfig, models::Library)> for LibraryResult {
-    fn from((config, library): (models::AppConfig, models::Library)) -> Self {
-        Self {
-            config: config.into(),
-            library: library.into(),
-        }
+impl TryFrom<(models::AppConfig, models::Library)> for LibraryResult {
+    type Error = CoreFfiError;
+    fn try_from(
+        (config, library): (models::AppConfig, models::Library),
+    ) -> Result<Self, Self::Error> {
+        Ok(Self {
+            config: config.try_into()?,
+            library: library.try_into()?,
+        })
     }
 }
 

@@ -3,6 +3,46 @@ use std::{
     sync::{Arc, LazyLock, Mutex, MutexGuard},
 };
 
+use crate::CoreFfiError;
+
+/// Observers cannot return errors. Hide an invalid snapshot from polling and
+/// propagate the first conversion error when the owning task completes.
+pub(crate) struct TaskSnapshot<T>(Mutex<Option<Result<T, CoreFfiError>>>);
+
+impl<T: Clone> TaskSnapshot<T> {
+    pub fn new(initial: Option<T>) -> Self {
+        Self(Mutex::new(initial.map(Ok)))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<Result<T, CoreFfiError>>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn publish(&self, value: Result<T, CoreFfiError>) {
+        let mut state = self.lock();
+        if !matches!(*state, Some(Err(_))) {
+            *state = Some(value);
+        }
+    }
+
+    pub fn read(&self) -> Option<T> {
+        self.lock().as_ref()?.as_ref().ok().cloned()
+    }
+
+    pub fn update(&self, change: impl FnOnce(&mut T)) {
+        if let Some(Ok(value)) = self.lock().as_mut() {
+            change(value);
+        }
+    }
+
+    pub fn check(&self) -> Result<(), CoreFfiError> {
+        if let Some(Err(error)) = self.lock().take_if(|state| state.is_err()) {
+            return Err(error);
+        }
+        Ok(())
+    }
+}
+
 type Entries<T> = HashMap<String, Arc<T>>;
 
 /// Native observers keep their own handle. Releasing an ID only detaches it

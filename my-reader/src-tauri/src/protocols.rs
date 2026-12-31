@@ -9,7 +9,9 @@ use crate::commands::AppState;
 use crate::error::AppError;
 use crate::models::{AppConfig, DataSourceConfig, LibraryConfig};
 use crate::storage::from_data_source;
-use crate::utils::paths::{library_book_file_path, library_catalog, library_root_path};
+use crate::utils::paths::{
+    library_book_file_path, library_catalog, library_root_path, library_sidecar_path,
+};
 
 fn build_response(status: u16, headers: Vec<(&str, &str)>, body: Vec<u8>) -> Response<Vec<u8>> {
     let mut builder = Response::builder().status(status);
@@ -138,7 +140,12 @@ async fn serve_remote_cover(
     }
 
     let op = from_data_source(&source).await?;
-    let data: Vec<u8> = match op.read(&remote_path).await {
+    let response = op.read(&remote_path).await;
+    // A cover request can outlive its library. Check before writing either cache.
+    let _operation = my_reader_core::api::library::LibraryService::operation(
+        &library_sidecar_path(lib, app_data_dir),
+    )?;
+    let data: Vec<u8> = match response {
         Ok(bytes) => bytes.to_vec(),
         Err(err) if err.kind() == opendal::ErrorKind::NotFound => {
             cache::write_missing_cover_marker(&missing_marker, &remote_path).await?;
@@ -402,6 +409,26 @@ mod tests {
             data_source_id: Some("ds-local".to_string()),
             source_path: Some("Remote Library".to_string()),
         }
+    }
+
+    #[tokio::test]
+    async fn stale_remote_cover_request_should_not_recreate_a_removed_library() {
+        let app_data = tempfile::tempdir().unwrap();
+        let remote = tempfile::tempdir().unwrap();
+        let lib = remote_library("removed");
+        let container = crate::utils::paths::library_sidecar_path(&lib, app_data.path());
+        my_reader_core::api::close_library_database(&container.join(".myreader/myreader.db"))
+            .await
+            .unwrap()
+            .commit();
+
+        let result =
+            serve_remote_cover(&lib, app_data.path(), local_source(remote.path()), "Book").await;
+        assert!(result.is_err());
+        assert!(
+            !container.exists(),
+            "a missing-cover marker recreated the library"
+        );
     }
 
     #[tokio::test]

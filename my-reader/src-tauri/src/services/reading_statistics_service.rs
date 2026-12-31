@@ -9,7 +9,8 @@ use crate::utils::paths::{library_root_path, library_sidecar_path};
 pub struct ReadingStatisticsService;
 
 fn timestamp(value: f64, name: &str) -> Result<i64, AppError> {
-    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 || value > i64::MAX as f64 {
+    const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+    if !(0.0..=MAX_SAFE_INTEGER).contains(&value) || value.fract() != 0.0 {
         return Err(AppError::Config(format!("INVALID_{name}")));
     }
     Ok(value as i64)

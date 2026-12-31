@@ -25,7 +25,7 @@ packageExtensionsChecksum: sha256-kZt/Q8CMFa5S7ZrwJxKyCl0FYVusHpeTPpM7Uz4bvLo=
 
 patchedDependencies:
   '@expo/cli@57.0.28': 4a6a2a2536dd0727445342de581435800e80216fa284bddf47ea8b4dd376f77a
-  '@kesha-antonov/react-native-background-downloader@4.5.4': 81b2791631172bc3fe1dd36c417783c5c9b687472b5520c1683becc1469b1c47
+  '@kesha-antonov/react-native-background-downloader@4.5.4': 099a94d6d0948f80957c382372095454185c63ea3647382e95efd242414c0e5e
   '@react-native-menu/menu@2.0.0': 10a3f512a6501be9c28096044efef2014b8f3c3ec5efbe3017c77d75d4cf4e02
   '@react-native/gradle-plugin@0.86.3': c35377bb0e0fbf0cf3f75b31bf6e6b0598445332825f5cc70cfa95ad3c9e29ba
   '@readium/navigator@2.5.4': 17979548239373c279521ebb41ce9645815541de1120e0585ed0155e2de32fb0
@@ -307,7 +307,7 @@ importers:
         version: 6.3.15
       '@kesha-antonov/react-native-background-downloader':
         specifier: ^4.5.4
-        version: 4.5.4(patch_hash=81b2791631172bc3fe1dd36c417783c5c9b687472b5520c1683becc1469b1c47)(react-native@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(@react-native/jest-preset@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(@react-native/metro-config@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1))
+        version: 4.5.4(patch_hash=099a94d6d0948f80957c382372095454185c63ea3647382e95efd242414c0e5e)(react-native@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(@react-native/jest-preset@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(@react-native/metro-config@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1))
       '@material/material-color-utilities':
         specifier: ^0.4.0
         version: 0.4.0
@@ -12136,7 +12136,7 @@ snapshots:
       react: 19.2.3
       react-native: 0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(@react-native/jest-preset@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(@react-native/metro-config@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1)
 
-  '@kesha-antonov/react-native-background-downloader@4.5.4(patch_hash=81b2791631172bc3fe1dd36c417783c5c9b687472b5520c1683becc1469b1c47)(react-native@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(@react-native/jest-preset@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(@react-native/metro-config@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1))':
+  '@kesha-antonov/react-native-background-downloader@4.5.4(patch_hash=099a94d6d0948f80957c382372095454185c63ea3647382e95efd242414c0e5e)(react-native@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(@react-native/jest-preset@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(@react-native/metro-config@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1))':
     dependencies:
       react-native: 0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(@react-native/jest-preset@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(@react-native/metro-config@0.86.3(@babel/core@7.29.6(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.14)(react@19.2.3)(supports-color@8.1.1)
 

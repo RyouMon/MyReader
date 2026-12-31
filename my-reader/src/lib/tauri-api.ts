@@ -10,6 +10,7 @@ export type {
 import { runTtsRequest } from "@my-reader/tools/tts-request"
 import { Channel, invoke } from "@tauri-apps/api/core"
 import { createDemoCommands, isDemoApiEnabled } from "./demo-api"
+import { checkIpcNumbers } from "./tauri-numbers"
 import type {
   BookCharacterDto_Deserialize,
   BookCharacterDto_Serialize,
@@ -42,6 +43,7 @@ function unwrap<T>(promise: Promise<Result<T>>): Promise<T> {
       ;(err as Error & { kind: string }).kind = r.error.kind
       throw err
     }
+    checkIpcNumbers(r.data)
     return r.data
   })
 }
@@ -52,7 +54,10 @@ function wrapCommands<
   return Object.fromEntries<unknown>(
     Object.entries(commands).map(([name, command]) => [
       name,
-      (...args: never[]) => unwrap(command(...args)),
+      async (...args: never[]) => {
+        checkIpcNumbers(args, name)
+        return unwrap(command(...args))
+      },
     ]),
   ) as {
     [K in keyof T]: (
@@ -89,6 +94,7 @@ function withNarrationProgress<Request, Reply>(
     signal?: AbortSignal,
   ) => {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
+    checkIpcNumbers(request)
     const requestId = crypto.randomUUID()
     const channel = new Channel<LlmStreamEventDto>(onProgress)
     const cancel = () => {
@@ -137,6 +143,7 @@ export const api = {
     signal?: AbortSignal,
   ) => {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
+    checkIpcNumbers(request)
     const requestId = crypto.randomUUID()
     const cancel = () => {
       void commands.cancelTtsSynthesis(requestId).catch(() => undefined)
@@ -174,6 +181,7 @@ export const api = {
     ...args: Parameters<typeof commands.synthesizeTtsRequest>
   ) =>
     runTtsRequest(async (signal) => {
+      checkIpcNumbers(args)
       const cancel = () => {
         void commands.cancelTtsSynthesis(args[0]).catch(() => undefined)
       }

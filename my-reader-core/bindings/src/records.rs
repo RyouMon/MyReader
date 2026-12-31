@@ -54,8 +54,12 @@ pub fn expand(input: ParseStream) -> Result<TokenStream> {
         });
         if mode != "input" {
             output.extend(quote! {
-                impl From<#core> for #name {
-                    fn from(value: #core) -> Self { #prepare Self { #(#lower,)* } }
+                impl TryFrom<#core> for #name {
+                    type Error = crate::CoreFfiError;
+                    fn try_from(value: #core) -> Result<Self, Self::Error> {
+                        #prepare
+                        Ok(Self { #(#lower,)* })
+                    }
                 }
             });
         }

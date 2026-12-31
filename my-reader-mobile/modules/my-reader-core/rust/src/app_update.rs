@@ -39,7 +39,7 @@ pub async fn app_update_initialize(
             .map_err(CoreFfiError::from_core)
         })
         .await?;
-    Ok(service.snapshot().into())
+    service.snapshot().try_into()
 }
 
 my_reader_bindings::shared_api!(mobile updater);

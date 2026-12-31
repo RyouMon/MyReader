@@ -23,13 +23,22 @@ pub struct LlmConfig {
     pub default_profile_id: Option<String>,
 }
 
-impl From<core::LlmConfig> for LlmConfig {
-    fn from(value: core::LlmConfig) -> Self {
-        Self {
-            profiles: value.profiles().into_iter().map(Into::into).collect(),
-            providers: value.providers.into_iter().map(Into::into).collect(),
+impl TryFrom<core::LlmConfig> for LlmConfig {
+    type Error = CoreFfiError;
+    fn try_from(value: core::LlmConfig) -> Result<Self, Self::Error> {
+        Ok(Self {
+            profiles: value
+                .profiles()
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
+            providers: value
+                .providers
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
             default_profile_id: value.default_profile_id,
-        }
+        })
     }
 }
 

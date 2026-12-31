@@ -9,6 +9,15 @@ use crate::CoreFfiError;
 
 const JS_SAFE_INTEGER_MAX: f64 = 9_007_199_254_740_991.0;
 
+pub(crate) fn js_integer(value: i128, field: &str) -> Result<f64, CoreFfiError> {
+    if value.unsigned_abs() > JS_SAFE_INTEGER_MAX as u128 {
+        return Err(CoreFfiError::core(format!(
+            "{field} exceeds the JavaScript safe integer range"
+        )));
+    }
+    Ok(value as f64)
+}
+
 #[derive(Debug, Clone)]
 pub struct ReaderLocatorJson(pub String);
 
@@ -109,12 +118,13 @@ pub struct ReadingDay {
     pub duration_seconds: f64,
 }
 
-impl From<(String, i64)> for ReadingDay {
-    fn from((day, duration_seconds): (String, i64)) -> Self {
-        Self {
+impl TryFrom<(String, i64)> for ReadingDay {
+    type Error = CoreFfiError;
+    fn try_from((day, duration_seconds): (String, i64)) -> Result<Self, Self::Error> {
+        Ok(Self {
             day,
-            duration_seconds: duration_seconds as f64,
-        }
+            duration_seconds: js_integer(duration_seconds.into(), "durationSeconds")?,
+        })
     }
 }
 
@@ -215,19 +225,24 @@ pub struct BookUploadTaskProgress {
     pub total: f64,
 }
 
-impl From<models::AppConfig> for AppConfig {
-    fn from(value: models::AppConfig) -> Self {
-        Self {
+impl TryFrom<models::AppConfig> for AppConfig {
+    type Error = CoreFfiError;
+    fn try_from(value: models::AppConfig) -> Result<Self, Self::Error> {
+        Ok(Self {
             schema_version: value.schema_version,
             device_id: value.device_id,
             preferences: value.preferences,
             data_sources: value.data_sources.into_iter().map(Into::into).collect(),
-            libraries: value.libraries.into_iter().map(Into::into).collect(),
+            libraries: value
+                .libraries
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
             active_library_id: value.active_library_id,
             mobile_json: value
                 .mobile
                 .map(|mobile| serde_json::to_string(&mobile).expect("JSON value is serializable")),
-        }
+        })
     }
 }
 
@@ -505,7 +520,7 @@ mod tests {
                 local_mtime: core.local_mtime,
                 updated_at: 1.25,
             };
-            let native = super::FileState::from(core);
+            let native = super::FileState::try_from(core).unwrap();
             assert_eq!(native.local_state.as_str(), wire);
             assert_eq!(
                 native.is_locally_available,
@@ -529,13 +544,61 @@ mod tests {
                 "id": "library", "name": "Library", "path": "/library", "sourceType": wire
             }))
             .unwrap();
-            let native = super::Library::from(core.clone());
+            let native = super::Library::try_from(core.clone()).unwrap();
             assert_eq!(native.source_type.clone().map(native_tag).as_deref(), wire);
             assert_eq!(
                 my_reader_core::models::Library::try_from(native).unwrap(),
                 core
             );
         }
+    }
+
+    #[tokio::test]
+    async fn catalog_identifiers_must_round_trip_through_js_number() {
+        let root = tempfile::tempdir().unwrap();
+        let db = rusqlite::Connection::open(root.path().join("metadata.db")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE books(id INTEGER PRIMARY KEY, title TEXT, path TEXT);
+             CREATE TABLE data(book INTEGER, format TEXT, name TEXT, uncompressed_size INTEGER);
+             INSERT INTO books VALUES (1, 'Safe', 'Books/Safe');",
+        )
+        .unwrap();
+        let summaries =
+            || crate::catalog::catalog_list_book_summaries(root.path().display().to_string());
+        let max = JS_SAFE_INTEGER_MAX as i64;
+        for id in [max, -max, max + 1, -max - 1, max + 2, i64::MIN, i64::MAX] {
+            db.execute("INSERT INTO books VALUES (?1, 'Test', 'Books/Test')", [id])
+                .unwrap();
+            let result = summaries().await;
+            if id == max || id == -max {
+                assert!(result.unwrap().iter().any(|book| book.id as i64 == id));
+            } else {
+                assert!(matches!(result, Err(CoreFfiError::Core(message))
+                    if message.contains("id") && message.contains("safe integer")));
+            }
+            db.execute("DELETE FROM books WHERE id = ?1", [id]).unwrap();
+        }
+    }
+
+    #[test]
+    fn nested_integer_overflows_reject_entire_records() {
+        let stats = super::models::ReadingStatistics {
+            days: [("day".into(), i64::MAX)].into(),
+            total_duration_seconds: 0,
+            longest_streak_days: 0,
+            completed_books: 0,
+        };
+        assert!(matches!(super::ReadingStatistics::try_from(stats),
+            Err(CoreFfiError::Core(message)) if message.contains("durationSeconds")));
+        let mut config = super::models::AppConfig::empty();
+        config.libraries.push(
+            serde_json::from_value(serde_json::json!({
+                "id": "library", "name": "Library", "path": "/library", "bookCount": u64::MAX
+            }))
+            .unwrap(),
+        );
+        assert!(matches!(super::AppConfig::try_from(config),
+            Err(CoreFfiError::Core(message)) if message.contains("bookCount")));
     }
 
     #[test]

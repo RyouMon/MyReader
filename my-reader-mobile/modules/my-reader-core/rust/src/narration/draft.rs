@@ -53,7 +53,7 @@ pub async fn narration_auto_cast_characters(
     progress: Box<dyn NarrationDraftProgress>,
 ) -> Result<BookNarrationSettings, CoreFfiError> {
     let on_progress = |event| emit_progress(progress.as_ref(), event);
-    Ok(NarrationService::auto_cast_characters_with_progress(
+    NarrationService::auto_cast_characters_with_progress(
         Path::new(&root),
         Path::new(&config_path),
         request.try_into()?,
@@ -61,7 +61,7 @@ pub async fn narration_auto_cast_characters(
         Some(&on_progress),
     )
     .await?
-    .into())
+    .try_into()
 }
 
 pub(super) fn emit_progress(progress: &dyn NarrationDraftProgress, event: core::LlmStreamEvent) {

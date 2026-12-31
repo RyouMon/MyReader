@@ -100,6 +100,9 @@ impl ReaderService {
         format: &str,
         file_path: std::path::PathBuf,
     ) -> Result<PreparedBookSource, AppError> {
+        let _operation = sidecar_root
+            .map(my_reader_core::api::library::LibraryService::operation)
+            .transpose()?;
         cache::ensure_reader_cache_dirs()?;
         if is_remote {
             let relative_path = compute_book_relative_path(&file_path, lib_root)?;

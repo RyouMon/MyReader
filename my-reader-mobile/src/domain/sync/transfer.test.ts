@@ -127,4 +127,32 @@ describe("managed library download transfer", () => {
     )
     expect(downloadRemoteToLocalUri).not.toHaveBeenCalled()
   })
+
+  it("does not retry a remote stat or install content when cancellation interrupts a native transfer", async () => {
+    const stat = jest
+      .fn()
+      .mockResolvedValue({ etag: "etag", size: 4, mtimeMs: 100 })
+    const cancelled = new Error("cancelled")
+    let active = true
+    jest.mocked(downloadRemoteToLocalUri).mockImplementationOnce(async () => {
+      active = false
+      throw cancelled
+    })
+    await expect(
+      downloadFileDirectWithProgress(
+        managedContext(stat),
+        "Books/uuid/book.epub",
+        undefined,
+        {
+          assertActive: () => {
+            if (!active) throw cancelled
+          },
+        },
+        { bookId: "7", format: "EPUB" },
+      ),
+    ).rejects.toBe(cancelled)
+    expect(stat).toHaveBeenCalledTimes(1)
+    expect(installVerifiedDownloadedFile).not.toHaveBeenCalled()
+    expect(markFileSourceMissing).not.toHaveBeenCalled()
+  })
 })

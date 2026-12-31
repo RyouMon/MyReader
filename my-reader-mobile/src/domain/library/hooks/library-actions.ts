@@ -6,6 +6,7 @@ import * as DocumentPicker from "expo-document-picker"
 import { Directory, File, Paths } from "expo-file-system"
 import { Platform } from "react-native"
 import { showAlertWithStatusBarRestore } from "@/src/constants/alert-with-status-bar"
+import { withLibraryDownloadsStopped } from "@/src/domain/download/download-store"
 import {
   deleteBookFromLibrary,
   ensureLibraryMetadataCached,
@@ -585,13 +586,15 @@ export async function deleteManagedBook(
 
 /** Removes registration and app-owned files. External source files remain untouched. */
 export async function removeLibrary(id: string): Promise<void> {
-  const appConfig = await removeAppLibrary(id)
-  applyLibraryConfig(appConfig)
-  useAppStore.getState().removeLibrarySyncStatus(id)
+  await withLibraryDownloadsStopped(id, async () => {
+    const appConfig = await removeAppLibrary(id)
+    applyLibraryConfig(appConfig)
+    useAppStore.getState().removeLibrarySyncStatus(id)
 
-  queryClient.removeQueries({
-    queryKey: libraryQueryKeys.books(id),
-    exact: true,
+    queryClient.removeQueries({
+      queryKey: libraryQueryKeys.books(id),
+      exact: true,
+    })
   })
 }
 

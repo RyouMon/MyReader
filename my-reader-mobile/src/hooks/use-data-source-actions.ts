@@ -5,6 +5,7 @@ import type {
   DataSourceConnectionTestResult,
 } from "@my-reader/tools/types/data-source"
 import { DataSourceInUseError } from "@/src/errors"
+import { deleteOneDriveAuthorization } from "@/src/services/auth/onedrive"
 import {
   type AppConfigSnapshot,
   initializeAppConfig,
@@ -30,7 +31,11 @@ function startDataSourceSecretDeletion(
     return
   }
 
-  void deleteSecrets(id, dataSource.type).catch((error) => {
+  const cleanup =
+    dataSource.type === "onedrive"
+      ? deleteOneDriveAuthorization(id)
+      : deleteSecrets(id, dataSource.type)
+  void cleanup.catch((error) => {
     console.warn(`[deleteDataSource] credential cleanup failed (${id}):`, error)
   })
 }

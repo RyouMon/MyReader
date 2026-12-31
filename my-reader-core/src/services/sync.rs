@@ -438,6 +438,7 @@ impl SyncService {
         remote_content: bool,
         observer: &dyn SyncObserver,
     ) -> Result<SidecarSyncReport, CoreError> {
+        let _operation = crate::database::operation(sidecar_root)?;
         let started_at = tokio::time::Instant::now();
         let context = LibraryContext::open(sidecar_root).await?;
         let database_path = context.path();
@@ -539,6 +540,12 @@ impl SyncService {
         storage: &LibraryStorageConfig,
         observer: &dyn SyncObserver,
     ) -> Result<LibrarySyncReport, CoreError> {
+        super::library::LibraryService::validate_registered_roots(
+            config_path,
+            &library,
+            Some(sidecar_root),
+            library_root,
+        )?;
         let started_at = Instant::now();
         let operator = transport::build_storage_operator(storage)?;
 
@@ -848,6 +855,7 @@ async fn sync_calibre(
     force: bool,
     operator: &Operator,
 ) -> Result<CalibreSyncReport, CoreError> {
+    drop(crate::database::operation(sidecar_root)?);
     let metadata = match operator.stat("metadata.db").await {
         Ok(metadata) => Some(metadata),
         Err(error) if error.kind() == opendal::ErrorKind::NotFound => None,
@@ -892,14 +900,13 @@ async fn sync_calibre(
     } else {
         Vec::new()
     };
-    if library.is_remote() {
-        library::metadata::download_and_validate_metadata(
-            operator,
-            "",
-            &library_root.join("metadata.db"),
-        )
-        .await?;
-    }
+    let _operation = if library.is_remote() {
+        library::metadata::download_and_validate_metadata(operator, "", library_root)
+            .await?
+            .1
+    } else {
+        crate::database::operation(sidecar_root)?
+    };
     let (_, new_books) = CatalogRepository::inspect_library(library_root).await?;
     if library.is_remote() {
         evict_stale_book_files(sidecar_root, library_root, &old_books, &new_books).await;
@@ -1286,18 +1293,18 @@ mod tests {
     #[tokio::test]
     async fn should_sync_calibre_without_legacy_book_columns() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[1, 2]);
         let config_path = app.path().join("config.json");
         seed_config(&config_path);
 
         let report = crate::api::sync::SyncService::sync_library(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1312,10 +1319,9 @@ mod tests {
         assert_eq!(report.myreader.error, None);
         assert!(report.calibre.changed);
         assert_eq!(report.calibre.library.book_count, 2);
-        let summaries =
-            crate::api::catalog::CatalogService::list_book_summaries(local_library.path())
-                .await
-                .unwrap();
+        let summaries = crate::api::catalog::CatalogService::list_book_summaries(local_library)
+            .await
+            .unwrap();
         assert_eq!(summaries.len(), 2);
         assert_eq!(summaries[1].format_paths, ["Author/Book 2/Book 2.epub"]);
     }
@@ -1323,22 +1329,22 @@ mod tests {
     #[tokio::test]
     async fn should_sync_sidecar_before_calibre_when_scope_is_all() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[1, 2]);
         let config_path = app.path().join("config.json");
         seed_config(&config_path);
         let observer = OrderObserver {
-            library_root: local_library.path().to_owned(),
+            library_root: local_library.to_owned(),
             count_at_sidecar_completion: Mutex::new(None),
         };
 
         let report = SyncService::sync_library_observed(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1354,7 +1360,7 @@ mod tests {
             *observer.count_at_sidecar_completion.lock().unwrap(),
             Some(1)
         );
-        assert_eq!(count_calibre_books(local_library.path()), 2);
+        assert_eq!(count_calibre_books(local_library), 2);
         assert!(report.calibre.changed);
         assert_eq!(report.myreader.error, None);
     }
@@ -1364,7 +1370,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("My Library");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let (_, library) = crate::services::library::LibraryService::create_local_myreader(
             &config_path,
             crate::models::LocalLibraryRequest {
@@ -1503,10 +1509,10 @@ mod tests {
     #[tokio::test]
     async fn should_continue_calibre_when_sidecar_data_is_damaged() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[1, 2]);
         let invalid_object = remote_library
             .path()
@@ -1522,8 +1528,8 @@ mod tests {
 
         let report = SyncService::sync_library(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1534,7 +1540,7 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(count_calibre_books(local_library.path()), 2);
+        assert_eq!(count_calibre_books(local_library), 2);
         assert!(report.calibre.changed);
         assert!(report.myreader.error.is_some());
         assert_eq!(
@@ -1547,12 +1553,12 @@ mod tests {
     #[tokio::test]
     async fn should_evict_removed_book_files_when_remote_calibre_changes() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[2]);
-        let removed_book_root = local_library.path().join("Author/Book 1");
+        let removed_book_root = local_library.join("Author/Book 1");
         std::fs::create_dir_all(&removed_book_root).unwrap();
         let cover = removed_book_root.join("cover.jpg");
         let format = removed_book_root.join("Book 1.epub");
@@ -1563,8 +1569,8 @@ mod tests {
 
         SyncService::sync_library(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1578,7 +1584,7 @@ mod tests {
         assert!(!cover.exists());
         assert!(!format.exists());
         let state = crate::services::content::ContentService::get_file_state(
-            sidecar.path(),
+            local_library,
             "Author/Book 1/Book 1.epub",
         )
         .await
@@ -1761,16 +1767,16 @@ mod tests {
                 }
             });
             let app = tempfile::tempdir().unwrap();
-            let sidecar = tempfile::tempdir().unwrap();
-            let library = tempfile::tempdir().unwrap();
-            seed_calibre_database(library.path(), &[1]);
+            let cache = app.path().join("libraries/library-1");
+            let library = cache.as_path();
+            seed_calibre_database(library, &[1]);
             let config_path = app.path().join("config.json");
             seed_config(&config_path);
 
             let result = SyncService::sync_library(
                 &config_path,
-                sidecar.path(),
-                library.path(),
+                library,
+                library,
                 "library-1",
                 1_000,
                 all_sync_options(),
@@ -1796,7 +1802,7 @@ mod tests {
             let coordinator = SyncCoordinator::default();
             let transition = coordinator
                 .fail(
-                    sidecar.path(),
+                    library,
                     begin_execution(&coordinator),
                     report.failure_kind.unwrap(),
                     "remote failure",
@@ -1805,9 +1811,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let snapshot = SyncService::schedule_snapshot(sidecar.path())
-                .await
-                .unwrap();
+            let snapshot = SyncService::schedule_snapshot(library).await.unwrap();
             if expected == SyncFailureKind::Connectivity {
                 assert!(transition.retry.is_some());
                 assert!(snapshot.next_retry_at.is_some());

@@ -6,6 +6,8 @@ import { useEffect, useSyncExternalStore } from "react"
 import { NetworkError, SyncConfigError } from "../../errors"
 import {
   cancelNativeDownload,
+  hasPendingNativeDownloadStop,
+  retryNativeDownloadStop,
   completeNativeDownload,
   isNativeCancel,
   recoverNativeDownloads,
@@ -25,21 +27,60 @@ import {
   reportDownloadTaskProgress,
   type CoreDownloadTask,
 } from "../../services/core/downloads"
-import { useAppStore } from "../../store/app-store"
+import { useAppStore, useAppStoreReady } from "../../store/app-store"
 import { notifyDownloadState } from "../notifications/download-notifications"
-import type { DataSource, Library } from "../types"
+import { isRemoteSourceType, type DataSource } from "../types"
 import {
   downloadContextFile,
   finalizeRecoveredDownload,
   openDownloadContextForLibrary,
 } from "./download-service"
 
-function getStoreLibraries(): Library[] {
-  return useAppStore.getState().libraries
+function sourceRoute(source: DataSource) {
+  switch (source.type) {
+    case "webdav":
+      return [source.endpoint, source.username]
+    case "onedrive":
+      return [source.clientId, source.tenantId, source.email]
+    case "gdrive":
+      return [source.clientId, source.accountId, source.rootFolderId]
+    case "dropbox":
+      return [source.clientId, source.accountId]
+    case "s3":
+      return [
+        source.endpoint,
+        source.bucket,
+        source.region,
+        source.virtualHostStyle,
+      ]
+  }
 }
 
-function getStoreDataSources(): DataSource[] {
-  return useAppStore.getState().dataSources
+// Only routing fields matter. Hydration and book count updates can replace
+// the store objects while an OAuth refresh is pending.
+function currentDownloadTarget(libraryId: string): string | undefined {
+  if (removingLibraries.has(libraryId)) return
+  const { libraries, dataSources } = useAppStore.getState()
+  const library = libraries.find((item) => item.id === libraryId)
+  if (!library) return
+  const source = dataSources.find((item) => item.id === library.dataSourceId)
+  if (
+    isRemoteSourceType(library.sourceType) &&
+    source?.type !== library.sourceType
+  )
+    return
+  return JSON.stringify([
+    library.path,
+    library.libraryType ?? "calibre",
+    library.addedAt,
+    library.dataSourceId,
+    library.sourceType,
+    library.sourcePath,
+    source?.type,
+    source?.createdAt,
+    source?.rootPath,
+    source && sourceRoute(source),
+  ])
 }
 
 export type DownloadTaskStatus = CoreDownloadTask["status"]
@@ -95,9 +136,15 @@ let statusSnapshotKey = ""
 let statusSnapshot: DownloadStatusTask[] = []
 let initializedExistingTasks = false
 let initializingExistingTasks: Promise<void> | null = null
-const nativeStopHandlers = new Map<string, () => void>()
-const finalizingRecoveredTasks = new Map<string, Promise<void>>()
-const finalizedRecoveredTaskIds = new Set<string>()
+// Stable native IDs are reused for retries. A callback belongs to one attempt.
+type DownloadAttempt = {
+  target: string
+  recovered?: RecoveredNativeDownload
+  transfer?: Promise<unknown>
+}
+const attempts = new Map<string, DownloadAttempt>()
+const stopping = new Map<string, Promise<void>>()
+const removingLibraries = new Set<string>()
 const alertedErrorTaskIds = new Set<string>()
 const notifiedDoneTaskIds = new Set<string>()
 const notifiedErrorTaskIds = new Set<string>()
@@ -338,17 +385,21 @@ function patchTaskProgress(
 }
 
 export async function enqueue(opts: EnqueueOptions): Promise<string> {
+  const id = stableTaskId(opts.libraryId, opts.relativePath)
+  const target = currentDownloadTarget(opts.libraryId)
+  if (!target) throw new SyncConfigError(`Library not found: ${opts.libraryId}`)
+  if (!initializedExistingTasks) await initializeExistingDownloadTasks()
+  const pendingStop = stopping.get(id) ?? retryNativeDownloadStop(id)
+  if (pendingStop) await pendingStop
+  if (currentDownloadTarget(opts.libraryId) !== target) {
+    throw new SyncConfigError(`Library changed: ${opts.libraryId}`)
+  }
   const existing = findActiveDownloadTask(opts.libraryId, opts.relativePath)
   if (existing) {
     applyCoreTask(existing)
     return existing.id
   }
 
-  if (!getStoreLibraries().some((library) => library.id === opts.libraryId)) {
-    throw new SyncConfigError(`Library not found: ${opts.libraryId}`)
-  }
-
-  const id = stableTaskId(opts.libraryId, opts.relativePath)
   const enqueued = enqueueDownloadTask({
     id,
     libraryId: opts.libraryId,
@@ -357,6 +408,7 @@ export async function enqueue(opts: EnqueueOptions): Promise<string> {
     relativePath: opts.relativePath,
     label: opts.label,
   })
+  if (enqueued.inserted) attempts.set(id, { target })
   const task = applyCoreTask(enqueued.task)
   if (!enqueued.inserted) return task.id
   alertedErrorTaskIds.delete(id)
@@ -366,15 +418,68 @@ export async function enqueue(opts: EnqueueOptions): Promise<string> {
   return id
 }
 
+function stopTask(task: DownloadTask): Promise<void> {
+  const { id } = task
+  const pending = stopping.get(id)
+  if (pending) return pending
+  if (!isActiveStatus(task.status)) {
+    return retryNativeDownloadStop(id) ?? Promise.resolve()
+  }
+  const attempt = attempts.get(id)
+  attempts.delete(id)
+  lastProgressNotifications.delete(id)
+  transitionTask(id, { type: "cancel" })
+  const nativeStop = attempt?.recovered
+    ? attempt.recovered.stop()
+    : cancelNativeDownload(id)
+  // Credential lookup has no file effects. Once I/O has begun, wait for all
+  // cleanup and any in-flight Core installation before detaching the directory.
+  const stopped = Promise.allSettled([nativeStop, attempt?.transfer])
+    .then(([stop]) => {
+      if (stop.status === "rejected") {
+        // A failed stop may leave a background writer. Rediscover it on retry.
+        initializedExistingTasks = false
+        throw stop.reason
+      }
+    })
+    .finally(() => {
+      stopping.delete(id)
+      _runNext()
+    })
+  stopping.set(id, stopped)
+  return stopped
+}
+
 export function cancel(taskId: string): void {
   const task = state.tasks.find((t) => t.id === taskId)
-  if (!task) return
-  if (task.status === "starting" || task.status === "downloading") {
-    transitionTask(taskId, { type: "cancel" })
-    nativeStopHandlers.get(taskId)?.()
-    cancelNativeDownload(taskId)
-  } else if (task.status === "queued") {
-    transitionTask(taskId, { type: "cancel" })
+  if (task)
+    void stopTask(task).catch((error) => {
+      console.error("[DownloadStore] Failed to stop download:", error)
+    })
+}
+
+/** Keep enqueue and process-restart recovery fenced until the store is updated. */
+export async function withLibraryDownloadsStopped(
+  libraryId: string,
+  remove: () => Promise<void>,
+): Promise<void> {
+  if (removingLibraries.has(libraryId)) {
+    throw new SyncConfigError(`Library removal in progress: ${libraryId}`)
+  }
+  removingLibraries.add(libraryId)
+  try {
+    const tasks = state.tasks.filter((task) => task.libraryId === libraryId)
+    const stops = tasks.map(stopTask)
+    const library = useAppStore
+      .getState()
+      .libraries.find((item) => item.id === libraryId)
+    if (isRemoteSourceType(library?.sourceType))
+      stops.push(initializeExistingDownloadTasks())
+    await Promise.all(stops)
+    await remove()
+    for (const task of tasks) dismissTask(task.id)
+  } finally {
+    removingLibraries.delete(libraryId)
   }
 }
 
@@ -394,9 +499,17 @@ export function dismissTasksForPath(
   libraryId: string,
   relativePath: string,
 ): void {
-  const id = stableTaskId(libraryId, relativePath)
+  dismissTask(stableTaskId(libraryId, relativePath))
+}
+
+function dismissTask(id: string): void {
   const task = state.tasks.find((t) => t.id === id)
-  if (task && !isActiveStatus(task.status)) {
+  if (
+    task &&
+    !isActiveStatus(task.status) &&
+    !stopping.has(id) &&
+    !hasPendingNativeDownloadStop(id)
+  ) {
     releaseDownloadTask(id)
     setState({ tasks: state.tasks.filter((t) => t.id !== id) })
     alertedErrorTaskIds.delete(id)
@@ -408,8 +521,13 @@ export function dismissTasksForPath(
 function _runNext(): void {
   const claimed = claimDownloadTasks()
   for (const task of claimed) {
-    applyCoreTask(task)
-    _startTask(task.id).catch((err) => {
+    const projected = applyCoreTask(task)
+    const attempt = attempts.get(task.id)
+    if (!attempt || removingLibraries.has(task.libraryId)) {
+      cancel(task.id)
+      continue
+    }
+    _startTask(projected, attempt).catch((err) => {
       console.error(
         "[DownloadStore] _startTask unexpected throw (outside try-catch):",
         err,
@@ -423,8 +541,11 @@ function handleDownloadFailure(task: DownloadTask, err: unknown): void {
   if (state.tasks.find((t) => t.id === taskId)?.status === "cancelled") {
     return
   }
-  cancelNativeDownload(taskId)
   const isAbort = err instanceof Error && err.name === "AbortError"
+  if (isAbort) {
+    transitionTask(taskId, { type: "cancel" })
+    return
+  }
   console.error("Failed to finish download task:", {
     taskId,
     relativePath: task.relativePath,
@@ -438,109 +559,78 @@ function handleDownloadFailure(task: DownloadTask, err: unknown): void {
           }
         : err,
   })
-  if (isAbort) {
-    transitionTask(taskId, { type: "cancel" })
-  } else {
-    transitionTask(taskId, {
-      type: "error",
-      error: err,
-    })
-  }
+  transitionTask(taskId, { type: "error", error: err })
 }
 
-async function _startTask(taskId: string): Promise<void> {
-  const task = state.tasks.find((t) => t.id === taskId)
-  if (!task || task.status !== "starting") return
+async function _startTask(
+  task: DownloadTask,
+  attempt: DownloadAttempt,
+): Promise<void> {
+  const { id, libraryId, relativePath } = task
+  const isCurrent = () => attempts.get(id) === attempt
+  const assertActive = () => {
+    if (!isCurrent() || currentDownloadTarget(libraryId) !== attempt.target) {
+      throw Object.assign(new Error("Download cancelled"), {
+        name: "AbortError",
+      })
+    }
+  }
 
   try {
+    assertActive()
+    const { libraries, dataSources } = useAppStore.getState()
     const ctx = await openDownloadContextForLibrary(
-      task.libraryId,
-      getStoreLibraries(),
-      getStoreDataSources(),
+      libraryId,
+      libraries,
+      dataSources,
     )
-    const afterCtx = state.tasks.find((t) => t.id === taskId)
-    if (!afterCtx || afterCtx.status === "cancelled") return
-
-    await downloadContextFile(
-      ctx,
-      task.relativePath,
-      (received, total) => {
-        transitionTask(taskId, { type: "progress", received, total })
-      },
-      {
-        taskId,
-        metadata: {
-          source: "myreader",
-          libraryId: task.libraryId,
-          bookId: task.bookId,
-          format: task.format,
-          relativePath: task.relativePath,
-          label: task.label,
-        },
-      },
+    assertActive()
+    const identity =
       task.bookId && task.format
         ? { bookId: task.bookId, format: task.format }
-        : undefined,
-    )
-    if (state.tasks.find((t) => t.id === taskId)?.status !== "cancelled") {
-      transitionTask(taskId, { type: "done" })
+        : undefined
+    const onProgress = (received: number, total: number) => {
+      if (isCurrent()) transitionTask(id, { type: "progress", received, total })
     }
+    attempt.transfer = attempt.recovered
+      ? finalizeRecoveredDownload(
+          ctx,
+          relativePath,
+          onProgress,
+          identity,
+          assertActive,
+        )
+      : downloadContextFile(
+          ctx,
+          relativePath,
+          onProgress,
+          {
+            taskId: id,
+            assertActive,
+            metadata: {
+              source: "myreader",
+              libraryId,
+              bookId: task.bookId,
+              format: task.format,
+              relativePath,
+              label: task.label,
+            },
+          },
+          identity,
+        )
+    await attempt.transfer
+    assertActive()
+    if (attempt.recovered) completeNativeDownload(id)
+    transitionTask(id, { type: "done" })
   } catch (err) {
-    handleDownloadFailure(task, err)
+    if (isCurrent()) handleDownloadFailure(task, err)
   } finally {
-    nativeStopHandlers.delete(taskId)
-    lastProgressNotifications.delete(taskId)
-    _runNext()
+    if (isCurrent()) {
+      attempts.delete(id)
+      lastProgressNotifications.delete(id)
+      _runNext()
+    }
   }
-}
-
-/**
- * Replays recovered completion once even if native DONE and callback DONE both fire.
- */
-function finalizeRecoveredTaskOnce(task: DownloadTask): Promise<void> {
-  if (finalizedRecoveredTaskIds.has(task.id)) return Promise.resolve()
-  const existing = finalizingRecoveredTasks.get(task.id)
-  if (existing) return existing
-
-  const libs = getStoreLibraries()
-  const ds = getStoreDataSources()
-  const promise = finalizeRecoveredDownload(
-    task.libraryId,
-    task.relativePath,
-    libs,
-    ds,
-    (received, total) => {
-      transitionTask(task.id, {
-        type: "progress",
-        received,
-        total,
-        force: true,
-      })
-    },
-    task.bookId && task.format
-      ? { bookId: task.bookId, format: task.format }
-      : undefined,
-  )
-    .then(() => {
-      finalizedRecoveredTaskIds.add(task.id)
-      completeNativeDownload(task.id)
-      transitionTask(task.id, { type: "done" })
-    })
-    .catch((err) => {
-      transitionTask(task.id, {
-        type: "error",
-        error: err,
-      })
-      throw err
-    })
-    .finally(() => {
-      nativeStopHandlers.delete(task.id)
-      lastProgressNotifications.delete(task.id)
-      finalizingRecoveredTasks.delete(task.id)
-    })
-
-  finalizingRecoveredTasks.set(task.id, promise)
-  return promise
 }
 
 /**
@@ -549,8 +639,13 @@ function finalizeRecoveredTaskOnce(task: DownloadTask): Promise<void> {
 function attachRecoveredTask(
   nativeTask: RecoveredNativeDownload,
   metadata: DownloadTaskMetadata,
-): void {
+): void | Promise<void> {
   const id = nativeTask.id
+  const target = currentDownloadTarget(metadata.libraryId)
+  if (!target) return nativeTask.stop()
+  if (attempts.has(id)) return
+  const attempt = { target, recovered: nativeTask }
+  attempts.set(id, attempt)
   const enqueued = enqueueDownloadTask({
     id,
     libraryId: metadata.libraryId,
@@ -569,10 +664,18 @@ function attachRecoveredTask(
   )
   if (progress) task = applyCoreTask(progress)
 
-  nativeStopHandlers.set(id, nativeTask.stop)
+  let finalizing = false
+  const isListening = () => attempts.get(id) === attempt && !finalizing
+  const finish = () => {
+    if (!isListening()) return
+    finalizing = true
+    transitionTask(id, { type: "begin" })
+    void _startTask(task, attempt)
+  }
 
   nativeTask.bind({
     onProgress: (bytesDownloaded, bytesTotal) => {
+      if (!isListening()) return
       transitionTask(id, {
         type: "progress",
         received: bytesDownloaded,
@@ -580,17 +683,18 @@ function attachRecoveredTask(
       })
     },
     onDone: (bytesDownloaded, bytesTotal) => {
+      if (!isListening()) return
       transitionTask(id, {
         type: "progress",
         received: bytesDownloaded,
         total: bytesTotal,
         force: true,
       })
-      transitionTask(id, { type: "begin" })
-      void finalizeRecoveredTaskOnce(task).catch(() => undefined)
+      finish()
     },
     onError: (error, errorCode) => {
-      nativeStopHandlers.delete(id)
+      if (!isListening()) return
+      attempts.delete(id)
       lastProgressNotifications.delete(id)
       if (isNativeCancel(error, errorCode)) {
         transitionTask(id, { type: "cancel" })
@@ -600,12 +704,11 @@ function attachRecoveredTask(
           error: nativeTransferError(error, errorCode),
         })
       }
+      _runNext()
     },
   })
 
-  if (nativeTask.state === "DONE") {
-    void finalizeRecoveredTaskOnce(task).catch(() => undefined)
-  }
+  if (nativeTask.state === "DONE") finish()
 }
 
 /**
@@ -616,20 +719,16 @@ async function initializeExistingDownloadTasks(): Promise<void> {
   if (initializingExistingTasks) return initializingExistingTasks
 
   initializingExistingTasks = recoverNativeDownloads()
-    .then((tasks) => {
+    .then(async (tasks) => {
       for (const task of listDownloadTasks()) {
         applyCoreTask(task)
       }
-      for (const nativeTask of tasks) {
-        const metadata = readTaskMetadata(nativeTask)
-        if (metadata) {
-          attachRecoveredTask(nativeTask, metadata)
-        }
-      }
-      initializedExistingTasks = true
-    })
-    .catch((err) => {
-      console.error("[DownloadStore] Failed to recover download tasks:", err)
+      await Promise.all(
+        tasks.map((nativeTask) => {
+          const metadata = readTaskMetadata(nativeTask)
+          if (metadata) return attachRecoveredTask(nativeTask, metadata)
+        }),
+      )
       initializedExistingTasks = true
     })
     .finally(() => {
@@ -642,9 +741,13 @@ async function initializeExistingDownloadTasks(): Promise<void> {
  * Lazily initializes native task recovery from every hook entry point.
  */
 function useEnsureDownloadStoreInitialized(): void {
+  const ready = useAppStoreReady()
   useEffect(() => {
-    void initializeExistingDownloadTasks()
-  }, [])
+    if (!ready) return
+    void initializeExistingDownloadTasks().catch((error) => {
+      console.error("[DownloadStore] Failed to recover download tasks:", error)
+    })
+  }, [ready])
 }
 
 export function useDownloadStatusTasks(): DownloadStatusTask[] {

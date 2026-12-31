@@ -53,9 +53,11 @@ impl ConfigService {
         let _guard = lock_config();
         if let Some(config) = config_store::load(path)? {
             validate_config(&config)?;
+            crate::library::removal::recover(path, Some(&config))?;
             return Ok(config);
         }
 
+        crate::library::removal::recover(path, None)?;
         let mut config = initial_config.unwrap_or_else(AppConfig::empty);
         config.schema_version = APP_CONFIG_SCHEMA_VERSION;
         normalize_active_library(&mut config);
@@ -98,15 +100,19 @@ impl ConfigService {
         preferences: AppPreferences,
         reader_ui: serde_json::Value,
     ) -> Result<AppConfig, CoreError> {
-        Self::mutate_config(path, |config| {
-            config.preferences = preferences;
-            merge_object(
-                &mut config.desktop,
-                Some(serde_json::json!({ "readerUi": reader_ui })),
-            );
-            config.extensions.remove("readerUi");
-            Ok(())
-        })
+        // Startup initializes the registry. A missing file here must not reset it.
+        let _guard = lock_config();
+        let mut config = config_store::load(path)?
+            .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
+        validate_config(&config)?;
+        config.preferences = preferences;
+        merge_object(
+            &mut config.desktop,
+            Some(serde_json::json!({ "readerUi": reader_ui })),
+        );
+        config.extensions.remove("readerUi");
+        config_store::save(path, &config)?;
+        Ok(config)
     }
 
     pub fn write_desktop_state(
@@ -392,10 +398,19 @@ impl ConfigService {
 
     pub(crate) fn remove_library(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
         let _guard = lock_config();
-        mutate(path, |state| {
-            state.libraries.retain(|library| library.id != id);
-            normalize_active_library(state);
-            Ok(())
+        let mut state = config_store::load(path)?
+            .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
+        validate_config(&state)?;
+        let count = state.libraries.len();
+        state.libraries.retain(|library| library.id != id);
+        if state.libraries.len() == count {
+            return Ok(state);
+        }
+        normalize_active_library(&mut state);
+        validate_config(&state)?;
+        crate::library::removal::unregister(path, id, || {
+            config_store::save(path, &state)?;
+            Ok(state)
         })
     }
 
@@ -905,6 +920,23 @@ mod tests {
         let state = ConfigService::remove_library(&path, "one").unwrap();
 
         assert_eq!(state.active_library_id.as_deref(), Some("two"));
+    }
+
+    #[test]
+    fn committed_removal_cannot_be_undone_by_a_duplicate_legacy_registration() {
+        let app = tempfile::tempdir().unwrap();
+        let path = app.path().join("config.json");
+        let mut state = AppConfig::empty();
+        state.libraries = vec![local_library("one", "/one"), local_library("one", "/old")];
+        ConfigService::save(&path, state).unwrap();
+        let container = app.path().join("libraries/one");
+        std::fs::create_dir_all(&container).unwrap();
+        ConfigService::remove_library(&path, "one").unwrap();
+        // Simulate a crash between saving the registry and clearing staged data.
+        let recovered = ConfigService::load_or_initialize(&path, None).unwrap();
+        assert!(recovered.libraries.is_empty());
+        assert!(!container.exists());
+        assert!(!app.path().join(".library-removals/one").exists());
     }
 
     #[test]

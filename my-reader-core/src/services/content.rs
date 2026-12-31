@@ -246,6 +246,7 @@ impl ContentService {
         expected_size: i64,
         expected_sha256: &str,
     ) -> Result<DownloadedFile, CoreError> {
+        let _operation = crate::database::operation(sidecar_root)?;
         if partial_path == final_path {
             return Err(CoreError::Config(
                 "BOOK_FILE_PARTIAL_PATH_MUST_DIFFER".into(),

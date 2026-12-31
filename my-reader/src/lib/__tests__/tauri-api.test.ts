@@ -2,6 +2,7 @@ import { type Channel, invoke } from "@tauri-apps/api/core"
 import { mockIPC } from "@tauri-apps/api/mocks"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { api, formatApiError } from "../tauri-api"
+import { subscribe } from "../tauri-events"
 import type { LlmStreamEventDto } from "../tauri-specta"
 
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
@@ -11,6 +12,54 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
 
 describe("generated command facade", () => {
   beforeEach(() => vi.mocked(invoke).mockReset())
+
+  it("rejects unsafe numbers before invoking Rust and before exposing nested results", async () => {
+    await expect(
+      api.getBookDetail("library", Number.MIN_SAFE_INTEGER - 1),
+    ).rejects.toThrow(RangeError)
+    expect(invoke).not.toHaveBeenCalled()
+    vi.mocked(invoke).mockResolvedValueOnce({
+      formats: [{ sizeBytes: Number.MAX_SAFE_INTEGER + 1 }],
+    })
+    await expect(api.getBookDetail("library", 1)).rejects.toThrow(
+      /sizeBytes.*safe integer/,
+    )
+  })
+
+  it("preserves safe boundary IDs, fractions and opaque native objects", async () => {
+    const signal = Object.assign(new AbortController().signal, {
+      nativeId: Number.MAX_SAFE_INTEGER + 1,
+    })
+    const value = { id: Number.MAX_SAFE_INTEGER, seriesIndex: 1.25, signal }
+    vi.mocked(invoke).mockResolvedValueOnce(value)
+    await expect(api.getBookDetail("library", value.id)).resolves.toBe(value)
+  })
+
+  it("drops unsafe event payloads without interrupting later notifications", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    const onPayload = vi.fn()
+    try {
+      const stop = subscribe<{ bookId: number }>(
+        {
+          listen: async (callback) => {
+            for (const bookId of [Number.MAX_SAFE_INTEGER + 1, 42]) {
+              callback({ id: 1, event: "progress", payload: { bookId } })
+            }
+            return () => undefined
+          },
+        },
+        onPayload,
+      )
+      stop()
+      expect(onPayload).toHaveBeenCalledExactlyOnceWith({ bookId: 42 })
+      expect(log).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(RangeError),
+      )
+    } finally {
+      log.mockRestore()
+    }
+  })
 
   it("unwraps ordinary results and keeps raw cancellation booleans", async () => {
     vi.mocked(invoke)

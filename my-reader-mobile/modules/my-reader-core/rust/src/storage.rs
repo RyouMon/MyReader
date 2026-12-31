@@ -20,6 +20,21 @@ pub struct LibraryAccess {
 }
 
 impl LibraryAccess {
+    async fn storage(
+        &self,
+    ) -> Result<
+        (
+            my_reader_core::api::library::LibraryOperation,
+            LibraryStorageConfig,
+        ),
+        CoreFfiError,
+    > {
+        let operation =
+            LibraryService::registered_operation(Path::new(&self.config_path), &self.library_id)?;
+        let (_, storage) = self.resolve(None).await?;
+        Ok((operation, storage))
+    }
+
     pub(crate) async fn resolve(
         &self,
         sidecar_root: Option<&str>,
@@ -52,7 +67,7 @@ my_reader_bindings::mobile_service! {
 my_reader_bindings::mobile_service! {
     "services/storage.rs";
     my_reader_core::api::storage::StorageService;
-    receiver(access: LibraryAccess) => &access.resolve(None).await?.1;
+    receiver(access: LibraryAccess) => &access.storage().await?.1;
     storage_stat = stat;
     storage_download_request = download_request;
     storage_read = read;

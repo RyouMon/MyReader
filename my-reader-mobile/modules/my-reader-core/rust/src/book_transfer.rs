@@ -1,16 +1,15 @@
-use std::{
-    path::Path,
-    sync::{Arc, Mutex},
-};
+use std::{path::Path, sync::Arc};
 
 use my_reader_core::api::content::{BookTransferService, BookUploadObserver, BookUploadProgress};
 
 use crate::{
-    storage::LibraryAccess, task_registry::TaskRegistry, types::BookUploadTaskProgress,
+    storage::LibraryAccess,
+    task_registry::{TaskRegistry, TaskSnapshot},
+    types::{js_integer, BookUploadTaskProgress},
     CoreFfiError,
 };
 
-type BookUploadTaskState = Mutex<Option<BookUploadTaskProgress>>;
+type BookUploadTaskState = TaskSnapshot<BookUploadTaskProgress>;
 
 static BOOK_UPLOAD_TASKS: TaskRegistry<BookUploadTaskState> = TaskRegistry::new();
 
@@ -19,25 +18,29 @@ struct FfiBookUploadObserver {
     task: Arc<BookUploadTaskState>,
 }
 
+impl FfiBookUploadObserver {
+    fn snapshot(
+        &self,
+        progress: BookUploadProgress,
+    ) -> Result<BookUploadTaskProgress, CoreFfiError> {
+        Ok(BookUploadTaskProgress {
+            task_id: self.task_id.clone(),
+            book_uuid: progress.book_uuid,
+            completed: js_integer(progress.completed.into(), "completed")?,
+            total: js_integer(progress.total.into(), "total")?,
+        })
+    }
+}
+
 impl BookUploadObserver for FfiBookUploadObserver {
     fn on_progress(&self, progress: BookUploadProgress) {
-        *self.task.lock().unwrap_or_else(|error| error.into_inner()) =
-            Some(BookUploadTaskProgress {
-                task_id: self.task_id.clone(),
-                book_uuid: progress.book_uuid,
-                completed: progress.completed as f64,
-                total: progress.total as f64,
-            });
+        self.task.publish(self.snapshot(progress));
     }
 }
 
 #[uniffi::export]
 pub fn book_transfer_read_task_progress(task_id: String) -> Option<BookUploadTaskProgress> {
-    BOOK_UPLOAD_TASKS.get(&task_id).and_then(|task| {
-        task.lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone()
-    })
+    BOOK_UPLOAD_TASKS.get(&task_id)?.read()
 }
 
 #[uniffi::export]
@@ -53,26 +56,47 @@ pub async fn book_transfer_run_pending_uploads(
 ) -> Result<Vec<String>, CoreFfiError> {
     let task = create_book_upload_task(&task_id)?;
     let (_, storage) = access.resolve(Some(&sidecar_root_path)).await?;
-    BookTransferService::upload_pending_books_observed(
+    let observer = FfiBookUploadObserver { task_id, task };
+    let report = BookTransferService::upload_pending_books_observed(
         Path::new(&sidecar_root_path),
         Path::new(&access.library_root_path),
         &storage,
-        &FfiBookUploadObserver { task_id, task },
+        &observer,
     )
-    .await
-    .map(|report| report.completed_book_uuids)
-    .map_err(CoreFfiError::from_core)
+    .await?;
+    observer.task.check()?;
+    Ok(report.completed_book_uuids)
 }
 
 fn create_book_upload_task(task_id: &str) -> Result<Arc<BookUploadTaskState>, CoreFfiError> {
     BOOK_UPLOAD_TASKS
-        .register(task_id.to_owned(), Mutex::new(None))
+        .register(task_id.to_owned(), TaskSnapshot::new(None))
         .ok_or_else(|| CoreFfiError::core(format!("Book upload task already exists: {task_id}")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upload_keeps_the_first_conversion_error_until_the_task_finishes() {
+        let id = "upload-unsafe-progress".to_string();
+        let observer = FfiBookUploadObserver {
+            task_id: id.clone(),
+            task: create_book_upload_task(&id).unwrap(),
+        };
+        for total in [u64::MAX, 42] {
+            observer.on_progress(BookUploadProgress {
+                book_uuid: "book".into(),
+                completed: 1,
+                total,
+            });
+        }
+        assert!(book_transfer_read_task_progress(id.clone()).is_none());
+        assert!(matches!(observer.task.check(),
+            Err(CoreFfiError::Core(message)) if message.contains("total")));
+        assert!(book_transfer_release_task(id));
+    }
 
     #[test]
     fn upload_progress_detaches_when_a_task_is_released() {

@@ -59,6 +59,25 @@ describe("runCoreLibrarySync", () => {
     jest.mocked(syncLibraryData).mockResolvedValue(report)
   })
 
+  it("releases a failed sync even when reading its final progress throws", async () => {
+    jest.mocked(syncLibraryData).mockRejectedValueOnce(new Error("sync failed"))
+    jest.mocked(readSyncTaskProgress).mockImplementationOnce(() => {
+      throw new Error("progress failed")
+    })
+    await expect(
+      runCoreLibrarySync({
+        library,
+        libraryRootUri: library.path,
+        nowMs: 100,
+        scope: "all",
+        forceCalibre: false,
+        mode: "full",
+        taskId: "failed-task",
+      }),
+    ).rejects.toThrow("sync failed")
+    expect(releaseSyncTask).toHaveBeenCalledWith("failed-task")
+  })
+
   it("should pass one explicit use-case contract when a library is synced", async () => {
     const result = await runCoreLibrarySync({
       library,

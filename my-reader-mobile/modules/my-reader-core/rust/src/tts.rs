@@ -90,9 +90,10 @@ impl TryFrom<TtsProvider> for my_reader_core::models::TtsProvider {
         })
     }
 }
-impl From<my_reader_core::models::TtsProvider> for TtsProvider {
-    fn from(value: my_reader_core::models::TtsProvider) -> Self {
-        Self {
+impl TryFrom<my_reader_core::models::TtsProvider> for TtsProvider {
+    type Error = CoreFfiError;
+    fn try_from(value: my_reader_core::models::TtsProvider) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: value.id,
             name: value.name,
             endpoint: value.endpoint,
@@ -104,9 +105,9 @@ impl From<my_reader_core::models::TtsProvider> for TtsProvider {
             models: value
                 .models
                 .into_iter()
-                .map(|model| ClientTtsModel::from(model).into())
-                .collect(),
-        }
+                .map(|model| TtsModel::try_from(ClientTtsModel::from(model)))
+                .collect::<Result<_, _>>()?,
+        })
     }
 }
 
@@ -150,11 +151,20 @@ use my_reader_core::models::{TtsPlaybackPreferences, TtsProviderCapabilities};
 
 my_reader_bindings::shared_api!(mobile tts, archetype, tts_discovery, tts_provider, tts_profile);
 
-impl From<CoreTtsConfig> for TtsConfig {
-    fn from(value: CoreTtsConfig) -> Self {
-        Self {
-            profiles: value.profiles().into_iter().map(Into::into).collect(),
-            providers: value.providers.into_iter().map(Into::into).collect(),
+impl TryFrom<CoreTtsConfig> for TtsConfig {
+    type Error = CoreFfiError;
+    fn try_from(value: CoreTtsConfig) -> Result<Self, Self::Error> {
+        Ok(Self {
+            profiles: value
+                .profiles()
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
+            providers: value
+                .providers
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
             schema_version: value.schema_version,
             default_engine: value.default_engine.into(),
             voices: value
@@ -164,7 +174,7 @@ impl From<CoreTtsConfig> for TtsConfig {
                 .collect(),
             archetype_voices: Some(value.archetype_voices.into_iter().map(Into::into).collect()),
             playback: value.playback,
-        }
+        })
     }
 }
 
@@ -197,15 +207,16 @@ impl TryFrom<TtsEngine> for TtsEngineSelection {
     }
 }
 
-impl From<CoreProviderProfile> for TtsProviderProfile {
-    fn from(value: CoreProviderProfile) -> Self {
+impl TryFrom<CoreProviderProfile> for TtsProviderProfile {
+    type Error = CoreFfiError;
+    fn try_from(value: CoreProviderProfile) -> Result<Self, Self::Error> {
         let TtsProviderOptions {
             response_format,
             instructions,
             voices,
             ..
         } = value.options;
-        Self {
+        Ok(Self {
             id: value.id,
             name: value.name,
             kind: value.kind.as_str().into(),
@@ -215,9 +226,9 @@ impl From<CoreProviderProfile> for TtsProviderProfile {
             response_format: Some(response_format.as_str().into()),
             instructions,
             voices,
-            revision: value.revision as f64,
+            revision: crate::types::js_integer(value.revision.into(), "revision")?,
             voice_names: Some(value.voice_names.into_iter().collect()),
-        }
+        })
     }
 }
 
@@ -393,7 +404,7 @@ mod tests {
             ..Default::default()
         };
 
-        let ffi: TtsConfig = core.into();
+        let ffi = TtsConfig::try_from(core).unwrap();
 
         assert_eq!(
             ffi.profiles[0].credential_reference.as_deref(),

@@ -447,6 +447,7 @@ impl CatalogContext {
         request: ImportBookRequest,
         delivery: ImportDelivery,
     ) -> Result<BookEntry, CoreError> {
+        let _operation = crate::database::operation(Path::new(&self.sidecar_root_path))?;
         let source_path = request.source_file_path.trim();
         if source_path.is_empty() {
             return Err(CoreError::Config("BOOK_FILE_PATH_REQUIRED".into()));
@@ -721,6 +722,7 @@ impl CatalogContext {
         &self,
         request: UpdateBookMetadataRequest,
     ) -> Result<BookEntry, CoreError> {
+        let _operation = crate::database::operation(Path::new(&self.sidecar_root_path))?;
         if request.book_id < 1 {
             return Err(CoreError::Config("BOOK_ID_INVALID".into()));
         }
@@ -774,6 +776,7 @@ impl CatalogContext {
         book_id: i64,
         recorded_at_ms: i64,
     ) -> Result<(), CoreError> {
+        let _operation = crate::database::operation(Path::new(&self.sidecar_root_path))?;
         if book_id < 1 {
             return Err(CoreError::Config("BOOK_ID_INVALID".into()));
         }

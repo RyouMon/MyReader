@@ -2,7 +2,7 @@ use std::{
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
+        Arc,
     },
 };
 
@@ -10,7 +10,7 @@ use my_reader_core::api::sync::{SyncCoordinator, SyncService, SyncStage};
 
 use crate::{
     storage::LibraryAccess,
-    task_registry::TaskRegistry,
+    task_registry::{TaskRegistry, TaskSnapshot},
     types::{
         required_i64, LibrarySyncReport, LibrarySyncScope, SchedulerTransition, SidecarSyncMode,
         SidecarSyncReport, SyncExecution, SyncFailureKind, SyncTaskProgress, SyncTiming,
@@ -20,8 +20,8 @@ use crate::{
 
 struct SyncTaskState {
     cancelled: AtomicBool,
-    progress: Mutex<SyncTaskProgress>,
-    sidecar_report: Mutex<Option<SidecarSyncReport>>,
+    progress: TaskSnapshot<SyncTaskProgress>,
+    sidecar_report: TaskSnapshot<SidecarSyncReport>,
 }
 
 static SYNC_TASKS: TaskRegistry<SyncTaskState> = TaskRegistry::new();
@@ -46,23 +46,24 @@ impl my_reader_core::api::sync::SyncObserver for FfiSyncObserver {
     }
 
     fn on_progress(&self, progress: my_reader_core::api::sync::SyncProgress) {
-        let stage = stage_name(progress.stage);
-        let mut current = self
-            .task
-            .progress
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        current.stage = stage;
-        current.completed = u32::try_from(progress.completed).unwrap_or(u32::MAX);
-        current.total = u32::try_from(progress.total).unwrap_or(u32::MAX);
+        let (Ok(completed), Ok(total)) = (
+            u32::try_from(progress.completed),
+            u32::try_from(progress.total),
+        ) else {
+            self.task.progress.publish(Err(CoreFfiError::sync(
+                "Sync progress exceeds the u32 range",
+            )));
+            return;
+        };
+        self.task.progress.update(|current| {
+            current.stage = stage_name(progress.stage);
+            current.completed = completed;
+            current.total = total;
+        });
     }
 
     fn on_sidecar_complete(&self, report: &my_reader_core::api::sync::SyncReport) {
-        *self
-            .task
-            .sidecar_report
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = Some(report.clone().into());
+        self.task.sidecar_report.publish(report.clone().try_into());
     }
 }
 
@@ -100,27 +101,17 @@ pub fn sync_dispose_coordinator(
             "Sync coordinator is not registered: {coordinator_id}"
         ))
     })?;
-    Ok(coordinator.dispose().into())
+    coordinator.dispose().try_into()
 }
 
 #[uniffi::export]
 pub fn sync_read_task_progress(task_id: String) -> Option<SyncTaskProgress> {
-    SYNC_TASKS.get(&task_id).map(|task| {
-        task.progress
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone()
-    })
+    SYNC_TASKS.get(&task_id)?.progress.read()
 }
 
 #[uniffi::export]
 pub fn sync_read_task_sidecar_report(task_id: String) -> Option<SidecarSyncReport> {
-    SYNC_TASKS.get(&task_id).and_then(|task| {
-        task.sidecar_report
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .clone()
-    })
+    SYNC_TASKS.get(&task_id)?.sidecar_report.read()
 }
 
 #[uniffi::export]
@@ -128,9 +119,7 @@ pub fn sync_cancel_task(task_id: String) -> bool {
     if let Some(task) = SYNC_TASKS.get(&task_id) {
         task.cancelled.store(true, Ordering::Relaxed);
         task.progress
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .stage = "cancelling".to_owned();
+            .update(|progress| progress.stage = "cancelling".to_owned());
         true
     } else {
         false
@@ -171,31 +160,33 @@ pub async fn sync_run_library(
     .await;
 
     report
-        .map(Into::into)
         .map_err(CoreFfiError::from_core)
+        .and_then(|report| {
+            task.progress.check()?;
+            task.sidecar_report.check()?;
+            report.try_into()
+        })
         .inspect_err(|_error| {
-            let mut progress = task
-                .progress
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            progress.stage = if task.cancelled.load(Ordering::Relaxed) {
-                "cancelled".to_owned()
-            } else {
-                format!("{}_failed", progress.stage)
-            };
+            task.progress.update(|progress| {
+                progress.stage = if task.cancelled.load(Ordering::Relaxed) {
+                    "cancelled".to_owned()
+                } else {
+                    format!("{}_failed", progress.stage)
+                };
+            });
         })
 }
 
 fn create_sync_task(task_id: &str) -> Result<Arc<SyncTaskState>, CoreFfiError> {
     let task = SyncTaskState {
         cancelled: AtomicBool::new(false),
-        progress: Mutex::new(SyncTaskProgress {
+        progress: TaskSnapshot::new(Some(SyncTaskProgress {
             task_id: task_id.to_owned(),
             stage: stage_name(SyncStage::Preparing),
             completed: 0,
             total: 0,
-        }),
-        sidecar_report: Mutex::new(None),
+        })),
+        sidecar_report: TaskSnapshot::new(None),
     };
     SYNC_TASKS
         .register(task_id.to_owned(), task)
@@ -252,6 +243,49 @@ mod tests {
             sync_complete(id, "library".into(), 1235.),
             Err(CoreFfiError::Sync(_))
         ));
+    }
+
+    #[test]
+    #[cfg(target_pointer_width = "64")]
+    fn progress_does_not_saturate_an_overflowing_count() {
+        let id = "sync-unsafe-progress".to_string();
+        let observer = FfiSyncObserver {
+            task: create_sync_task(&id).unwrap(),
+        };
+        observer.on_progress(SyncProgress {
+            stage: SyncStage::SidecarComplete,
+            completed: 1,
+            total: usize::MAX,
+        });
+        assert!(sync_read_task_progress(id.clone()).is_none());
+        assert!(matches!(
+            observer.task.progress.check(),
+            Err(CoreFfiError::Sync(_))
+        ));
+        assert!(sync_release_task(id));
+    }
+
+    #[test]
+    fn sidecar_reports_do_not_publish_rounded_book_ids() {
+        let id = "sync-unsafe-report".to_string();
+        let observer = FfiSyncObserver {
+            task: create_sync_task(&id).unwrap(),
+        };
+        observer.on_sidecar_complete(&SyncReport {
+            reading_positions: vec![my_reader_core::models::SyncedReadingPosition {
+                book_id: i64::MAX,
+                format: "EPUB".into(),
+                operation_id: "op".into(),
+                locator: serde_json::Value::Null,
+                recorded_at: 1,
+            }],
+            pushed: 0,
+            pulled: 1,
+        });
+        assert!(sync_read_task_sidecar_report(id.clone()).is_none());
+        assert!(matches!(observer.task.sidecar_report.check(),
+            Err(CoreFfiError::Core(message)) if message.contains("bookId")));
+        assert!(sync_release_task(id));
     }
 
     #[test]

@@ -22,6 +22,9 @@ const mockCancelQueries = jest.fn((..._args: unknown[]) => Promise.resolve())
 const mockInvalidateQueries = jest.fn((..._args: unknown[]) => undefined)
 const mockSetQueryData = jest.fn((..._args: unknown[]) => undefined)
 const mockRemoveAppLibrary = jest.fn()
+const mockStopDownloads = jest.fn(
+  async (_id: string, remove: () => Promise<void>) => remove(),
+)
 const mockRemoveQueries = jest.fn((..._args: unknown[]) => undefined)
 const mockRefreshLibraryBookCount = jest.fn()
 const mockRunLibrarySync = jest.fn((_input: unknown) => Promise.resolve())
@@ -37,6 +40,11 @@ const mockShowAlert = jest.fn()
 let mockLibraries: Library[] = []
 let mockActiveLibraryId: string | null = null
 let mockDataSources: DataSource[] = []
+
+jest.mock("@/src/domain/download/download-store", () => ({
+  withLibraryDownloadsStopped: (id: string, remove: () => Promise<void>) =>
+    mockStopDownloads(id, remove),
+}))
 
 jest.mock("expo-file-system", () => ({
   Directory: jest.fn((parent: string | { uri: string }, name?: string) => {
@@ -641,6 +649,13 @@ describe("removeLibrary", () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockLibraries = []
+  })
+
+  it("preserves the library if its native downloads cannot be stopped", async () => {
+    mockStopDownloads.mockRejectedValueOnce(new Error("stop failed"))
+    await expect(removeLibrary("library-1")).rejects.toThrow("stop failed")
+    expect(mockRemoveAppLibrary).not.toHaveBeenCalled()
+    expect(mockSetLibraries).not.toHaveBeenCalled()
   })
 
   it("applies Core's removal result without deleting files from JavaScript", async () => {

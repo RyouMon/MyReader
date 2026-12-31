@@ -157,6 +157,7 @@ impl BookTransferService {
         upload_progress: Option<&RemoteUploadProgress>,
         observer: &dyn BookUploadObserver,
     ) -> Result<BookUploadReport, CoreError> {
+        let _operation = crate::database::operation(sidecar_root)?;
         let lock = book_upload_lock(sidecar_root);
         let _guard = lock.lock().await;
         let context = LibraryContext::open(sidecar_root).await?;
@@ -741,5 +742,45 @@ async fn upload_remote_book(
                 });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::{config::ConfigService, library::LibraryService};
+
+    #[tokio::test]
+    async fn removal_drains_admitted_upload_before_closing_its_database() {
+        let app = tempfile::tempdir().unwrap();
+        let config = app.path().join("config.json");
+        let root = app.path().join("libraries/one");
+        let state = serde_json::from_value(
+            serde_json::json!({"libraries":[{"id":"one","name":"One","path":root}]}),
+        )
+        .unwrap();
+        ConfigService::save(&config, state).unwrap();
+        let operator =
+            Operator::new(opendal::services::Fs::default().root(app.path().to_str().unwrap()))
+                .unwrap();
+        let lock = book_upload_lock(&root);
+        let blocked = lock.lock().await;
+        let mut upload = Box::pin(BookTransferService::upload_pending_books_with_operator(
+            &root, &root, &operator,
+        ));
+        assert!(futures::poll!(upload.as_mut()).is_pending());
+        let mut removal = Box::pin(LibraryService::remove(&config, "one"));
+        assert!(futures::poll!(removal.as_mut()).is_pending());
+        assert!(LibraryService::registered_operation(&config, "one").is_err());
+        drop(blocked);
+        let (uploaded, deleted) = tokio::join!(upload, removal);
+        assert!(uploaded.unwrap().completed_book_uuids.is_empty());
+        assert!(deleted.unwrap().libraries.is_empty());
+        assert!(
+            BookTransferService::upload_pending_books_with_operator(&root, &root, &operator)
+                .await
+                .is_err()
+        );
+        assert!(!root.exists());
     }
 }

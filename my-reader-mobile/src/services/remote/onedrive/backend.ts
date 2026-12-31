@@ -12,11 +12,7 @@ import {
   canonicalRelativePathSegments,
   parentDirectoryUriForFileUri,
 } from "../../fs/path"
-import {
-  getCachedAuth,
-  invalidateCachedAuth,
-  setCachedAuth,
-} from "../auth-cache"
+import { getCachedAuth } from "../auth-cache"
 
 import type {
   DownloadRequest,
@@ -49,12 +45,8 @@ export class OneDriveRemoteBackend implements RemoteBackend {
     const cached = getCachedAuth(this.dataSourceId)
     if (cached) return cached
 
-    const { accessToken, expiresAt } = await refreshAccessToken(
-      this.dataSourceId,
-    )
-    const headers = { Authorization: `Bearer ${accessToken}` }
-    setCachedAuth(this.dataSourceId, headers, expiresAt)
-    return headers
+    const { accessToken } = await refreshAccessToken(this.dataSourceId)
+    return { Authorization: `Bearer ${accessToken}` }
   }
 
   getCachedAuthHeaders(): Record<string, string> | null {
@@ -62,7 +54,6 @@ export class OneDriveRemoteBackend implements RemoteBackend {
   }
 
   invalidateAuth(): void {
-    invalidateCachedAuth(this.dataSourceId)
     invalidateOneDriveAccessToken(this.dataSourceId)
   }
 

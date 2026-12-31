@@ -80,7 +80,8 @@ async fn ffi_preserves_book_identity_and_voice_settings_and_exact_fallback_text(
             before: "".into(),
             after: "".into(),
         }
-        .into(),
+        .try_into()
+        .unwrap(),
         NarrationVoice {
             engine: "system".into(),
             profile_id: None,
@@ -152,7 +153,8 @@ fn ffi_keeps_import_provenance() {
         authors: vec!["Author".into()],
         language: "en".into(),
     }
-    .into();
+    .try_into()
+    .unwrap();
     let restored: core::CharacterImportRequest = request.try_into().unwrap();
     assert_eq!(restored.book_id, 7);
     assert_eq!(restored.authors, ["Author"]);

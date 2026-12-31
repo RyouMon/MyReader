@@ -1,5 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use my_reader_core::api::library::LibraryService as CoreLibraryService;
 use tauri::AppHandle;
 use uuid::Uuid;
 
@@ -7,7 +8,9 @@ use crate::asset_scope;
 use crate::cache;
 use crate::error::AppError;
 use crate::models::{AppConfig, LibraryConfig, LibraryInfo, LibrarySourceType};
-use crate::utils::paths::{library_catalog, library_container_dir, library_root_path};
+use crate::utils::paths::{
+    library_catalog, library_container_dir, library_root_path, library_sidecar_path,
+};
 
 pub struct LibraryService;
 
@@ -362,6 +365,7 @@ impl LibraryService {
             return Err(AppError::Config("WEBDAV_LIBRARY_USE_ASYNC_REFRESH".into()));
         }
 
+        let _operation = CoreLibraryService::operation(&library_sidecar_path(lib, app_data_dir))?;
         if lib.is_myreader() {
             let books = library_catalog(lib, app_data_dir)
                 .list_library_book_summaries()
@@ -398,16 +402,30 @@ impl LibraryService {
         id: &str,
         config: &mut AppConfig,
     ) -> Result<(), AppError> {
-        ensure_config(app_data_dir, config)?;
-        let core_config = my_reader_core::api::library::LibraryService::remove(
+        Self::remove_library_with_cache(
+            app_data_dir,
+            id,
+            config,
+            cache::reader_cache_extracted_root(),
+        )
+        .await
+    }
+
+    async fn remove_library_with_cache(
+        app_data_dir: &Path,
+        id: &str,
+        config: &mut AppConfig,
+        cache_root: PathBuf,
+    ) -> Result<(), AppError> {
+        // Only the on-disk registry can authorize removing a container.
+        let cache_id = id.to_owned();
+        let core_config = CoreLibraryService::remove_with_cleanup(
             &crate::config::config_path(app_data_dir),
             id,
+            move || cache::clear_library_cache_files(&cache_root, &cache_id).map_err(Into::into),
         )
         .await?;
         config.apply_core_config(&core_config);
-        if let Err(error) = cache::clear_library_cache_files(id) {
-            tracing::warn!(id, %error, "Failed to clear removed library's reader cache");
-        }
         Ok(())
     }
 
@@ -569,7 +587,7 @@ async fn refresh_remote_library_impl(
         .ok_or_else(|| AppError::NotFound(format!("DATASOURCE_NOT_FOUND: {data_source_id}")))?;
     let credential = crate::storage::core_remote_credential(source).await?;
     let local_root = library_container_dir(app_data_dir, id);
-    let (_, library) = my_reader_core::api::library::LibraryService::refresh_remote(
+    let (_, library) = CoreLibraryService::refresh_remote(
         &crate::config::config_path(app_data_dir),
         id,
         &local_root,
@@ -577,6 +595,7 @@ async fn refresh_remote_library_impl(
     )
     .await?;
 
+    let _operation = CoreLibraryService::operation(&local_root)?;
     let book_ids = my_reader_core::api::catalog::CatalogService::list_books(&local_root)
         .await?
         .into_iter()
@@ -620,4 +639,54 @@ fn ensure_config(app_data_dir: &Path, config: &AppConfig) -> Result<(), AppError
         Some(config.to_core_config()),
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[tokio::test]
+    async fn reader_cache_failure_keeps_the_library_registered_for_retry() {
+        let app_data = tempfile::tempdir().unwrap();
+        let dir = app_data.path();
+        let mut config: AppConfig = serde_json::from_value(serde_json::json!({
+            "libraries": [{"id": "lib", "name": "Library", "path": dir.join("books")}],
+            "activeLibraryId": "lib"
+        }))
+        .unwrap();
+        let container = library_container_dir(dir, "lib");
+        let path = crate::config::config_path(dir);
+        crate::config::save_config(&path, &config).unwrap();
+        fs::create_dir_all(&container).unwrap();
+        let root = dir.join("extracted");
+        fs::write(&root, b"not a directory").unwrap();
+
+        let error =
+            LibraryService::remove_library_with_cache(dir, "lib", &mut config, root.clone())
+                .await
+                .unwrap_err();
+        assert!(matches!(error, AppError::Io(_)));
+        let persisted = crate::config::load_config(&path).unwrap();
+        assert_eq!(persisted.active_library_id.as_deref(), Some("lib"));
+        assert_eq!(config.libraries[0].id, "lib");
+        assert!(container.is_dir());
+
+        fs::remove_file(&root).unwrap();
+        let cached = root.join(cache::build_archive_cache_key("lib", 1, "epub"));
+        let other = root.join(cache::build_archive_cache_key("other", 1, "epub"));
+        fs::create_dir_all(&cached).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        LibraryService::remove_library_with_cache(dir, "lib", &mut config, root)
+            .await
+            .unwrap();
+        assert!(!cached.exists());
+        assert!(other.is_dir());
+        assert!(!container.exists());
+        assert!(config.libraries.is_empty());
+        assert!(crate::config::load_config(&path)
+            .unwrap()
+            .libraries
+            .is_empty());
+    }
 }
