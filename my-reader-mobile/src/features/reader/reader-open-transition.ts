@@ -111,7 +111,7 @@ function getScreenMetrics() {
   }
 }
 
-function getTransitionMetrics(transition: ReaderOpenTransition) {
+function getTransitionMetrics(transition: Partial<ReaderOpenTransition>) {
   return {
     screenWidth: transition.screenWidth ?? getScreenMetrics().screenWidth,
     screenHeight: transition.screenHeight ?? getScreenMetrics().screenHeight,
@@ -319,12 +319,25 @@ export function setReaderCloseTransition(
   const recentTransition = recentTransitions.get(bookId)
   if (!recentTransition) return null
 
+  const currentMetrics = getTransitionMetrics({})
+  const windowResizedOrRotated =
+    (typeof recentTransition.screenWidth === "number" &&
+      recentTransition.screenWidth > 0 &&
+      Math.abs(recentTransition.screenWidth - currentMetrics.screenWidth) >
+        2) ||
+    (typeof recentTransition.screenHeight === "number" &&
+      recentTransition.screenHeight > 0 &&
+      Math.abs(recentTransition.screenHeight - currentMetrics.screenHeight) > 2)
+
   const format = options?.format ?? recentTransition.format
   const readerVisual = resolveReaderVisual(format)
   const nextTransition: ReaderOpenTransition = {
     ...recentTransition,
     direction: "close",
-    mode: shouldUseFadeTransition() ? "fade" : recentTransition.mode,
+    mode:
+      shouldUseFadeTransition() || windowResizedOrRotated
+        ? "fade"
+        : recentTransition.mode,
     format,
     ...readerVisual,
     createdAt: Date.now(),

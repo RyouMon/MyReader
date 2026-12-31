@@ -75,15 +75,22 @@ export function useReaderImageActions(
   )
 
   useEffect(() => {
+    setTarget(null)
+  }, [position])
+
+  useEffect(() => {
     if (!root || !supported) return
-    const documents = new Map<Document, EventListener>()
+    const cleanups = new Map<Document, () => void>()
     const bind = (doc: Document, frame?: HTMLIFrameElement) => {
-      if (documents.has(doc)) return
-      const handler: EventListener = (event) => {
+      if (cleanups.has(doc)) return
+      const onContextMenu: EventListener = (event) => {
         if (!frame && !root.contains(event.target as Node)) return
         const mouse = event as MouseEvent
         const source = imageSourceAtEvent(mouse)
-        if (!source) return
+        if (!source) {
+          setTarget(null)
+          return
+        }
         mouse.preventDefault()
         const rect = frame?.getBoundingClientRect()
         setTarget({
@@ -92,8 +99,28 @@ export function useReaderImageActions(
           y: mouse.clientY + (rect?.top ?? 0),
         })
       }
-      doc.addEventListener("contextmenu", handler)
-      documents.set(doc, handler)
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setTarget(null)
+        }
+      }
+      const onFramePointerDown = (event: PointerEvent) => {
+        if (event.button === 0) {
+          setTarget(null)
+        }
+      }
+      doc.addEventListener("contextmenu", onContextMenu)
+      doc.addEventListener("keydown", onKeyDown, true)
+      if (frame) {
+        doc.addEventListener("pointerdown", onFramePointerDown, true)
+      }
+      cleanups.set(doc, () => {
+        doc.removeEventListener("contextmenu", onContextMenu)
+        doc.removeEventListener("keydown", onKeyDown, true)
+        if (frame) {
+          doc.removeEventListener("pointerdown", onFramePointerDown, true)
+        }
+      })
     }
     const scan = () => {
       bind(root.ownerDocument)
@@ -112,9 +139,7 @@ export function useReaderImageActions(
     return () => {
       observer.disconnect()
       root.removeEventListener("load", scan, true)
-      documents.forEach((listener, doc) =>
-        doc.removeEventListener("contextmenu", listener),
-      )
+      cleanups.forEach((cleanup) => cleanup())
     }
   }, [root, supported, position])
   return { supported, target, setTarget, busy, run }

@@ -9,7 +9,6 @@ use crate::error::AppError;
 use crate::services::download_service::DownloadService;
 
 #[tauri::command]
-#[specta::specta]
 pub async fn copy_book_file_path<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -33,7 +32,6 @@ pub async fn copy_book_file_path<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn reveal_book_file<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -58,7 +56,6 @@ pub async fn reveal_book_file<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn save_book_file_as<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,

@@ -2,7 +2,13 @@ import Panzoom, {
   type PanzoomEventDetail,
   type PanzoomObject,
 } from "@panzoom/panzoom"
-import { type MutableRefObject, useLayoutEffect, useRef, useState } from "react"
+import {
+  type MutableRefObject,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import {
   consumeDoubleClickPointerTap,
   createDoubleClickGestureState,
@@ -33,9 +39,34 @@ export function useFixedLayoutPanzoom({
   const onUnzoomedWheelRef = useRef(onUnzoomedWheel)
   const onZoomSettledRef = useRef(onZoomSettled)
   const [zoomed, setZoomed] = useState(false)
+  const [scale, setScale] = useState(1)
 
   onUnzoomedWheelRef.current = onUnzoomedWheel
   onZoomSettledRef.current = onZoomSettled
+
+  const zoomTo = useCallback(
+    (nextScale: number) => {
+      const activePanzoom = panzoomRef.current
+      if (!activePanzoom) return
+      const clamped = Math.max(1, Math.min(maxScale, nextScale))
+      if (clamped <= 1.001) {
+        activePanzoom.reset({ animate: true })
+      } else {
+        activePanzoom.zoom(clamped, { animate: true })
+      }
+      onZoomSettledRef.current?.(clamped)
+    },
+    [maxScale],
+  )
+  const zoomIn = useCallback(() => {
+    zoomTo(Math.round((scaleRef.current + 0.25) * 100) / 100)
+  }, [zoomTo])
+  const zoomOut = useCallback(() => {
+    zoomTo(Math.round((scaleRef.current - 0.25) * 100) / 100)
+  }, [zoomTo])
+  const resetZoom = useCallback(() => {
+    zoomTo(1)
+  }, [zoomTo])
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
@@ -69,10 +100,12 @@ export function useFixedLayoutPanzoom({
     scaleRef.current = 1
     zoomedRef.current = false
     setZoomed(false)
+    setScale(1)
 
     const onChange = (event: Event) => {
       const detail = (event as CustomEvent<PanzoomEventDetail>).detail
       scaleRef.current = detail.scale
+      setScale(detail.scale)
       if (
         doubleClickScale !== null &&
         Math.abs(detail.scale - doubleClickScale) > 0.001
@@ -253,5 +286,5 @@ export function useFixedLayoutPanzoom({
     }
   }, [maxScale, scrollerRef, targetKey])
 
-  return { zoomed }
+  return { zoomed, scale, zoomIn, zoomOut, resetZoom }
 }

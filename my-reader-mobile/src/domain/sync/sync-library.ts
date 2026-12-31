@@ -216,7 +216,7 @@ export async function syncLibrary(
         scope: options.scope ?? "all",
         forceCalibre: options.forceCalibre ?? false,
         mode: options.myreaderMode ?? "full",
-        storage: ctx.libraryStorage,
+        credential: ctx.credential,
         taskId,
         onProgress: (progress) =>
           observer?.({

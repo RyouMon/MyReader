@@ -29,7 +29,7 @@ describe("ReadiumTocPanel", () => {
     )
     const scrollIntoView = vi.fn()
     Object.defineProperty(
-      screen.getByRole("button", { name: "第十二章" }),
+      screen.getByRole("button", { name: "第十二章", hidden: true }),
       "scrollIntoView",
       { configurable: true, value: scrollIntoView },
     )

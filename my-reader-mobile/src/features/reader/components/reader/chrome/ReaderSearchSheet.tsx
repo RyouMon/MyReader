@@ -3,16 +3,19 @@ import {
   BottomSheetModal,
   BottomSheetTextInput,
 } from "@expo/ui/community/bottom-sheet"
+import MaterialIcons from "@expo/vector-icons/MaterialIcons"
 import {
   compactReaderSearchSnippet,
   resolveReaderSearchResultMetadata,
 } from "@my-reader/tools/reader-search"
 import type { ReaderLocator, ReaderTocItem } from "@my-reader/tools/reader-toc"
+import { SymbolView } from "expo-symbols"
 import {
   forwardRef,
   memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
 } from "react"
@@ -21,6 +24,8 @@ import {
   ActivityIndicator,
   type LayoutChangeEvent,
   type ListRenderItemInfo,
+  Platform,
+  Pressable as RNPressable,
   StyleSheet,
   View as RNView,
 } from "react-native"
@@ -255,6 +260,8 @@ const ReaderSearchSheet = forwardRef<BottomSheetModal, ReaderSearchSheetProps>(
     ref,
   ) {
     const { t } = useTranslation()
+    const modalRef = useRef<BottomSheetModal>(null)
+    useImperativeHandle(ref, () => modalRef.current as BottomSheetModal, [])
     const [draft, setDraft] = useState(() => ({ query, value: query }))
     const listHeightRef = useRef(0)
     const contentHeightRef = useRef(0)
@@ -335,7 +342,7 @@ const ReaderSearchSheet = forwardRef<BottomSheetModal, ReaderSearchSheetProps>(
 
     return (
       <BottomSheetModal
-        ref={ref}
+        ref={modalRef}
         index={READER_TOC_SHEET_INITIAL_INDEX}
         snapPoints={READER_TOC_SHEET_SNAP_POINTS}
         enableDynamicSizing={false}
@@ -351,11 +358,32 @@ const ReaderSearchSheet = forwardRef<BottomSheetModal, ReaderSearchSheetProps>(
             <RNView style={styles.titleBar}>
               <Text
                 accessibilityRole="header"
-                className="text-lg font-semibold"
+                className="flex-1 text-lg font-semibold"
                 style={{ color: palette.text }}
               >
                 {t("reader.search.title")}
               </Text>
+              <RNPressable
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
+                hitSlop={6}
+                onPress={() => modalRef.current?.dismiss()}
+                style={styles.closeButton}
+              >
+                {Platform.OS === "ios" ? (
+                  <SymbolView
+                    name="xmark"
+                    size={18}
+                    tintColor={palette.textMuted}
+                  />
+                ) : (
+                  <MaterialIcons
+                    name="close"
+                    size={22}
+                    color={palette.textMuted}
+                  />
+                )}
+              </RNPressable>
             </RNView>
 
             {status === "idle" ? (
@@ -553,10 +581,21 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   titleBar: {
+    minHeight: 48,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 18,
+    paddingTop: 4,
+    paddingBottom: 12,
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: -10,
   },
   body: {
     flex: 1,

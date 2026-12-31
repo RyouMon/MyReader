@@ -4,391 +4,77 @@ use tracing::{error, info};
 use crate::commands::common;
 use crate::commands::AppState;
 use crate::error::AppError;
-use crate::models::LibraryInfo;
+use crate::models::{AppConfig, LibraryInfo};
 use crate::services::library_service::LibraryService;
 use crate::services::sidecar_sync_scheduler::SidecarSyncReason;
 
 static LIBRARY_ADD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-#[tauri::command]
-#[specta::specta]
-pub async fn list_libraries<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-) -> Result<Vec<LibraryInfo>, AppError> {
-    info!("Start to list libraries.");
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-    let result = LibraryService::list_libraries(&app_data_dir, &config).await;
-    match &result {
-        Ok(infos) => info!("Success to list libraries. count: {}", infos.len()),
-        Err(err) => error!("Failed to list libraries. error: {err}"),
+my_reader_bindings::shared_api!(desktop registration, refresh);
+
+my_reader_bindings::desktop_service! {
+    "services/library_service.rs";
+    LibraryService;
+    context library;
+    list_libraries = list_libraries;
+    refresh_webdav_library = refresh_webdav_library;
+    refresh_onedrive_library = refresh_onedrive_library;
+    refresh_library = refresh_library;
+}
+
+// Core persists the registry. Refresh it under the same state lock as
+// switch_library, since a switch can occur on either side of the Core commit.
+async fn update_library_registry<R: tauri::Runtime, T>(
+    app: &AppHandle<R>,
+    state: &State<'_, AppState>,
+    operation: impl AsyncFnOnce(&std::path::Path, &mut AppConfig) -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
+    let app_data_dir = common::app_data_dir(app)?;
+    let mut config = common::config_snapshot(state);
+    let result = operation(&app_data_dir, &mut config).await?;
+    let path = crate::config::config_path(&app_data_dir);
+    common::with_config_mut(state, |current| {
+        let committed = my_reader_core::api::config::ConfigService::load(&path)?
+            .ok_or_else(|| AppError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
+        current.libraries = committed.libraries.iter().map(Into::into).collect();
+        current.active_library_id = committed.active_library_id;
+        Ok(result)
+    })
+}
+
+async fn register_library<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    state: &State<'_, AppState>,
+    push: bool,
+    operation: impl AsyncFnOnce(&std::path::Path, &mut AppConfig) -> Result<LibraryInfo, AppError>,
+) -> Result<LibraryInfo, AppError> {
+    let info = update_library_registry(app, state, operation).await?;
+    if push {
+        common::schedule_sidecar_push(app, &info.id);
     }
-    result
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn create_myreader_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    info!("Start to create MyReader library. path: \"{path}\", requested name: {name:?}");
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-    let mut config = common::config_snapshot(&state);
-    let info = LibraryService::create_myreader_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &path,
-        name.as_deref(),
-        common::unix_epoch_millis(),
-        &mut config,
-    )
-    .await?;
-
-    common::with_config_mut(&state, |current| *current = config.clone());
-    common::persist_config(&app, &config)?;
-    common::schedule_sidecar_push(&app, &info.id);
-    info!(
-        "Success to create MyReader library. id: \"{}\", name: \"{}\"",
-        info.id, info.name
-    );
     Ok(info)
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn create_default_myreader_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    name: String,
-) -> Result<LibraryInfo, AppError> {
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-    let mut config = common::config_snapshot(&state);
-    let info = LibraryService::create_default_myreader_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &name,
-        common::unix_epoch_millis(),
-        &mut config,
-    )
-    .await?;
-    common::with_config_mut(&state, |current| *current = config.clone());
-    common::persist_config(&app, &config)?;
-    common::schedule_sidecar_push(&app, &info.id);
-    Ok(info)
+my_reader_bindings::desktop_service! {
+    "services/library_service.rs";
+    LibraryService;
+    context register;
+    push create_default_myreader_library = create_default_myreader_library_with_scope_sync;
+    add_webdav_library = add_webdav_library_with_scope_sync;
+    add_onedrive_library = add_onedrive_library_with_scope_sync;
 }
 
 #[tauri::command]
-#[specta::specta]
-pub async fn open_myreader_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-    let mut config = common::config_snapshot(&state);
-    let info = LibraryService::open_myreader_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &path,
-        name.as_deref(),
-        common::unix_epoch_millis(),
-        &mut config,
-    )
-    .await?;
-    common::with_config_mut(&state, |current| *current = config.clone());
-    common::persist_config(&app, &config)?;
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn create_remote_myreader_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    remote_path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-    let mut config = common::config_snapshot(&state);
-    let info = LibraryService::create_remote_myreader_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &data_source_id,
-        &remote_path,
-        name.as_deref(),
-        common::unix_epoch_millis(),
-        &mut config,
-    )
-    .await?;
-    common::with_config_mut(&state, |current| *current = config.clone());
-    common::persist_config(&app, &config)?;
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn open_remote_myreader_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    remote_path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-    let mut config = common::config_snapshot(&state);
-    let info = LibraryService::open_remote_myreader_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &data_source_id,
-        &remote_path,
-        name.as_deref(),
-        common::unix_epoch_millis(),
-        &mut config,
-    )
-    .await?;
-    common::with_config_mut(&state, |current| *current = config.clone());
-    common::persist_config(&app, &config)?;
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn add_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    info!("Start to add library. path: \"{path}\", requested name: {name:?}");
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-
-    let mut config = common::config_snapshot(&state);
-
-    let info = LibraryService::add_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &path,
-        name.as_deref(),
-        &mut config,
-    )
-    .await?;
-
-    common::with_config_mut(&state, |cfg| *cfg = config.clone());
-    common::persist_config(&app, &config)?;
-
-    info!(
-        "Success to add library. id: \"{}\", name: \"{}\", book count: {}",
-        info.id, info.name, info.book_count
-    );
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn add_webdav_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    remote_path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    info!(
-        "Start to add WebDAV library. data_source_id: \"{data_source_id}\", remote_path: \"{remote_path}\", name: {name:?}"
-    );
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-
-    let mut config = common::config_snapshot(&state);
-
-    let info = LibraryService::add_webdav_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &data_source_id,
-        &remote_path,
-        name.as_deref(),
-        &mut config,
-    )
-    .await?;
-
-    common::with_config_mut(&state, |cfg| *cfg = config.clone());
-    common::persist_config(&app, &config)?;
-
-    info!(
-        "Success to add WebDAV library. id: \"{}\", name: \"{}\", book count: {}",
-        info.id, info.name, info.book_count
-    );
-
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn add_onedrive_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    remote_path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    info!(
-        "Start to add OneDrive library. data_source_id: \"{data_source_id}\", remote_path: \"{remote_path}\", name: {name:?}"
-    );
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-
-    let mut config = common::config_snapshot(&state);
-
-    let info = LibraryService::add_onedrive_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &data_source_id,
-        &remote_path,
-        name.as_deref(),
-        &mut config,
-    )
-    .await?;
-
-    common::with_config_mut(&state, |cfg| *cfg = config.clone());
-    common::persist_config(&app, &config)?;
-
-    info!(
-        "Success to add OneDrive library. id: \"{}\", name: \"{}\", book count: {}",
-        info.id, info.name, info.book_count
-    );
-
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn add_remote_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    data_source_id: String,
-    remote_path: String,
-    name: Option<String>,
-) -> Result<LibraryInfo, AppError> {
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let app_data_dir = common::app_data_dir(&app)?;
-    let mut config = common::config_snapshot(&state);
-    let info = LibraryService::add_remote_library_with_scope_sync(
-        &app,
-        &app_data_dir,
-        &data_source_id,
-        &remote_path,
-        name.as_deref(),
-        &mut config,
-    )
-    .await?;
-    common::with_config_mut(&state, |current| *current = config.clone());
-    common::persist_config(&app, &config)?;
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn refresh_webdav_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<LibraryInfo, AppError> {
-    info!("Start to refresh WebDAV library. id: \"{id}\"");
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-
-    let info = LibraryService::refresh_webdav_library(&app_data_dir, &id, &config).await?;
-
-    info!(
-        "Success to refresh WebDAV library. id: \"{}\", name: \"{}\", book count: {}",
-        info.id, info.name, info.book_count
-    );
-
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn refresh_onedrive_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<LibraryInfo, AppError> {
-    info!("Start to refresh OneDrive library. id: \"{id}\"");
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-
-    let info = LibraryService::refresh_onedrive_library(&app_data_dir, &id, &config).await?;
-
-    info!(
-        "Success to refresh OneDrive library. id: \"{}\", name: \"{}\", book count: {}",
-        info.id, info.name, info.book_count
-    );
-
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn refresh_remote_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<LibraryInfo, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-    LibraryService::refresh_remote_library(&app_data_dir, &id, &config).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn refresh_library<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<LibraryInfo, AppError> {
-    info!("Start to refresh library. id: \"{id}\"");
-    let app_data_dir = common::app_data_dir(&app)?;
-    let config = common::config_snapshot(&state);
-
-    let info = LibraryService::refresh_library(&app_data_dir, &id, &config).await?;
-
-    info!(
-        "Success to refresh library. id: \"{}\", name: \"{}\", book count: {}",
-        info.id, info.name, info.book_count
-    );
-    Ok(info)
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn remove_library<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     id: String,
 ) -> Result<(), AppError> {
     info!("Start to remove library. id: \"{id}\"");
-    let _add_guard = LIBRARY_ADD_LOCK.lock().await;
-    let result = async {
-        let app_data_dir = common::app_data_dir(&app)?;
-        let mut config = common::config_snapshot(&state);
-        LibraryService::remove_library(&app_data_dir, &id, &mut config).await?;
-        common::with_config_mut(&state, |current| {
-            current.apply_core_config(&config.to_core_config());
-            common::persist_config(&app, current)
-        })
-    }
+    let result = update_library_registry(&app, &state, async |dir, config| {
+        LibraryService::remove_library(dir, &id, config).await
+    })
     .await;
     match &result {
         Ok(()) => info!("Success to remove library. id: \"{id}\""),
@@ -398,7 +84,6 @@ pub async fn remove_library<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn switch_library<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -409,9 +94,7 @@ pub fn switch_library<R: tauri::Runtime>(
         let app_data_dir = common::app_data_dir(&app)?;
         common::with_config_mut(&state, |config| {
             LibraryService::switch_library(&app_data_dir, &id, config)
-        })?;
-        let snapshot = common::config_snapshot(&state);
-        common::persist_config(&app, &snapshot)
+        })
     })();
     match &result {
         Ok(()) => {
@@ -424,10 +107,131 @@ pub fn switch_library<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn get_active_library_id(state: State<'_, AppState>) -> Result<Option<String>, AppError> {
     info!("Start to get active library id.");
     let result = common::config_snapshot(&state).active_library_id;
     info!("Success to get active library id. active library id: {result:?}");
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::{reader, source};
+    use crate::reader_ui_prefs::ReaderUiPreferences;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    use tauri::Manager;
+
+    fn test_app(dir: &std::path::Path) -> tauri::App<tauri::test::MockRuntime> {
+        let mut context = mock_context(noop_assets());
+        context.config_mut().identifier = dir.to_string_lossy().into_owned();
+        let config: AppConfig = serde_json::from_value(serde_json::json!({
+            "libraries": [
+                {"id":"first", "name":"First", "path":dir.join("first")},
+                {"id":"second", "name":"Second", "path":dir.join("second")}
+            ],
+            "activeLibraryId": "first"
+        }))
+        .unwrap();
+        let app = mock_builder()
+            .manage(AppState::new(config))
+            .build(context)
+            .unwrap();
+        assert_eq!(common::app_data_dir(app.handle()).unwrap(), dir);
+        app
+    }
+
+    #[tokio::test]
+    async fn removal_drops_a_selection_made_before_the_core_commit() {
+        let directory = tempfile::tempdir().unwrap();
+        let app = test_app(directory.path());
+        let app = app.handle();
+        let state = app.state::<AppState>();
+        let path = crate::config::config_path(directory.path());
+
+        update_library_registry(app, &state, async |_, snapshot| {
+            switch_library(app.clone(), app.state(), "second".into())?;
+            let removed =
+                my_reader_core::api::library::LibraryService::remove(&path, "second").await?;
+            snapshot.apply_core_config(&removed);
+            Ok(())
+        })
+        .await
+        .unwrap();
+
+        for config in [
+            crate::config::load_config(&path).unwrap(),
+            common::config_snapshot(&state),
+        ] {
+            assert_eq!(config.active_library_id.as_deref(), Some("first"));
+            assert_eq!(config.libraries.len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn registration_preserves_preferences_and_sources_committed_during_the_await() {
+        let directory = tempfile::tempdir().unwrap();
+        let app = test_app(directory.path());
+        let app = app.handle();
+        let state = app.state::<AppState>();
+        let path = crate::config::config_path(directory.path());
+
+        let added = register_library(app, &state, false, async |dir, snapshot| {
+            let library = LibraryService::create_myreader_library(
+                dir,
+                &dir.join("books").to_string_lossy(),
+                Some("Books"),
+                1,
+                snapshot,
+            )
+            .await?;
+
+            // Commit other commands after Core has returned its registry snapshot,
+            // before the async registration publishes it to managed state.
+            switch_library(app.clone(), app.state(), "second".into())?;
+            source::add_local_data_source(
+                app.clone(),
+                app.state(),
+                source::NewLocalDataSourceInput {
+                    name: "Downloads".into(),
+                    root_path: dir.to_string_lossy().into_owned(),
+                },
+            )?;
+            reader::set_reader_ui_preferences(
+                app.clone(),
+                app.state(),
+                ReaderUiPreferences {
+                    app_theme: "dark".into(),
+                    library_view_mode: "list".into(),
+                    ..Default::default()
+                },
+            )?;
+            Ok(library)
+        })
+        .await
+        .unwrap();
+
+        let database = directory
+            .path()
+            .join("libraries")
+            .join(&added.id)
+            .join(".myreader/myreader.db");
+        let _closed = my_reader_core::api::close_library_database(&database)
+            .await
+            .unwrap();
+        for config in [
+            crate::config::load_config(&path).unwrap(),
+            common::config_snapshot(&state),
+        ] {
+            assert_eq!(config.active_library_id.as_deref(), Some("second"));
+            assert!(config
+                .libraries
+                .iter()
+                .any(|library| library.id == added.id));
+            assert_eq!(config.reader_ui.app_theme, "dark");
+            assert_eq!(config.reader_ui.library_view_mode, "list");
+            assert_eq!(config.data_sources.len(), 1);
+            assert_eq!(config.data_sources[0].name, "Downloads");
+        }
+    }
 }

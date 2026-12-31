@@ -49,7 +49,11 @@ export function SelectPopover({
                 <RNHostView matchContents>
                   <View className="py-2" style={{ backgroundColor }}>
                     {children(
-                      Math.min(width ?? window.width - 32, window.width - 32),
+                      Math.min(
+                        width ?? window.width - 32,
+                        window.width - 32,
+                        420,
+                      ),
                     )}
                   </View>
                 </RNHostView>

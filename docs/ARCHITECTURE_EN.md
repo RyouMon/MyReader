@@ -90,12 +90,19 @@ audio focus, playback, windows and application lifecycle belong to the platform.
 the temporary credentials needed for a request and persists credential references. The mobile Core
 binding and Readium bridge are separate boundaries for business operations and reader capabilities.
 
-Library data sources all pass through Core's `StorageService` and OpenDAL transport. Provider-specific
-details are limited to source configuration, credential resolution and transport construction, while
-directory browsing, file transfer, presigned downloads and synchronization reuse the same path
-isolation, timeout and retry policies. Desktop and mobile adapters own authorization, platform secure
-storage and type conversion; adding a provider requires Core transport, credential mapping and a
-platform form instead of another platform-specific HTTP stack.
+[ADR-0025](./adr/0025-shared-rust-api-bindings.md) defines the export boundary.
+Core derives UniFFI and Specta metadata for shared records through optional features.
+JSI registers both Core and the mobile adapter in one library. The [procedural macros](../my-reader-core/bindings/src/lib.rs)
+derive FFI, desktop services and commands from selected Rust methods and records. Desktop registers
+explicit commands by module for production, tests and TypeScript generation. Both adapters consume a
+[single list of shared operations](../my-reader-core/bindings/src/exports.rs). Mobile string enums
+use the serialized values from Core. Adapters supply platform resources and handle cancellation.
+See [ADR-0025](./adr/0025-shared-rust-api-bindings.md) for examples and limits.
+
+Catalog operations use a named library context. Core validates registration and owns book counts.
+Storage calls pass library identity, operation arguments and short-lived credentials. Core resolves
+the current storage configuration and classifies sync failures. OneDrive and WebDAV retain the
+platform download paths needed for authorization and background transfer.
 
 ## 3. Data Ownership
 

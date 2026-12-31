@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use my_reader_core::test_support::entities::app::reading_completions;
 use my_reader_lib::models::{AppConfig, LibraryConfig};
 use sea_orm::{Database, EntityTrait};
+use tauri::Listener;
 
 use crate::common::app::TestApp;
 use crate::common::calibre::create_calibre_db;
@@ -32,6 +33,7 @@ struct ProgressView {
     locator: Value,
     display_progression: Option<f64>,
     updated_at: f64,
+    conflict_count: usize,
 }
 
 #[tokio::test]
@@ -100,6 +102,12 @@ async fn set_then_get_reading_progress_should_round_trip_locator_and_metadata() 
     });
 
     let locator = json!({ "href": "/chapter1.xhtml", "type": "application/xhtml+xml" });
+    let (sender, receiver) = std::sync::mpsc::channel();
+    app.app.once("reading_progress", move |event| {
+        sender
+            .send(serde_json::from_str::<Value>(event.payload()).unwrap())
+            .unwrap();
+    });
 
     let _: () = invoke_ok(
         &app,
@@ -113,6 +121,18 @@ async fn set_then_get_reading_progress_should_round_trip_locator_and_metadata() 
         }),
     );
 
+    assert_eq!(
+        receiver
+            .try_recv()
+            .expect("save should emit reading progress"),
+        json!({
+            "libraryId": "lib-a",
+            "bookId": 7,
+            "format": "EPUB",
+            "locator": locator,
+            "displayProgression": 1.0 / 3.0,
+        })
+    );
     let progress: Option<ProgressView> = invoke_ok(
         &app,
         "get_reading_progress",
@@ -126,6 +146,15 @@ async fn set_then_get_reading_progress_should_round_trip_locator_and_metadata() 
     assert_eq!(progress.locator, locator);
     assert_eq!(progress.display_progression, Some(0.333_333));
     assert!(progress.updated_at > 0.0);
+    let candidates: Vec<Value> = invoke_ok(
+        &app,
+        "list_reading_position_candidates",
+        json!({ "libraryId": "lib-a", "bookId": 7, "format": "EPUB" }),
+    );
+    assert_eq!(candidates.len(), 1);
+    assert_eq!(progress.conflict_count, candidates.len());
+    assert_eq!(candidates[0]["locator"], locator);
+    assert_eq!(candidates[0]["isLocal"], true);
 }
 
 #[tokio::test]

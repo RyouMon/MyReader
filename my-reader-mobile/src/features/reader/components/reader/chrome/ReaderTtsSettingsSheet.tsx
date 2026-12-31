@@ -425,6 +425,7 @@ const ReaderTtsSettingsSheet = forwardRef<
         goBack={goBack}
         headerTitle={headerTitle}
         action={headerAction}
+        onClose={() => containerRef.current?.dismiss()}
       />
       <RNView style={styles.sceneContainer}>
         <GestureDetector gesture={backGesture}>

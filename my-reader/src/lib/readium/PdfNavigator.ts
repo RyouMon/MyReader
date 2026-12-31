@@ -7,6 +7,23 @@ export const PDF_RENDER_BASE = 1.25
 export const PDF_SCALE_MIN = 1
 export const PDF_SCALE_MAX = 4
 
+export interface PdfOutlineItem {
+  key: string
+  title: string
+  depth: number
+  pageNumber: number
+}
+
+function effectivePdfRenderBase(): number {
+  const dpr =
+    typeof window !== "undefined" &&
+    Number.isFinite(window.devicePixelRatio) &&
+    window.devicePixelRatio > 0
+      ? window.devicePixelRatio
+      : 1
+  return dpr > PDF_RENDER_BASE ? Math.min(dpr, 3) : PDF_RENDER_BASE
+}
+
 export type SpreadMode = "auto" | "single" | "double"
 export type PdfReadingProgression = "ltr" | "rtl"
 
@@ -282,6 +299,64 @@ export class PdfNavigator {
     if (page !== null) this.goToPage(page)
   }
 
+  async getOutlineToc(): Promise<PdfOutlineItem[]> {
+    const pdf = this.pdf
+    if (!pdf || typeof pdf.getOutline !== "function") return []
+    const rawOutline = await pdf.getOutline().catch(() => null)
+    if (!Array.isArray(rawOutline) || rawOutline.length === 0) return []
+
+    const rows: PdfOutlineItem[] = []
+    const resolvePageNumber = async (dest: unknown): Promise<number | null> => {
+      try {
+        const resolved =
+          typeof dest === "string"
+            ? await pdf.getDestination(dest)
+            : Array.isArray(dest)
+              ? dest
+              : null
+        const ref = resolved?.[0]
+        if (ref == null) return null
+        if (typeof ref === "number" && Number.isFinite(ref)) {
+          return Math.max(1, Math.min(this._totalPages, Math.floor(ref) + 1))
+        }
+        const index = await pdf.getPageIndex(ref)
+        return Math.max(1, Math.min(this._totalPages, index + 1))
+      } catch {
+        return null
+      }
+    }
+
+    const walk = async (
+      items: Array<{ title?: string; dest?: unknown; items?: unknown[] }>,
+      depth: number,
+      prefix: string,
+    ) => {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i]
+        const title = item?.title?.trim()
+        const pageNumber = await resolvePageNumber(item?.dest)
+        const key = `${prefix}${i}`
+        if (title && pageNumber !== null) {
+          rows.push({ key: `outline-${key}`, title, depth, pageNumber })
+        }
+        if (Array.isArray(item?.items) && item.items.length > 0) {
+          await walk(
+            item.items as Array<{
+              title?: string
+              dest?: unknown
+              items?: unknown[]
+            }>,
+            Math.min(depth + 1, 5),
+            `${key}-`,
+          )
+        }
+      }
+    }
+
+    await walk(rawOutline, 0, "")
+    return rows
+  }
+
   /** Get a page proxy, using cache when available. */
   private async getPage(pageNum: number): Promise<PDFPageProxy> {
     const cached = this.pageCache.get(pageNum)
@@ -486,10 +561,10 @@ export class PdfNavigator {
         containerHeight,
         pages,
       )
-      const scale = fitScale * PDF_RENDER_BASE * this._renderScale
+      const renderBase = effectivePdfRenderBase()
+      const scale = fitScale * renderBase * this._renderScale
 
-      const cssScale =
-        PDF_RENDER_BASE * (keepDisplaySize ? this._renderScale : 1)
+      const cssScale = renderBase * (keepDisplaySize ? this._renderScale : 1)
 
       const renderedPages = []
       let offset = 0
@@ -516,9 +591,9 @@ export class PdfNavigator {
           coordinates: page.imageCoordinates,
           x: offset,
         })
-        offset += viewport.width + 4 * PDF_RENDER_BASE * this._renderScale
+        offset += viewport.width + 4 * renderBase * this._renderScale
       }
-      const width = offset - 4 * PDF_RENDER_BASE * this._renderScale
+      const width = offset - 4 * renderBase * this._renderScale
       const height = Math.max(
         ...renderedPages.map((page) => page.viewport.height),
       )
@@ -560,7 +635,8 @@ export class PdfNavigator {
         containerHeight,
         [pageNumber],
       )
-      const scale = fitScale * PDF_RENDER_BASE * this._renderScale
+      const renderBase = effectivePdfRenderBase()
+      const scale = fitScale * renderBase * this._renderScale
       const viewport = page.getViewport({ scale })
       const renderedCanvas = canvas.ownerDocument.createElement("canvas")
       renderedCanvas.width = viewport.width
@@ -579,8 +655,8 @@ export class PdfNavigator {
       this.commitRenderedCanvas(
         canvas,
         renderedCanvas,
-        viewport.width / PDF_RENDER_BASE,
-        viewport.height / PDF_RENDER_BASE,
+        viewport.width / renderBase,
+        viewport.height / renderBase,
       )
       await this.attachImageLayers(
         canvas,
@@ -593,7 +669,7 @@ export class PdfNavigator {
             x: 0,
           },
         ],
-        PDF_RENDER_BASE,
+        renderBase,
       )
     })
   }

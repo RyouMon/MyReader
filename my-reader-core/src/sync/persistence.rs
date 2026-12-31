@@ -25,7 +25,7 @@ use super::{
     SyncError,
 };
 
-const PROJECTION_VERSION: i64 = 4;
+const PROJECTION_VERSION: i64 = 5;
 const SIDECAR_PROTOCOL: &str = "library-sidecar-automerge-repo";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -718,21 +718,41 @@ fn project_catalog(
     let mut author_ids = BTreeMap::<String, i64>::new();
     let mut next_author_id = 1_i64;
     let mut next_author_link_id = 1_i64;
+    let mut tag_ids = BTreeMap::<String, i64>::new();
+    let mut next_tag_id = 1_i64;
+    let mut next_tag_link_id = 1_i64;
+    let mut series_ids = BTreeMap::<String, i64>::new();
+    let mut next_series_id = 1_i64;
+    let mut next_series_link_id = 1_i64;
+    let mut publisher_ids = BTreeMap::<String, i64>::new();
+    let mut next_publisher_id = 1_i64;
+    let mut next_publisher_link_id = 1_i64;
+    let mut language_ids = BTreeMap::<String, i64>::new();
+    let mut next_language_id = 1_i64;
+    let mut next_language_link_id = 1_i64;
+    let mut next_comment_id = 1_i64;
     let mut next_data_id = 1_i64;
     for book in books.iter().filter(|book| !book.deleted) {
         let author_sort = book.authors.join(" & ");
+        let parsed_series_index = book
+            .series_index
+            .as_deref()
+            .and_then(|raw| raw.parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+            .or_else(|| book.series.as_ref().map(|_| 1.0));
         transaction
             .execute(
                 "INSERT INTO books
                  (id, title, sort, timestamp, pubdate, series_index, author_sort,
                   isbn, lccn, path, flags, uuid, has_cover, last_modified)
-                 VALUES (?1, ?2, ?3, ?4, NULL, NULL, ?5,
-                         NULL, NULL, ?6, 1, ?7, ?8, ?9)",
+                 VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6,
+                         NULL, NULL, ?7, 1, ?8, ?9, ?10)",
                 params![
                     book.book_id,
                     book.title,
                     book.title,
                     book.timestamp,
+                    parsed_series_index,
                     author_sort,
                     book.path,
                     book.uuid,
@@ -772,6 +792,147 @@ fn project_catalog(
                 .map_err(database_error)?;
             next_author_link_id += 1;
         }
+
+        if let Some(comment) = book
+            .comment
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            transaction
+                .execute(
+                    "INSERT INTO comments (id, book, text) VALUES (?1, ?2, ?3)",
+                    params![next_comment_id, book.book_id, comment],
+                )
+                .map_err(database_error)?;
+            next_comment_id += 1;
+        }
+
+        let mut linked_tag_ids = BTreeSet::new();
+        for tag in book.tags.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+            let tag_id = match tag_ids.get(tag) {
+                Some(id) => *id,
+                None => {
+                    let id = next_tag_id;
+                    next_tag_id += 1;
+                    transaction
+                        .execute(
+                            "INSERT INTO tags (id, name, link) VALUES (?1, ?2, NULL)",
+                            params![id, tag],
+                        )
+                        .map_err(database_error)?;
+                    tag_ids.insert(tag.to_owned(), id);
+                    id
+                }
+            };
+            if !linked_tag_ids.insert(tag_id) {
+                continue;
+            }
+            transaction
+                .execute(
+                    "INSERT INTO books_tags_link (id, book, tag) VALUES (?1, ?2, ?3)",
+                    params![next_tag_link_id, book.book_id, tag_id],
+                )
+                .map_err(database_error)?;
+            next_tag_link_id += 1;
+        }
+
+        if let Some(series) = book
+            .series
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let series_id = match series_ids.get(series) {
+                Some(id) => *id,
+                None => {
+                    let id = next_series_id;
+                    next_series_id += 1;
+                    transaction
+                        .execute(
+                            "INSERT INTO series (id, name, sort, link) VALUES (?1, ?2, ?2, NULL)",
+                            params![id, series],
+                        )
+                        .map_err(database_error)?;
+                    series_ids.insert(series.to_owned(), id);
+                    id
+                }
+            };
+            transaction
+                .execute(
+                    "INSERT INTO books_series_link (id, book, series) VALUES (?1, ?2, ?3)",
+                    params![next_series_link_id, book.book_id, series_id],
+                )
+                .map_err(database_error)?;
+            next_series_link_id += 1;
+        }
+
+        if let Some(publisher) = book
+            .publisher
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let publisher_id = match publisher_ids.get(publisher) {
+                Some(id) => *id,
+                None => {
+                    let id = next_publisher_id;
+                    next_publisher_id += 1;
+                    transaction
+                        .execute(
+                            "INSERT INTO publishers (id, name, sort, link) VALUES (?1, ?2, ?2, NULL)",
+                            params![id, publisher],
+                        )
+                        .map_err(database_error)?;
+                    publisher_ids.insert(publisher.to_owned(), id);
+                    id
+                }
+            };
+            transaction
+                .execute(
+                    "INSERT INTO books_publishers_link (id, book, publisher) VALUES (?1, ?2, ?3)",
+                    params![next_publisher_link_id, book.book_id, publisher_id],
+                )
+                .map_err(database_error)?;
+            next_publisher_link_id += 1;
+        }
+
+        let mut linked_language_ids = BTreeSet::new();
+        for (order, lang) in book
+            .languages
+            .iter()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .enumerate()
+        {
+            let lang_id = match language_ids.get(lang) {
+                Some(id) => *id,
+                None => {
+                    let id = next_language_id;
+                    next_language_id += 1;
+                    transaction
+                        .execute(
+                            "INSERT INTO languages (id, lang_code, link) VALUES (?1, ?2, NULL)",
+                            params![id, lang],
+                        )
+                        .map_err(database_error)?;
+                    language_ids.insert(lang.to_owned(), id);
+                    id
+                }
+            };
+            if !linked_language_ids.insert(lang_id) {
+                continue;
+            }
+            transaction
+                .execute(
+                    "INSERT INTO books_languages_link (id, book, lang_code, item_order)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![next_language_link_id, book.book_id, lang_id, order as i64],
+                )
+                .map_err(database_error)?;
+            next_language_link_id += 1;
+        }
+
         transaction
             .execute(
                 "INSERT INTO data (id, book, format, uncompressed_size, name)

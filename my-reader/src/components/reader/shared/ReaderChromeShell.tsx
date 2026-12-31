@@ -157,6 +157,58 @@ export function readerChromeThemeStyle(
   }
 }
 
+function useSyncDocumentChromeThemeVariables(
+  root: HTMLDivElement | null,
+  chromeThemeStyle: CSSProperties | undefined,
+) {
+  useEffect(() => {
+    if (!root || !chromeThemeStyle) return
+    const html = root.ownerDocument.documentElement
+    const appliedKeys: string[] = []
+    const previousValues = new Map<string, string>()
+    for (const [key, value] of Object.entries(chromeThemeStyle)) {
+      if (!key.startsWith("--") || typeof value !== "string") continue
+      previousValues.set(key, html.style.getPropertyValue(key))
+      html.style.setProperty(key, value)
+      appliedKeys.push(key)
+    }
+    return () => {
+      for (const key of appliedKeys) {
+        const prev = previousValues.get(key)
+        if (prev) html.style.setProperty(key, prev)
+        else html.style.removeProperty(key)
+      }
+    }
+  }, [chromeThemeStyle, root])
+}
+
+function useEscapeClosesPanels(
+  panelsOpen: boolean,
+  onClosePanels: (() => void) | undefined,
+) {
+  useEffect(() => {
+    if (!panelsOpen || !onClosePanels) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClosePanels()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [panelsOpen, onClosePanels])
+}
+
+export function resolveOpenReaderPanelSides(
+  topBar: ReaderChromeShellProps["topBar"],
+  panelsOpen: boolean,
+) {
+  const leftPanelOpen = Boolean(
+    topBar.tocOpen || topBar.bookmarksOpen || topBar.annotationsOpen,
+  )
+  const rightPanelOpen = Boolean(
+    topBar.searchOpen || topBar.settingsOpen || (panelsOpen && !leftPanelOpen),
+  )
+  return { leftPanelOpen, rightPanelOpen }
+}
+
 /**
  * EPUB / 漫画 / PDF 共用的阅读器外壳：顶栏、目录与设置侧栏、正文槽、底栏、边缘唤出条带。
  * 三种模式仅侧栏 / `main` / `bottomChrome` / `edgeTurnOverlays` 不同，工具栏显隐逻辑一致。
@@ -227,16 +279,20 @@ export function ReaderChromeShell({
     scheduleChromeHide()
   }
 
+  const setImageTarget = image.setTarget
   useEffect(() => {
-    if (!panelsOpen || !onClosePanels) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClosePanels()
-      }
+    if (panelsOpen) {
+      setImageTarget(null)
     }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [panelsOpen, onClosePanels])
+  }, [panelsOpen, topBar.chapterTitle, setImageTarget])
+
+  useSyncDocumentChromeThemeVariables(root, chromeThemeStyle)
+  useEscapeClosesPanels(panelsOpen, onClosePanels)
+
+  const { leftPanelOpen, rightPanelOpen } = resolveOpenReaderPanelSides(
+    topBar,
+    panelsOpen,
+  )
 
   return (
     <div
@@ -245,6 +301,7 @@ export function ReaderChromeShell({
       data-reader-theme={theme || undefined}
       data-reader-mode={readerMode}
       style={chromeThemeStyle}
+      onFocusCapture={showChrome}
       onPointerLeave={onReaderRootPointerLeave}
     >
       <section
@@ -290,7 +347,13 @@ export function ReaderChromeShell({
         {panelsOpen && onClosePanels ? (
           <ReaderPanelsBackdrop onClose={onClosePanels} />
         ) : null}
-        <div className="reader-window-content relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          className={cn(
+            "reader-window-content relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-[padding] duration-200",
+            leftPanelOpen && "lg:ps-[22rem]",
+            rightPanelOpen && "lg:pe-[22rem]",
+          )}
+        >
           {readerMode === "fixed-layout" && readerBackgroundColor ? (
             <div
               key={readerBackgroundColor}

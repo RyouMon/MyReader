@@ -73,27 +73,69 @@
       "key": "open-dyslexic",
       "labelKey": "reader.fontOptions.openDyslexic",
       "languages": ["latin"],
-      "platforms": ["mobile"],
+      "platforms": ["desktop", "mobile"],
       "readiumFamilies": {
+        "desktop": "MyReaderOpenDyslexic",
         "mobile": "OpenDyslexic"
+      },
+      "fallbacks": ["sans-serif"],
+      "fontFaces": {
+        "desktop": [
+          {
+            "packageName": "@my-reader/fonts",
+            "source": "assets/readium-css/OpenDyslexic-Regular.otf",
+            "target": "OpenDyslexic-Regular.otf",
+            "format": "opentype",
+            "style": "normal",
+            "weight": "400"
+          }
+        ]
       }
     },
     {
       "key": "accessible-dfa",
       "labelKey": "reader.fontOptions.accessibleDfa",
       "languages": ["latin"],
-      "platforms": ["mobile"],
+      "platforms": ["desktop", "mobile"],
       "readiumFamilies": {
+        "desktop": "MyReaderAccessibleDfA",
         "mobile": "AccessibleDfA"
+      },
+      "fallbacks": ["sans-serif"],
+      "fontFaces": {
+        "desktop": [
+          {
+            "packageName": "@my-reader/fonts",
+            "source": "assets/readium-css/AccessibleDfA.otf",
+            "target": "AccessibleDfA.otf",
+            "format": "opentype",
+            "style": "normal",
+            "weight": "400"
+          }
+        ]
       }
     },
     {
       "key": "ia-writer-duospace",
       "labelKey": "reader.fontOptions.iaWriterDuospace",
       "languages": ["latin"],
-      "platforms": ["mobile"],
+      "platforms": ["desktop", "mobile"],
       "readiumFamilies": {
+        "desktop": "MyReaderIAWriterDuospace",
         "mobile": "IA Writer Duospace"
+      },
+      "fallbacks": ["monospace"],
+      "fontFaces": {
+        "desktop": [
+          {
+            "packageName": "@my-reader/fonts",
+            "source": "assets/readium-css/iAWriterDuospace-Regular.ttf",
+            "target": "iAWriterDuospace-Regular.ttf",
+            "format": "truetype",
+            "style": "normal",
+            "weight": "400"
+          }
+        ]
       }
     },
     {
@@ -244,16 +286,25 @@
   },
   "platformFallbacks": {
     "desktop": {
-      "lxgw-wenkai": "lxgw-wenkai-gb",
-      "open-dyslexic": "default",
-      "accessible-dfa": "default",
-      "ia-writer-duospace": "default"
+      "lxgw-wenkai": "lxgw-wenkai-gb"
     },
     "mobile": {
       "lxgw-wenkai-gb": "lxgw-wenkai"
     }
   },
   "licenses": [
+    {
+      "packageName": "@my-reader/fonts",
+      "source": "assets/readium-css/LICENSE-AccessibleDfa",
+      "target": "LICENSE-AccessibleDfa.txt",
+      "platforms": ["desktop"]
+    },
+    {
+      "packageName": "@my-reader/fonts",
+      "source": "assets/readium-css/LICENSE-IaWriterDuospace.md",
+      "target": "LICENSE-IaWriterDuospace.md",
+      "platforms": ["desktop"]
+    },
     {
       "packageName": "@expo-google-fonts/noto-sans-sc",
       "source": "LICENSE_FONT",

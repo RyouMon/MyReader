@@ -95,6 +95,7 @@ function TtsPlaybackSection({
         <View className="py-3.5">
           <FormSlider
             label={t("settings.tts.defaultPitch")}
+            disabled={Boolean(selectedProfile)}
             value={playback.pitch}
             min={0.5}
             max={2}

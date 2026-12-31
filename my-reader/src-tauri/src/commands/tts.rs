@@ -10,48 +10,20 @@ use crate::{
     commands::common,
     error::AppError,
     services::tts_service::{
-        DesktopTtsService, DiscoverQwenTtsVoicesInput, QwenTtsModelDto, TtsAudioArtifactDto,
-        TtsConfigDto, TtsEngineSelectionDto, TtsPlaybackPreferencesDto, TtsProviderCapabilitiesDto,
-        TtsSynthesisInput, TtsVoiceDto, TtsVoiceRefDto, UpsertTtsProviderInput, VoiceArchetypeDto,
+        config_dto, DesktopTtsService, DiscoverQwenTtsVoicesInput, QwenTtsModelDto,
+        SaveTtsProviderInput, TtsAudioArtifactDto, TtsConfigDto, TtsConfigDto as TtsConfig,
+        TtsProviderCapabilitiesDto, TtsSynthesisInput, TtsVoiceDto, UpsertTtsProviderInput,
     },
 };
 
+my_reader_bindings::desktop_service! {
+    "services/tts_service.rs";
+    DesktopTtsService;
+    context config;
+    get_tts_credential = get_credential;
+}
+
 const MAX_PENDING_TTS_CANCELLATIONS: usize = 128;
-
-#[tauri::command]
-#[specta::specta]
-pub fn get_tts_credential<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    provider_id: String,
-) -> Result<Option<String>, AppError> {
-    DesktopTtsService::get_credential(
-        &crate::config::config_path(&common::app_data_dir(&app)?),
-        &provider_id,
-    )
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn list_qwen_tts_models<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    input: UpsertTtsProviderInput,
-) -> Result<Vec<QwenTtsModelDto>, AppError> {
-    DesktopTtsService::qwen_models(
-        &crate::config::config_path(&common::app_data_dir(&app)?),
-        input,
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn discover_qwen_tts_voices<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    input: DiscoverQwenTtsVoicesInput,
-) -> Result<Vec<TtsVoiceDto>, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::discover_qwen_voices(&crate::config::config_path(&app_data_dir), input).await
-}
 
 #[derive(Default)]
 struct TtsSynthesisState {
@@ -106,14 +78,6 @@ impl TtsSynthesisCoordinator {
 }
 
 #[tauri::command]
-#[specta::specta]
-pub fn get_tts_config<R: tauri::Runtime>(app: AppHandle<R>) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::get_config(&crate::config::config_path(&app_data_dir))
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn test_tts_provider<R: tauri::Runtime>(
     app: AppHandle<R>,
     coordinator: State<'_, TtsSynthesisCoordinator>,
@@ -142,114 +106,14 @@ pub async fn test_tts_provider<R: tauri::Runtime>(
     Ok(artifact)
 }
 
-#[tauri::command]
-#[specta::specta]
-pub async fn upsert_tts_profile<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    input: UpsertTtsProviderInput,
-) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::upsert_profile(&crate::config::config_path(&app_data_dir), input).await
-}
+use my_reader_core::models::{
+    TtsEngineSelection, TtsPlaybackPreferences, TtsProviderCapabilities, TtsVoiceRef,
+    VoiceArchetype,
+};
+
+my_reader_bindings::shared_api!(desktop tts, archetype, tts_discovery, tts_provider, tts_profile);
 
 #[tauri::command]
-#[specta::specta]
-pub async fn remove_tts_profile<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    profile_id: String,
-) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::remove_profile(&crate::config::config_path(&app_data_dir), &profile_id).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn set_tts_default_engine<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    engine: TtsEngineSelectionDto,
-) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::set_default_engine(&crate::config::config_path(&app_data_dir), engine)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn set_tts_playback_preferences<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    playback: TtsPlaybackPreferencesDto,
-) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::set_playback_preferences(
-        &crate::config::config_path(&app_data_dir),
-        playback,
-    )
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn set_tts_voice_for_language<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    language: String,
-    voice: Option<TtsVoiceRefDto>,
-) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::set_voice_for_language(
-        &crate::config::config_path(&app_data_dir),
-        &language,
-        voice,
-    )
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn set_tts_archetype_voice<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    archetype: VoiceArchetypeDto,
-    voice: Option<TtsVoiceRefDto>,
-) -> Result<TtsConfigDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::set_archetype_voice(
-        &crate::config::config_path(&app_data_dir),
-        archetype,
-        voice,
-    )
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn get_tts_provider_capabilities<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    profile_id: String,
-) -> Result<TtsProviderCapabilitiesDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::provider_capabilities(
-        &crate::config::config_path(&app_data_dir),
-        &profile_id,
-    )
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn probe_tts_provider<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    profile_id: String,
-) -> Result<TtsProviderCapabilitiesDto, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::probe_provider(&crate::config::config_path(&app_data_dir), &profile_id).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn list_tts_voices<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    profile_id: String,
-) -> Result<Vec<TtsVoiceDto>, AppError> {
-    let app_data_dir = common::app_data_dir(&app)?;
-    DesktopTtsService::list_voices(&crate::config::config_path(&app_data_dir), &profile_id).await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn synthesize_tts<R: tauri::Runtime>(
     app: AppHandle<R>,
     input: TtsSynthesisInput,
@@ -267,7 +131,6 @@ pub async fn synthesize_tts<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn synthesize_tts_request<R: tauri::Runtime>(
     app: AppHandle<R>,
     coordinator: State<'_, TtsSynthesisCoordinator>,
@@ -299,7 +162,6 @@ pub async fn synthesize_tts_request<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn cancel_tts_synthesis(
     coordinator: State<'_, TtsSynthesisCoordinator>,
     request_id: String,
@@ -323,68 +185,4 @@ mod tests {
         assert!(coordinator.cancel("before-start"));
         assert!(coordinator.start("before-start").is_none());
     }
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn save_tts_provider<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    input: crate::services::tts_service::SaveTtsProviderInput,
-) -> Result<TtsConfigDto, AppError> {
-    DesktopTtsService::save_provider(
-        &crate::config::config_path(&common::app_data_dir(&app)?),
-        input,
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn discover_tts_models<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    input: UpsertTtsProviderInput,
-) -> Result<Vec<String>, AppError> {
-    DesktopTtsService::discover_models(
-        &crate::config::config_path(&common::app_data_dir(&app)?),
-        input,
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn discover_tts_voices<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    input: UpsertTtsProviderInput,
-) -> Result<Vec<TtsVoiceDto>, AppError> {
-    DesktopTtsService::discover_voices(
-        &crate::config::config_path(&common::app_data_dir(&app)?),
-        input,
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn get_tts_change_usage<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    provider_id: String,
-    models: Vec<crate::services::tts_usage_dto::TtsModelVoicesDto>,
-) -> Result<Vec<crate::services::tts_usage_dto::TtsSelectionUsageDto>, AppError> {
-    let models = models
-        .into_iter()
-        .map(|model| my_reader_core::models::TtsModelVoices {
-            id: model.id,
-            voices: model.voices,
-        })
-        .collect::<Vec<_>>();
-    Ok(my_reader_core::api::tts::TtsService::change_usage(
-        &crate::config::config_path(&common::app_data_dir(&app)?),
-        &provider_id,
-        &models,
-    )
-    .await?
-    .into_iter()
-    .map(Into::into)
-    .collect())
 }

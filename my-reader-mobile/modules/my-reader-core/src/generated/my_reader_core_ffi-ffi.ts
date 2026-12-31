@@ -207,24 +207,17 @@ interface NativeModuleInterface {
   ): number;
   ubrn_uniffi_my_reader_core_ffi_fn_func_book_transfer_run_pending_uploads(
     taskId: Uint8Array,
+    access: Uint8Array,
     sidecarRootPath: Uint8Array,
-    libraryRootPath: Uint8Array,
-    storage: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_count_books(
     libraryRootPath: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_count_library_books(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_delete_local_book(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     bookId: number,
     recordedAtMs: number,
   ): bigint;
@@ -238,25 +231,16 @@ interface NativeModuleInterface {
     format: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_book_detail(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     bookId: number,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_book_format(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     bookId: number,
     format: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_identity(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_get_library_uuid(
     libraryRootPath: Uint8Array,
@@ -268,10 +252,7 @@ interface NativeModuleInterface {
     format: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_import_local_book(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     request: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_book_formats(
@@ -299,48 +280,30 @@ interface NativeModuleInterface {
     search: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_book_formats(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     bookId: number,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_book_summaries(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_books(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_books_page(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     offset: number,
     limit: number,
     sortBy: Uint8Array,
     search: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_books_page_by_last_read(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     offset: number,
     limit: number,
     search: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_list_library_series_books(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     seriesName: Uint8Array,
     excludeBookId: Uint8Array,
   ): bigint;
@@ -350,36 +313,23 @@ interface NativeModuleInterface {
     excludeBookId: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_navigation(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_query_books(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     request: Uint8Array,
   ): bigint;
+  ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_refresh_book_count(
+    context: Uint8Array,
+  ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_stage_remote_book_import(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     request: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_update_local_book_metadata(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    sidecarRootPath: Uint8Array,
-    contentRootPath: Uint8Array,
+    context: Uint8Array,
     request: Uint8Array,
   ): bigint;
-  ubrn_uniffi_my_reader_core_ffi_fn_func_catalog_validate_library(
-    libraryRootPath: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): number;
   ubrn_uniffi_my_reader_core_ffi_fn_func_content_clear_cover_thumbnail_cache(
     sidecarRootPath: Uint8Array,
   ): bigint;
@@ -582,10 +532,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_my_reader_core_ffi_fn_func_library_remove(
     configPath: Uint8Array,
     libraryId: Uint8Array,
-  ): bigint;
-  ubrn_uniffi_my_reader_core_ffi_fn_func_library_replace(
-    configPath: Uint8Array,
-    library: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_library_switch(
     configPath: Uint8Array,
@@ -820,27 +766,32 @@ interface NativeModuleInterface {
     recordedAtMs: number,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_storage_delete(
-    storage: Uint8Array,
+    access: Uint8Array,
     path: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_storage_download_request(
-    storage: Uint8Array,
+    access: Uint8Array,
     path: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_storage_list(
-    storage: Uint8Array,
+    access: Uint8Array,
     path: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_storage_read(
-    storage: Uint8Array,
+    access: Uint8Array,
     path: Uint8Array,
   ): bigint;
+  ubrn_uniffi_my_reader_core_ffi_fn_func_storage_scope_remote_root(
+    base: Uint8Array,
+    library: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus,
+  ): Uint8Array;
   ubrn_uniffi_my_reader_core_ffi_fn_func_storage_stat(
-    storage: Uint8Array,
+    access: Uint8Array,
     path: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_storage_write(
-    storage: Uint8Array,
+    access: Uint8Array,
     path: Uint8Array,
     bytes: Uint8Array,
   ): bigint;
@@ -924,13 +875,6 @@ interface NativeModuleInterface {
     reason: Uint8Array,
     nowMs: number,
   ): bigint;
-  ubrn_uniffi_my_reader_core_ffi_fn_func_sync_resolve_library_storage(
-    configPath: Uint8Array,
-    libraryId: Uint8Array,
-    localRootPath: Uint8Array,
-    credential: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
   ubrn_uniffi_my_reader_core_ffi_fn_func_sync_resume(
     coordinatorId: Uint8Array,
     libraryId: Uint8Array,
@@ -939,15 +883,12 @@ interface NativeModuleInterface {
   ): Uint8Array;
   ubrn_uniffi_my_reader_core_ffi_fn_func_sync_run_library(
     taskId: Uint8Array,
-    configPath: Uint8Array,
+    access: Uint8Array,
     sidecarRootPath: Uint8Array,
-    libraryRootPath: Uint8Array,
-    libraryId: Uint8Array,
     nowMs: number,
     scope: Uint8Array,
     forceCalibre: number,
     mode: Uint8Array,
-    storage: Uint8Array,
   ): bigint;
   ubrn_uniffi_my_reader_core_ffi_fn_func_sync_safety_sweep_delay_ms(
     coordinatorId: Uint8Array,
@@ -1086,9 +1027,9 @@ interface NativeModuleInterface {
   ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_list_series_books(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_navigation(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_query_books(): number;
+  ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_refresh_book_count(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_stage_remote_book_import(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_update_local_book_metadata(): number;
-  ubrn_uniffi_my_reader_core_ffi_checksum_func_catalog_validate_library(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_content_clear_cover_thumbnail_cache(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_content_delete_cover_thumbnail_cache(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_content_delete_file_state(): number;
@@ -1131,7 +1072,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_my_reader_core_ffi_checksum_func_library_open_remote_myreader(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_library_refresh_remote(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_library_remove(): number;
-  ubrn_uniffi_my_reader_core_ffi_checksum_func_library_replace(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_library_switch(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_llm_get_config(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_llm_list_models(): number;
@@ -1175,6 +1115,7 @@ interface NativeModuleInterface {
   ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_download_request(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_list(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_read(): number;
+  ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_scope_remote_root(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_stat(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_storage_write(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_begin(): number;
@@ -1191,7 +1132,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_release_task(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_request(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_request_contextual_pull(): number;
-  ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_resolve_library_storage(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_resume(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_run_library(): number;
   ubrn_uniffi_my_reader_core_ffi_checksum_func_sync_safety_sweep_delay_ms(): number;

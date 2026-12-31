@@ -1,4 +1,3 @@
-import { errorMessage } from "@/lib/error-presentation"
 import {
   canonicalizeReaderAnnotationLocator,
   type ReaderAnnotationColor,
@@ -13,6 +12,8 @@ import {
   type SidecarSyncCompletedEvent,
 } from "@/hooks/useSidecarSync"
 import i18n from "@/i18n"
+import { errorMessage } from "@/lib/error-presentation"
+import { requireReaderLocator } from "@/lib/readium/locator"
 import type { ReaderAnnotationDto } from "@/lib/tauri-api"
 import { api } from "@/lib/tauri-api"
 
@@ -45,7 +46,9 @@ function annotationFromDto(row: ReaderAnnotationDto): ReaderAnnotation {
     ...row,
     kind: "highlight",
     color: row.color as ReaderAnnotationColor,
-    locator: canonicalizeReaderAnnotationLocator(row.locator as ReaderLocator),
+    locator: canonicalizeReaderAnnotationLocator(
+      requireReaderLocator(row.locator),
+    ),
     createdAt: row.createdAt ?? 0,
     updatedAt: row.updatedAt ?? 0,
   }

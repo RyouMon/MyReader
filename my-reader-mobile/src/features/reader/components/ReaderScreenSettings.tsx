@@ -85,6 +85,9 @@ export function ReaderScreenSettings({
               columnCount: reflowSettings.columnCount,
               onColumnCountChange: (v) =>
                 patchReflowableReaderSettings({ columnCount: v }),
+              navigationMode: reflowSettings.navigationMode ?? "horizontal",
+              onNavigationModeChange: (v) =>
+                patchReflowableReaderSettings({ navigationMode: v }),
             }
           : undefined
       }

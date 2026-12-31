@@ -25,68 +25,148 @@ use crate::sync::{
 };
 use crate::CoreError;
 
-pub struct CatalogService;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ImportDelivery {
-    Local,
-    DeferredRemote,
+/// Paths are supplied for this call only. A scoped iOS URL can change as
+/// the operating system resolves the user's bookmark.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+pub struct CatalogContext {
+    pub config_path: String,
+    pub library_id: String,
+    pub sidecar_root_path: String,
+    pub content_root_path: String,
 }
 
-impl CatalogService {
-    pub async fn catalog_navigation(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<crate::models::CatalogNavigation, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .catalog_navigation()
+impl CatalogContext {
+    pub async fn resolve(&self) -> Result<CatalogLibrary, CoreError> {
+        let context = self.clone();
+        tokio::task::spawn_blocking(move || context.load().map(|(_, catalog)| catalog))
+            .await
+            .map_err(std::io::Error::other)?
+    }
+
+    fn load(&self) -> Result<(crate::models::AppConfig, CatalogLibrary), CoreError> {
+        let config_path = Path::new(&self.config_path);
+        let config = crate::services::config::ConfigService::load(config_path)?
+            .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
+        let library = config
+            .libraries
+            .iter()
+            .find(|library| library.id == self.library_id)
+            .ok_or_else(|| CoreError::LibraryNotFound(self.library_id.clone()))?;
+        let sidecar_root = PathBuf::from(&self.sidecar_root_path);
+        let content_root = PathBuf::from(&self.content_root_path);
+        super::library::LibraryService::validate_registered_roots(
+            config_path,
+            library,
+            Some(&sidecar_root),
+            &content_root,
+        )?;
+        let catalog = CatalogLibrary {
+            library_type: library.library_type,
+            sidecar_root,
+            content_root,
+        };
+        Ok((config, catalog))
+    }
+
+    async fn writable_myreader_context(
+        &self,
+        recorded_at_ms: i64,
+    ) -> Result<(Library, LibraryContext, DatabaseIdentity), CoreError> {
+        let request = self.clone();
+        let (library, marker) = tokio::task::spawn_blocking(move || {
+            let (config, catalog) = request.load()?;
+            library::writable_myreader_library(
+                &config,
+                &request.library_id,
+                &catalog.content_root,
+                recorded_at_ms,
+            )
+        })
+        .await
+        .map_err(std::io::Error::other)??;
+        let context = LibraryContext::open(Path::new(&self.sidecar_root_path)).await?;
+        let identity = context.identity_for_uuid(&marker.library_uuid).await?;
+        Ok((library, context, identity))
+    }
+
+    pub async fn refresh_book_count(&self) -> Result<usize, CoreError> {
+        let catalog = self.resolve().await?;
+        if catalog.library_type != LibraryType::MyReader {
+            return Err(CoreError::Config("LIBRARY_NOT_MYREADER".into()));
+        }
+        refresh_managed_book_count(
+            Path::new(&self.config_path),
+            &self.library_id,
+            &catalog.sidecar_root,
+            &catalog.content_root,
+        )
+        .await
+        .map(|library| library.book_count as usize)
+    }
+}
+
+/// Refreshes can race imports, deletions and sync. Read the projection and
+/// update just the derived count in that order, preserving concurrent edits.
+pub(crate) async fn refresh_managed_book_count(
+    config_path: &Path,
+    library_id: &str,
+    sidecar_root: &Path,
+    content_root: &Path,
+) -> Result<Library, CoreError> {
+    static REFRESH: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let guard = REFRESH.lock().await;
+    let count = CatalogRepository::open_library(LibraryType::MyReader, sidecar_root, content_root)
+        .await?
+        .get_book_count()
+        .await? as u64;
+    let config_path = config_path.to_owned();
+    let library_id = library_id.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let _guard = guard;
+        crate::services::config::ConfigService::update_library_book_count(
+            &config_path,
+            &library_id,
+            count,
+        )
+    })
+    .await
+    .map_err(std::io::Error::other)?
+}
+
+pub struct CatalogLibrary {
+    pub library_type: LibraryType,
+    pub sidecar_root: PathBuf,
+    pub content_root: PathBuf,
+}
+
+impl CatalogLibrary {
+    pub fn calibre(root: &Path) -> Self {
+        Self {
+            library_type: LibraryType::Calibre,
+            sidecar_root: root.to_owned(),
+            content_root: root.to_owned(),
+        }
+    }
+
+    async fn open(&self) -> Result<CatalogRepository, CoreError> {
+        CatalogRepository::open_library(self.library_type, &self.sidecar_root, &self.content_root)
             .await
     }
 
-    pub async fn registered_catalog_navigation(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<crate::models::CatalogNavigation, CoreError> {
-        Self::catalog_navigation(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-        )
-        .await
-    }
-
-    pub async fn query_registered_library_books(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        request: crate::models::CatalogQuery,
-    ) -> Result<PaginatedBooks, CoreError> {
-        Self::query_library_books(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            request,
-        )
-        .await
+    pub async fn catalog_navigation(&self) -> Result<crate::models::CatalogNavigation, CoreError> {
+        self.open().await?.catalog_navigation().await
     }
 
     pub async fn query_library_books(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         mut request: crate::models::CatalogQuery,
     ) -> Result<PaginatedBooks, CoreError> {
-        let repository =
-            CatalogRepository::open_library(library_type, sidecar_root, content_root).await?;
+        let repository = self.open().await?;
         if request.sort_by.as_deref() != Some("lastRead") {
             return repository.query_books(&request).await;
         }
-        let context = LibraryContext::open(sidecar_root).await?;
+        let context = LibraryContext::open(&self.sidecar_root).await?;
         let latest = ReadingRepository::new(context.database())
             .latest_read_at_by_book()
             .await?;
@@ -116,42 +196,18 @@ impl CatalogService {
         Ok(result)
     }
 
-    fn registered_library_type(
-        config_path: &Path,
-        library_id: &str,
-    ) -> Result<LibraryType, CoreError> {
-        let config = crate::services::config::ConfigService::load(config_path)?
-            .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
-        config
-            .libraries
-            .iter()
-            .find(|library| library.id == library_id)
-            .map(|library| library.library_type)
-            .ok_or_else(|| CoreError::LibraryNotFound(library_id.to_owned()))
-    }
-
-    pub async fn list_library_books(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<Vec<BookEntry>, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_all_books()
-            .await
+    pub async fn list_library_books(&self) -> Result<Vec<BookEntry>, CoreError> {
+        self.open().await?.get_all_books().await
     }
 
     pub async fn list_library_books_page(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         offset: usize,
         limit: usize,
         sort_by: Option<&str>,
         search: Option<&str>,
     ) -> Result<PaginatedBooks, CoreError> {
-        let repository =
-            CatalogRepository::open_library(library_type, sidecar_root, content_root).await?;
+        let repository = self.open().await?;
         let (items, total) = repository
             .get_books_page(
                 offset,
@@ -164,14 +220,12 @@ impl CatalogService {
     }
 
     pub async fn list_library_books_page_by_last_read(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         offset: usize,
         limit: usize,
         search: Option<&str>,
     ) -> Result<PaginatedBooks, CoreError> {
-        let mut books = Self::list_library_books(library_type, sidecar_root, content_root).await?;
+        let mut books = self.list_library_books().await?;
         if let Some(keyword) = search.filter(|value| !value.trim().is_empty()) {
             let keyword = keyword.to_lowercase();
             books.retain(|book| {
@@ -188,7 +242,7 @@ impl CatalogService {
             });
         }
 
-        let context = LibraryContext::open(sidecar_root).await?;
+        let context = LibraryContext::open(&self.sidecar_root).await?;
         let latest_by_book = ReadingRepository::new(context.database())
             .latest_read_at_by_book()
             .await?;
@@ -214,14 +268,8 @@ impl CatalogService {
         Ok(PaginatedBooks { items, total })
     }
 
-    pub async fn get_library_book_detail(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-        book_id: i64,
-    ) -> Result<BookDetail, CoreError> {
-        let repository =
-            CatalogRepository::open_library(library_type, sidecar_root, content_root).await?;
+    pub async fn get_library_book_detail(&self, book_id: i64) -> Result<BookDetail, CoreError> {
+        let repository = self.open().await?;
         let book = repository
             .get_book_by_id(book_id)
             .await?
@@ -246,289 +294,77 @@ impl CatalogService {
     }
 
     pub async fn list_library_series_books(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         series_name: &str,
         exclude_book_id: Option<i64>,
     ) -> Result<Vec<BookEntry>, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
+        self.open()
             .await?
             .get_books_by_series(series_name, exclude_book_id)
             .await
     }
 
-    pub async fn count_library_books(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<usize, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_book_count()
-            .await
+    pub async fn count_library_books(&self) -> Result<usize, CoreError> {
+        self.open().await?.get_book_count().await
     }
 
-    pub async fn get_library_identity(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<String, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_library_uuid()
-            .await
+    pub async fn get_library_identity(&self) -> Result<String, CoreError> {
+        self.open().await?.get_library_uuid().await
     }
 
-    pub async fn list_library_book_summaries(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<Vec<BookSummary>, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_book_summaries()
-            .await
+    pub async fn list_library_book_summaries(&self) -> Result<Vec<BookSummary>, CoreError> {
+        self.open().await?.get_book_summaries().await
     }
 
     pub async fn list_library_book_formats(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         book_id: i64,
     ) -> Result<Vec<BookFormat>, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_book_formats(book_id)
-            .await
+        self.open().await?.get_book_formats(book_id).await
     }
 
     pub async fn get_library_book_format(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         book_id: i64,
         format: &str,
     ) -> Result<Option<BookFormat>, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_book_format(book_id, format)
-            .await
-    }
-
-    pub async fn count_registered_library_books(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<usize, CoreError> {
-        Self::count_library_books(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-        )
-        .await
-    }
-
-    pub async fn list_registered_library_books(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<Vec<BookEntry>, CoreError> {
-        Self::list_library_books(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub async fn list_registered_library_books_page(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        offset: usize,
-        limit: usize,
-        sort_by: Option<&str>,
-        search: Option<&str>,
-    ) -> Result<PaginatedBooks, CoreError> {
-        Self::list_library_books_page(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            offset,
-            limit,
-            sort_by,
-            search,
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub async fn list_registered_library_books_page_by_last_read(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        offset: usize,
-        limit: usize,
-        search: Option<&str>,
-    ) -> Result<PaginatedBooks, CoreError> {
-        Self::list_library_books_page_by_last_read(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            offset,
-            limit,
-            search,
-        )
-        .await
-    }
-
-    pub async fn get_registered_library_book_detail(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        book_id: i64,
-    ) -> Result<BookDetail, CoreError> {
-        Self::get_library_book_detail(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            book_id,
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub async fn list_registered_library_series_books(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        series_name: &str,
-        exclude_book_id: Option<i64>,
-    ) -> Result<Vec<BookEntry>, CoreError> {
-        Self::list_library_series_books(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            series_name,
-            exclude_book_id,
-        )
-        .await
-    }
-
-    pub async fn get_registered_library_identity(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<String, CoreError> {
-        Self::get_library_identity(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-        )
-        .await
-    }
-
-    pub async fn list_registered_library_book_summaries(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-    ) -> Result<Vec<BookSummary>, CoreError> {
-        Self::list_library_book_summaries(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-        )
-        .await
-    }
-
-    pub async fn list_registered_library_book_formats(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        book_id: i64,
-    ) -> Result<Vec<BookFormat>, CoreError> {
-        Self::list_library_book_formats(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            book_id,
-        )
-        .await
-    }
-
-    pub async fn get_registered_library_book_format(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
-        book_id: i64,
-        format: &str,
-    ) -> Result<Option<BookFormat>, CoreError> {
-        Self::get_library_book_format(
-            Self::registered_library_type(config_path, library_id)?,
-            sidecar_root,
-            content_root,
-            book_id,
-            format,
-        )
-        .await
+        self.open().await?.get_book_format(book_id, format).await
     }
 
     pub async fn get_library_book_file_paths(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
-        requests: &[(i64, String)],
+        &self,
+        requests: &[BookFilePathRequest],
     ) -> Result<HashMap<(i64, String), PathBuf>, CoreError> {
-        let requests = requests
-            .iter()
-            .map(|(book_id, format)| BookFilePathRequest {
-                book_id: *book_id,
-                format: format.clone(),
-            })
-            .collect::<Vec<_>>();
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_book_file_paths(&requests)
-            .await
+        self.open().await?.get_book_file_paths(requests).await
     }
 
     pub async fn get_library_book_cover_path(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         book_path: &str,
     ) -> Result<Option<PathBuf>, CoreError> {
-        CatalogRepository::open_library(library_type, sidecar_root, content_root)
-            .await?
-            .get_book_cover_path(book_path)
+        self.open().await?.get_book_cover_path(book_path)
     }
 
     pub async fn get_library_book_cover_bytes(
-        library_type: LibraryType,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         book_path: &str,
     ) -> Result<Option<Vec<u8>>, CoreError> {
-        match Self::get_library_book_cover_path(library_type, sidecar_root, content_root, book_path)
-            .await?
-        {
+        match self.get_library_book_cover_path(book_path).await? {
             Some(path) => Ok(Some(std::fs::read(path)?)),
             None => Ok(None),
         }
     }
+}
 
+pub struct CatalogService;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ImportDelivery {
+    Local,
+    DeferredRemote,
+}
+
+impl CatalogService {
     pub fn validate_library(library_root: &Path) -> bool {
         CalibreBookRepository::validate_library(&library_root.to_string_lossy())
     }
@@ -540,14 +376,22 @@ impl CatalogService {
     }
 
     pub async fn list_books(library_root: &Path) -> Result<Vec<BookEntry>, CoreError> {
-        Self::list_library_books(LibraryType::Calibre, library_root, library_root).await
+        CatalogLibrary::calibre(library_root)
+            .list_library_books()
+            .await
     }
 
     pub async fn list_myreader_books(
         sidecar_root: &Path,
         content_root: &Path,
     ) -> Result<Vec<BookEntry>, CoreError> {
-        Self::list_library_books(LibraryType::MyReader, sidecar_root, content_root).await
+        CatalogLibrary {
+            library_type: LibraryType::MyReader,
+            sidecar_root: sidecar_root.to_owned(),
+            content_root: content_root.to_owned(),
+        }
+        .list_library_books()
+        .await
     }
 
     pub async fn get_myreader_book_content(
@@ -579,51 +423,31 @@ impl CatalogService {
             sha256: book.sha256,
         })
     }
+}
 
+impl CatalogContext {
     pub async fn import_local_book(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         request: ImportBookRequest,
     ) -> Result<BookEntry, CoreError> {
-        Self::import_myreader_book(
-            config_path,
-            library_id,
-            sidecar_root,
-            content_root,
-            request,
-            ImportDelivery::Local,
-        )
-        .await
+        self.import_myreader_book(request, ImportDelivery::Local)
+            .await
     }
 
     pub async fn stage_remote_book_import(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         request: ImportBookRequest,
     ) -> Result<BookEntry, CoreError> {
-        Self::import_myreader_book(
-            config_path,
-            library_id,
-            sidecar_root,
-            content_root,
-            request,
-            ImportDelivery::DeferredRemote,
-        )
-        .await
+        self.import_myreader_book(request, ImportDelivery::DeferredRemote)
+            .await
     }
 
     async fn import_myreader_book(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         request: ImportBookRequest,
         delivery: ImportDelivery,
     ) -> Result<BookEntry, CoreError> {
+        let _operation = crate::database::operation(Path::new(&self.sidecar_root_path))?;
         let source_path = request.source_file_path.trim();
         if source_path.is_empty() {
             return Err(CoreError::Config("BOOK_FILE_PATH_REQUIRED".into()));
@@ -652,6 +476,12 @@ impl CatalogService {
         let crate::services::publication_analysis::PublicationAnalysis {
             title: analyzed_title,
             authors: analyzed_authors,
+            description: analyzed_description,
+            tags: analyzed_tags,
+            publisher: analyzed_publisher,
+            languages: analyzed_languages,
+            series: analyzed_series,
+            series_index: analyzed_series_index,
             ..
         } = analysis;
         let title = request
@@ -669,14 +499,11 @@ impl CatalogService {
             analyzed_authors
         })?;
         let timestamp = catalog_timestamp(request.recorded_at_ms)?;
-        let (library, context, identity) = writable_myreader_context(
-            config_path,
-            library_id,
-            content_root,
-            sidecar_root,
-            request.recorded_at_ms,
-        )
-        .await?;
+        let (library, context, identity) = self
+            .writable_myreader_context(request.recorded_at_ms)
+            .await?;
+        let sidecar_root = Path::new(&self.sidecar_root_path);
+        let content_root = Path::new(&self.content_root_path);
         let database_path = context.path();
         let remote_library = library.is_remote();
         if remote_library != (delivery == ImportDelivery::DeferredRemote) {
@@ -788,24 +615,31 @@ impl CatalogService {
             relative_path: relative_path.clone(),
             recorded_at_ms: request.recorded_at_ms,
         };
+        let effective_series_index =
+            analyzed_series_index.or_else(|| analyzed_series.as_ref().map(|_| 1.0));
+        let series_index_text = effective_series_index.and_then(format_series_index);
+        let formats = vec![format.clone()];
+        let policy = ReadingFormatPolicy::from_formats(&formats);
         let book = BookEntry {
             id: book_id,
             title: title.clone(),
             title_sort: title.clone(),
             author_sort: authors.join(" & "),
             authors: authors.clone(),
-            tags: Vec::new(),
-            series: None,
-            series_index: None,
-            formats: vec![format.clone()],
+            tags: analyzed_tags.clone(),
+            series: analyzed_series.clone(),
+            series_index: effective_series_index,
+            formats,
+            readable_formats: policy.readable_formats,
+            preferred_format: policy.preferred_format,
             has_cover,
             path: book_path.clone(),
             timestamp: Some(timestamp.clone()),
             pubdate: None,
             last_modified: Some(timestamp.clone()),
-            comment: None,
-            publisher: None,
-            languages: Vec::new(),
+            comment: analyzed_description.clone(),
+            publisher: analyzed_publisher.clone(),
+            languages: analyzed_languages.clone(),
             rating: None,
             uuid: Some(book_uuid.clone()),
         };
@@ -848,6 +682,12 @@ impl CatalogService {
                         timestamp: timestamp.clone(),
                         last_modified: timestamp,
                         deleted: false,
+                        comment: analyzed_description,
+                        tags: analyzed_tags,
+                        series: analyzed_series,
+                        series_index: series_index_text,
+                        publisher: analyzed_publisher,
+                        languages: analyzed_languages,
                     },
                     recorded_at: request.recorded_at_ms,
                 },
@@ -879,12 +719,10 @@ impl CatalogService {
     }
 
     pub async fn update_local_book_metadata(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         request: UpdateBookMetadataRequest,
     ) -> Result<BookEntry, CoreError> {
+        let _operation = crate::database::operation(Path::new(&self.sidecar_root_path))?;
         if request.book_id < 1 {
             return Err(CoreError::Config("BOOK_ID_INVALID".into()));
         }
@@ -892,16 +730,14 @@ impl CatalogService {
         if title.is_empty() {
             return Err(CoreError::Config("BOOK_TITLE_REQUIRED".into()));
         }
+        let patch = build_catalog_metadata_patch(&request)?;
         let authors = normalize_authors(request.authors)?;
         let last_modified = catalog_timestamp(request.recorded_at_ms)?;
-        let (_, context, identity) = writable_myreader_context(
-            config_path,
-            library_id,
-            content_root,
-            sidecar_root,
-            request.recorded_at_ms,
-        )
-        .await?;
+        let (_, context, identity) = self
+            .writable_myreader_context(request.recorded_at_ms)
+            .await?;
+        let sidecar_root = Path::new(&self.sidecar_root_path);
+        let content_root = Path::new(&self.content_root_path);
         let database_path = context.path();
         let current =
             ensure_database_document(database_path, &identity, request.recorded_at_ms).await?;
@@ -921,6 +757,7 @@ impl CatalogService {
                     uuid: book_uuid,
                     title,
                     authors,
+                    patch,
                     last_modified,
                     recorded_at: request.recorded_at_ms,
                 },
@@ -935,25 +772,18 @@ impl CatalogService {
     }
 
     pub async fn delete_local_book(
-        config_path: &Path,
-        library_id: &str,
-        sidecar_root: &Path,
-        content_root: &Path,
+        &self,
         book_id: i64,
         recorded_at_ms: i64,
     ) -> Result<(), CoreError> {
+        let _operation = crate::database::operation(Path::new(&self.sidecar_root_path))?;
         if book_id < 1 {
             return Err(CoreError::Config("BOOK_ID_INVALID".into()));
         }
         let last_modified = catalog_timestamp(recorded_at_ms)?;
-        let (library, context, identity) = writable_myreader_context(
-            config_path,
-            library_id,
-            content_root,
-            sidecar_root,
-            recorded_at_ms,
-        )
-        .await?;
+        let (library, context, identity) = self.writable_myreader_context(recorded_at_ms).await?;
+        let sidecar_root = Path::new(&self.sidecar_root_path);
+        let content_root = Path::new(&self.content_root_path);
         let database_path = context.path();
         let current = ensure_database_document(database_path, &identity, recorded_at_ms).await?;
         let book = current
@@ -1019,7 +849,9 @@ impl CatalogService {
             Err(error) => Err(error.into()),
         }
     }
+}
 
+impl CatalogService {
     pub async fn list_books_page(
         library_root: &Path,
         offset: usize,
@@ -1027,16 +859,9 @@ impl CatalogService {
         sort_by: Option<&str>,
         search: Option<&str>,
     ) -> Result<PaginatedBooks, CoreError> {
-        Self::list_library_books_page(
-            LibraryType::Calibre,
-            library_root,
-            library_root,
-            offset,
-            limit,
-            sort_by,
-            search,
-        )
-        .await
+        CatalogLibrary::calibre(library_root)
+            .list_library_books_page(offset, limit, sort_by, search)
+            .await
     }
 
     pub async fn list_books_page_by_last_read(
@@ -1046,14 +871,12 @@ impl CatalogService {
         limit: usize,
         search: Option<&str>,
     ) -> Result<PaginatedBooks, CoreError> {
-        Self::list_library_books_page_by_last_read(
-            LibraryType::Calibre,
-            sidecar_root,
-            library_root,
-            offset,
-            limit,
-            search,
-        )
+        CatalogLibrary {
+            library_type: LibraryType::Calibre,
+            sidecar_root: sidecar_root.to_owned(),
+            content_root: library_root.to_owned(),
+        }
+        .list_library_books_page_by_last_read(offset, limit, search)
         .await
     }
 
@@ -1061,7 +884,8 @@ impl CatalogService {
         library_root: &Path,
         book_id: i64,
     ) -> Result<BookDetail, CoreError> {
-        Self::get_library_book_detail(LibraryType::Calibre, library_root, library_root, book_id)
+        CatalogLibrary::calibre(library_root)
+            .get_library_book_detail(book_id)
             .await
     }
 
@@ -1070,22 +894,21 @@ impl CatalogService {
         series_name: &str,
         exclude_book_id: Option<i64>,
     ) -> Result<Vec<BookEntry>, CoreError> {
-        Self::list_library_series_books(
-            LibraryType::Calibre,
-            library_root,
-            library_root,
-            series_name,
-            exclude_book_id,
-        )
-        .await
+        CatalogLibrary::calibre(library_root)
+            .list_library_series_books(series_name, exclude_book_id)
+            .await
     }
 
     pub async fn count_books(library_root: &Path) -> Result<usize, CoreError> {
-        Self::count_library_books(LibraryType::Calibre, library_root, library_root).await
+        CatalogLibrary::calibre(library_root)
+            .count_library_books()
+            .await
     }
 
     pub async fn get_library_uuid(library_root: &Path) -> Result<String, CoreError> {
-        Self::get_library_identity(LibraryType::Calibre, library_root, library_root).await
+        CatalogLibrary::calibre(library_root)
+            .get_library_identity()
+            .await
     }
 
     pub async fn get_source_library_uuid(library_root: &Path) -> Result<String, CoreError> {
@@ -1093,14 +916,17 @@ impl CatalogService {
     }
 
     pub async fn list_book_summaries(library_root: &Path) -> Result<Vec<BookSummary>, CoreError> {
-        Self::list_library_book_summaries(LibraryType::Calibre, library_root, library_root).await
+        CatalogLibrary::calibre(library_root)
+            .list_library_book_summaries()
+            .await
     }
 
     pub async fn list_book_formats(
         library_root: &Path,
         book_id: i64,
     ) -> Result<Vec<BookFormat>, CoreError> {
-        Self::list_library_book_formats(LibraryType::Calibre, library_root, library_root, book_id)
+        CatalogLibrary::calibre(library_root)
+            .list_library_book_formats(book_id)
             .await
     }
 
@@ -1109,14 +935,9 @@ impl CatalogService {
         book_id: i64,
         format: &str,
     ) -> Result<Option<BookFormat>, CoreError> {
-        Self::get_library_book_format(
-            LibraryType::Calibre,
-            library_root,
-            library_root,
-            book_id,
-            format,
-        )
-        .await
+        CatalogLibrary::calibre(library_root)
+            .get_library_book_format(book_id, format)
+            .await
     }
 
     pub async fn get_book_file_path(
@@ -1133,59 +954,35 @@ impl CatalogService {
         library_root: &Path,
         requests: &[(i64, String)],
     ) -> Result<HashMap<(i64, String), PathBuf>, CoreError> {
-        Self::get_library_book_file_paths(
-            LibraryType::Calibre,
-            library_root,
-            library_root,
-            requests,
-        )
-        .await
+        let requests = requests
+            .iter()
+            .map(|(book_id, format)| BookFilePathRequest {
+                book_id: *book_id,
+                format: format.clone(),
+            })
+            .collect::<Vec<_>>();
+        CatalogLibrary::calibre(library_root)
+            .get_library_book_file_paths(&requests)
+            .await
     }
 
     pub async fn get_book_cover_path(
         library_root: &Path,
         book_path: &str,
     ) -> Result<Option<PathBuf>, CoreError> {
-        Self::get_library_book_cover_path(
-            LibraryType::Calibre,
-            library_root,
-            library_root,
-            book_path,
-        )
-        .await
+        CatalogLibrary::calibre(library_root)
+            .get_library_book_cover_path(book_path)
+            .await
     }
 
     pub async fn get_book_cover_bytes(
         library_root: &Path,
         book_path: &str,
     ) -> Result<Option<Vec<u8>>, CoreError> {
-        Self::get_library_book_cover_bytes(
-            LibraryType::Calibre,
-            library_root,
-            library_root,
-            book_path,
-        )
-        .await
+        CatalogLibrary::calibre(library_root)
+            .get_library_book_cover_bytes(book_path)
+            .await
     }
-}
-
-async fn writable_myreader_context(
-    config_path: &Path,
-    library_id: &str,
-    library_root: &Path,
-    sidecar_root: &Path,
-    recorded_at_ms: i64,
-) -> Result<(Library, LibraryContext, DatabaseIdentity), CoreError> {
-    if recorded_at_ms < 0 {
-        return Err(CoreError::Config("RECORDED_AT_INVALID".into()));
-    }
-    let config = crate::services::config::ConfigService::load(config_path)?
-        .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
-    let (library, marker) =
-        library::writable_myreader_library(&config, library_id, library_root, recorded_at_ms)?;
-    let context = LibraryContext::open(sidecar_root).await?;
-    let identity = context.identity_for_uuid(&marker.library_uuid).await?;
-    Ok((library, context, identity))
 }
 
 fn imported_file_basename(value: &str) -> Option<&str> {
@@ -1267,6 +1064,55 @@ fn normalize_authors(authors: Vec<String>) -> Result<Vec<String>, CoreError> {
         return Err(CoreError::Config("BOOK_AUTHORS_REQUIRED".into()));
     }
     Ok(normalized)
+}
+
+fn format_series_index(value: f64) -> Option<String> {
+    if !value.is_finite() {
+        return None;
+    }
+    if value.fract() == 0.0 && value >= (i64::MIN as f64) && value <= (i64::MAX as f64) {
+        Some(format!("{}", value as i64))
+    } else {
+        Some(value.to_string())
+    }
+}
+
+fn normalize_optional_text(value: Option<String>) -> Option<String> {
+    value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
+fn build_catalog_metadata_patch(
+    request: &UpdateBookMetadataRequest,
+) -> Result<crate::sync::document::CatalogBookMetadataPatch, CoreError> {
+    let comment = request.comment.clone().map(normalize_optional_text);
+    let tags = request.tags.as_ref().map(|raw_tags| {
+        let mut out = Vec::new();
+        for tag in raw_tags {
+            let trimmed = tag.trim();
+            if !trimmed.is_empty() && !out.iter().any(|existing| existing == trimmed) {
+                out.push(trimmed.to_owned());
+            }
+        }
+        out
+    });
+    let series = request.series.clone().map(normalize_optional_text);
+    let series_index = match request.series_index {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(raw)) => {
+            let formatted = format_series_index(raw)
+                .ok_or_else(|| CoreError::Config("BOOK_SERIES_INDEX_INVALID".into()))?;
+            Some(Some(formatted))
+        }
+    };
+    let publisher = request.publisher.clone().map(normalize_optional_text);
+    Ok(crate::sync::document::CatalogBookMetadataPatch {
+        comment,
+        tags,
+        series,
+        series_index,
+        publisher,
+    })
 }
 
 async fn file_mtime_ms(path: &Path) -> Result<i64, CoreError> {
@@ -1505,6 +1351,9 @@ mod tests {
             assert_eq!(books.len(), 1);
             assert_eq!(books[0].authors, vec!["Ursula K. Le Guin"]);
             assert_eq!(books[0].title_sort, "Left Hand of Darkness, The");
+            assert_eq!(books[0].readable_formats, ["EPUB"]);
+            assert_eq!(books[0].preferred_format.as_deref(), Some("EPUB"));
+            assert_eq!(detail.book, books[0]);
             assert_eq!(detail.format_sizes[0].size_bytes, 1024);
             assert_eq!(detail.identifiers[0].value, "9780441478125");
         }
@@ -1527,6 +1376,8 @@ mod tests {
 
         assert_eq!(library_uuid, "018f2f8d-980b-40ef-b72e-c6e86cb7cc28");
         assert_eq!(formats.len(), 1);
+        assert_eq!(summaries[0].readable_formats, ["EPUB"]);
+        assert_eq!(summaries[0].preferred_format.as_deref(), Some("EPUB"));
         assert_eq!(
             formats[0].relative_path,
             "Ursula K. Le Guin/The Left Hand of Darkness/The Left Hand of Darkness.epub"
@@ -1718,20 +1569,14 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn recent_query_composes_managed_catalog_and_reading_projection() {
-        use crate::api::{library::LibraryService, reading::ReadingService};
-
-        let directory = tempfile::tempdir().unwrap();
-        let source = directory.path().join("book.epub");
-        std::fs::write(&source, b"test book").unwrap();
-        let config_path = directory.path().join("config.json");
-        let libraries_root = directory.path().join("libraries");
-        let (_, library) = LibraryService::create_managed_local_myreader(
+    async fn managed_catalog(directory: &Path) -> super::CatalogContext {
+        let config_path = directory.join("config.json");
+        let libraries = directory.join("libraries");
+        let (_, library) = crate::api::library::LibraryService::create_managed_local_myreader(
             &config_path,
             crate::models::ManagedLocalLibraryRequest {
-                libraries_root_path: libraries_root.to_string_lossy().into_owned(),
-                libraries_root_uri: None,
+                libraries_root_path: libraries.display().to_string(),
+                libraries_root_uri: Some("file:///old-sandbox/Documents/libraries".into()),
                 name: "Books".into(),
                 added_at: None,
             },
@@ -1739,32 +1584,97 @@ mod tests {
         )
         .await
         .unwrap();
-        let root = libraries_root.join(&library.id);
+        let root = libraries.join(&library.id);
+        super::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id,
+            sidecar_root_path: root.display().to_string(),
+            content_root_path: root.display().to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn catalog_uses_current_sandbox_and_rejects_mixed_library_paths() {
+        use crate::api::library::LibraryService;
+
+        let directory = tempfile::tempdir().unwrap();
+        let context = managed_catalog(directory.path()).await;
+        assert_eq!(context.refresh_book_count().await.unwrap(), 0);
+
+        let wrong = directory.path().join("libraries/another-library");
+        let mut mixed = context.clone();
+        mixed.sidecar_root_path = wrong.display().to_string();
+        assert!(
+            matches!(mixed.resolve().await, Err(crate::CoreError::Config(message)) if message == "LIBRARY_SIDECAR_ROOT_MISMATCH")
+        );
+        mixed = context.clone();
+        mixed.content_root_path = wrong.display().to_string();
+        assert!(
+            matches!(mixed.delete_local_book(1, 10).await, Err(crate::CoreError::Config(message)) if message == "LIBRARY_CONTENT_ROOT_MISMATCH")
+        );
+        assert!(!wrong.exists());
+
+        LibraryService::remove(Path::new(&context.config_path), &context.library_id)
+            .await
+            .unwrap();
+        assert!(matches!(
+            context.refresh_book_count().await,
+            Err(crate::CoreError::LibraryNotFound(_))
+        ));
+        assert!(!Path::new(&context.sidecar_root_path).exists());
+    }
+
+    #[tokio::test]
+    async fn refreshing_count_preserves_concurrent_registration_changes() {
+        use crate::services::config::ConfigService;
+
+        let directory = tempfile::tempdir().unwrap();
+        let context = managed_catalog(directory.path()).await;
+        let config_path = Path::new(&context.config_path);
+        ConfigService::update_library_book_count(config_path, &context.library_id, 90).unwrap();
+        let (count, renamed) = tokio::join!(context.refresh_book_count(), async {
+            ConfigService::mutate_config(config_path, |state| {
+                state.libraries[0].name = "Renamed".into();
+                Ok(())
+            })
+        });
+        renamed.unwrap();
+        assert_eq!(count.unwrap(), 0);
+        let saved = ConfigService::load(config_path).unwrap().unwrap();
+        assert_eq!(saved.libraries[0].name, "Renamed");
+        assert_eq!(saved.libraries[0].book_count, 0);
+    }
+
+    #[tokio::test]
+    async fn recent_query_composes_managed_catalog_and_reading_projection() {
+        use crate::api::reading::ReadingService;
+
+        let directory = tempfile::tempdir().unwrap();
+        let source = directory.path().join("book.epub");
+        std::fs::write(&source, b"test book").unwrap();
+        let context = managed_catalog(directory.path()).await;
+        let root = Path::new(&context.sidecar_root_path);
+        let catalog = context.resolve().await.unwrap();
         let mut ids = Vec::new();
         for title in ["Read book", "Unread book"] {
             ids.push(
-                super::CatalogService::import_local_book(
-                    &config_path,
-                    &library.id,
-                    &root,
-                    &root,
-                    ImportBookRequest {
+                context
+                    .import_local_book(ImportBookRequest {
                         source_file_path: source.to_string_lossy().into_owned(),
                         source_file_name: None,
                         title: Some(title.into()),
                         authors: vec!["Author".into()],
                         recorded_at_ms: 100,
                         consume_source_file: false,
-                    },
-                )
-                .await
-                .unwrap()
-                .id,
+                    })
+                    .await
+                    .unwrap()
+                    .id,
             );
         }
         ReadingService::set_reading_position(
-            &root,
-            &root,
+            root,
+            root,
             ids[0],
             "EPUB",
             r#"{"href":"chapter.xhtml","type":"application/xhtml+xml"}"#,
@@ -1773,41 +1683,18 @@ mod tests {
         )
         .await
         .unwrap();
-        let page = super::CatalogService::list_registered_library_books_page_by_last_read(
-            &config_path,
-            &library.id,
-            &root,
-            &root,
-            0,
-            10,
-            Some("Author"),
-        )
-        .await
-        .unwrap();
+        let page = catalog
+            .list_library_books_page_by_last_read(0, 10, Some("Author"))
+            .await
+            .unwrap();
         assert_eq!(page.total, 1);
         assert_eq!(page.items[0].id, ids[0]);
         assert_eq!(page.items[0].title, "Read book");
-        super::CatalogService::delete_local_book(
-            &config_path,
-            &library.id,
-            &root,
-            &root,
-            ids[0],
-            300,
-        )
-        .await
-        .unwrap();
-        let deleted = super::CatalogService::list_registered_library_books_page_by_last_read(
-            &config_path,
-            &library.id,
-            &root,
-            &root,
-            0,
-            10,
-            None,
-        )
-        .await
-        .unwrap();
+        context.delete_local_book(ids[0], 300).await.unwrap();
+        let deleted = catalog
+            .list_library_books_page_by_last_read(0, 10, None)
+            .await
+            .unwrap();
         assert_eq!(deleted.total, 0);
     }
 
@@ -1816,7 +1703,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("My Library");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let source_file = directory.path().join("temporary-import.epub");
         write_epub_fixture(&source_file);
         let (_, library) = crate::services::library::LibraryService::create_local_myreader(
@@ -1838,22 +1725,24 @@ mod tests {
         assert_eq!(library.library_type, LibraryType::MyReader);
         let sidecar_root = sidecars.join(&library.id);
 
-        let imported = super::CatalogService::import_local_book(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            ImportBookRequest {
+        let context = super::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: sidecar_root.display().to_string(),
+            content_root_path: library_root.display().to_string(),
+        };
+        let catalog = context.resolve().await.unwrap();
+        let imported = context
+            .import_local_book(ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: Some("Original Download.epub".into()),
                 title: None,
                 authors: vec!["Unknown author".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         let marker =
             crate::services::library::LibraryService::read_myreader_marker(&library_root).unwrap();
         let database_path =
@@ -1880,35 +1769,18 @@ mod tests {
             .join(&imported.path)
             .join("The Dispossessed.epub");
         let cover = library_root.join(&imported.path).join("cover.jpg");
-        let page = super::CatalogService::list_registered_library_books_page(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            0,
-            20,
-            Some("title"),
-            Some("Le Guin"),
-        )
-        .await
-        .unwrap();
-        let detail = super::CatalogService::get_registered_library_book_detail(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            imported.id,
-        )
-        .await
-        .unwrap();
-        let paths = super::CatalogService::get_library_book_file_paths(
-            LibraryType::MyReader,
-            &sidecar_root,
-            &library_root,
-            &[(imported.id, "EPUB".into())],
-        )
-        .await
-        .unwrap();
+        let page = catalog
+            .list_library_books_page(0, 20, Some("title"), Some("Le Guin"))
+            .await
+            .unwrap();
+        let detail = catalog.get_library_book_detail(imported.id).await.unwrap();
+        let paths = catalog
+            .get_library_book_file_paths(&[super::BookFilePathRequest {
+                book_id: imported.id,
+                format: "EPUB".into(),
+            }])
+            .await
+            .unwrap();
 
         assert!(imported.id > 0);
         assert!(imported.id <= 9_007_199_254_740_991);
@@ -1941,20 +1813,20 @@ mod tests {
             original.sha256
         );
 
-        let updated = super::CatalogService::update_local_book_metadata(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            UpdateBookMetadataRequest {
+        let updated = context
+            .update_local_book_metadata(UpdateBookMetadataRequest {
                 book_id: imported.id,
                 title: "The Dispossessed: An Ambiguous Utopia".into(),
                 authors: vec!["Ursula Le Guin".into()],
+                comment: None,
+                tags: None,
+                series: None,
+                series_index: None,
+                publisher: None,
                 recorded_at_ms: 300,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         let updated_document = crate::sync::persistence::ensure_database_document(
             database_path.to_str().unwrap(),
             &identity,
@@ -1990,16 +1862,7 @@ mod tests {
         )
         .await
         .unwrap();
-        super::CatalogService::delete_local_book(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            imported.id,
-            400,
-        )
-        .await
-        .unwrap();
+        context.delete_local_book(imported.id, 400).await.unwrap();
 
         assert!(
             super::CatalogService::list_myreader_books(&sidecar_root, &library_root)
@@ -2036,7 +1899,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("My Library");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let source_file = directory.path().join("same-book.epub");
         write_epub_fixture(&source_file);
         let (_, library) = crate::services::library::LibraryService::create_local_myreader(
@@ -2056,21 +1919,21 @@ mod tests {
         .await
         .unwrap();
         let sidecar_root = sidecars.join(&library.id);
+        let context = super::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: sidecar_root.display().to_string(),
+            content_root_path: library_root.display().to_string(),
+        };
         let import = |recorded_at_ms| {
-            super::CatalogService::import_local_book(
-                &config_path,
-                &library.id,
-                &sidecar_root,
-                &library_root,
-                ImportBookRequest {
-                    source_file_path: source_file.to_string_lossy().into_owned(),
-                    source_file_name: Some("Same Book.epub".into()),
-                    title: None,
-                    authors: vec!["Unknown author".into()],
-                    recorded_at_ms,
-                    consume_source_file: false,
-                },
-            )
+            context.import_local_book(ImportBookRequest {
+                source_file_path: source_file.to_string_lossy().into_owned(),
+                source_file_name: Some("Same Book.epub".into()),
+                title: None,
+                authors: vec!["Unknown author".into()],
+                recorded_at_ms,
+                consume_source_file: false,
+            })
         };
 
         let first = import(200).await.unwrap();
@@ -2094,7 +1957,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("Calibre");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let source_file = directory.path().join("book.epub");
         std::fs::create_dir_all(&library_root).unwrap();
         seed_library(&library_root).await;
@@ -2115,31 +1978,29 @@ mod tests {
         .await
         .unwrap();
 
-        let books = super::CatalogService::list_registered_library_books(
-            &config_path,
-            &library.id,
-            &sidecars.join(&library.id),
-            &library_root,
-        )
-        .await
-        .unwrap();
+        let context = super::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: sidecars.join(&library.id).display().to_string(),
+            content_root_path: library_root.display().to_string(),
+        };
+        let catalog = context.resolve().await.unwrap();
+        let books = catalog.list_library_books().await.unwrap();
+        assert!(
+            matches!(context.refresh_book_count().await, Err(crate::CoreError::Config(message)) if message == "LIBRARY_NOT_MYREADER")
+        );
 
-        let error = super::CatalogService::import_local_book(
-            &config_path,
-            &library.id,
-            &sidecars.join(&library.id),
-            &library_root,
-            ImportBookRequest {
+        let error = context
+            .import_local_book(ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: None,
                 title: None,
                 authors: vec!["Author".into()],
                 recorded_at_ms: 100,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap_err();
+            })
+            .await
+            .unwrap_err();
 
         assert_eq!(books.iter().map(|book| book.id).collect::<Vec<_>>(), [42]);
         assert!(error.to_string().contains("LIBRARY_NOT_MYREADER"));

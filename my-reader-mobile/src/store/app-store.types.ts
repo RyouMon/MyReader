@@ -15,7 +15,7 @@ export type LibraryViewMode = "grid" | "list"
 export type HomeCardStyle = "adaptive" | "coverBlur"
 
 export type TextAlignment = "auto" | "justify" | "start"
-export type ColumnCount = "1" | "auto"
+export type ColumnCount = "auto" | "1" | "2"
 export type FontFamilyKey = ReaderFontFamilyKey
 export type FixedBackground = "auto" | "black" | "white"
 export type Spread = "auto" | "never" | "always"
@@ -30,6 +30,7 @@ export type ReflowableReaderSettings = {
   paddingX: number
   textAlign: TextAlignment
   columnCount: ColumnCount
+  navigationMode?: FixedNavigationMode
 }
 
 export type FixedReaderSettings = {

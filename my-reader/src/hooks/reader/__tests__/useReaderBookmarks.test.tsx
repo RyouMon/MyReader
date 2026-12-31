@@ -60,7 +60,7 @@ function epubLocator(position: number, progression: number) {
   })
 }
 
-function epubBookmark(charOffset: number): ReaderBookmarkDto {
+function epubBookmark(charOffset: number) {
   const locator = {
     href: "chapter.xhtml",
     type: "application/xhtml+xml",
@@ -83,7 +83,7 @@ function epubBookmark(charOffset: number): ReaderBookmarkDto {
     locator,
     createdAt: charOffset,
     updatedAt: charOffset,
-  }
+  } satisfies ReaderBookmarkDto
 }
 
 beforeEach(() => {

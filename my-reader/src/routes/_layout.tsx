@@ -12,7 +12,10 @@ import SettingsActivity from "@/components/settings/SettingsActivity"
 import { AppUpdateRuntime } from "@/components/settings/AppUpdateRuntime"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { useWindowSizeClass } from "@/hooks/use-window-size-class"
-import { useSettingsWindowNavigation } from "@/hooks/useSettingsWindowNavigation"
+import {
+  useAppMenuActionNavigation,
+  useSettingsWindowNavigation,
+} from "@/hooks/useSettingsWindowNavigation"
 import type { SettingsSection } from "@/types/settings"
 import {
   parseCatalogLocation,
@@ -30,6 +33,7 @@ const BOOK_DETAIL_PATH_RE = /^\/book\/([^/]+)$/
 
 function Layout() {
   useSettingsWindowNavigation()
+  useAppMenuActionNavigation()
   const location = useLocation()
   const navigate = useNavigate()
   const windowSizeClass = useWindowSizeClass()
@@ -117,7 +121,15 @@ function Layout() {
               onAddLibrary={() => setAddLibraryOpen(true)}
               initialSection={settingsSection}
               onSectionChange={(section) =>
-                void navigate({ to: "/settings", search: { section } })
+                void navigate({
+                  to: "/settings",
+                  search: (prev) => ({
+                    ...prev,
+                    section,
+                    ...(returnBookId ? { returnBookId } : {}),
+                    ...(returnFormat ? { returnFormat } : {}),
+                  }),
+                })
               }
             />
           ) : null

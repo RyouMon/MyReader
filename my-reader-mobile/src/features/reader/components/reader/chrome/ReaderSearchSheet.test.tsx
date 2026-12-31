@@ -128,13 +128,13 @@ describe("ReaderSearchSheet", () => {
     expect(screen.getByText("reader.search.emptyDetail")).toBeTruthy()
   })
 
-  it("should show only one clear action without duplicate search or close buttons", () => {
+  it("should show one clear action and an explicit sheet close button without a duplicate search button", () => {
     const screen = render(<ReaderSearchSheet {...baseProps} query="needle" />)
 
     expect(screen.getByText("reader.search.title")).toBeTruthy()
     expect(screen.getByLabelText("reader.search.clear")).toBeTruthy()
     expect(screen.queryByLabelText("reader.search.submit")).toBeNull()
-    expect(screen.queryByLabelText("common.close")).toBeNull()
+    expect(screen.getByLabelText("common.close")).toBeTruthy()
   })
 
   it("should submit the entered query from the keyboard search action", () => {

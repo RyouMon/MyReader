@@ -3,6 +3,34 @@ use crate::CoreError;
 use pulldown_cmark::{html, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use unicode_script::{Script, UnicodeScript};
+
+fn detect_text_language(title: &str, text: &str) -> &'static str {
+    let mut han = 0usize;
+    let mut kana = 0usize;
+    let mut hangul = 0usize;
+    let mut latin = 0usize;
+    for ch in title.chars().chain(text.chars().take(4096)) {
+        match ch.script() {
+            Script::Han => han += 1,
+            Script::Hiragana | Script::Katakana => kana += 1,
+            Script::Hangul => hangul += 1,
+            Script::Latin => latin += 1,
+            _ => {}
+        }
+    }
+    if kana > 0 && kana * 4 >= han.max(1) {
+        "ja"
+    } else if hangul > han && hangul > 0 {
+        "ko"
+    } else if han > 0 {
+        "zh-CN"
+    } else if latin > 0 {
+        "en"
+    } else {
+        "und"
+    }
+}
 
 fn decode(bytes: &[u8]) -> String {
     if let Some((encoding, skip)) = encoding_rs::Encoding::for_bom(bytes) {
@@ -189,17 +217,20 @@ pub(super) fn write(
     } else {
         text_chapters(&text, title)
     };
+    let language = detect_text_language(title, &text);
     let mut package = package;
     let mut links: Vec<Value> = Vec::new();
     for (i, c) in chapters.iter().enumerate() {
         let href = path(i);
         let content = format!(
-            r#"<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{}</title></head><body>{}</body></html>"#,
+            r#"<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="{language}" lang="{language}"><head><title>{}</title></head><body>{}</body></html>"#,
             escape(&c.title),
             c.body
         );
         package.add(&href, content.as_bytes())?;
         links.push(json!({"href":href,"type":XHTML,"title":c.title}));
     }
-    package.finish(json!({"metadata":{"title":title},"readingOrder":links,"toc":links}))
+    package.finish(
+        json!({"metadata":{"title":title,"language":language},"readingOrder":links,"toc":links}),
+    )
 }

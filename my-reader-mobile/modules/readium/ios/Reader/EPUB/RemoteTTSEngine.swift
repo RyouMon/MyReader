@@ -45,6 +45,7 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
     var rangeTasks: [Task<Void, Never>] = []
     var segments: [TtsPlaybackSegmentRecord] = []
     var segmentIndex = 0
+    var resumeTime: TimeInterval = 0
     var isFinal = true
     var systemUtterance: AVSpeechUtterance?
 
@@ -57,6 +58,12 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
       self.text = text
       self.onSpeakRange = onSpeakRange
     }
+  }
+
+  private struct PausedPlaybackState {
+    let key: RemoteTtsSpeechKey
+    let segmentIndex: Int
+    let playbackTime: TimeInterval
   }
 
   private struct PlaybackError: LocalizedError {
@@ -78,6 +85,8 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
   private var keysByRequestId: [String: RemoteTtsSpeechKey] = [:]
   private var desiredKeys: Set<RemoteTtsSpeechKey> = []
   private var active: ActivePlayback?
+  private var pausePending = false
+  private var pausedState: PausedPlaybackState?
   private let systemSpeech: AVSpeechSynthesizer
 
   init(
@@ -108,6 +117,7 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
     guard profileId != "narration" else { return }
     var nextKeys = Set(utterances.map(\.key))
     if let active { nextKeys.insert(active.key) }
+    if let pausedState { nextKeys.insert(pausedState.key) }
     desiredKeys = nextKeys
 
     var cancelled: [String] = []
@@ -128,11 +138,35 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
     await speak(text: utterance.text, language: utterance.language.code.bcp47, onSpeakRange: onSpeakRange)
   }
 
+  func markPausing() {
+    pausePending = true
+  }
+
+  func clearPausedState() {
+    pausePending = false
+    if let paused = pausedState {
+      pausedState = nil
+      if !desiredKeys.contains(paused.key) {
+        removeEntry(for: paused.key)
+      }
+    }
+  }
+
   func speak(text: String, language: String, onSpeakRange: @escaping (Range<String.Index>) -> Void) async -> Result<Void, TTSError> {
     // Readium can cancel a selected utterance before its engine starts.
     guard !Task.isCancelled else { return .success(()) }
+    pausePending = false
     let key = RemoteTtsSpeechKey(text: text, language: language)
     let playback = ActivePlayback(key: key, text: text, onSpeakRange: onSpeakRange)
+    if let paused = pausedState {
+      pausedState = nil
+      if paused.key == key {
+        playback.segmentIndex = paused.segmentIndex
+        playback.resumeTime = paused.playbackTime
+      } else if !desiredKeys.contains(paused.key) {
+        removeEntry(for: paused.key)
+      }
+    }
 
     return await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
@@ -167,6 +201,8 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
   }
 
   func cancelAll() {
+    pausePending = false
+    pausedState = nil
     let cancelled = entries.values.compactMap { entry in
       entry.completion?.isFinal != true ? entry.id : nil
     }
@@ -297,12 +333,20 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
         player.enableRate = true
         player.rate = Float(rate)
       }
-      guard player.prepareToPlay(), player.play() else {
+      guard player.prepareToPlay() else {
+        throw PlaybackError(message: "Unable to prepare synthesized audio playback.")
+      }
+      let resumeOffsetSeconds = playback.resumeTime
+      playback.resumeTime = 0
+      if resumeOffsetSeconds > 0, player.duration > 0 {
+        player.currentTime = min(resumeOffsetSeconds, max(0, player.duration - 0.05))
+      }
+      guard player.play() else {
         throw PlaybackError(message: "Unable to start synthesized audio playback.")
       }
       playback.player = player
       onBuffering(playback.key, false)
-      scheduleTimings(segment, for: playback)
+      scheduleTimings(segment, for: playback, resumeOffsetSeconds: resumeOffsetSeconds)
     } catch {
       fail(playback, error: .other(error))
     }
@@ -324,13 +368,26 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
 
   private func cancel(_ playback: ActivePlayback) {
     guard active === playback else { return }
+    let isPausing = pausePending
+    pausePending = false
+    let resumeTime = playback.player?.currentTime ?? 0
     playback.player?.stop()
-    finish(playback, result: .success(()))
+    if isPausing {
+      pausedState = PausedPlaybackState(
+        key: playback.key,
+        segmentIndex: playback.segmentIndex,
+        playbackTime: resumeTime
+      )
+      finish(playback, result: .success(()), preserveEntry: true)
+    } else {
+      finish(playback, result: .success(()))
+    }
   }
 
   private func finish(
     _ playback: ActivePlayback,
-    result: Result<Void, TTSError>
+    result: Result<Void, TTSError>,
+    preserveEntry: Bool = false
   ) {
     guard active === playback else { return }
     playback.rangeTasks.forEach { $0.cancel() }
@@ -342,7 +399,7 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
     active = nil
     playback.continuation?.resume(returning: result)
     playback.continuation = nil
-    if !desiredKeys.contains(playback.key) {
+    if !preserveEntry, !desiredKeys.contains(playback.key) {
       removeEntry(for: playback.key)
     }
   }
@@ -370,10 +427,16 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
 
   private func scheduleTimings(
     _ segment: TtsPlaybackSegmentRecord,
-    for playback: ActivePlayback
+    for playback: ActivePlayback,
+    resumeOffsetSeconds: TimeInterval = 0
   ) {
+    let rate = segment.playbackRate ?? 1
+    let elapsedContentMs = max(0, resumeOffsetSeconds * 1000 * rate)
     playback.rangeTasks = (segment.timings ?? []).compactMap { timing in
       guard timing.endUtf16 <= segment.text.utf16.count else { return nil }
+      if elapsedContentMs > 0, timing.endMs <= elapsedContentMs {
+        return nil
+      }
       guard let range = stringRange(
         in: playback.text,
         startUtf16: segment.startUtf16 + timing.startUtf16,
@@ -381,7 +444,7 @@ final class RemoteTTSEngine: NSObject, @preconcurrency TTSEngine, @preconcurrenc
       ) else { return nil }
 
       return Task { @MainActor [weak self, weak playback] in
-        let delay = max(timing.startMs, 0) / (segment.playbackRate ?? 1)
+        let delay = max(timing.startMs - elapsedContentMs, 0) / rate
         if delay > 0 {
           try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000))
         }

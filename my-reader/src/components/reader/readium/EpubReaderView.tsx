@@ -468,16 +468,44 @@ export function EpubReaderView({ state }: { state: EpubReaderViewState }) {
   } = state
   if (initError) {
     return (
-      <div className="flex h-full min-h-0 w-full items-center justify-center bg-background p-8 text-center">
-        <div>
-          <p className="text-destructive font-medium mb-2">
-            {t("reader.loadFailed")}
-          </p>
-          <p className="select-text whitespace-pre-wrap break-words text-sm text-muted-foreground max-w-md">
-            {initError}
-          </p>
-        </div>
-      </div>
+      <ReaderChromeShell
+        readerRootRef={readerRootRef}
+        chromeVisible
+        showChrome={showChrome}
+        scheduleChromeHide={scheduleChromeHide}
+        theme={readerSettings.theme}
+        readerMode={isFixedLayout ? "fixed-layout" : undefined}
+        topBar={{
+          bookTitle,
+          chapterTitle: "",
+          bookmarked: false,
+          showReaderActions: false,
+          onToggleToc: () => {},
+          onToggleBookmark: () => {},
+          onToggleSettings: () => {},
+        }}
+        tocPanel={null}
+        settingsPanel={null}
+        main={
+          <div className="flex min-h-0 w-full flex-1 items-center justify-center bg-reader-bg p-8 text-center text-reader-fg">
+            <div className="flex max-w-md flex-col items-center gap-4">
+              <p className="font-medium text-destructive">
+                {t("reader.loadFailed")}
+              </p>
+              <p className="select-text whitespace-pre-wrap break-words text-sm text-reader-chrome-muted">
+                {initError}
+              </p>
+              <button
+                type="button"
+                className="h-9 rounded-md border border-reader-chrome-border bg-[var(--reader-chrome-action-surface)] px-5 text-sm font-medium text-[var(--reader-chrome-action-text)] transition-colors hover:bg-[var(--reader-chrome-hover)]"
+                onClick={() => window.location.reload()}
+              >
+                {t("common.retry")}
+              </button>
+            </div>
+          </div>
+        }
+      />
     )
   }
 

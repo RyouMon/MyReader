@@ -33,6 +33,9 @@ async function existingReadableFile(filePath) {
 }
 
 function packageFile(packageName, relativePath) {
+  if (packageName === "@my-reader/fonts") {
+    return path.join(packageRoot, relativePath)
+  }
   const packageJsonPath = require.resolve(`${packageName}/package.json`)
   return path.join(path.dirname(packageJsonPath), relativePath)
 }

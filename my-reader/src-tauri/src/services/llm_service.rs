@@ -4,46 +4,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::Path;
 
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(tag = "kind", content = "delta", rename_all = "camelCase")]
-pub enum LlmStreamEventDto {
-    Started,
-    Reasoning(String),
-    Text(String),
-}
-
-impl From<core::LlmStreamEvent> for LlmStreamEventDto {
-    fn from(event: core::LlmStreamEvent) -> Self {
-        match event {
-            core::LlmStreamEvent::Started => Self::Started,
-            core::LlmStreamEvent::Reasoning(delta) => Self::Reasoning(delta),
-            core::LlmStreamEvent::Text(delta) => Self::Text(delta),
-        }
-    }
-}
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum LlmProtocolDto {
-    ChatCompletions,
-    Responses,
-}
-
-impl From<LlmProtocolDto> for core::LlmProtocol {
-    fn from(value: LlmProtocolDto) -> Self {
-        match value {
-            LlmProtocolDto::ChatCompletions => Self::ChatCompletions,
-            LlmProtocolDto::Responses => Self::Responses,
-        }
-    }
-}
-impl From<core::LlmProtocol> for LlmProtocolDto {
-    fn from(value: core::LlmProtocol) -> Self {
-        match value {
-            core::LlmProtocol::ChatCompletions => Self::ChatCompletions,
-            core::LlmProtocol::Responses => Self::Responses,
-        }
-    }
-}
+pub use core::{LlmProtocol as LlmProtocolDto, LlmStreamEvent as LlmStreamEventDto};
+pub use my_reader_core::api::llm::LlmModel as LlmModelDto;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -65,7 +27,7 @@ impl From<LlmProfileDto> for core::LlmProviderProfile {
         Self {
             id: value.id,
             name: value.name,
-            protocol: value.protocol.into(),
+            protocol: value.protocol,
             endpoint: value.endpoint,
             model: value.model,
             context_window: value.context_window,
@@ -74,16 +36,6 @@ impl From<LlmProfileDto> for core::LlmProviderProfile {
             revision: 0,
         }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct LlmModelDto {
-    pub id: String,
-    pub model: String,
-    pub context_window: u32,
-    #[serde(default)]
-    pub max_output_tokens: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -141,9 +93,6 @@ impl DesktopLlmService {
             .transpose()
             .map(Option::flatten)
     }
-    pub fn get_config(path: &Path) -> Result<LlmConfigDto, AppError> {
-        config_dto(LlmService::get_config(path)?)
-    }
 
     pub fn save_provider(
         path: &Path,
@@ -172,21 +121,10 @@ impl DesktopLlmService {
             core::LlmProvider {
                 id: value.id,
                 name: value.name,
-                protocol: value.protocol.into(),
+                protocol: value.protocol,
                 endpoint: value.endpoint,
                 credential_reference: reference.clone(),
-                models: value
-                    .models
-                    .into_iter()
-                    .map(|m| core::LlmModel {
-                        id: m.id,
-                        model: m.model,
-                        context_window: m.context_window,
-
-                        max_output_tokens: m.max_output_tokens,
-                        revision: 0,
-                    })
-                    .collect(),
+                models: value.models.into_iter().map(Into::into).collect(),
             },
         )?;
         if !input.clear_credential {
@@ -248,10 +186,6 @@ impl DesktopLlmService {
             credentials::delete_llm_credential(reference)?;
         }
         config_dto(config)
-    }
-
-    pub fn select(path: &Path, id: Option<String>) -> Result<LlmConfigDto, AppError> {
-        config_dto(LlmService::select_profile(path, id)?)
     }
 
     pub async fn models(path: &Path, input: LlmProfileInput) -> Result<Vec<String>, AppError> {
@@ -320,7 +254,7 @@ fn input_credential(path: &Path, input: &LlmProfileInput) -> Result<Option<Strin
         .map(Option::flatten)
 }
 
-fn config_dto(config: core::LlmConfig) -> Result<LlmConfigDto, AppError> {
+pub(crate) fn config_dto(config: core::LlmConfig) -> Result<LlmConfigDto, AppError> {
     let profiles = config.profiles();
     let providers = config
         .providers
@@ -336,20 +270,10 @@ fn config_dto(config: core::LlmConfig) -> Result<LlmConfigDto, AppError> {
             Ok(LlmProviderDto {
                 id: provider.id,
                 name: provider.name,
-                protocol: provider.protocol.into(),
+                protocol: provider.protocol,
                 endpoint: provider.endpoint,
                 has_credential,
-                models: provider
-                    .models
-                    .into_iter()
-                    .map(|m| LlmModelDto {
-                        id: m.id,
-                        model: m.model,
-                        context_window: m.context_window,
-
-                        max_output_tokens: m.max_output_tokens,
-                    })
-                    .collect(),
+                models: provider.models.into_iter().map(Into::into).collect(),
             })
         })
         .collect::<Result<_, AppError>>()?;
@@ -370,7 +294,7 @@ fn config_dto(config: core::LlmConfig) -> Result<LlmConfigDto, AppError> {
                     max_output_tokens: profile.max_output_tokens,
                     id: profile.id,
                     name: profile.name,
-                    protocol: profile.protocol.into(),
+                    protocol: profile.protocol,
                     endpoint: profile.endpoint,
                     model: profile.model,
                     context_window: profile.context_window,
@@ -379,4 +303,26 @@ fn config_dto(config: core::LlmConfig) -> Result<LlmConfigDto, AppError> {
             })
             .collect::<Result<_, AppError>>()?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LlmStreamEventDto;
+    use serde_json::{json, to_value};
+
+    #[test]
+    fn progress_channel_distinguishes_reasoning_from_response_text() {
+        assert_eq!(
+            to_value(LlmStreamEventDto::Started).unwrap(),
+            json!({"kind": "started"})
+        );
+        assert_eq!(
+            to_value(LlmStreamEventDto::Reasoning("thinking".into())).unwrap(),
+            json!({"kind": "reasoning", "delta": "thinking"})
+        );
+        assert_eq!(
+            to_value(LlmStreamEventDto::Text("result".into())).unwrap(),
+            json!({"kind": "text", "delta": "result"})
+        );
+    }
 }

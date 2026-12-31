@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use my_reader_core::api::sync::{SyncObserver, SyncProgress};
+use my_reader_core::api::sync::{SyncObserver, SyncProgress, SyncReport};
 pub use my_reader_core::models::SidecarSyncMode;
 use my_reader_core::models::{LibrarySyncOptions, LibrarySyncScope, SyncFailureKind};
 use serde::Serialize;
@@ -18,9 +18,6 @@ pub struct SyncService;
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbSyncReport {
-    #[specta(skip)]
-    #[serde(skip)]
-    pub reading_positions: Vec<my_reader_core::models::SyncedReadingPosition>,
     pub pushed: usize,
     pub pulled: usize,
     pub changed: bool,
@@ -120,7 +117,6 @@ impl SyncService {
             "Completed library sync"
         );
         Ok(DbSyncReport {
-            reading_positions: Vec::new(),
             pushed: report.myreader.pushed,
             pulled: report.myreader.pulled,
             changed: report.myreader.pushed > 0
@@ -134,7 +130,7 @@ impl SyncService {
         config: &AppConfig,
         library_id: &str,
         mode: SidecarSyncMode,
-    ) -> Result<DbSyncReport, AppError> {
+    ) -> Result<SyncReport, AppError> {
         Self::sync_sidecar_for_library_observed(
             app_data_dir,
             config,
@@ -151,7 +147,7 @@ impl SyncService {
         library_id: &str,
         mode: SidecarSyncMode,
         observer: &dyn SyncObserver,
-    ) -> Result<DbSyncReport, AppError> {
+    ) -> Result<SyncReport, AppError> {
         info!(
             target: "myreader_sync",
             event = "sync.start",
@@ -191,12 +187,7 @@ impl SyncService {
             pulled = report.pulled,
             "Completed library sidecar sync"
         );
-        Ok(DbSyncReport {
-            reading_positions: report.reading_positions,
-            pushed: report.pushed,
-            pulled: report.pulled,
-            changed: report.pushed > 0 || report.pulled > 0,
-        })
+        Ok(report)
     }
 
     fn sqlite_timestamp(timestamp: u64) -> Result<i64, AppError> {
@@ -206,10 +197,27 @@ impl SyncService {
 
     pub fn failure_kind(error: &AppError) -> SyncFailureKind {
         match error {
-            AppError::Request(_) | AppError::Storage(_) => SyncFailureKind::Connectivity,
+            AppError::Request(error) => {
+                my_reader_core::api::sync::SyncService::request_failure_kind(
+                    error.status().map(|status| status.as_u16()),
+                    error.is_builder(),
+                    error.is_decode(),
+                )
+            }
+            AppError::Storage(_) => SyncFailureKind::Connectivity,
             AppError::Credential(_) => SyncFailureKind::Credential,
-            AppError::Auth(_) | AppError::Config(_) => SyncFailureKind::Configuration,
-            AppError::Database(_) | AppError::Serialize(_) | AppError::DataIntegrity(_) => {
+            AppError::Auth(_)
+            | AppError::Config(_)
+            | AppError::NotFound(_)
+            | AppError::LibraryAlreadyExists(_)
+            | AppError::LibraryNotFound(_)
+            | AppError::NoActiveLibrary(_)
+            | AppError::MetadataDbNotFound(_)
+            | AppError::LibraryMarkerNotFound(_)
+            | AppError::LibraryRootNotEmpty(_)
+            | AppError::LibraryFolderAlreadyExists(_)
+            | AppError::DataSourceInUse(_) => SyncFailureKind::Configuration,
+            AppError::LibraryContainsMetadataDb(_) | AppError::DataIntegrity(_) => {
                 SyncFailureKind::DataIntegrity
             }
             _ => SyncFailureKind::Unexpected,
@@ -264,7 +272,7 @@ mod tests {
             id: id.to_owned(),
             name: "Local".to_owned(),
             path: original_path.to_owned(),
-            source_type: Some("local".to_owned()),
+            source_type: Some("local".into()),
             data_source_id: None,
             source_path: None,
         }
@@ -319,6 +327,39 @@ mod tests {
         assert_eq!(
             SyncService::failure_kind(&AppError::Storage("offline".into())),
             SyncFailureKind::Connectivity
+        );
+    }
+
+    #[test]
+    fn desktop_sync_recovery_matches_core_for_registration_and_local_failures() {
+        use my_reader_core::{api::sync::SyncService as CoreSync, CoreError};
+        for error in [
+            CoreError::Database("network".into()),
+            CoreError::Serialize("credential".into()),
+            CoreError::NotFound("connection".into()),
+            CoreError::LibraryAlreadyExists,
+            CoreError::LibraryNotFound("library".into()),
+            CoreError::NoActiveLibrary,
+            CoreError::MetadataDbNotFound("library".into()),
+            CoreError::LibraryMarkerNotFound("library".into()),
+            CoreError::LibraryContainsMetadataDb,
+            CoreError::LibraryRootNotEmpty,
+            CoreError::LibraryFolderAlreadyExists,
+            CoreError::DataSourceInUse(vec![]),
+            CoreError::DataIntegrity("config".into()),
+        ] {
+            let expected = CoreSync::failure_kind(&error);
+            let platform = AppError::from(error);
+            assert_eq!(
+                SyncService::failure_kind(&platform),
+                expected,
+                "{platform:?}"
+            );
+        }
+        let invalid_url = reqwest::Client::new().get("not a URL").build().unwrap_err();
+        assert_eq!(
+            SyncService::failure_kind(&AppError::Request(invalid_url)),
+            SyncFailureKind::Configuration
         );
     }
 

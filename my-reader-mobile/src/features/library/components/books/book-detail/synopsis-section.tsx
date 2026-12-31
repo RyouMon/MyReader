@@ -36,7 +36,8 @@ export function SynopsisSection({ colors, text }: SynopsisSectionProps) {
                 expanded ? t("bookDetail.collapse") : t("bookDetail.expand")
               }
               accessibilityRole="button"
-              className="mt-2 self-start"
+              className="mt-1 min-h-11 justify-center self-start"
+              hitSlop={8}
               onPress={() => setExpanded((prev) => !prev)}
             >
               <Text
@@ -48,6 +49,10 @@ export function SynopsisSection({ colors, text }: SynopsisSectionProps) {
             </Pressable>
           )}
           <Text
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            pointerEvents="none"
             className="text-base"
             numberOfLines={undefined}
             onTextLayout={(e) => setTotalLines(e.nativeEvent.lines.length)}

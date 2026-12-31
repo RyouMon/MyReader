@@ -4,14 +4,19 @@ use super::{TtsVoiceRef, VoiceArchetype};
 
 pub const NARRATOR_ID: &str = "narrator";
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "CharacterSourceDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterSource {
     pub title: String,
     pub url: String,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "BookCharacterDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct BookCharacter {
     #[serde(default)]
@@ -22,6 +27,7 @@ pub struct BookCharacter {
     #[serde(default, alias = "identity")]
     pub description: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "desktop-bindings", specta(optional))]
     pub archetype: Option<VoiceArchetype>,
     #[serde(default)]
     pub voice: Option<TtsVoiceRef>,
@@ -31,7 +37,12 @@ pub struct BookCharacter {
     pub source: Option<CharacterSource>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "BookNarrationSettingsDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct BookNarrationSettings {
     pub book_id: i64,
@@ -71,7 +82,12 @@ impl BookNarrationSettings {
     }
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "NarrationMergeSourceDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationMergeSource {
     pub scope_id: String,
@@ -79,7 +95,13 @@ pub struct NarrationMergeSource {
     pub characters: Vec<BookCharacter>,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "NarrationMergeChoiceDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationMergeChoice {
     pub character_id: String,
@@ -87,7 +109,10 @@ pub struct NarrationMergeChoice {
     pub prefer_incoming: bool,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationMergePlanDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationMergePlan {
     pub scope_id: String,
@@ -96,7 +121,9 @@ pub struct NarrationMergePlan {
     pub choices: Vec<NarrationMergeChoice>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationRequestDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationRequest {
     pub book_id: i64,
@@ -126,7 +153,10 @@ pub struct NarrationPlan {
     pub fallback: bool,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationSpeechDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationSpeech {
     pub text: String,
@@ -137,7 +167,10 @@ pub struct NarrationSpeech {
 }
 
 /// One resolved synthesis request, anchored to the original Readium source.
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationPlanEntryDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationPlanEntry {
     pub id: String,
@@ -162,7 +195,12 @@ impl NarrationPlan {
     }
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "CharacterImportRequestDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterImportRequest {
     pub book_id: i64,
@@ -171,7 +209,13 @@ pub struct CharacterImportRequest {
     pub language: String,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "CharacterImportCandidateDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterImportCandidate {
     pub name: String,
@@ -180,14 +224,20 @@ pub struct CharacterImportCandidate {
     pub source: CharacterSource,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "CharacterPassageDto"))]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterPassage {
     pub title: String,
     pub text: String,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Enum))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "CharacterDraftInputDto"))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum CharacterDraftInput {
     Book { passages: Vec<CharacterPassage> },
@@ -195,14 +245,21 @@ pub enum CharacterDraftInput {
     Prompt { prompt: String },
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "CharacterDraftRequestDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterDraftRequest {
     pub book: CharacterImportRequest,
     pub input: CharacterDraftInput,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "NarrationCastTargetDto"))]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -216,11 +273,17 @@ pub enum NarrationCastTarget {
         voice: TtsVoiceRef,
         label: String,
         #[serde(default)]
+        #[cfg_attr(feature = "desktop-bindings", specta(optional))]
         gender: Option<String>,
     },
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "desktop-bindings",
+    serde(rename = "NarrationAutoCastRequestDto")
+)]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationAutoCastRequest {
     pub book_id: i64,

@@ -50,7 +50,7 @@ export function BookUploadRuntime(): null {
             const completed = await runPendingBookUploads({
               library,
               libraryRootUri: context.libraryRootUri,
-              storage: context.libraryStorage,
+              credential: context.credential,
               onProgress: (progress) =>
                 applyBookUploadTaskProgress(libraryId, progress),
             })
@@ -111,7 +111,7 @@ export function BookUploadRuntime(): null {
     let lastNetworkReachable: boolean | null = null
     const handleNetworkState = (networkState: Network.NetworkState) => {
       const reachable =
-        networkState.isInternetReachable ?? networkState.isConnected ?? true
+        networkState.isConnected ?? networkState.isInternetReachable ?? true
       if (reachable && lastNetworkReachable === false) {
         requestAllRemoteUploads()
       }

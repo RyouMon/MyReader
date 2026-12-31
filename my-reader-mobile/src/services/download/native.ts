@@ -13,6 +13,7 @@ import { nativeTransferError } from "./transfer-error"
 
 export type NativeDownloadOptions = {
   taskId?: string
+  assertActive?: () => void
   metadata?: Record<string, unknown>
   onBegin?: (expectedBytes: number) => void
   onNativeTask?: (task: BackgroundDownloadTask) => void
@@ -34,7 +35,7 @@ export type RecoveredNativeDownload = {
   bytesDownloaded: number
   bytesTotal: number
   bind: (handlers: NativeDownloadRecoveredHandlers) => void
-  stop: () => void
+  stop: () => Promise<void>
 }
 
 type NativeDownloadRecoveredHandlers = {
@@ -93,9 +94,13 @@ const CANCELLED_BEFORE_START_TTL_MS = 30000
 
 const activeTasks = new Map<string, BackgroundDownloadTask>()
 const activeUploadTasks = new Map<string, BackgroundUploadTask>()
+const stoppingDownloads = new Map<
+  string,
+  { task: BackgroundDownloadTask; pending?: Promise<void> }
+>()
 
 /** Abort handlers registered by in-flight startNativeDownload / startNativeUpload promises. */
-const nativeAbortHandlers = new Map<string, () => void>()
+const nativeAbortHandlers = new Map<string, () => void | Promise<void>>()
 
 /**
  * Task IDs that were cancelled before the native task was created. Checked when
@@ -113,6 +118,35 @@ export function toNativeDestinationPath(fileUri: string): string {
 
 export const toNativeSourcePath = toNativeDestinationPath
 
+// A failed stop can leave a writer alive. Keep its handle until native confirms
+// it has stopped, and share one stop request across timeout and cancellation.
+function stopDownload(task: BackgroundDownloadTask): Promise<void> {
+  const entry = stoppingDownloads.get(task.id) ?? { task, pending: undefined }
+  if (entry.pending) return entry.pending
+  entry.pending = task.stop().then(
+    () => {
+      stoppingDownloads.delete(task.id)
+    },
+    (error) => {
+      entry.pending = undefined
+      throw error
+    },
+  )
+  stoppingDownloads.set(task.id, entry)
+  return entry.pending
+}
+
+export function retryNativeDownloadStop(
+  taskId: string,
+): Promise<void> | undefined {
+  const entry = stoppingDownloads.get(taskId)
+  if (entry) return stopDownload(entry.task)
+}
+
+export function hasPendingNativeDownloadStop(taskId: string): boolean {
+  return stoppingDownloads.has(taskId)
+}
+
 /**
  * Starts one native background download and settles from callbacks.
  */
@@ -124,9 +158,13 @@ export function startNativeDownload({
   onProgress,
   options = {},
 }: NativeDownloadRequest): Promise<NativeDownloadResult> {
+  options.assertActive?.()
   const taskId =
     options.taskId ??
     `download:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`
+  if (stoppingDownloads.has(taskId)) {
+    return Promise.reject(new Error("Previous download has not stopped"))
+  }
   cancelledBeforeStart.delete(taskId)
 
   const task = createDownloadTask({
@@ -144,7 +182,6 @@ export function startNativeDownload({
   // registered the abort handler, stop immediately.
   if (cancelledBeforeStart.has(taskId)) {
     cancelledBeforeStart.delete(taskId)
-    void task.stop()
     activeTasks.delete(taskId)
     const err = new Error("download cancelled")
     err.name = "AbortError"
@@ -158,13 +195,18 @@ export function startNativeDownload({
     let hasNativeBegin = false
     let lastDownloaded = 0
 
-    function abort(): void {
-      if (settled) return
+    function stopAndReject(error: Error): Promise<void> {
       settled = true
       finishCleanup()
+      const stopped = stopDownload(task)
+      void stopped.then(() => reject(error), reject)
+      return stopped
+    }
+
+    function abort(): Promise<void> {
       const err = new Error("download cancelled")
       err.name = "AbortError"
-      reject(err)
+      return stopAndReject(err)
     }
     nativeAbortHandlers.set(taskId, abort)
 
@@ -194,10 +236,12 @@ export function startNativeDownload({
       resolve({ bytesDownloaded, bytesTotal })
     }
 
-    function settleError(error: string, errorCode: number): void {
+    function settleError(
+      error: string,
+      errorCode: number,
+      timedOut = false,
+    ): void {
       if (settled) return
-      settled = true
-      finishCleanup()
       const err = nativeTransferError(error, errorCode)
       console.error("Failed to run native download task:", {
         taskId,
@@ -205,13 +249,19 @@ export function startNativeDownload({
         errorCode,
         error,
       })
-      reject(err)
+      if (timedOut) {
+        void stopAndReject(err)
+      } else {
+        settled = true
+        finishCleanup()
+        reject(err)
+      }
     }
 
     function resetStalledTimer(): void {
       if (stalledTimer) clearTimeout(stalledTimer)
       stalledTimer = setTimeout(() => {
-        settleError("download Stalled", -1001)
+        settleError("download Stalled", -1001, true)
       }, NATIVE_DOWNLOAD_START_TIMEOUT_MS * 4)
     }
 
@@ -238,10 +288,12 @@ export function startNativeDownload({
 
     task
       .begin(({ expectedBytes }) => {
+        if (settled) return
         markNativeBegin(expectedBytes)
         onProgress?.(0, expectedBytes)
       })
       .progress(({ bytesDownloaded, bytesTotal }) => {
+        if (settled) return
         updateNativeProgress(bytesDownloaded, bytesTotal)
       })
       .done(({ bytesDownloaded, bytesTotal }) => {
@@ -255,7 +307,7 @@ export function startNativeDownload({
       task.start()
       startTimer = setTimeout(() => {
         if (settled || hasNativeBegin) return
-        settleError("download NotStarted", -1001)
+        settleError("download NotStarted", -1001, true)
       }, NATIVE_DOWNLOAD_START_TIMEOUT_MS)
     } catch (err) {
       settled = true
@@ -431,8 +483,14 @@ export function startNativeUpload({
 export async function recoverNativeDownloads(): Promise<
   RecoveredNativeDownload[]
 > {
+  const stopping = new Set(stoppingDownloads.keys())
+  // An orphan may have failed to stop before ever appearing in the JS queue.
+  await Promise.all([...stopping].map(retryNativeDownloadStop))
   const tasks = await getExistingDownloadTasks()
-  return tasks.map((task) => ({
+  const active = tasks.filter(
+    (task) => !stopping.has(task.id) && !stoppingDownloads.has(task.id),
+  )
+  return active.map((task) => ({
     id: task.id,
     metadata: task.metadata,
     state: task.state,
@@ -450,9 +508,7 @@ export async function recoverNativeDownloads(): Promise<
           handlers.onError?.(error, errorCode)
         })
     },
-    stop: () => {
-      void task.stop()
-    },
+    stop: () => stopDownload(task),
   }))
 }
 
@@ -485,20 +541,13 @@ export async function recoverNativeUploads(): Promise<RecoveredNativeUpload[]> {
 /**
  * Stops a known native task without touching the JS queue state.
  */
-export function cancelNativeDownload(taskId: string): void {
-  // Stop the native task first; the abort handler removes it from activeTasks,
-  // so calling stop after abort would be a no-op and leave the native download running.
-  void activeTasks.get(taskId)?.stop()
-  nativeAbortHandlers.get(taskId)?.()
-  // If the native task has not been created yet (e.g. still fetching auth headers),
-  // mark it so startNativeDownload rejects as soon as it is invoked.
-  if (!activeTasks.has(taskId)) {
-    cancelledBeforeStart.add(taskId)
-    setTimeout(
-      () => cancelledBeforeStart.delete(taskId),
-      CANCELLED_BEFORE_START_TTL_MS,
-    )
-  }
+export async function cancelNativeDownload(taskId: string): Promise<void> {
+  const task = activeTasks.get(taskId)
+  if (!task) return retryNativeDownloadStop(taskId)
+  const abort = nativeAbortHandlers.get(taskId)
+  if (abort) return abort()
+  cancelledBeforeStart.add(taskId)
+  return stopDownload(task)
 }
 
 export function cancelNativeUpload(taskId: string): void {

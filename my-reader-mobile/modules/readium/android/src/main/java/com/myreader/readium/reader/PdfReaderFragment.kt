@@ -9,6 +9,7 @@ import androidx.fragment.app.commitNow
 import androidx.lifecycle.ViewModelProvider
 import com.myreader.readium.R
 import com.github.barteksc.pdfviewer.PDFView
+import com.github.barteksc.pdfviewer.util.FitPolicy
 import kotlinx.coroutines.CompletableDeferred
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
 import org.readium.adapter.pdfium.navigator.PdfiumPreferences
@@ -17,6 +18,7 @@ import org.readium.adapter.pdfium.navigator.PdfiumSettings
 import org.readium.r2.navigator.Navigator
 import org.readium.r2.navigator.pdf.PdfNavigatorFragment
 import org.readium.r2.navigator.pdf.PdfNavigatorFactory
+import org.readium.r2.navigator.preferences.Fit
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 
@@ -102,8 +104,16 @@ class PdfReaderFragment : VisualReaderFragment(), PdfNavigatorFragment.Listener 
             pdfEngineProvider = PdfiumEngineProvider(
                 listener = object : PdfiumEngineProvider.Listener {
                     override fun onConfigurePdfView(configurator: PDFView.Configurator) {
-                        // Readium's initial render applies fitToWidth and restores the
-                        // default page. Wait for drawing before JS restores a locator.
+                        val activePreferences =
+                            if (::userPreferences.isInitialized) userPreferences else pendingPreferences
+                        val fitContain = activePreferences?.fit != Fit.WIDTH
+                        val isPaged = activePreferences?.scroll != true
+                        configurator
+                            .pageFitPolicy(if (fitContain) FitPolicy.BOTH else FitPolicy.WIDTH)
+                            .fitEachPage(fitContain)
+                            .autoSpacing(fitContain && isPaged)
+
+                        // Wait for initial render before JS restores a locator.
                         configurator.onDrawAll { canvas, width, height, page ->
                             firstPageDrawn.complete(Unit)
                             if (android.graphics.RectF.intersects(android.graphics.RectF(canvas.clipBounds), android.graphics.RectF(0f, 0f, width, height))) {

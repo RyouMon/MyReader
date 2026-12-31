@@ -48,8 +48,10 @@ import type {
 } from "@/src/features/reader/components/reader/types"
 import type {
   ColumnCount,
+  FixedNavigationMode,
   FontFamilyKey,
   ReaderTheme,
+  ReadingProgression,
   TextAlignment,
 } from "@/src/store/app-store.types"
 import {
@@ -110,6 +112,7 @@ export type ReadiumReflowReaderProps = {
   onPublicationLanguagesReady?: (languages: string[]) => void
   onPublicationReady?: (publicationId: string) => void
   onPublicationLayoutReady?: (layout: string | null) => void
+  onReadingProgressionReady?: (progression: ReadingProgression) => void
   onCapabilitiesReady?: (capabilities: ReaderCapabilities) => void
   onDecorationActivated?: (event: DecorationActivatedEvent) => void
   onSelectionAction?: (event: SelectionActionEvent) => void
@@ -133,6 +136,7 @@ export type ReadiumReflowReaderProps = {
   paddingX?: number
   textAlign?: TextAlignment
   columnCount?: ColumnCount
+  navigationMode?: FixedNavigationMode
   language?: string
   decorations?: DecorationGroup[]
   selectionActions?: SelectionAction[]
@@ -153,6 +157,7 @@ const ReadiumReflowReader = forwardRef<
     onPublicationLanguagesReady,
     onPublicationReady,
     onPublicationLayoutReady,
+    onReadingProgressionReady,
     onCapabilitiesReady,
     onDecorationActivated,
     onSelectionAction,
@@ -171,6 +176,7 @@ const ReadiumReflowReader = forwardRef<
     paddingX = 20,
     textAlign = "auto",
     columnCount = "auto",
+    navigationMode = "horizontal",
     language,
     decorations,
     selectionActions,
@@ -249,6 +255,7 @@ const ReadiumReflowReader = forwardRef<
         textAlign,
         columnCount,
         language,
+        navigationMode === "vertical",
       ),
     [
       theme,
@@ -259,6 +266,7 @@ const ReadiumReflowReader = forwardRef<
       textAlign,
       columnCount,
       language,
+      navigationMode,
     ],
   )
 
@@ -268,6 +276,9 @@ const ReadiumReflowReader = forwardRef<
       publicationReadySeqRef.current = publicationSeq
       onPublicationReady?.(event.publicationId)
       onPublicationLayoutReady?.(event.metadata.layout ?? null)
+      onReadingProgressionReady?.(
+        event.metadata.readingProgression === "rtl" ? "rtl" : "ltr",
+      )
       onCapabilitiesReady?.(event.capabilities ?? NO_READER_CAPABILITIES)
 
       positionsRef.current = event.positions
@@ -385,6 +396,7 @@ const ReadiumReflowReader = forwardRef<
       onPublicationLanguagesReady,
       onPublicationReady,
       onPublicationLayoutReady,
+      onReadingProgressionReady,
       onCapabilitiesReady,
       onTocReady,
       onStateChange,

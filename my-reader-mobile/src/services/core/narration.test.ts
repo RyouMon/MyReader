@@ -5,10 +5,13 @@ import {
   analyzeBookNarration,
   autoCastBookCharacters,
   type CharacterDraftInput,
+  clearBookReadingPlan,
   draftBookCharacters,
   getBookNarration,
+  getBookReadingPlan,
   importBookCharacters,
   prepareBookNarration,
+  reassignBookReadingPlanEntry,
   saveBookNarration,
   searchBookCharacterSources,
 } from "./narration"
@@ -28,6 +31,9 @@ jest.mock("../fs/path", () => ({
 }))
 jest.mock("my-reader-core", () => ({
   narrationResolveSettings: jest.fn(),
+  narrationReadingPlan: jest.fn(),
+  narrationClearReadingPlan: jest.fn(),
+  narrationReassignReadingPlanEntry: jest.fn(),
   narrationSaveSettings: jest.fn(),
   narrationImport: jest.fn(),
   narrationPrepare: jest.fn(),
@@ -69,6 +75,40 @@ beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(core.narrationResolveSettings).mockResolvedValue(settings)
 })
+it("routes reading plans to the sidecar and resolves book settings before reassignment", async () => {
+  await getBookReadingPlan(library, 11, "v2", voice)
+  expect(core.narrationReadingPlan).toHaveBeenCalledWith(
+    "/sidecars/library",
+    "/config.json",
+    11,
+    "v2",
+    voice,
+  )
+  await clearBookReadingPlan(library, 11, "v2", ["entry"])
+  expect(core.narrationClearReadingPlan).toHaveBeenCalledWith(
+    "/sidecars/library",
+    11,
+    "v2",
+    ["entry"],
+  )
+
+  jest
+    .mocked(core.narrationResolveSettings)
+    .mockRejectedValueOnce(new Error("unknown book"))
+  await expect(
+    reassignBookReadingPlanEntry(library, 11, "v2", "entry", "character"),
+  ).rejects.toThrow("unknown book")
+  expect(core.narrationReassignReadingPlanEntry).not.toHaveBeenCalled()
+  await reassignBookReadingPlanEntry(library, 11, "v2", "entry", "character")
+  expect(core.narrationReassignReadingPlanEntry).toHaveBeenCalledWith(
+    "/sidecars/library",
+    11,
+    "v2",
+    "entry",
+    "character",
+  )
+})
+
 it("forwards chapter output only while the analysis request is active", async () => {
   const abort = new AbortController()
   const progress = jest.fn()

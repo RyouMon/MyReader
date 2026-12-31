@@ -2,6 +2,9 @@ import { errorMessageKey } from "@my-reader/i18n/desktop"
 import { errorMessage } from "@/lib/error-presentation"
 import type {
   DataSource,
+  DataSourceDropbox,
+  DataSourceGdrive,
+  DataSourceS3,
   DataSourceWebdav,
 } from "@my-reader/tools/types/data-source"
 import { useForm } from "@tanstack/react-form"
@@ -42,6 +45,7 @@ export type CreatableDataSourceType =
 
 interface AddDataSourceFormProps {
   type: CreatableDataSourceType
+  initialSource?: DataSource | null
   onCreateDataSource: (input: CreateDataSourceInput) => Promise<DataSource>
   onCreated?: (dataSource: DataSource) => void
   fillAvailableHeight?: boolean
@@ -49,6 +53,7 @@ interface AddDataSourceFormProps {
 
 export function AddDataSourceForm({
   type,
+  initialSource = null,
   onCreateDataSource,
   onCreated,
   fillAvailableHeight = false,
@@ -68,12 +73,15 @@ export function AddDataSourceForm({
     setTestFeedback(null)
   }
 
-  async function handleSubmit(input: CreateDataSourceInput) {
+  async function handleSubmit(
+    input: CreateDataSourceInput,
+  ): Promise<DataSource> {
     setSubmitting(true)
     clearMessages()
     try {
       const dataSource = await onCreateDataSource(input)
       onCreated?.(dataSource)
+      return dataSource
     } catch (error) {
       setSubmitError(errorMessage(error))
       throw error
@@ -82,9 +90,59 @@ export function AddDataSourceForm({
     }
   }
 
+  const handleTestWebdavConnection = async (
+    datasource: Parameters<typeof testConnection>[0],
+  ) => {
+    clearMessages()
+    if (!isTauri()) {
+      setTestFeedback({
+        tone: "error",
+        message: t("addDataSourceForm.testDesktopOnly"),
+      })
+      return
+    }
+    setTesting(true)
+    try {
+      const result = await testConnection(datasource)
+      setTestFeedback({
+        tone: result.ok ? "success" : "error",
+        message: result.ok
+          ? t("addDataSourceForm.testSuccess")
+          : t(errorMessageKey(result.errorKind)),
+      })
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const handleSubmitOnedrive = async (data: {
+    name: string
+    rootPath?: string | null
+    displayName?: string | null
+    email?: string | null
+    refreshToken?: string
+  }) => {
+    const existingOnedrive =
+      initialSource?.type === "onedrive" ? initialSource : null
+    await handleSubmit({
+      type: "onedrive",
+      id: existingOnedrive?.id ?? "",
+      name: existingOnedrive?.name || data.name,
+      enabled: existingOnedrive?.enabled ?? true,
+      clientId: existingOnedrive?.clientId ?? "",
+      tenantId: existingOnedrive?.tenantId ?? "consumers",
+      rootPath: existingOnedrive?.rootPath ?? data.rootPath ?? null,
+      hasRefreshToken: true,
+      displayName: data.displayName ?? null,
+      email: data.email ?? null,
+      refreshToken: data.refreshToken ?? "",
+    })
+  }
+
   const webdavFeedback = (
     <DataSourceFeedback error={submitError} result={testFeedback} />
   )
+  const inlineFeedback = fillAvailableHeight ? webdavFeedback : undefined
 
   return (
     <div
@@ -93,71 +151,111 @@ export function AddDataSourceForm({
         fillAvailableHeight && "h-full min-h-0",
       )}
     >
-      {type === "webdav" ? (
-        <WebdavDataSourceForm
-          loading={submitting || testing}
-          submitting={submitting}
-          testing={testing}
-          fillAvailableHeight={fillAvailableHeight}
-          feedback={fillAvailableHeight ? webdavFeedback : undefined}
-          onSubmit={handleSubmit}
-          onClearMessages={clearMessages}
-          onTestConnection={async (datasource) => {
-            clearMessages()
-            if (!isTauri()) {
-              setTestFeedback({
-                tone: "error",
-                message: t("addDataSourceForm.testDesktopOnly"),
-              })
-              return
-            }
-            setTesting(true)
-            try {
-              const result = await testConnection(datasource)
-              setTestFeedback({
-                tone: result.ok ? "success" : "error",
-                message: result.ok
-                  ? t("addDataSourceForm.testSuccess")
-                  : t(errorMessageKey(result.errorKind)),
-              })
-            } finally {
-              setTesting(false)
-            }
-          }}
-        />
-      ) : type === "onedrive" ? (
-        <OnedriveDataSourceForm
-          loading={submitting}
-          fillAvailableHeight={fillAvailableHeight}
-          onSubmit={async (data) => {
-            await handleSubmit({
-              type: "onedrive",
-              id: "",
-              name: data.name,
-              enabled: true,
-              clientId: "",
-              tenantId: "consumers",
-              rootPath: data.rootPath ?? null,
-              hasRefreshToken: true,
-              displayName: data.displayName ?? null,
-              email: data.email ?? null,
-              refreshToken: data.refreshToken,
-            })
-          }}
-        />
-      ) : type === "s3" ? (
-        <S3DataSourceForm loading={submitting} onSubmit={handleSubmit} />
-      ) : (
-        <CloudDataSourceForm
-          type={type}
-          loading={submitting}
-          error={submitError}
-          onSubmit={handleSubmit}
-        />
-      )}
+      <DataSourceTypeSwitch
+        type={type}
+        initialSource={initialSource}
+        submitting={submitting}
+        testing={testing}
+        fillAvailableHeight={fillAvailableHeight}
+        inlineFeedback={inlineFeedback}
+        submitError={submitError}
+        onSubmit={handleSubmit}
+        onClearMessages={clearMessages}
+        onTestConnection={handleTestWebdavConnection}
+        onSubmitOnedrive={handleSubmitOnedrive}
+      />
 
-      {type === "webdav" || type === "s3" ? webdavFeedback : null}
+      {!fillAvailableHeight && (type === "webdav" || type === "s3")
+        ? webdavFeedback
+        : null}
     </div>
+  )
+}
+
+function DataSourceTypeSwitch({
+  type,
+  initialSource,
+  submitting,
+  testing,
+  fillAvailableHeight,
+  inlineFeedback,
+  submitError,
+  onSubmit,
+  onClearMessages,
+  onTestConnection,
+  onSubmitOnedrive,
+}: {
+  type: CreatableDataSourceType
+  initialSource: DataSource | null
+  submitting: boolean
+  testing: boolean
+  fillAvailableHeight: boolean
+  inlineFeedback: ReactNode
+  submitError: string | null
+  onSubmit: (input: CreateDataSourceInput) => Promise<DataSource>
+  onClearMessages: () => void
+  onTestConnection: (
+    datasource: Parameters<
+      ReturnType<typeof useDataSourceMutations>["testConnection"]
+    >[0],
+  ) => Promise<void>
+  onSubmitOnedrive: (data: {
+    name: string
+    rootPath?: string | null
+    displayName?: string | null
+    email?: string | null
+    refreshToken?: string
+  }) => Promise<void>
+}) {
+  if (type === "webdav") {
+    return (
+      <WebdavDataSourceForm
+        initialSource={
+          initialSource?.type === "webdav" ? initialSource : undefined
+        }
+        loading={submitting || testing}
+        submitting={submitting}
+        testing={testing}
+        fillAvailableHeight={fillAvailableHeight}
+        feedback={inlineFeedback}
+        onSubmit={onSubmit}
+        onClearMessages={onClearMessages}
+        onTestConnection={onTestConnection}
+      />
+    )
+  }
+  if (type === "onedrive") {
+    return (
+      <OnedriveDataSourceForm
+        loading={submitting}
+        fillAvailableHeight={fillAvailableHeight}
+        onSubmit={onSubmitOnedrive}
+      />
+    )
+  }
+  if (type === "s3") {
+    return (
+      <S3DataSourceForm
+        initialSource={initialSource?.type === "s3" ? initialSource : undefined}
+        loading={submitting}
+        fillAvailableHeight={fillAvailableHeight}
+        feedback={inlineFeedback}
+        onSubmit={onSubmit}
+      />
+    )
+  }
+  return (
+    <CloudDataSourceForm
+      type={type}
+      initialSource={
+        initialSource?.type === "gdrive" || initialSource?.type === "dropbox"
+          ? initialSource
+          : undefined
+      }
+      loading={submitting}
+      error={submitError}
+      onSubmit={onSubmit}
+    />
   )
 }
 
@@ -180,11 +278,13 @@ function DataSourceFeedback({
 
 function CloudDataSourceForm({
   type,
+  initialSource,
   loading,
   error,
   onSubmit,
 }: {
   type: "gdrive" | "dropbox"
+  initialSource?: DataSourceGdrive | DataSourceDropbox
   loading: boolean
   error: string | null
   onSubmit: (input: CreateDataSourceInput) => Promise<unknown>
@@ -195,17 +295,21 @@ function CloudDataSourceForm({
       ? t("addDataSourceForm.typeGdrive")
       : t("addDataSourceForm.typeDropbox")
   const ProviderIcon = type === "gdrive" ? GoogleDriveIcon : DropboxIcon
-  const [rootFolderId, setRootFolderId] = useState("")
+  const [rootFolderId, setRootFolderId] = useState(
+    initialSource?.type === "gdrive" ? (initialSource.rootFolderId ?? "") : "",
+  )
   const busy = loading
 
   const handleSubmit = () => {
     const input: CreateDataSourceInput =
       type === "gdrive"
         ? {
+            id: initialSource?.id,
             type: "gdrive",
             rootFolderId: rootFolderId.trim() || null,
           }
         : {
+            id: initialSource?.id,
             type: "dropbox",
           }
     void onSubmit(input).catch(() => undefined)
@@ -264,25 +368,38 @@ function CloudDataSourceForm({
 }
 
 function S3DataSourceForm({
+  initialSource,
   loading,
+  fillAvailableHeight = false,
+  feedback,
   onSubmit,
 }: {
+  initialSource?: DataSourceS3
   loading: boolean
+  fillAvailableHeight?: boolean
+  feedback?: ReactNode
   onSubmit: (input: CreateDataSourceInput) => Promise<unknown>
 }) {
   const { t } = useTranslation()
+  const hasSavedCredentials = Boolean(initialSource?.hasCredentials)
   const [values, setValues] = useState({
-    name: "S3",
-    endpoint: "",
-    bucket: "",
-    region: "",
-    rootPath: "",
+    name: initialSource?.name ?? "S3",
+    endpoint: initialSource?.endpoint ?? "",
+    bucket: initialSource?.bucket ?? "",
+    region: initialSource?.region ?? "",
+    rootPath: initialSource?.rootPath ?? "",
     accessKeyId: "",
     secretAccessKey: "",
     sessionToken: "",
   })
   const [error, setError] = useState<string | null>(null)
-  const field = (key: keyof typeof values, label: string, secret = false) => (
+  const field = (
+    key: keyof typeof values,
+    label: string,
+    secret = false,
+    required = false,
+    placeholder?: string,
+  ) => (
     <FormTextField
       type={secret ? "password" : "text"}
       value={values[key]}
@@ -290,20 +407,61 @@ function S3DataSourceForm({
         setValues((current) => ({ ...current, [key]: event.target.value }))
       }
       label={label}
+      placeholder={placeholder}
+      required={required}
       disabled={loading}
     />
   )
+  const fields = (
+    <>
+      <FieldGroup className="gap-4 pt-2">
+        {field("name", t("addDataSourceForm.nameLabel"))}
+        {field("endpoint", t("addDataSourceForm.s3EndpointLabel"), false, true)}
+        {field("bucket", t("addDataSourceForm.s3BucketLabel"), false, true)}
+        {field("region", t("addDataSourceForm.s3RegionLabel"), false, true)}
+        {field("rootPath", t("addDataSourceForm.s3RootPathLabel"))}
+        {field(
+          "accessKeyId",
+          t("addDataSourceForm.accessKeyIdLabel"),
+          false,
+          !hasSavedCredentials,
+          hasSavedCredentials ? "••••••••" : undefined,
+        )}
+        {field(
+          "secretAccessKey",
+          t("addDataSourceForm.secretAccessKeyLabel"),
+          true,
+          !hasSavedCredentials,
+          hasSavedCredentials ? "••••••••" : undefined,
+        )}
+        {field("sessionToken", t("addDataSourceForm.sessionTokenLabel"), true)}
+      </FieldGroup>
+      {error ? <StatusNotice tone="error">{error}</StatusNotice> : null}
+      {feedback}
+    </>
+  )
   return (
     <form
-      className="flex flex-col gap-4"
+      noValidate
+      className={cn(
+        "flex flex-col gap-4",
+        fillAvailableHeight && "h-full min-h-0",
+      )}
       onSubmit={(event) => {
         event.preventDefault()
         const required: Array<[keyof typeof values, string]> = [
           ["endpoint", "addDataSourceForm.validation.endpoint"],
           ["bucket", "addDataSourceForm.validation.bucket"],
           ["region", "addDataSourceForm.validation.region"],
-          ["accessKeyId", "addDataSourceForm.validation.accessKeyId"],
-          ["secretAccessKey", "addDataSourceForm.validation.secretAccessKey"],
+          ...(hasSavedCredentials
+            ? []
+            : ([
+                ["accessKeyId", "addDataSourceForm.validation.accessKeyId"],
+                [
+                  "secretAccessKey",
+                  "addDataSourceForm.validation.secretAccessKey",
+                ],
+              ] as Array<[keyof typeof values, string]>)),
         ]
         const missing = required.find(([key]) => !values[key].trim())
         if (missing) {
@@ -312,15 +470,15 @@ function S3DataSourceForm({
         }
         setError(null)
         void onSubmit({
-          id: "",
+          id: initialSource?.id ?? "",
           type: "s3",
-          enabled: true,
+          enabled: initialSource?.enabled ?? true,
           name: values.name.trim() || "S3",
           endpoint: values.endpoint.trim(),
           bucket: values.bucket.trim(),
           region: values.region.trim(),
           rootPath: values.rootPath.trim() || null,
-          virtualHostStyle: false,
+          virtualHostStyle: initialSource?.virtualHostStyle ?? false,
           hasCredentials: true,
           accessKeyId: values.accessKeyId.trim(),
           secretAccessKey: values.secretAccessKey,
@@ -328,22 +486,17 @@ function S3DataSourceForm({
         }).catch(() => undefined)
       }}
     >
-      <FieldGroup className="gap-4">
-        {field("name", t("addDataSourceForm.nameLabel"))}
-        {field("endpoint", t("addDataSourceForm.s3EndpointLabel"))}
-        {field("bucket", t("addDataSourceForm.s3BucketLabel"))}
-        {field("region", t("addDataSourceForm.s3RegionLabel"))}
-        {field("rootPath", t("addDataSourceForm.s3RootPathLabel"))}
-        {field("accessKeyId", t("addDataSourceForm.accessKeyIdLabel"))}
-        {field(
-          "secretAccessKey",
-          t("addDataSourceForm.secretAccessKeyLabel"),
-          true,
+      {fillAvailableHeight ? (
+        <FormScrollArea className="flex-1">{fields}</FormScrollArea>
+      ) : (
+        fields
+      )}
+      <DialogFooter
+        className={cn(
+          "mt-4",
+          fillAvailableHeight && "mt-0 shrink-0 border-t border-border pt-3",
         )}
-        {field("sessionToken", t("addDataSourceForm.sessionTokenLabel"), true)}
-      </FieldGroup>
-      {error ? <StatusNotice tone="error">{error}</StatusNotice> : null}
-      <DialogFooter className="mt-4">
+      >
         <SaveButton disabled={loading} saving={loading} />
       </DialogFooter>
     </form>
@@ -351,6 +504,7 @@ function S3DataSourceForm({
 }
 
 interface WebdavDataSourceFormProps {
+  initialSource?: DataSourceWebdav
   loading: boolean
   submitting: boolean
   testing: boolean
@@ -367,7 +521,30 @@ interface WebdavDataSourceFormProps {
 
 type WebdavFieldName = "endpoint" | "port" | "username" | "password"
 
+function splitWebdavEndpoint(rawEndpoint: string): {
+  endpoint: string
+  port: string
+} {
+  try {
+    const trimmed = rawEndpoint.trim()
+    const parsed = new URL(trimmed)
+    const port = parsed.port
+    parsed.port = ""
+    const serialized = parsed.toString()
+    return {
+      endpoint:
+        parsed.pathname === "/" && !trimmed.endsWith("/")
+          ? serialized.replace(/\/$/, "")
+          : serialized,
+      port,
+    }
+  } catch {
+    return { endpoint: rawEndpoint, port: "" }
+  }
+}
+
 function WebdavDataSourceForm({
+  initialSource,
   loading,
   submitting,
   testing,
@@ -378,6 +555,14 @@ function WebdavDataSourceForm({
   onTestConnection,
 }: WebdavDataSourceFormProps) {
   const { t } = useTranslation()
+  const hasSavedPassword = Boolean(initialSource?.hasPassword)
+  const initialEndpoint = useMemo(
+    () =>
+      initialSource
+        ? splitWebdavEndpoint(initialSource.endpoint)
+        : { endpoint: "", port: "" },
+    [initialSource],
+  )
 
   const addWebdavSchema = useMemo(
     () =>
@@ -398,9 +583,11 @@ function WebdavDataSourceForm({
           .string()
           .trim()
           .min(1, t("addDataSourceForm.validation.username")),
-        password: z.string().min(1, t("addDataSourceForm.validation.password")),
+        password: hasSavedPassword
+          ? z.string()
+          : z.string().min(1, t("addDataSourceForm.validation.password")),
       }),
-    [t],
+    [hasSavedPassword, t],
   )
 
   function buildWebdavName(endpoint: string, port: string): string {
@@ -438,9 +625,9 @@ function WebdavDataSourceForm({
   const webdavForm = useForm({
     defaultValues: {
       type: "webdav" as const,
-      endpoint: "",
-      port: "",
-      username: "",
+      endpoint: initialEndpoint.endpoint,
+      port: initialEndpoint.port,
+      username: initialSource?.username ?? "",
       password: "",
     },
     validators: {
@@ -458,15 +645,15 @@ function WebdavDataSourceForm({
   ): DataSourceWebdav & { password?: string } {
     const endpoint = mergeEndpointWithPort(value.endpoint, value.port)
     return {
-      id: "",
+      id: initialSource?.id ?? "",
       type: "webdav",
       name: buildWebdavName(value.endpoint, value.port),
-      enabled: true,
+      enabled: initialSource?.enabled ?? true,
       endpoint,
       username: value.username.trim(),
       password: value.password,
-      hasPassword: value.password.length > 0,
-      rootPath: null,
+      hasPassword: hasSavedPassword || value.password.length > 0,
+      rootPath: initialSource?.rootPath ?? null,
     }
   }
 
@@ -649,7 +836,11 @@ function WebdavDataSourceForm({
                     clearTestValidationErrors()
                     onClearMessages()
                   }}
-                  placeholder={t("addDataSourceForm.passwordPlaceholder")}
+                  placeholder={
+                    hasSavedPassword
+                      ? "••••••••"
+                      : t("addDataSourceForm.passwordPlaceholder")
+                  }
                   disabled={loading}
                   label={t("addDataSourceForm.passwordLabel")}
                   error={isInvalid}

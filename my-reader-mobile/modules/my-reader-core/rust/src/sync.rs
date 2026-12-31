@@ -1,36 +1,43 @@
 use std::{
-    collections::HashMap,
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, LazyLock, Mutex,
+        Arc,
     },
 };
 
-use my_reader_core::api::sync::{SyncCoordinator, SyncService};
+use my_reader_core::api::sync::{SyncCoordinator, SyncService, SyncStage};
 
 use crate::{
+    storage::LibraryAccess,
+    task_registry::{TaskRegistry, TaskSnapshot},
     types::{
-        required_i64, required_u64, LibraryStorageConfig, LibrarySyncReport, LibrarySyncScope,
-        RemoteCredential, SchedulerTransition, SidecarSyncMode, SidecarSyncReport, SyncExecution,
-        SyncFailureKind, SyncTaskProgress, SyncTiming,
+        required_i64, LibrarySyncReport, LibrarySyncScope, SchedulerTransition, SidecarSyncMode,
+        SidecarSyncReport, SyncExecution, SyncFailureKind, SyncTaskProgress, SyncTiming,
     },
     CoreFfiError,
 };
 
 struct SyncTaskState {
     cancelled: AtomicBool,
-    progress: Mutex<SyncTaskProgress>,
-    sidecar_report: Mutex<Option<SidecarSyncReport>>,
+    progress: TaskSnapshot<SyncTaskProgress>,
+    sidecar_report: TaskSnapshot<SidecarSyncReport>,
 }
 
-static SYNC_TASKS: LazyLock<Mutex<HashMap<String, Arc<SyncTaskState>>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-static SYNC_COORDINATORS: LazyLock<Mutex<HashMap<String, Arc<SyncCoordinator>>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static SYNC_TASKS: TaskRegistry<SyncTaskState> = TaskRegistry::new();
+static SYNC_COORDINATORS: TaskRegistry<SyncCoordinator> = TaskRegistry::new();
 
 struct FfiSyncObserver {
     task: Arc<SyncTaskState>,
+}
+
+// Task lifecycle also includes platform-only names (cancelling, *_failed).
+// The stages reported by Core use the same Serde spelling as desktop events.
+fn stage_name(stage: SyncStage) -> String {
+    let serde_json::Value::String(tag) = serde_json::json!(stage) else {
+        unreachable!("sync stages serialize as strings")
+    };
+    tag
 }
 
 impl my_reader_core::api::sync::SyncObserver for FfiSyncObserver {
@@ -39,274 +46,80 @@ impl my_reader_core::api::sync::SyncObserver for FfiSyncObserver {
     }
 
     fn on_progress(&self, progress: my_reader_core::api::sync::SyncProgress) {
-        let stage = match progress.stage {
-            my_reader_core::api::sync::SyncStage::Preparing => "preparing",
-            my_reader_core::api::sync::SyncStage::Pushing => "pushing",
-            my_reader_core::api::sync::SyncStage::Pulling => "pulling",
-            my_reader_core::api::sync::SyncStage::Applying => "applying",
-            my_reader_core::api::sync::SyncStage::SidecarComplete => "sidecar_complete",
-            my_reader_core::api::sync::SyncStage::Calibre => "calibre",
-            my_reader_core::api::sync::SyncStage::Complete => "complete",
+        let (Ok(completed), Ok(total)) = (
+            u32::try_from(progress.completed),
+            u32::try_from(progress.total),
+        ) else {
+            self.task.progress.publish(Err(CoreFfiError::sync(
+                "Sync progress exceeds the u32 range",
+            )));
+            return;
         };
-        let mut current = self
-            .task
-            .progress
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        current.stage = stage.to_owned();
-        current.completed = u32::try_from(progress.completed).unwrap_or(u32::MAX);
-        current.total = u32::try_from(progress.total).unwrap_or(u32::MAX);
+        self.task.progress.update(|current| {
+            current.stage = stage_name(progress.stage);
+            current.completed = completed;
+            current.total = total;
+        });
     }
 
     fn on_sidecar_complete(&self, report: &my_reader_core::api::sync::SyncReport) {
-        *self
-            .task
-            .sidecar_report
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = Some(SidecarSyncReport {
-            reading_positions: report
-                .reading_positions
-                .clone()
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            pushed: report.pushed as f64,
-            pulled: report.pulled as f64,
-        });
+        self.task.sidecar_report.publish(report.clone().try_into());
     }
 }
 
 #[uniffi::export]
 pub fn sync_create_coordinator(coordinator_id: String) -> bool {
     SYNC_COORDINATORS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .insert(coordinator_id, Arc::new(SyncCoordinator::default()))
-        .is_none()
+        .register(coordinator_id, SyncCoordinator::default())
+        .is_some()
 }
 
-#[uniffi::export]
-pub fn sync_safety_sweep_delay_ms(
-    coordinator_id: String,
-    random_fraction: f64,
-) -> Result<f64, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?.safety_sweep_delay_ms(random_fraction) as f64)
-}
-
-#[uniffi::export]
-pub fn sync_request(
-    coordinator_id: String,
-    library_id: String,
-    mode: SidecarSyncMode,
-    reason: String,
-    timing: SyncTiming,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .request(
-            &library_id,
-            mode.try_into()?,
-            &reason,
-            timing.try_into()?,
-            required_u64(now_ms, "nowMs")?,
-        )
-        .into())
-}
-
-#[uniffi::export]
-pub fn sync_flush(
-    coordinator_id: String,
-    library_id: String,
-    reason: String,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .flush(&library_id, &reason, required_u64(now_ms, "nowMs")?)
-        .into())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn sync_recover(
-    coordinator_id: String,
-    sidecar_root_path: String,
-    library_id: String,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .recover_library(
-            Path::new(&sidecar_root_path),
-            &library_id,
-            required_u64(now_ms, "nowMs")?,
-        )
-        .await
-        .map_err(CoreFfiError::from_core)?
-        .into())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn sync_request_contextual_pull(
-    coordinator_id: String,
-    sidecar_root_path: String,
-    library_id: String,
-    reason: String,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .request_contextual_pull(
-            Path::new(&sidecar_root_path),
-            &library_id,
-            &reason,
-            required_u64(now_ms, "nowMs")?,
-        )
-        .await
-        .map_err(CoreFfiError::from_core)?
-        .into())
-}
-
-#[uniffi::export]
-pub fn sync_begin(
-    coordinator_id: String,
-    library_id: String,
-    generation: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .begin(&library_id, required_u64(generation, "generation")?)
-        .into())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn sync_effective_execution(
-    coordinator_id: String,
-    sidecar_root_path: String,
-    execution: SyncExecution,
-    now_ms: f64,
-) -> Result<Option<SyncExecution>, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .effective_execution(
-            Path::new(&sidecar_root_path),
-            execution.try_into()?,
-            required_u64(now_ms, "nowMs")?,
-        )
-        .await
-        .map_err(CoreFfiError::from_core)?
-        .map(Into::into))
-}
-
-#[uniffi::export]
-pub fn sync_complete(
-    coordinator_id: String,
-    library_id: String,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .complete(&library_id, required_u64(now_ms, "nowMs")?)
-        .into())
-}
-
-#[uniffi::export]
-pub fn sync_resume(
-    coordinator_id: String,
-    library_id: String,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .resume(&library_id, required_u64(now_ms, "nowMs")?)
-        .into())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn sync_fail(
-    coordinator_id: String,
-    sidecar_root_path: String,
-    execution: SyncExecution,
-    failure_kind: SyncFailureKind,
-    reason: String,
-    now_ms: f64,
-    random_fraction: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .fail(
-            Path::new(&sidecar_root_path),
-            execution.try_into()?,
-            failure_kind.try_into()?,
-            &reason,
-            required_u64(now_ms, "nowMs")?,
-            random_fraction,
-        )
-        .await
-        .map_err(CoreFfiError::from_core)?
-        .into())
-}
-
-#[uniffi::export]
-pub fn sync_set_library_online(
-    coordinator_id: String,
-    library_id: String,
-    online: bool,
-    now_ms: f64,
-) -> Result<SchedulerTransition, CoreFfiError> {
-    Ok(sync_coordinator(&coordinator_id)?
-        .set_library_online(&library_id, online, required_u64(now_ms, "nowMs")?)
-        .into())
+my_reader_bindings::mobile_service! {
+    "services/sync.rs";
+    my_reader_core::api::sync::SyncCoordinator;
+    receiver(coordinator_id: String) => sync_coordinator(&coordinator_id)?;
+    rename sidecar_root => sidecar_root_path;
+    sync sync_safety_sweep_delay_ms = safety_sweep_delay_ms;
+    sync sync_request = request;
+    sync sync_flush = flush;
+    sync_recover = recover_library;
+    sync_request_contextual_pull = request_contextual_pull;
+    sync sync_begin = begin;
+    sync_effective_execution = effective_execution;
+    sync sync_complete = complete;
+    sync sync_resume = resume;
+    sync_fail = fail(kind => failure_kind);
+    sync sync_set_library_online = set_library_online;
 }
 
 #[uniffi::export]
 pub fn sync_dispose_coordinator(
     coordinator_id: String,
 ) -> Result<SchedulerTransition, CoreFfiError> {
-    let coordinator = SYNC_COORDINATORS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .remove(&coordinator_id)
-        .ok_or_else(|| {
-            CoreFfiError::sync(format!(
-                "Sync coordinator is not registered: {coordinator_id}"
-            ))
-        })?;
-    Ok(coordinator.dispose().into())
+    let coordinator = SYNC_COORDINATORS.remove(&coordinator_id).ok_or_else(|| {
+        CoreFfiError::sync(format!(
+            "Sync coordinator is not registered: {coordinator_id}"
+        ))
+    })?;
+    coordinator.dispose().try_into()
 }
 
 #[uniffi::export]
 pub fn sync_read_task_progress(task_id: String) -> Option<SyncTaskProgress> {
-    SYNC_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(&task_id)
-        .map(|task| {
-            task.progress
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .clone()
-        })
+    SYNC_TASKS.get(&task_id)?.progress.read()
 }
 
 #[uniffi::export]
 pub fn sync_read_task_sidecar_report(task_id: String) -> Option<SidecarSyncReport> {
-    SYNC_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(&task_id)
-        .and_then(|task| {
-            task.sidecar_report
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .clone()
-        })
+    SYNC_TASKS.get(&task_id)?.sidecar_report.read()
 }
 
 #[uniffi::export]
 pub fn sync_cancel_task(task_id: String) -> bool {
-    let task = SYNC_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(&task_id)
-        .cloned();
-    if let Some(task) = task {
+    if let Some(task) = SYNC_TASKS.get(&task_id) {
         task.cancelled.store(true, Ordering::Relaxed);
         task.progress
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .stage = "cancelling".to_owned();
+            .update(|progress| progress.stage = "cancelling".to_owned());
         true
     } else {
         false
@@ -315,52 +128,26 @@ pub fn sync_cancel_task(task_id: String) -> bool {
 
 #[uniffi::export]
 pub fn sync_release_task(task_id: String) -> bool {
-    SYNC_TASKS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .remove(&task_id)
-        .is_some()
+    SYNC_TASKS.remove(&task_id).is_some()
 }
 
-#[uniffi::export]
-pub fn sync_resolve_library_storage(
-    config_path: String,
-    library_id: String,
-    local_root_path: String,
-    credential: Option<RemoteCredential>,
-) -> Result<LibraryStorageConfig, CoreFfiError> {
-    let credential = credential.map(TryInto::try_into).transpose()?;
-    my_reader_core::api::sync::SyncService::resolve_library_storage_at_path(
-        Path::new(&config_path),
-        &library_id,
-        &local_root_path,
-        credential.as_ref(),
-    )
-    .map(Into::into)
-    .map_err(CoreFfiError::from_core)
-}
-
-#[allow(clippy::too_many_arguments)]
 #[uniffi::export(async_runtime = "tokio")]
 pub async fn sync_run_library(
     task_id: String,
-    config_path: String,
+    access: LibraryAccess,
     sidecar_root_path: String,
-    library_root_path: String,
-    library_id: String,
     now_ms: f64,
     scope: LibrarySyncScope,
     force_calibre: bool,
     mode: SidecarSyncMode,
-    storage: LibraryStorageConfig,
 ) -> Result<LibrarySyncReport, CoreFfiError> {
     let task = create_sync_task(&task_id)?;
-    let storage = storage.try_into()?;
-    let report = SyncService::sync_library_observed(
-        Path::new(&config_path),
+    let (library, storage) = access.resolve(Some(&sidecar_root_path)).await?;
+    let report = SyncService::sync_resolved_library_observed(
+        Path::new(&access.config_path),
         Path::new(&sidecar_root_path),
-        Path::new(&library_root_path),
-        &library_id,
+        Path::new(&access.library_root_path),
+        library,
         required_i64(now_ms, "nowMs")?,
         my_reader_core::models::LibrarySyncOptions {
             scope: scope.try_into()?,
@@ -373,51 +160,178 @@ pub async fn sync_run_library(
     .await;
 
     report
-        .map(Into::into)
         .map_err(CoreFfiError::from_core)
+        .and_then(|report| {
+            task.progress.check()?;
+            task.sidecar_report.check()?;
+            report.try_into()
+        })
         .inspect_err(|_error| {
-            let mut progress = task
-                .progress
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            progress.stage = if task.cancelled.load(Ordering::Relaxed) {
-                "cancelled".to_owned()
-            } else {
-                format!("{}_failed", progress.stage)
-            };
+            task.progress.update(|progress| {
+                progress.stage = if task.cancelled.load(Ordering::Relaxed) {
+                    "cancelled".to_owned()
+                } else {
+                    format!("{}_failed", progress.stage)
+                };
+            });
         })
 }
 
 fn create_sync_task(task_id: &str) -> Result<Arc<SyncTaskState>, CoreFfiError> {
-    let task = Arc::new(SyncTaskState {
+    let task = SyncTaskState {
         cancelled: AtomicBool::new(false),
-        progress: Mutex::new(SyncTaskProgress {
+        progress: TaskSnapshot::new(Some(SyncTaskProgress {
             task_id: task_id.to_owned(),
-            stage: "preparing".to_owned(),
+            stage: stage_name(SyncStage::Preparing),
             completed: 0,
             total: 0,
-        }),
-        sidecar_report: Mutex::new(None),
-    });
-    let mut tasks = SYNC_TASKS.lock().unwrap_or_else(|error| error.into_inner());
-    if tasks.contains_key(task_id) {
-        return Err(CoreFfiError::sync(format!(
-            "Sync task already exists: {task_id}"
-        )));
-    }
-    tasks.insert(task_id.to_owned(), task.clone());
-    Ok(task)
+        })),
+        sidecar_report: TaskSnapshot::new(None),
+    };
+    SYNC_TASKS
+        .register(task_id.to_owned(), task)
+        .ok_or_else(|| CoreFfiError::sync(format!("Sync task already exists: {task_id}")))
 }
 
 fn sync_coordinator(coordinator_id: &str) -> Result<Arc<SyncCoordinator>, CoreFfiError> {
-    SYNC_COORDINATORS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get(coordinator_id)
-        .cloned()
-        .ok_or_else(|| {
-            CoreFfiError::sync(format!(
-                "Sync coordinator is not registered: {coordinator_id}"
-            ))
-        })
+    SYNC_COORDINATORS.get(coordinator_id).ok_or_else(|| {
+        CoreFfiError::sync(format!(
+            "Sync coordinator is not registered: {coordinator_id}"
+        ))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use my_reader_core::api::sync::{SyncObserver, SyncProgress, SyncReport, SyncStage};
+
+    #[test]
+    fn exported_coordinator_keeps_pending_intents_on_duplicate_registration() {
+        let id = "sync-coordinator".to_string();
+        assert!(sync_create_coordinator(id.clone()));
+        let request = |reason: &str| {
+            sync_request(
+                id.clone(),
+                "library".into(),
+                SidecarSyncMode("push_only".into()),
+                reason.into(),
+                SyncTiming("immediate".into()),
+                1234.,
+            )
+            .unwrap()
+        };
+        let first = request("opened");
+        assert!(!sync_create_coordinator(id.clone()));
+        let second = request("changed");
+        let begin = |generation| sync_begin(id.clone(), "library".into(), generation);
+        assert!(begin(f64::NAN).is_err());
+        assert!(begin(first.schedules[0].generation)
+            .unwrap()
+            .execution
+            .is_none());
+        let execution = begin(second.schedules[0].generation)
+            .unwrap()
+            .execution
+            .unwrap();
+        assert_eq!(execution.mode.0, "push_only");
+        assert_eq!(execution.reasons, ["changed", "opened"]);
+        let core = my_reader_core::api::sync::SyncExecution::try_from(execution).unwrap();
+        assert_eq!(core.mode, my_reader_core::models::SidecarSyncMode::PushOnly);
+        sync_dispose_coordinator(id.clone()).unwrap();
+        assert!(matches!(
+            sync_complete(id, "library".into(), 1235.),
+            Err(CoreFfiError::Sync(_))
+        ));
+    }
+
+    #[test]
+    #[cfg(target_pointer_width = "64")]
+    fn progress_does_not_saturate_an_overflowing_count() {
+        let id = "sync-unsafe-progress".to_string();
+        let observer = FfiSyncObserver {
+            task: create_sync_task(&id).unwrap(),
+        };
+        observer.on_progress(SyncProgress {
+            stage: SyncStage::SidecarComplete,
+            completed: 1,
+            total: usize::MAX,
+        });
+        assert!(sync_read_task_progress(id.clone()).is_none());
+        assert!(matches!(
+            observer.task.progress.check(),
+            Err(CoreFfiError::Sync(_))
+        ));
+        assert!(sync_release_task(id));
+    }
+
+    #[test]
+    fn sidecar_reports_do_not_publish_rounded_book_ids() {
+        let id = "sync-unsafe-report".to_string();
+        let observer = FfiSyncObserver {
+            task: create_sync_task(&id).unwrap(),
+        };
+        observer.on_sidecar_complete(&SyncReport {
+            reading_positions: vec![my_reader_core::models::SyncedReadingPosition {
+                book_id: i64::MAX,
+                format: "EPUB".into(),
+                operation_id: "op".into(),
+                locator: serde_json::Value::Null,
+                recorded_at: 1,
+            }],
+            pushed: 0,
+            pulled: 1,
+        });
+        assert!(sync_read_task_sidecar_report(id.clone()).is_none());
+        assert!(matches!(observer.task.sidecar_report.check(),
+            Err(CoreFfiError::Core(message)) if message.contains("bookId")));
+        assert!(sync_release_task(id));
+    }
+
+    #[test]
+    fn released_sync_task_cannot_publish_into_a_reused_id() {
+        let id = "sync-progress".to_string();
+        let observer = FfiSyncObserver {
+            task: create_sync_task(&id).unwrap(),
+        };
+        assert!(create_sync_task(&id).is_err());
+        observer.on_progress(SyncProgress {
+            stage: SyncStage::SidecarComplete,
+            completed: 1,
+            total: 2,
+        });
+        assert_eq!(
+            sync_read_task_progress(id.clone()).unwrap().stage,
+            "sidecar_complete"
+        );
+        observer.on_sidecar_complete(&SyncReport {
+            reading_positions: Vec::new(),
+            pushed: 2,
+            pulled: 1,
+        });
+        assert_eq!(
+            sync_read_task_sidecar_report(id.clone()).unwrap().pushed,
+            2.
+        );
+        assert!(sync_cancel_task(id.clone()));
+        assert!(observer.is_cancelled());
+        assert_eq!(
+            sync_read_task_progress(id.clone()).unwrap().stage,
+            "cancelling"
+        );
+        assert!(sync_release_task(id.clone()));
+        assert!(!sync_cancel_task(id.clone()));
+        create_sync_task(&id).unwrap();
+        observer.on_progress(SyncProgress {
+            stage: SyncStage::Complete,
+            completed: 1,
+            total: 1,
+        });
+        assert_eq!(
+            sync_read_task_progress(id.clone()).unwrap().stage,
+            "preparing"
+        );
+        assert!(sync_read_task_sidecar_report(id.clone()).is_none());
+        assert!(sync_release_task(id));
+    }
 }

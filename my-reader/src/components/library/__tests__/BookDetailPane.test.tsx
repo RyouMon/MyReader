@@ -175,7 +175,7 @@ describe("BookDetailPane", () => {
     renderDetail(onLibraryChanged)
     await screen.findAllByText("详情书")
     await user.click(screen.getAllByRole("button", { name: "更多操作" })[0]!)
-    await user.click(screen.getByRole("menuitem", { name: "修改书名与作者" }))
+    await user.click(screen.getByRole("menuitem", { name: "修改图书信息" }))
     const dialog = within(screen.getByRole("dialog"))
     await user.clear(dialog.getByLabelText("书名"))
     expect(dialog.getByRole("button", { name: "保存" })).toBeDisabled()
@@ -191,6 +191,9 @@ describe("BookDetailPane", () => {
       42,
       "新书名",
       ["甲", "乙", "丙"],
+      expect.objectContaining({
+        tags: expect.any(Array),
+      }),
     )
     expect(screen.getAllByText("新书名").length).toBeGreaterThan(0)
     expect(onLibraryChanged).toHaveBeenCalledOnce()
@@ -244,7 +247,7 @@ describe("BookDetailPane", () => {
         name: i18n.t("bookDetail.backToLibrary"),
       }),
     )
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/" })
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: "/", replace: true })
     expect(mocks.api.getBookDetail).toHaveBeenCalledOnce()
   })
 

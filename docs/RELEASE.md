@@ -10,11 +10,25 @@
    | Windows x64 | Gitea Actions | MSI、NSIS 安装程序 |
    | macOS | Mac | Apple Silicon、Intel 各一个 Developer ID 签名、公证并装订公证票据的 DMG |
    | Android | Mac，EAS local | 使用生产签名的 APK 及 SHA-256 |
-   | iOS | Mac | 分发 IPA，以及供 iPhone/iPad 测试的 Release simulator app |
+   | iOS | Mac | 分发 IPA |
 
 3. Mac 汇集同一提交的 Windows 和本机产物，核验文件清单、大小和 SHA-256，上传到按 MR 编号和提交区分的 Gitea 草稿。候选清单记录 MR、提交、Git tree、版本和摘要。MR 上的 `QA`、`Unit tests`、`Changed-line coverage` 及候选上传校验均须通过。有人推送修复后，用原 MR 编号重跑命令，旧提交的候选包不能用于新提交。
-4. Gitea 在 Mac mini 和独立的 Windows 测试桌面运行完整桌面 E2E。发布 Mac 仅在专用模拟器中运行移动端 E2E。将失败、跳过或缺少报告的平台、用例或日志位置和提交号贴到 MR，作为警告。审阅者根据实际产品风险决定是否修复。E2E 警告无需豁免或重新跑绿。
-5. 审阅并合并 MR。发布工作流核对候选的提交和合并后的文件树，提交同一份 IPA 到 TestFlight，在实际合并提交上生成 `v<版本>`，回下载附件并验证 SHA-256 后发布 Gitea Release。IPA 用于 TestFlight，模拟器包用于诊断。已存在且指向其他提交的正式标签会阻止发布。
+4. 审阅并合并 MR。发布工作流核对候选的提交和合并后的文件树，提交同一份 IPA 到 TestFlight，在实际合并提交上生成 `v<版本>`，回下载附件并验证 SHA-256 后发布 Gitea Release。IPA 仅用于 TestFlight。已存在且指向其他提交的正式标签会阻止发布。
+
+## 发布后 E2E
+
+发布工作流确认正式标签、合并提交和附件摘要后，分别向两台专机调度
+[Post-release E2E](../.gitea/workflows/post-release.yml)，不等待结果。普通 MR、发布候选构建及合入均不执行 E2E。
+
+- `macmini` 运行 macOS 桌面套件，下载并核验正式 APK 后运行 Android Maestro。
+  用同一标签只构建一次 iOS Release 模拟器应用，分别跑 iPhone 和 iPad Maestro。
+- WorkPC 按 `windows-11` 标签调度，并校验运行器名 `wen-work-pc-windows`。
+  两台专机均运行浏览器集成、浏览器 E2E、原生桌面及剪贴板测试。测试专用的桌面构建来自发布提交。
+- 每台专机对应一个独立运行。`mbpm5m` 观察分配情况，90 秒仍无人接单时只取消该次排队。
+  Gitea 中显示为取消，无需人工解锁。不会在日常开发机执行 GUI 测试。
+- 启动失败、测试失败或缺失报告会在 Gitea 创建该版本的 E2E 警告 Issue，再次失败追加评论，
+  保留人工关闭状态。日志和报告在对应的 Actions 运行中，报告保存 30 天。修复由维护者判断。
+  如需补跑，在 Gitea 手动运行 Post-release E2E，选择正式版本标签及 `macmini` 或 `workpc`。
 
 ## 本机准备
 
@@ -29,7 +43,7 @@ xcrun notarytool store-credentials MyReader-Notary --apple-id "开发者账号�
 xcrun notarytool history --keychain-profile MyReader-Notary
 ```
 
-Mac 需要 Xcode、CocoaPods、Fastlane、JDK 和 Android SDK/NDK、Rust 两种 macOS 架构目标、pnpm 及 Maestro。Gitea 仓库的 Actions 密钥 `EXPO_TOKEN` 供签名构建和 TestFlight 使用。变量 `TESTFLIGHT_INTERNAL_GROUP` 指定内部测试组，`EXPO_PUBLIC_SENTRY_DSN` 用于构建时的 Sentry 配置。本机 Expo 可使用已登录的账号或环境变量 `EXPO_TOKEN`。
+Mac 需要 Xcode、CocoaPods、Fastlane、JDK 和 Android SDK/NDK、Rust 两种 macOS 架构目标、pnpm。Maestro 由 Mac mini 按版本缓存。Gitea 仓库的 Actions 密钥 `EXPO_TOKEN` 供签名构建和 TestFlight 使用。变量 `TESTFLIGHT_INTERNAL_GROUP` 指定内部测试组，`EXPO_PUBLIC_SENTRY_DSN` 用于构建时的 Sentry 配置。本机 Expo 可使用已登录的账号或环境变量 `EXPO_TOKEN`。
 
 ## GitHub 镜像
 

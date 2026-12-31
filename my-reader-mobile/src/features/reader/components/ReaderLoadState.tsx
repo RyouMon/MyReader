@@ -2,11 +2,8 @@ import { memo } from "react"
 import { ActivityIndicator } from "react-native"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "@/src/design/tokens"
-import { READER_CHROME } from "@/src/design/reader-tokens"
 import type { useBookLoader } from "@/src/hooks/use-book-loader"
 import { Pressable, Text, View } from "@/tw"
-
-const ERROR_BACK_BUTTON_BORDER_COLOR = READER_CHROME.border
 
 export function ReaderLoadState({
   loadState,
@@ -29,35 +26,35 @@ export function ReaderLoadState({
         <View
           className="w-full max-w-[400px] items-center py-7 px-[22px] rounded-2xl border"
           style={{
-            backgroundColor: READER_CHROME.errorCardBg,
-            borderColor: READER_CHROME.errorCardBorder,
+            backgroundColor: palette.surface,
+            borderColor: palette.border,
           }}
         >
           <Text
-            className="text-center text-lg font-bold mb-3"
-            style={{ color: READER_CHROME.textStrong }}
+            className="text-center text-lg font-semibold mb-3"
+            style={{ color: palette.text }}
           >
             {t("reader.cannotOpen")}
           </Text>
           <Text
             className="text-center text-base"
-            style={{ color: READER_CHROME.textSecondary }}
+            style={{ color: palette.textMuted }}
           >
             {loadState.message}
           </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("reader.back")}
-            className="mt-[22px] py-3 px-7 rounded-full border"
+            className="mt-[22px] min-h-12 items-center justify-center py-3 px-7 rounded-full border"
             style={{
-              backgroundColor: READER_CHROME.surfaceIdle,
-              borderColor: ERROR_BACK_BUTTON_BORDER_COLOR,
+              backgroundColor: palette.background,
+              borderColor: palette.borderStrong,
             }}
             onPress={handleBack}
           >
             <Text
               className="text-base font-semibold"
-              style={{ color: READER_CHROME.textStrong }}
+              style={{ color: palette.text }}
             >
               {t("reader.back")}
             </Text>

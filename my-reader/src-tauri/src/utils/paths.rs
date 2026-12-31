@@ -25,6 +25,18 @@ pub fn library_sidecar_path(lib: &LibraryConfig, app_data_dir: &Path) -> PathBuf
     library_container_dir(app_data_dir, &lib.id)
 }
 
+/// Desktop reads use the library already resolved from the active app configuration.
+pub fn library_catalog(
+    lib: &LibraryConfig,
+    app_data_dir: &Path,
+) -> my_reader_core::api::catalog::CatalogLibrary {
+    my_reader_core::api::catalog::CatalogLibrary {
+        library_type: lib.library_type,
+        sidecar_root: library_sidecar_path(lib, app_data_dir),
+        content_root: library_root_path(lib, app_data_dir),
+    }
+}
+
 /// `{sidecar_root}/.myreader`.
 #[allow(dead_code)]
 pub fn library_myreader_dir_path(lib: &LibraryConfig, app_data_dir: &Path) -> PathBuf {

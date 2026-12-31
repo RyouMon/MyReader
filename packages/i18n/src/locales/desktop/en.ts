@@ -104,7 +104,7 @@ export const desktopEn = {
       localLibrary: "Local library file",
       defaultFormat: "Default format: {{format}}",
       setDefaultFormat: "Default reading format",
-      editMetadata: "Edit title and author",
+      editMetadata: "Edit book information",
       deleteBook: "Delete book from library",
     },
     bookShare: {
@@ -232,7 +232,6 @@ export const desktopEn = {
         deleteTitle: "Delete data source",
       },
       about: {
-        title: "About",
         description: "Version info and open source licenses",
         version: "MyReader v0.1.0",
       },
@@ -570,7 +569,7 @@ export const desktopEn = {
       annotationSaveFailed: "Failed to update highlight or note",
       confirmDeleteAnnotation: "Delete this highlight and note?",
       deleteAnnotationDescription:
-        "The highlight and its note will be removed from this device.",
+        "The highlight and its note will be deleted, and removed from connected devices after syncing.",
       annotationColors: {
         yellow: "Amber yellow",
         orange: "Terracotta orange",
@@ -618,8 +617,8 @@ export const desktopEn = {
         "Similar to Thorium: preferences are saved to local config and persist on next open.",
       theme: "Theme",
       themes: {
-        contrast1: "HC1",
-        contrast2: "HC2",
+        contrast1: "High Contrast 1",
+        contrast2: "High Contrast 2",
       },
       fontOptions: {
         defaultChinese: "Default Chinese",
@@ -701,6 +700,9 @@ export const desktopEn = {
         "Creating data sources is not supported in this environment",
       editNotSupported:
         "Editing data sources is not yet supported on desktop. Delete and re-add instead.",
+    },
+    homeDeck: {
+      bookDetails: "Book details",
     },
     common: {
       add: "Add",

@@ -20,6 +20,7 @@ export default function DataSourcesSection() {
   const { deleteDataSource } = useDataSourceMutations()
 
   const [addDataSourceOpen, setAddDataSourceOpen] = useState(false)
+  const [editingSource, setEditingSource] = useState<DataSource | null>(null)
 
   return (
     <div className="flex h-full flex-col">
@@ -42,6 +43,7 @@ export default function DataSourcesSection() {
               <DataSourceCard
                 key={source.id}
                 source={source}
+                onEdit={() => setEditingSource(source)}
                 onDelete={deleteDataSource}
               />
             ))}
@@ -51,14 +53,25 @@ export default function DataSourcesSection() {
         <div className="overflow-hidden rounded-lg border border-dashed border-border">
           <AddPanelButton
             label={t("addDataSourceForm.label")}
-            onClick={() => setAddDataSourceOpen(true)}
+            onClick={() => {
+              setEditingSource(null)
+              setAddDataSourceOpen(true)
+            }}
           />
         </div>
       </div>
 
       <AddDataSourceDialog
-        open={addDataSourceOpen}
-        onOpenChange={setAddDataSourceOpen}
+        open={addDataSourceOpen || editingSource !== null}
+        editingSource={editingSource}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setAddDataSourceOpen(false)
+            setEditingSource(null)
+          } else {
+            setAddDataSourceOpen(true)
+          }
+        }}
       />
     </div>
   )
@@ -85,10 +98,11 @@ function LocalStorageStaticRow() {
 
 interface DataSourceCardProps {
   source: DataSource
+  onEdit: () => void
   onDelete: (id: string) => Promise<void>
 }
 
-function DataSourceCard({ source, onDelete }: DataSourceCardProps) {
+function DataSourceCard({ source, onEdit, onDelete }: DataSourceCardProps) {
   const { t } = useTranslation()
   let bodyText = source.name
   let secondaryText: string | undefined
@@ -137,7 +151,11 @@ function DataSourceCard({ source, onDelete }: DataSourceCardProps) {
               <Unplug className="size-3.5" />
             </div>
           ) : (
-            <RowActions name={bodyText} onDelete={() => onDelete(source.id)} />
+            <RowActions
+              name={bodyText}
+              onEdit={onEdit}
+              onDelete={() => onDelete(source.id)}
+            />
           )
         }
       />

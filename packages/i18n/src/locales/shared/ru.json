@@ -262,7 +262,14 @@
     },
     "readingProgress": "Прогресс чтения",
     "retry": "Повторить",
-    "synopsis": "Краткое описание"
+    "synopsis": "Краткое описание",
+    "authorSort": "Сортировка автора",
+    "synopsisLabel": "Аннотация",
+    "tagsLabel": "Теги",
+    "tagsPlaceholder": "Разделяйте несколько тегов запятыми",
+    "seriesLabel": "Серия",
+    "seriesIndexLabel": "Номер в серии",
+    "publisherLabel": "Издательство"
   },
   "bookRow": {
     "unread": "Не прочитано"
@@ -368,7 +375,10 @@
       "notoSansSc": "Noto Sans SC",
       "notoSerifSc": "Noto Serif SC",
       "sans": "Санс",
-      "serif": "С засечками"
+      "serif": "С засечками",
+      "openDyslexic": "OpenDyslexic",
+      "accessibleDfa": "AccessibleDfA",
+      "iaWriterDuospace": "iA Writer Duospace"
     },
     "navigation": "Содержание",
     "themes": {
@@ -381,7 +391,13 @@
     }
   },
   "settings": {
-    "title": "Настройки"
+    "title": "Настройки",
+    "about": {
+      "title": "О приложении",
+      "versionLabel": "Версия",
+      "license": "Лицензия с открытым кодом",
+      "licenseValue": "MIT License"
+    }
   },
   "syncStatus": {
     "title": "Состояние синхронизации",
@@ -515,5 +531,52 @@
     "creating": "Создание…",
     "invalid": "Введите имя папки без / или \\.",
     "exists": "Файл или папка с таким именем уже существует."
+  },
+  "home": {
+    "title": "Главная",
+    "continueReading": "Продолжить чтение",
+    "noCover": "Без крышки",
+    "currentLibrary": "Библиотека: {{name}} · {{count}} книги",
+    "viewBooks": "Просмотр книг",
+    "reading": "Чтение",
+    "recentReading": "Недавнее прочтение",
+    "recentAdded": "Недавно добавленные",
+    "bookCount": "{{count}} книги",
+    "readingStats": {
+      "title": "Статистика чтения",
+      "streak": "Дней чтения подряд",
+      "totalDuration": "Общее время",
+      "completed": "Прочитано",
+      "dayUnit": "д",
+      "hourUnit": "ч",
+      "bookUnit": " книги",
+      "year": "{{year}}",
+      "previousYear": "Предыдущий год",
+      "nextYear": "В следующем году",
+      "noRecord": "Нет записи",
+      "readingMinutes": "Чтение {{count}} мин.",
+      "weekdays": {
+        "mon": "Пн",
+        "wed": "Ср.",
+        "fri": "Пт"
+      },
+      "bookUnit_one": " книга",
+      "bookUnit_few": " книги",
+      "bookUnit_many": " книг",
+      "bookUnit_other": " книги"
+    },
+    "noReadingHistory": {
+      "title": "Пока нет истории чтения",
+      "detail": "Выберите книгу из своей библиотеки, чтобы начать читать.",
+      "action": "Открыть библиотеку"
+    },
+    "currentLibrary_one": "Библиотека: {{name}} · {{count}} книга",
+    "currentLibrary_few": "Библиотека: {{name}} · {{count}} книги",
+    "currentLibrary_many": "Библиотека: {{name}} · {{count}} книг",
+    "currentLibrary_other": "Библиотека: {{name}} · {{count}} книги",
+    "bookCount_one": "{{count}} книга",
+    "bookCount_few": "{{count}} книги",
+    "bookCount_many": "{{count}} книг",
+    "bookCount_other": "{{count}} книги"
   }
 }

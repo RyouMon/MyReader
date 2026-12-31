@@ -4,12 +4,12 @@ import type {
 } from "@my-reader/tools/reader-annotations"
 import type { ReaderLocator } from "@my-reader/tools/reader-toc"
 import type { Library } from "@my-reader/tools/types/library"
-
-import { withLocalLibraryContentRoot } from "../fs/local-library-content"
 import {
+  type ReaderAnnotation as CoreReaderAnnotation,
+  type ReadingPosition as CoreReadingPosition,
+  type ReadingPositionCandidate as CoreReadingPositionCandidate,
   readingAddAnnotation,
   readingAddBookmark,
-  readingAddSessionInterval,
   readingGetPosition,
   readingGetStatistics,
   readingListAnnotations,
@@ -22,12 +22,10 @@ import {
   readingSetFavoriteBook,
   readingSetPosition,
   readingUpdateAnnotation,
-  type ReaderAnnotation as CoreReaderAnnotation,
-  type ReaderBookmark as CoreReaderBookmark,
-  type ReadingPosition as CoreReadingPosition,
-  type ReadingPositionCandidate as CoreReadingPositionCandidate,
 } from "my-reader-core"
+import { readingAddSessionInterval } from "my-reader-core/src/generated/named"
 import { librarySidecarRootUri } from "../fs/library-paths"
+import { withLocalLibraryContentRoot } from "../fs/local-library-content"
 import { toNativeFilesystemPath } from "../fs/path"
 import { announceLocalSidecarWork } from "./sync-events"
 
@@ -35,30 +33,36 @@ function sidecarRootPath(library: Library): string {
   return toNativeFilesystemPath(librarySidecarRootUri(library))
 }
 
+function sidecarQuery<Args extends unknown[], Result>(
+  query: (sidecar: string, ...args: Args) => Promise<Result>,
+) {
+  return (library: Library, ...args: Args) =>
+    query(sidecarRootPath(library), ...args)
+}
+
+type ReadingOperation<T> = (sidecar: string, root: string) => Promise<T>
+
+function withReadingRoots<T>(library: Library, operation: ReadingOperation<T>) {
+  return withLocalLibraryContentRoot(library, (uri) =>
+    operation(sidecarRootPath(library), toNativeFilesystemPath(uri)),
+  )
+}
+
 async function mutateSidecar<T>(
   library: Library,
-  mutation: () => Promise<T>,
-): Promise<T> {
-  const result = await mutation()
+  mutation: ReadingOperation<T>,
+) {
+  const result = await withReadingRoots(library, mutation)
   announceLocalSidecarWork(library.id)
   return result
 }
 
-export type ReadingPosition = Omit<
-  CoreReadingPosition,
-  "displayProgression"
-> & {
+type Position<T> = Omit<T, "displayProgression"> & {
   displayProgression: number | null
 }
-
-export type ReadingPositionCandidate = Omit<
-  CoreReadingPositionCandidate,
-  "displayProgression"
-> & {
-  displayProgression: number | null
-}
-
-export type ReaderBookmark = CoreReaderBookmark
+export type ReadingPosition = Position<CoreReadingPosition>
+export type ReadingPositionCandidate = Position<CoreReadingPositionCandidate>
+export type { ReaderBookmark } from "my-reader-core"
 
 export type ReaderAnnotation = Omit<
   CoreReaderAnnotation,
@@ -69,36 +73,28 @@ export type ReaderAnnotation = Omit<
   note: string | null
 }
 
-export type ReadingSessionInterval = {
-  id: string
-  bookId: number
-  format: string
-  localDay: string
-  startedAt: number
-  durationSeconds: number
-  updatedAt: number
+type SessionInput = Parameters<typeof readingAddSessionInterval>[0]
+export type ReadingSessionInterval = Omit<
+  SessionInput,
+  "sidecarRootPath" | "libraryRootPath" | "startedAtMs" | "recordedAtMs"
+> & {
+  startedAt: SessionInput["startedAtMs"]
+  updatedAt: SessionInput["recordedAtMs"]
 }
 
-export type ReadingStatistics = {
+export type ReadingStatistics = Omit<
+  Awaited<ReturnType<typeof readingGetStatistics>>,
+  "days"
+> & {
   days: Record<string, number>
-  totalDurationSeconds: number
-  longestStreakDays: number
-  completedBooks: number
 }
 
-function positionFromCore(position: CoreReadingPosition): ReadingPosition {
+function positionFromCore<
+  T extends CoreReadingPosition | CoreReadingPositionCandidate,
+>(position: T): Position<T> {
   return {
     ...position,
     displayProgression: position.displayProgression ?? null,
-  }
-}
-
-function positionCandidateFromCore(
-  candidate: CoreReadingPositionCandidate,
-): ReadingPositionCandidate {
-  return {
-    ...candidate,
-    displayProgression: candidate.displayProgression ?? null,
   }
 }
 
@@ -113,27 +109,28 @@ function annotationFromCore(
   }
 }
 
-export function listFavoriteBookIds(library: Library): Promise<number[]> {
-  return readingListFavoriteBookIds(sidecarRootPath(library))
+export const listFavoriteBookIds = sidecarQuery(readingListFavoriteBookIds)
+export const listReaderBookmarks = sidecarQuery(readingListBookmarks)
+
+// The native timestamp precedes UniFFI's optional cancellation argument.
+// Supply it only once access to the current library root has been granted.
+function timedMutation<Args extends unknown[], Result, Options>(
+  operation: (
+    sidecar: string,
+    root: string,
+    ...args: [...Args, recordedAtMs: number, ...[options?: Options]]
+  ) => Promise<Result>,
+) {
+  return (library: Library, ...args: Args) =>
+    mutateSidecar(library, (sidecar, root) =>
+      operation(sidecar, root, ...args, Date.now()),
+    )
 }
 
-export function setFavoriteBook(
-  library: Library,
-  bookId: number,
-  isFavorite: boolean,
-): Promise<void> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, (libraryRootUri) =>
-      readingSetFavoriteBook(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        bookId,
-        isFavorite,
-        Date.now(),
-      ),
-    ),
-  )
-}
+export const setFavoriteBook = timedMutation(readingSetFavoriteBook)
+export const addReaderBookmark = timedMutation(readingAddBookmark)
+export const removeReaderBookmark = timedMutation(readingRemoveBookmark)
+export const removeReaderAnnotation = timedMutation(readingRemoveAnnotation)
 
 export async function getReadingPosition(
   library: Library,
@@ -163,17 +160,15 @@ export function setReadingPosition(
   locator: ReaderLocator,
   displayProgression: number | null,
 ): Promise<void> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, (libraryRootUri) =>
-      readingSetPosition(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        bookId,
-        format,
-        locator,
-        displayProgression ?? undefined,
-        Date.now(),
-      ),
+  return mutateSidecar(library, (sidecar, root) =>
+    readingSetPosition(
+      sidecar,
+      root,
+      bookId,
+      format,
+      locator,
+      displayProgression ?? undefined,
+      Date.now(),
     ),
   )
 }
@@ -183,68 +178,10 @@ export async function listReadingPositionCandidates(
   bookId: number,
   format: string,
 ): Promise<ReadingPositionCandidate[]> {
-  const candidates = await withLocalLibraryContentRoot(
-    library,
-    (libraryRootUri) =>
-      readingListPositionCandidates(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        bookId,
-        format,
-        Date.now(),
-      ),
+  const candidates = await withReadingRoots(library, (sidecar, root) =>
+    readingListPositionCandidates(sidecar, root, bookId, format, Date.now()),
   )
-  return candidates.map(positionCandidateFromCore)
-}
-
-export function listReaderBookmarks(
-  library: Library,
-  bookId: number,
-  format: string,
-): Promise<ReaderBookmark[]> {
-  return readingListBookmarks(sidecarRootPath(library), bookId, format)
-}
-
-export function addReaderBookmark(
-  library: Library,
-  bookId: number,
-  format: string,
-  locatorKey: string,
-  locator: ReaderLocator,
-): Promise<ReaderBookmark> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, (libraryRootUri) =>
-      readingAddBookmark(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        bookId,
-        format,
-        locatorKey,
-        locator,
-        Date.now(),
-      ),
-    ),
-  )
-}
-
-export function removeReaderBookmark(
-  library: Library,
-  bookId: number,
-  format: string,
-  locatorKey: string,
-): Promise<void> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, (libraryRootUri) =>
-      readingRemoveBookmark(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        bookId,
-        format,
-        locatorKey,
-        Date.now(),
-      ),
-    ),
-  )
+  return candidates.map(positionFromCore)
 }
 
 export async function listReaderAnnotations(
@@ -265,21 +202,17 @@ export function addReaderAnnotation(
   color: ReaderAnnotationColor,
   note: string | null,
 ): Promise<ReaderAnnotation> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, async (libraryRootUri) =>
-      annotationFromCore(
-        await readingAddAnnotation(
-          sidecarRootPath(library),
-          toNativeFilesystemPath(libraryRootUri),
-          bookId,
-          format,
-          locator,
-          color,
-          note ?? undefined,
-          Date.now(),
-        ),
-      ),
-    ),
+  return mutateSidecar(library, (sidecar, root) =>
+    readingAddAnnotation(
+      sidecar,
+      root,
+      bookId,
+      format,
+      locator,
+      color,
+      note ?? undefined,
+      Date.now(),
+    ).then(annotationFromCore),
   )
 }
 
@@ -291,41 +224,17 @@ export function updateReaderAnnotation(
   color: ReaderAnnotationColor,
   note: string | null,
 ): Promise<ReaderAnnotation> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, async (libraryRootUri) =>
-      annotationFromCore(
-        await readingUpdateAnnotation(
-          sidecarRootPath(library),
-          toNativeFilesystemPath(libraryRootUri),
-          bookId,
-          format,
-          id,
-          color,
-          note ?? undefined,
-          Date.now(),
-        ),
-      ),
-    ),
-  )
-}
-
-export function removeReaderAnnotation(
-  library: Library,
-  bookId: number,
-  format: string,
-  id: string,
-): Promise<void> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, (libraryRootUri) =>
-      readingRemoveAnnotation(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        bookId,
-        format,
-        id,
-        Date.now(),
-      ),
-    ),
+  return mutateSidecar(library, (sidecar, root) =>
+    readingUpdateAnnotation(
+      sidecar,
+      root,
+      bookId,
+      format,
+      id,
+      color,
+      note ?? undefined,
+      Date.now(),
+    ).then(annotationFromCore),
   )
 }
 
@@ -333,20 +242,15 @@ export function addReadingSessionInterval(
   library: Library,
   interval: ReadingSessionInterval,
 ): Promise<void> {
-  return mutateSidecar(library, () =>
-    withLocalLibraryContentRoot(library, (libraryRootUri) =>
-      readingAddSessionInterval(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        interval.id,
-        interval.bookId,
-        interval.format,
-        interval.localDay,
-        interval.startedAt,
-        interval.durationSeconds,
-        interval.updatedAt,
-      ),
-    ),
+  const { startedAt, updatedAt, ...session } = interval
+  return mutateSidecar(library, (sidecarRootPath, libraryRootPath) =>
+    readingAddSessionInterval({
+      ...session,
+      sidecarRootPath,
+      libraryRootPath,
+      startedAtMs: startedAt,
+      recordedAtMs: updatedAt,
+    }),
   )
 }
 
@@ -355,22 +259,13 @@ export async function getReadingStatistics(
   startDay: string,
   endDay: string,
 ): Promise<ReadingStatistics> {
-  const statistics = await withLocalLibraryContentRoot(
-    library,
-    (libraryRootUri) =>
-      readingGetStatistics(
-        sidecarRootPath(library),
-        toNativeFilesystemPath(libraryRootUri),
-        startDay,
-        endDay,
-      ),
+  const statistics = await withReadingRoots(library, (sidecar, root) =>
+    readingGetStatistics(sidecar, root, startDay, endDay),
   )
   return {
+    ...statistics,
     days: Object.fromEntries(
       statistics.days.map(({ day, durationSeconds }) => [day, durationSeconds]),
     ),
-    totalDurationSeconds: statistics.totalDurationSeconds,
-    longestStreakDays: statistics.longestStreakDays,
-    completedBooks: statistics.completedBooks,
   }
 }

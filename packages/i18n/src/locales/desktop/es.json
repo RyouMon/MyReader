@@ -96,7 +96,7 @@
     "localLibrary": "Archivo de biblioteca local",
     "defaultFormat": "Formato predeterminado: {{format}}",
     "setDefaultFormat": "Formato de lectura predeterminado",
-    "editMetadata": "Editar título y autor",
+    "editMetadata": "Editar información del libro",
     "deleteBook": "Eliminar libro de la biblioteca"
   },
   "bookShare": {
@@ -229,7 +229,6 @@
       "deleteTitle": "Eliminar fuente de datos"
     },
     "about": {
-      "title": "Acerca de",
       "description": "Información de versión y licencias de código abierto",
       "version": "MyReader v0.1.0"
     },
@@ -430,7 +429,7 @@
       "portRange": "El puerto debe estar entre 1 y 65535",
       "username": "Por favor ingrese un nombre de usuario",
       "password": "Por favor ingrese una contraseña o una contraseña específica de la aplicación",
-      "appKey": "Please enter a Dropbox App Key",
+      "appKey": "Introduce una clave de aplicación de Dropbox",
       "endpoint": "Introduce un endpoint S3.",
       "bucket": "Introduce un bucket S3.",
       "region": "Introduce una región S3.",
@@ -443,16 +442,16 @@
     "typeDropboxDesc": "Almacenamiento en la nube de Dropbox",
     "typeS3": "Almacenamiento compatible con S3",
     "typeS3Desc": "S3, MinIO u otro almacenamiento de objetos compatible",
-    "clientIdLabel": "OAuth client ID",
-    "clientIdPlaceholder": "Desktop OAuth client ID",
-    "appKeyLabel": "Dropbox App Key",
-    "appKeyPlaceholder": "Paste the Dropbox App Key",
-    "clientSecretLabel": "OAuth client secret (optional)",
-    "clientSecretPlaceholder": "Leave blank for a public desktop client",
-    "rootFolderIdLabel": "Google Drive root folder ID (optional)",
-    "rootFolderIdPlaceholder": "Leave blank to use My Drive",
-    "nameLabel": "Display name",
-    "s3EndpointLabel": "S3 endpoint",
+    "clientIdLabel": "ID de cliente OAuth",
+    "clientIdPlaceholder": "ID de cliente OAuth de escritorio",
+    "appKeyLabel": "Clave de aplicación de Dropbox",
+    "appKeyPlaceholder": "Pega la clave de aplicación de Dropbox",
+    "clientSecretLabel": "Secreto de cliente OAuth (opcional)",
+    "clientSecretPlaceholder": "Déjalo en blanco para un cliente público de escritorio",
+    "rootFolderIdLabel": "ID de carpeta raíz de Google Drive (opcional)",
+    "rootFolderIdPlaceholder": "Déjalo en blanco para usar Mi unidad",
+    "nameLabel": "Nombre visible",
+    "s3EndpointLabel": "Endpoint de S3",
     "s3BucketLabel": "Bucket",
     "s3RegionLabel": "Región",
     "s3RootPathLabel": "Ruta raíz (opcional)",
@@ -542,7 +541,7 @@
     "annotationLoadFailed": "Error al cargar notas",
     "annotationSaveFailed": "No se pudo actualizar el resaltado o la nota",
     "confirmDeleteAnnotation": "¿Eliminar este resaltado y nota?",
-    "deleteAnnotationDescription": "El resaltado y su nota se eliminarán de este dispositivo.",
+    "deleteAnnotationDescription": "Este resaltado y su nota se eliminarán, y se quitarán de los dispositivos conectados tras sincronizar.",
     "annotationColors": {
       "yellow": "Amarillo ámbar",
       "orange": "Naranja terracota",
@@ -587,8 +586,8 @@
     "fixedLayoutNote": "Similar a Thorium: las preferencias se guardan en la configuración local y persisten en la siguiente apertura.",
     "theme": "Tema",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "Alto contraste 1",
+      "contrast2": "Alto contraste 2"
     },
     "fontOptions": {
       "defaultChinese": "Chino predeterminado",
@@ -682,5 +681,8 @@
     "refresh": "Actualizar",
     "retry": "Reintentar",
     "more": "Más"
+  },
+  "homeDeck": {
+    "bookDetails": "Detalles del libro"
   }
 }

@@ -11,8 +11,14 @@ export default function AboutSection() {
           {t("settings.about.description")}
         </p>
       </div>
-      <div className="flex-1 overflow-y-auto px-7 py-5">
+      <div className="flex-1 space-y-6 overflow-y-auto px-7 py-5">
         <AppUpdateSection />
+        <div className="border-t border-border pt-4 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">MyReader</p>
+          <p className="mt-1">
+            MIT License · Open-source cross-platform reader
+          </p>
+        </div>
       </div>
     </div>
   )

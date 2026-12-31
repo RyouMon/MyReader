@@ -1,22 +1,22 @@
 import type { SyncReason } from "@my-reader/tools/sync-status"
+import type {
+  LibrarySyncScope,
+  SidecarSyncMode,
+  SyncFailureKind,
+} from "@/src/services/core/sync"
 
 import type { BookItem, DataSource, Library } from "../types"
 
 /** 同步范围 */
-export type SyncScope = "all" | "calibre" | "myreader"
+export type SyncScope = LibrarySyncScope
 
 /** 触发来源（v1 仅四种） */
 export type SyncTrigger = "manual" | "startup" | "add" | "scheduled"
 
 /** myreader 阶段方向 */
-export type MyReaderSyncMode = "push_only" | "full"
+export type MyReaderSyncMode = SidecarSyncMode
 
-export type SyncFailureKind =
-  | "connectivity"
-  | "configuration"
-  | "credential"
-  | "data_integrity"
-  | "unexpected"
+export type { SyncFailureKind }
 
 export type LibrarySyncObservation =
   | {

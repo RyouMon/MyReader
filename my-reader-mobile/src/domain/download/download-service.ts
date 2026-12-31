@@ -54,19 +54,18 @@ export async function downloadContextFile(
  * Replays completion side effects for a native task that already wrote its file.
  */
 export async function finalizeRecoveredDownload(
-  libraryId: string,
+  ctx: SyncTargetContext,
   relativePath: string,
-  libraries: Library[],
-  dataSources: DataSource[],
   onProgress?: DownloadProgressHandler,
   identity?: BookDownloadIdentity,
+  assertActive?: () => void,
 ): Promise<DownloadOutcome> {
-  const ctx = await openDownloadContextForLibrary(
-    libraryId,
-    libraries,
-    dataSources,
+  const outcome = await finalizeRecoveredFile(
+    ctx,
+    relativePath,
+    identity,
+    assertActive,
   )
-  const outcome = await finalizeRecoveredFile(ctx, relativePath, identity)
   onProgress?.(outcome.size, outcome.size)
   return outcome
 }

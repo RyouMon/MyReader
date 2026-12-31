@@ -17,8 +17,9 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 15, "y": 24 },
-        "width": 800,
-        "height": 600,
+        "width": 1180,
+        "height": 780,
+        "center": true,
         "minWidth": 450,
         "minHeight": 450
       }

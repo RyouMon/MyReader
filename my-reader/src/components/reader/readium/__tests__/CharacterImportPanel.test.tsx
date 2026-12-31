@@ -2,7 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { api } from "@/lib/tauri-api"
-import type { BookCharacterDto, LlmStreamEventDto } from "@/lib/tauri-specta"
+import type {
+  BookCharacterDto,
+  BookCharacterDto_Serialize,
+  LlmStreamEventDto,
+} from "@/lib/tauri-specta"
 import { CharacterImportPanel } from "../CharacterImportPanel"
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -65,7 +69,7 @@ async function mount(onImport: (characters: BookCharacterDto[]) => void) {
 
 it("replaces the waiting label with live text, then shows only validated candidates", async () => {
   let emit!: (event: LlmStreamEventDto) => void
-  let finish!: (characters: BookCharacterDto[]) => void
+  let finish!: (characters: BookCharacterDto_Serialize[]) => void
   vi.mocked(api.draftBookCharacters).mockImplementationOnce(
     (_library, _request, progress) => {
       emit = progress!
@@ -105,7 +109,7 @@ it("replaces the waiting label with live text, then shows only validated candida
 })
 
 it("requires an explicit selection when every candidate already exists", async () => {
-  const candidate: BookCharacterDto = {
+  const candidate: BookCharacterDto_Serialize = {
     id: "stable-id",
     name: "林岚",
     nicknames: [],
@@ -171,7 +175,7 @@ it("selects every candidate including existing names and can clear the selection
 })
 
 it("cancels extracting without accepting its result and retains the passage selection for retry", async () => {
-  let finish!: (value: BookCharacterDto[]) => void
+  let finish!: (value: BookCharacterDto_Serialize[]) => void
   let signal!: AbortSignal
   vi.mocked(api.draftBookCharacters).mockImplementationOnce(
     (_library, _request, _progress, abort) => {

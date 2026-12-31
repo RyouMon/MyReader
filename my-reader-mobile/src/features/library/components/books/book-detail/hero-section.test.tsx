@@ -221,19 +221,20 @@ describe("HeroSection", () => {
     expect(screen.queryByTestId("book-detail-hero-wide")).toBeNull()
   })
 
-  it("should keep the upper cover original and transition directly into the page background", () => {
+  it("should protect top header controls on light covers and transition into the page background", () => {
     renderHero(390)
 
     expect(
       screen.getByTestId("book-detail-cover-transition").props,
     ).toMatchObject({
       colors: [
+        "rgba(0,0,0,0.34)",
         "transparent",
-        "transparent",
-        colors.palette.overlayStrong,
+        "rgba(245,239,230,0.34)",
+        "rgba(245,239,230,0.9)",
         colors.background,
       ],
-      locations: [0, 0.48, 0.76, 1],
+      locations: [0, 0.24, 0.48, 0.74, 1],
     })
     expect(
       screen.getByTestId("book-detail-narrow-details").props.style,

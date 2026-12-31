@@ -317,7 +317,12 @@ function FormatRow({
           width: menuTriggerWidth,
         }}
       >
-        <View style={{ width: "100%", height: "100%" }} />
+        <View
+          accessible
+          accessibilityLabel={`${format}, ${statusText}`}
+          accessibilityRole="button"
+          style={{ width: "100%", height: "100%" }}
+        />
       </MenuView>
     </View>
   )

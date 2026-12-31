@@ -123,6 +123,7 @@ export function ReaderTtsPlaybackSettings({
       />
       <FormSlider
         label={t("settings.tts.pitch")}
+        disabled={Boolean(selectedProfile)}
         value={config.playback.pitch}
         onChange={(pitch) => void updatePlayback({ pitch })}
         min={0.5}
@@ -151,12 +152,14 @@ export function ReaderTtsSettingsHeader({
   goBack,
   headerTitle,
   action,
+  onClose,
 }: {
   palette: ReaderChromePalette
   canGoBack: boolean
   goBack: () => void
   headerTitle: string
   action?: ReactNode
+  onClose?: () => void
 }) {
   const { t } = useTranslation()
   return (
@@ -192,6 +195,24 @@ export function ReaderTtsSettingsHeader({
         {headerTitle}
       </Text>
       {action}
+      {onClose ? (
+        <Pressable
+          accessibilityLabel={t("common.close")}
+          accessibilityRole="button"
+          hitSlop={6}
+          onPress={onClose}
+          style={({ pressed }) => [
+            styles.closeButton,
+            { opacity: pressed ? 0.56 : 1 },
+          ]}
+        >
+          {Platform.OS === "ios" ? (
+            <SymbolView name="xmark" size={18} tintColor={palette.textMuted} />
+          ) : (
+            <MaterialIcons name="close" size={22} color={palette.textMuted} />
+          )}
+        </Pressable>
+      ) : null}
     </RNView>
   )
 }
@@ -207,9 +228,16 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   backButton: {
-    width: 36,
-    height: 36,
-    marginLeft: -8,
+    width: 44,
+    height: 44,
+    marginLeft: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
   },

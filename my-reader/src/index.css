@@ -161,6 +161,7 @@
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -351,16 +352,12 @@
 }
 
 .detail-pane-narrow-hero {
-  --detail-hero-fg: var(--background);
-  --detail-hero-control-bg: color-mix(
-    in srgb,
-    var(--background) 14%,
-    transparent
-  );
+  --detail-hero-fg: var(--foreground);
+  --detail-hero-control-bg: color-mix(in srgb, var(--muted) 88%, transparent);
   --detail-hero-control-hover: color-mix(
     in srgb,
-    var(--background) 22%,
-    transparent
+    var(--muted) 76%,
+    var(--foreground) 10%
   );
 }
 
@@ -495,38 +492,34 @@
   display: none;
   position: relative;
   isolation: isolate;
-  --detail-mobile-bg: color-mix(in srgb, var(--foreground) 92%, var(--bg) 8%);
-  --detail-mobile-bridge: color-mix(
+  --detail-mobile-bg: var(--card);
+  --detail-mobile-bridge: var(--card);
+  --detail-hero-scrim: var(--card);
+  --detail-hero-fg: var(--foreground);
+  --detail-hero-body: color-mix(in srgb, var(--foreground) 88%, transparent);
+  --detail-hero-muted: var(--muted-foreground);
+  --detail-hero-subtle: color-mix(
     in srgb,
-    var(--detail-mobile-bg) 52%,
-    var(--card) 48%
-  );
-  --detail-hero-scrim: var(--detail-mobile-bg);
-  --detail-hero-fg: var(--background);
-  --detail-hero-body: color-mix(in srgb, var(--background) 88%, transparent);
-  --detail-hero-muted: color-mix(in srgb, var(--background) 68%, transparent);
-  --detail-hero-subtle: color-mix(in srgb, var(--background) 54%, transparent);
-  --detail-hero-border: color-mix(in srgb, var(--background) 24%, transparent);
-  --detail-hero-dot: color-mix(in srgb, var(--background) 48%, transparent);
-  --detail-hero-chip-bg: color-mix(in srgb, var(--background) 10%, transparent);
-  --detail-hero-control-bg: color-mix(
-    in srgb,
-    var(--background) 14%,
+    var(--muted-foreground) 76%,
     transparent
   );
+  --detail-hero-border: var(--border);
+  --detail-hero-dot: var(--muted-foreground);
+  --detail-hero-chip-bg: color-mix(in srgb, var(--muted) 82%, transparent);
+  --detail-hero-control-bg: color-mix(in srgb, var(--muted) 88%, transparent);
   --detail-hero-control-hover: color-mix(
     in srgb,
-    var(--background) 22%,
-    transparent
+    var(--muted) 76%,
+    var(--foreground) 10%
   );
   --detail-hero-disabled: color-mix(
     in srgb,
-    var(--background) 42%,
+    var(--muted-foreground) 56%,
     transparent
   );
   --detail-progress-track: color-mix(
     in srgb,
-    var(--background) 22%,
+    var(--foreground) 18%,
     transparent
   );
   background-color: transparent;
@@ -571,11 +564,11 @@
 }
 
 .detail-pane-cover-backdrop-active {
-  background-color: color-mix(in srgb, var(--foreground) 92%, var(--bg) 8%);
+  background-color: var(--card);
 }
 
 .dark .detail-pane-cover-backdrop-active {
-  background-color: var(--bg);
+  background-color: var(--card);
 }
 
 .detail-pane-cover-backdrop-active .detail-mobile-hero {
@@ -662,11 +655,11 @@
 }
 
 .detail-hero-responsive[data-narrow-hero="true"] {
-  --detail-hero-fg: var(--background);
+  --detail-hero-fg: var(--foreground);
   --detail-hero-control-hover: color-mix(
     in srgb,
-    var(--background) 22%,
-    transparent
+    var(--muted) 76%,
+    var(--foreground) 10%
   );
 }
 
@@ -740,14 +733,9 @@
   background: linear-gradient(
     to bottom,
     transparent,
-    color-mix(in srgb, var(--detail-mobile-bg) 12%, transparent) 20%,
-    color-mix(in srgb, var(--detail-mobile-bg) 44%, transparent) 52%,
-    color-mix(
-        in srgb,
-        var(--detail-mobile-bg) 74%,
-        var(--detail-mobile-bridge) 26%
-      )
-      78%,
+    color-mix(in srgb, var(--detail-mobile-bg) 36%, transparent) 24%,
+    color-mix(in srgb, var(--detail-mobile-bg) 82%, transparent) 54%,
+    color-mix(in srgb, var(--detail-mobile-bg) 96%, transparent) 78%,
     var(--detail-mobile-bridge)
   );
 }
@@ -832,17 +820,21 @@
   }
 }
 
-/* Global prefers-reduced-motion: disable all animations and transitions */
+/* Global prefers-reduced-motion: disable non-essential animations, delays, and transitions */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *:not(.animate-spin),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
     /* biome-ignore lint/complexity/noImportantStyles: accessibility override for reduced motion */
     animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: accessibility override for reduced motion */
+    animation-delay: 0ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: accessibility override for reduced motion */
     animation-iteration-count: 1 !important;
     /* biome-ignore lint/complexity/noImportantStyles: accessibility override for reduced motion */
     transition-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: accessibility override for reduced motion */
+    transition-delay: 0ms !important;
   }
 }
 

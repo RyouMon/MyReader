@@ -105,6 +105,37 @@ async fn switch_library_should_update_active_id_and_persist_when_library_exists(
 }
 
 #[tokio::test]
+async fn source_and_library_commands_preserve_newer_reader_preferences_on_disk() {
+    let mut config = AppConfig {
+        libraries: vec![
+            library_fixture("lib-a", "Library A", "/path/a"),
+            library_fixture("lib-b", "Library B", "/path/b"),
+        ],
+        active_library_id: Some("lib-a".into()),
+        ..Default::default()
+    };
+    let app = TestApp::with_config(config.clone());
+    // Core may have committed desktop preferences since this state was read.
+    config.reader_ui.library_view_mode = "list".into();
+    seed_config_file(&app, &config);
+    let root = tempfile::tempdir().unwrap();
+    let source: serde_json::Value = invoke_ok(
+        &app,
+        "add_local_data_source",
+        json!({"input": {"name": "Downloads", "rootPath": root.path()}}),
+    );
+    let saved = read_persisted_config(&app).unwrap();
+    assert_eq!(saved.reader_ui.library_view_mode, "list");
+    assert_eq!(saved.data_sources[0].id, source["id"]);
+
+    let _: () = invoke_ok(&app, "switch_library", json!({"id": "lib-b"}));
+    let saved = read_persisted_config(&app).unwrap();
+    assert_eq!(saved.active_library_id.as_deref(), Some("lib-b"));
+    assert_eq!(saved.reader_ui.library_view_mode, "list");
+    assert_eq!(saved.data_sources[0].id, source["id"]);
+}
+
+#[tokio::test]
 async fn switch_library_should_return_not_found_when_library_id_is_unknown() {
     let app = TestApp::with_config(AppConfig {
         libraries: vec![library_fixture("lib-a", "Library A", "/path/a")],
@@ -137,6 +168,7 @@ async fn remove_library_should_drop_entry_and_rollover_active_id() {
         ..Default::default()
     };
     let app = TestApp::with_config(config);
+    seed_config_file(&app, &app.config_snapshot());
 
     let _: () = invoke_ok(&app, "remove_library", json!({ "id": "remove-rollover-a" }));
 
@@ -152,6 +184,34 @@ async fn remove_library_should_drop_entry_and_rollover_active_id() {
         persisted.active_library_id,
         Some("remove-rollover-b".into())
     );
+}
+
+#[tokio::test]
+async fn remove_library_should_not_rebuild_a_missing_registry_from_memory() {
+    let id = "missing-registry";
+    let app = TestApp::with_config(AppConfig {
+        libraries: vec![library_fixture(id, "Library", "/path/a")],
+        active_library_id: Some(id.into()),
+        ..Default::default()
+    });
+    seed_config_file(&app, &app.config_snapshot());
+    let dir = app.app_data_dir();
+    let container = dir.join("libraries").join(id);
+    fs::create_dir_all(&container).unwrap();
+    let book = container.join("book.epub");
+    fs::write(&book, b"original").unwrap();
+    fs::remove_file(my_reader_lib::config_path(&dir)).unwrap();
+
+    let error = invoke_err(&app, "remove_library", json!({ "id": id }));
+    assert!(
+        error.is_kind("NotFound"),
+        "unexpected error: {}",
+        error.message
+    );
+    assert!(error.message.contains("APP_CONFIG_NOT_FOUND"));
+    assert!(read_persisted_config(&app).is_none());
+    assert_eq!(app.config_snapshot().active_library_id.as_deref(), Some(id));
+    assert_eq!(fs::read(&book).unwrap(), b"original");
 }
 
 #[tokio::test]
@@ -216,6 +276,7 @@ async fn remove_library_should_clear_active_id_when_last_library_removed() {
         active_library_id: Some("remove-last".into()),
         ..Default::default()
     });
+    seed_config_file(&app, &app.config_snapshot());
 
     let _: () = invoke_ok(&app, "remove_library", json!({ "id": "remove-last" }));
 
@@ -302,13 +363,11 @@ async fn create_myreader_library_should_create_marker_and_persist_type() {
 
 #[tokio::test]
 async fn remove_library_should_be_idempotent_when_library_id_is_unknown() {
-    // `LibraryService::remove_library` uses `Vec::retain`, which is naturally idempotent:
-    // removing a non-existent id returns Ok and leaves the library list unchanged. This
-    // is intentional and pins the behavior against a future "tighten to NotFound" refactor.
     let app = TestApp::with_config(AppConfig {
         libraries: vec![library_fixture("lib-a", "Library A", "/path/a")],
         ..Default::default()
     });
+    seed_config_file(&app, &app.config_snapshot());
 
     let _: () = invoke_ok(&app, "remove_library", json!({ "id": "lib-missing" }));
 

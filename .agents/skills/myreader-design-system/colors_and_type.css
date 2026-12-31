@@ -16,15 +16,15 @@
      Hover / press states are left to the framework via
      color-mix() or filter: brightness(). Do NOT add more.
   ───────────────────────────────────────────────────────── */
-  --primary:   #b5651d;   /* warm terracotta — CTAs, links, highlights */
-  --secondary: #A87E62;   /* warm taupe — softer accent, tags, hover tints */
+  --primary:   #9e5218;   /* warm terracotta — CTAs, links, highlights */
+  --secondary: #866047;   /* warm taupe — softer accent, tags, hover tints */
 
   /* ── DATA SOURCE IDENTITY COLORS ──────────────────────────
      Provider brands stay fixed; protocol colors may shift by
      theme to preserve contrast.
   ───────────────────────────────────────────────────────── */
   --brand-onedrive: #0078d4;
-  --data-source-local: #64748b;
+  --data-source-local: #5a697e;
   --data-source-webdav: #0f766e;
 
   /* Windows caption controls retain system colors in both themes. */
@@ -44,15 +44,15 @@
      Not brand colors — typography utility only.
   ───────────────────────────────────────────────────────── */
   --ink-1:       #3b2f2f;   /* primary — body, headings */
-  --ink-2:       #7a6b5d;   /* weak emphasis — metadata, captions, labels */
+  --ink-2:       #706255;   /* weak emphasis — metadata, captions, labels */
   --ink-inverse: #faf5ef;   /* on dark/colored surfaces */
 
   /* ── SEMANTIC ─────────────────────────────────────────────
      One value each. Tints computed via color-mix() at usage.
   ───────────────────────────────────────────────────────── */
-  --success: #3A7D5A;
-  --warning: #C4922D;
-  --danger:  #b44a3a;
+  --success: #307452;
+  --warning: #8b6008;
+  --danger:  #ad4637;
 
   /* ── BORDER ───────────────────────────────────────────────
      Two levels: default separator and strong emphasis.
@@ -66,8 +66,8 @@
    ============================================================ */
 
 [data-theme="dark"] {
-  --primary:      #d4803a;   /* brightened terracotta for dark bg */
-  --secondary:    #B8895A;   /* muted gold for dark bg */
+  --primary:      #db863f;   /* brightened terracotta for dark bg */
+  --secondary:    #c09161;   /* muted gold for dark bg */
   --data-source-local: #a8b3c1;
   --data-source-webdav: #5cc8be;
 
@@ -80,7 +80,7 @@
 
   --success: #5AAD7E;
   --warning: #D4A844;
-  --danger:  #d46a5a;
+  --danger:  #e77b69;
 
   --border:        rgba(245, 239, 230, 0.12);
   --border-strong: rgba(245, 239, 230, 0.22);

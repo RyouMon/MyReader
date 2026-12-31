@@ -3,9 +3,8 @@ import type { Library } from "@my-reader/tools/types/library"
 import {
   type BookNarrationSettings,
   type CharacterImportRequest,
-  type CharacterPassage,
-  type CharacterSource,
-  type NarrationMergePlan,
+  type NarrationAutoCastRequest,
+  type NarrationDraftProgress,
   type NarrationRequest,
   type NarrationVoice,
   NarrationCastTarget as NativeCastTarget,
@@ -28,6 +27,17 @@ import { libraryRootUri, librarySidecarRootUri } from "../fs/library-paths"
 import { toNativeFilesystemPath } from "../fs/path"
 import { appConfigPath } from "./app-config"
 import { selectedLlmCredential } from "./llm"
+
+type OnProgress = NarrationDraftProgress["onProgress"]
+
+// Strip the injected sidecar path and UniFFI's trailing cancellation options.
+type SidecarArgs<T, Prefix extends string[] = [string]> = T extends [
+  ...Prefix,
+  ...infer Args,
+  { signal: AbortSignal }?,
+]
+  ? Args
+  : never
 
 function root(library: Library) {
   return toNativeFilesystemPath(librarySidecarRootUri(library))
@@ -97,7 +107,7 @@ export async function analyzeBookNarration(
   library: Library,
   requests: NarrationRequest[],
   signal?: AbortSignal,
-  onProgress?: (kind: string, delta: string) => void,
+  onProgress?: OnProgress,
 ) {
   if (!requests.length) return
   await getBookNarration(library, requests[0]!.bookId)
@@ -124,49 +134,37 @@ export async function analyzeBookNarration(
 
 export function getBookReadingPlan(
   library: Library,
-  bookId: number,
-  contentVersion: string,
-  defaultVoice: NarrationVoice,
+  ...args: SidecarArgs<
+    Parameters<typeof narrationReadingPlan>,
+    [string, string]
+  >
 ) {
-  return narrationReadingPlan(
-    root(library),
-    appConfigPath,
-    bookId,
-    contentVersion,
-    defaultVoice,
-  )
+  return narrationReadingPlan(root(library), appConfigPath, ...args)
 }
 
 export function clearBookReadingPlan(
   library: Library,
-  bookId: number,
-  contentVersion: string,
-  ids: string[],
+  ...args: SidecarArgs<Parameters<typeof narrationClearReadingPlan>>
 ) {
-  return narrationClearReadingPlan(root(library), bookId, contentVersion, ids)
+  return narrationClearReadingPlan(root(library), ...args)
 }
 
 export async function reassignBookReadingPlanEntry(
   library: Library,
-  bookId: number,
-  contentVersion: string,
-  entryId: string,
-  characterId: string,
+  ...args: SidecarArgs<Parameters<typeof narrationReassignReadingPlanEntry>>
 ) {
-  await getBookNarration(library, bookId)
-  return narrationReassignReadingPlanEntry(
-    root(library),
-    bookId,
-    contentVersion,
-    entryId,
-    characterId,
-  )
+  await getBookNarration(library, args[0])
+  return narrationReassignReadingPlanEntry(root(library), ...args)
 }
 
 export type CharacterDraftInput =
-  | { kind: "encyclopedia"; source: CharacterSource }
-  | { kind: "book"; passages: CharacterPassage[] }
-  | { kind: "prompt"; prompt: string }
+  | ({ kind: "encyclopedia" } & ConstructorParameters<
+      typeof NativeDraftInput.Encyclopedia
+    >[0])
+  | ({ kind: "book" } & ConstructorParameters<typeof NativeDraftInput.Book>[0])
+  | ({ kind: "prompt" } & ConstructorParameters<
+      typeof NativeDraftInput.Prompt
+    >[0])
 
 export async function searchBookCharacterSources(
   library: Library,
@@ -182,7 +180,7 @@ export async function draftBookCharacters(
   library: Library,
   book: CharacterImportRequest,
   input: CharacterDraftInput,
-  onProgress: (kind: string, delta: string) => void,
+  onProgress: OnProgress,
   signal: AbortSignal,
 ) {
   await getBookNarration(library, book.bookId)
@@ -208,12 +206,10 @@ export async function draftBookCharacters(
 
 export async function autoCastBookCharacters(
   library: Library,
-  request: {
-    bookId: number
-    language: string
+  request: Omit<NarrationAutoCastRequest, "targets"> & {
     targets: CastTarget<NarrationVoice>[]
   },
-  onProgress: (kind: string, delta: string) => void,
+  onProgress: OnProgress,
   signal: AbortSignal,
 ) {
   await getBookNarration(library, request.bookId)
@@ -232,11 +228,7 @@ export async function autoCastBookCharacters(
   return narrationAutoCastCharacters(
     root(library),
     appConfigPath,
-    {
-      bookId: request.bookId,
-      language: request.language,
-      targets: nativeTargets,
-    },
+    { ...request, targets: nativeTargets },
     credential,
     { onProgress },
     { signal },
@@ -260,11 +252,10 @@ export async function previewBookNarrationMerge(
 
 export async function mergeBookNarration(
   library: Library,
-  bookId: number,
-  plan: NarrationMergePlan,
+  ...args: SidecarArgs<Parameters<typeof narrationMergeSettings>>
 ) {
-  await getBookNarration(library, bookId)
-  return narrationMergeSettings(root(library), bookId, plan)
+  await getBookNarration(library, args[0])
+  return narrationMergeSettings(root(library), ...args)
 }
 
 function assertActive(signal: AbortSignal) {

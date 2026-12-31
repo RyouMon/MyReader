@@ -42,6 +42,43 @@ impl StorageService {
         }))
     }
 
+    pub async fn read(config: &LibraryStorageConfig, path: &str) -> Result<Vec<u8>, CoreError> {
+        let path = storage::normalize_remote_path(path)?;
+        Ok(Self::operator(config)?.read(&path).await?.to_vec())
+    }
+
+    pub async fn write(
+        config: &LibraryStorageConfig,
+        path: &str,
+        bytes: Vec<u8>,
+    ) -> Result<(), CoreError> {
+        let path = storage::normalize_remote_path(path)?;
+        Self::operator(config)?.write(&path, bytes).await?;
+        Ok(())
+    }
+
+    pub async fn delete(config: &LibraryStorageConfig, path: &str) -> Result<(), CoreError> {
+        let path = storage::normalize_remote_path(path)?;
+        Self::operator(config)?.delete(&path).await?;
+        Ok(())
+    }
+
+    pub async fn list(
+        config: &LibraryStorageConfig,
+        prefix: &str,
+    ) -> Result<Vec<String>, CoreError> {
+        let mut path = storage::normalize_remote_path(prefix)?;
+        if !path.is_empty() && prefix.ends_with('/') {
+            path.push('/');
+        }
+        Ok(Self::operator(config)?
+            .list(&path)
+            .await?
+            .into_iter()
+            .map(|entry| entry.path().to_owned())
+            .collect())
+    }
+
     pub async fn download_request(
         config: &LibraryStorageConfig,
         path: &str,

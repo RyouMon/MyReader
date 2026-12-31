@@ -1,197 +1,87 @@
-use std::path::Path;
-
-use my_reader_core::api::library::LibraryService;
-
-use crate::{
-    types::{
-        required_i64, AppConfig, Library, LibraryResult, LocalLibraryRequest,
-        ManagedLocalLibraryRequest, RemoteCredential, RemoteLibraryRequest,
-    },
-    CoreFfiError,
+use crate::types::{
+    AppConfig, LibraryResult, LocalLibraryRequest, ManagedLocalLibraryRequest, RemoteCredential,
+    RemoteLibraryRequest,
 };
+use crate::CoreFfiError;
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_replace(
-    config_path: String,
-    library: Library,
-) -> Result<AppConfig, CoreFfiError> {
-    Ok(
-        LibraryService::replace(Path::new(&config_path), library.try_into()?)
-            .map_err(CoreFfiError::from_core)?
-            .into(),
-    )
+use my_reader_core::models;
+
+impl TryFrom<(models::AppConfig, models::Library)> for LibraryResult {
+    type Error = CoreFfiError;
+    fn try_from(
+        (config, library): (models::AppConfig, models::Library),
+    ) -> Result<Self, Self::Error> {
+        Ok(Self {
+            config: config.try_into()?,
+            library: library.try_into()?,
+        })
+    }
 }
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_create_managed_local_myreader(
-    config_path: String,
-    request: ManagedLocalLibraryRequest,
-    recorded_at_ms: f64,
-) -> Result<LibraryResult, CoreFfiError> {
-    let (config, library) = LibraryService::create_managed_local_myreader(
-        Path::new(&config_path),
-        request.into(),
-        required_i64(recorded_at_ms, "recordedAtMs")?,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
+my_reader_bindings::shared_api!(mobile registration, refresh);
+
+my_reader_bindings::mobile_service! {
+    "services/library.rs";
+    my_reader_core::api::library::LibraryService;
+    library_remove = remove(path => config_path, id => library_id);
+    library_switch = switch(path => config_path, id => library_id);
+    returns LibraryResult;
+    library_create_managed_local_myreader = create_managed_local_myreader;
 }
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_create_local_myreader(
-    config_path: String,
-    request: LocalLibraryRequest,
-    recorded_at_ms: f64,
-) -> Result<LibraryResult, CoreFfiError> {
-    let (config, library) = LibraryService::create_local_myreader(
-        Path::new(&config_path),
-        request.try_into()?,
-        required_i64(recorded_at_ms, "recordedAtMs")?,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{catalog_list_library_books, catalog_refresh_book_count};
+    use crate::reading::reading_list_favorite_book_ids;
+    use my_reader_core::api::catalog::CatalogContext;
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_open_local_myreader(
-    config_path: String,
-    request: LocalLibraryRequest,
-    recorded_at_ms: f64,
-) -> Result<LibraryResult, CoreFfiError> {
-    let (config, library) = LibraryService::open_local_myreader(
-        Path::new(&config_path),
-        request.try_into()?,
-        required_i64(recorded_at_ms, "recordedAtMs")?,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_create_remote_myreader(
-    config_path: String,
-    request: RemoteLibraryRequest,
-    credential: RemoteCredential,
-    recorded_at_ms: f64,
-) -> Result<LibraryResult, CoreFfiError> {
-    let credential = credential.try_into()?;
-    let (config, library) = LibraryService::create_remote_myreader(
-        Path::new(&config_path),
-        request.into(),
-        &credential,
-        required_i64(recorded_at_ms, "recordedAtMs")?,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_open_remote_myreader(
-    config_path: String,
-    request: RemoteLibraryRequest,
-    credential: RemoteCredential,
-    recorded_at_ms: f64,
-) -> Result<LibraryResult, CoreFfiError> {
-    let credential = credential.try_into()?;
-    let (config, library) = LibraryService::open_remote_myreader(
-        Path::new(&config_path),
-        request.into(),
-        &credential,
-        required_i64(recorded_at_ms, "recordedAtMs")?,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_remove(
-    config_path: String,
-    library_id: String,
-) -> Result<AppConfig, CoreFfiError> {
-    Ok(LibraryService::remove(Path::new(&config_path), &library_id)
-        .map_err(CoreFfiError::from_core)?
-        .into())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_switch(
-    config_path: String,
-    library_id: String,
-) -> Result<AppConfig, CoreFfiError> {
-    Ok(LibraryService::switch(Path::new(&config_path), &library_id)
-        .map_err(CoreFfiError::from_core)?
-        .into())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_add_local(
-    config_path: String,
-    request: LocalLibraryRequest,
-) -> Result<LibraryResult, CoreFfiError> {
-    let (config, library) = LibraryService::add_local(Path::new(&config_path), request.try_into()?)
+    #[tokio::test]
+    async fn library_remove_closes_the_current_sandbox_and_rejects_late_reads() {
+        let documents = tempfile::tempdir().unwrap();
+        let config_path = documents.path().join("config.json").display().to_string();
+        let libraries = documents.path().join("libraries");
+        let result = library_create_managed_local_myreader(
+            config_path.clone(),
+            ManagedLocalLibraryRequest {
+                libraries_root_path: libraries.display().to_string(),
+                libraries_root_uri: Some("file:///previous-sandbox/Documents/libraries".into()),
+                name: "Travel".into(),
+                added_at: Some(1.0),
+            },
+            100.0,
+        )
         .await
-        .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
-}
+        .unwrap();
+        let container = libraries.join(&result.library.id);
+        let root = container.display().to_string();
+        let context = CatalogContext {
+            config_path: config_path.clone(),
+            library_id: result.library.id.clone(),
+            content_root_path: root.clone(),
+            sidecar_root_path: root.clone(),
+        };
+        assert_eq!(
+            catalog_refresh_book_count(context.clone()).await.unwrap(),
+            0.0
+        );
+        reading_list_favorite_book_ids(root.clone()).await.unwrap();
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_add_remote(
-    config_path: String,
-    request: RemoteLibraryRequest,
-    credential: RemoteCredential,
-) -> Result<LibraryResult, CoreFfiError> {
-    let credential = credential.try_into()?;
-    let (config, library) =
-        LibraryService::add_remote(Path::new(&config_path), request.into(), &credential)
+        let config = library_remove(config_path, result.library.id)
             .await
-            .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
-}
+            .unwrap();
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn library_refresh_remote(
-    config_path: String,
-    library_id: String,
-    local_root_path: String,
-    credential: RemoteCredential,
-) -> Result<LibraryResult, CoreFfiError> {
-    let credential = credential.try_into()?;
-    let (config, library) = LibraryService::refresh_remote(
-        Path::new(&config_path),
-        &library_id,
-        Path::new(&local_root_path),
-        &credential,
-    )
-    .await
-    .map_err(CoreFfiError::from_core)?;
-    Ok(LibraryResult {
-        config: config.into(),
-        library: library.into(),
-    })
+        assert!(config.libraries.is_empty());
+        assert!(config.active_library_id.is_none());
+        assert!(!container.exists());
+        assert!(matches!(
+            catalog_list_library_books(context).await,
+            Err(CoreFfiError::LibraryNotFound(_))
+        ));
+        assert!(matches!(
+            reading_list_favorite_book_ids(root).await,
+            Err(CoreFfiError::NotFound(_))
+        ));
+        assert!(!container.exists());
+    }
 }

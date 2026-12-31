@@ -73,12 +73,13 @@ internal fun preferencesRecordToEpub(prefs: PreferencesRecord): ReadiumEpubPrefe
 }
 
 internal fun preferencesRecordToPdf(prefs: PreferencesRecord): ReadiumPdfPreferences {
+  val isVerticalScroll = prefs.scroll == true
   return ReadiumPdfPreferences(
-    fit = Fit.WIDTH,
+    fit = if (isVerticalScroll) Fit.WIDTH else Fit.CONTAIN,
     pageSpacing = null,
     readingProgression = prefs.readingProgression?.let { parseReadingProgression(it) },
-    scroll = prefs.scroll ?: false,
-    scrollAxis = if (prefs.scroll == true) Axis.VERTICAL else Axis.HORIZONTAL
+    scroll = isVerticalScroll,
+    scrollAxis = if (isVerticalScroll) Axis.VERTICAL else Axis.HORIZONTAL
   )
 }
 

@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { BookCharacterDto } from "@/lib/tauri-specta"
+import type { BookCharacterDto } from "@/lib/tauri-api"
 import type { NarrationSubview } from "./BookNarrationSettings"
 
 function SpeakerBadge({

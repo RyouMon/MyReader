@@ -69,6 +69,7 @@ import {
   BackHandler,
   Platform,
   StyleSheet,
+  useWindowDimensions,
 } from "react-native"
 import { FadeIn, FadeOut } from "react-native-reanimated"
 import {
@@ -100,6 +101,7 @@ import {
 import {
   ChromeState,
   chromeReducer,
+  isSheet,
 } from "@/src/features/reader/components/reader/chrome/chrome-state"
 import { readerChromeEdgeInset } from "@/src/features/reader/components/reader/chrome/readerChromeConstants"
 import { type ReaderSettingsSheetRef } from "@/src/features/reader/components/reader/chrome/ReaderSettingsSheet"
@@ -124,6 +126,7 @@ import type {
   ReaderState,
   ReaderTocItem,
 } from "@/src/features/reader/components/reader/types"
+import type { ReadingProgression } from "@/src/store/app-store.types"
 import { useReaderAnnotations } from "@/src/features/reader/hooks/use-reader-annotations"
 import { useReaderBookmarks } from "@/src/features/reader/hooks/use-reader-bookmarks"
 import { useReaderSearch } from "@/src/features/reader/hooks/use-reader-search"
@@ -170,6 +173,106 @@ function isIpadPlatform() {
   )
 }
 
+function resolveReaderSurfaceGeometry(opts: {
+  insets: ReturnType<typeof useSafeAreaInsets>
+  windowWidth: number
+  windowHeight: number
+  isReflowSurface: boolean
+  columnCount: string
+  fontSize: number
+  paddingX: number
+  navigationMode: "horizontal" | "vertical" | undefined
+}) {
+  const isPad = isIpadPlatform()
+  const compactVertical = opts.windowHeight < 480
+  const compactEdgeBase = compactVertical ? 12 : undefined
+  const compactHorizontalBase = compactVertical ? 16 : undefined
+  return {
+    readerContentTopPadding: readerContentTopInset(
+      opts.insets.top,
+      Platform.OS,
+      isPad,
+      compactVertical,
+    ),
+    readerContentBottomPadding: readerContentBottomInset(
+      opts.insets.bottom,
+      Platform.OS,
+      isPad,
+      compactVertical,
+    ),
+    readerChromeBottomInset: readerChromeEdgeInset(
+      opts.insets.bottom,
+      compactEdgeBase,
+    ),
+    readerChromeTopInset: readerChromeEdgeInset(
+      opts.insets.top,
+      compactEdgeBase,
+    ),
+    readerChromeLeftInset: readerChromeEdgeInset(
+      opts.insets.left,
+      compactHorizontalBase,
+    ),
+    readerChromeRightInset: readerChromeEdgeInset(
+      opts.insets.right,
+      compactHorizontalBase,
+    ),
+    reflowNavigationMode: opts.navigationMode ?? "horizontal",
+    reflowMeasureConstraint:
+      opts.isReflowSurface && opts.columnCount === "1" && opts.windowWidth > 768
+        ? {
+            maxWidth: Math.round(opts.fontSize * 38 + opts.paddingX * 2),
+            width: "100%" as const,
+            alignSelf: "center" as const,
+          }
+        : null,
+  }
+}
+
+function formatTtsErrorMessage(
+  error: string,
+  t: (
+    key:
+      | "reader.tts.errors.noReadableContent"
+      | "reader.tts.errors.noVoices"
+      | "reader.tts.errors.unknown"
+      | "reader.tts.errors.providerUnavailable",
+  ) => string,
+): string {
+  const presentation = classifyReaderTtsError(error)
+  if (presentation.kind === "detail") return error
+  const keyMap = {
+    noReadableContent: "reader.tts.errors.noReadableContent",
+    noVoices: "reader.tts.errors.noVoices",
+    unknown: "reader.tts.errors.unknown",
+    providerUnavailable: "reader.tts.errors.providerUnavailable",
+  } as const
+  return appendErrorDetail(t(keyMap[presentation.kind]), error)
+}
+
+function buildNarrationStatus(
+  entries: NarrationPlanEntry[] | undefined,
+  analyzingInput: boolean | undefined,
+  ttsState: ReturnType<typeof useReaderTtsSession>["state"],
+) {
+  const list = entries ?? []
+  const analyzing = Boolean(analyzingInput)
+  if (!analyzing && list.length === 0) return undefined
+  const active = ttsState?.state === "playing" || ttsState?.state === "paused"
+  const idx =
+    active && ttsState?.locator
+      ? narrationPlanIndex(list, ttsState.locator)
+      : -1
+  const entry = idx >= 0 ? list[idx] : undefined
+  return {
+    analyzing,
+    speakerId: entry?.characterId,
+    speakerName: entry?.characterName,
+    speakerColor: entry
+      ? narrationCharacterColor(entry.characterId)
+      : undefined,
+  }
+}
+
 type ReaderRuntime = {
   publicationKey: string
   publicationId: string | null
@@ -178,6 +281,7 @@ type ReaderRuntime = {
   positions: Locator[]
   toc: ReaderTocItem[]
   publicationLayout: string | null
+  readingProgression: ReadingProgression
   capabilities: ReaderCapabilities
 }
 
@@ -196,6 +300,7 @@ function emptyReaderRuntime(publicationKey: string): ReaderRuntime {
     positions: [],
     toc: [],
     publicationLayout: null,
+    readingProgression: "ltr",
     capabilities: {
       canSelectText: false,
       canDecorate: false,
@@ -225,6 +330,7 @@ export default function ReaderScreen() {
   const activeLibraryId = useAppStore((s) => s.activeLibraryId)
   const publicationKey = bookLoadRequestKey(activeLibraryId, id, formatParam)
   const { palette, colorScheme } = useTheme()
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const insets = reserveReaderInsets(
     useSafeAreaInsets(),
     initialWindowMetrics?.insets,
@@ -242,6 +348,7 @@ export default function ReaderScreen() {
     publicationLanguages,
     positions,
     toc,
+    readingProgression: reflowReadingProgression,
     capabilities: readerCapabilities,
   } = activeReaderRuntime
   const {
@@ -300,30 +407,9 @@ export default function ReaderScreen() {
   )
   const showTtsError = useCallback(
     (error: string) => {
-      const presentation = classifyReaderTtsError(error)
-      let message: string
-      switch (presentation.kind) {
-        case "noReadableContent":
-          message = t("reader.tts.errors.noReadableContent")
-          break
-        case "noVoices":
-          message = t("reader.tts.errors.noVoices")
-          break
-        case "unknown":
-          message = t("reader.tts.errors.unknown")
-          break
-        case "providerUnavailable":
-          message = t("reader.tts.errors.providerUnavailable")
-          break
-        case "detail":
-          message = error
-          break
-      }
       showErrorAlert(
         t("reader.tts.states.error"),
-        presentation.kind === "detail"
-          ? message
-          : appendErrorDetail(message, error),
+        formatTtsErrorMessage(error, t),
         [{ text: t("common.gotIt") }],
       )
     },
@@ -558,6 +644,17 @@ export default function ReaderScreen() {
     [publicationKey],
   )
 
+  const handleReadingProgressionReady = useCallback(
+    (progression: ReadingProgression) => {
+      setReaderRuntime((current) =>
+        updateReaderRuntime(current, publicationKey, {
+          readingProgression: progression,
+        }),
+      )
+    },
+    [publicationKey],
+  )
+
   const handleCapabilitiesReady = useCallback(
     (capabilities: ReaderCapabilities) => {
       setReaderRuntime((current) =>
@@ -674,25 +771,15 @@ export default function ReaderScreen() {
     jumpToReadingPlanSource,
   )
 
-  const ttsNarrationStatus = useMemo(() => {
-    const entries = readingPlan.entries ?? []
-    const analyzing = Boolean(readingPlan.analyzing)
-    if (!analyzing && entries.length === 0) return undefined
-    const active = ttsState?.state === "playing" || ttsState?.state === "paused"
-    const idx =
-      active && ttsState?.locator
-        ? narrationPlanIndex(entries, ttsState.locator)
-        : -1
-    const entry = idx >= 0 ? entries[idx] : undefined
-    return {
-      analyzing,
-      speakerId: entry?.characterId,
-      speakerName: entry?.characterName,
-      speakerColor: entry
-        ? narrationCharacterColor(entry.characterId)
-        : undefined,
-    }
-  }, [readingPlan.analyzing, readingPlan.entries, ttsState])
+  const ttsNarrationStatus = useMemo(
+    () =>
+      buildNarrationStatus(
+        readingPlan.entries,
+        readingPlan.analyzing,
+        ttsState,
+      ),
+    [readingPlan.analyzing, readingPlan.entries, ttsState],
+  )
 
   const handleTocSelect = useCallback(
     (item: ReaderTocItem) => {
@@ -1161,7 +1248,11 @@ export default function ReaderScreen() {
     setTtsPlayerExpanded(true)
   }, [])
   const handleOpenTtsSettings = useCallback(() => {
+    dispatch({ type: "ttsSettingsPillTap" })
     ttsSettingsSheetRef.current?.present()
+  }, [])
+  const handleTtsSettingsDismiss = useCallback(() => {
+    dispatch({ type: "ttsSettingsDismiss" })
   }, [])
   const handleOpenReaderMore = useCallback(() => {
     dispatch({ type: "moreButtonTap" })
@@ -1398,13 +1489,27 @@ export default function ReaderScreen() {
     hasTtsState: Boolean(ttsState),
     toc,
   })
-  const readerContentBottomPadding = readerContentBottomInset(
-    insets.bottom,
-    Platform.OS,
-    isIpadPlatform(),
-  )
-  const readerChromeBottomInset = readerChromeEdgeInset(insets.bottom)
-  const readerChromeTopInset = readerChromeEdgeInset(insets.top)
+  const anySheetOpen = isSheet(chromeState) || annotationEditorState !== null
+  const topChromeVisible = chromeState >= ChromeState.Chrome && !anySheetOpen
+  const {
+    readerContentTopPadding,
+    readerContentBottomPadding,
+    readerChromeBottomInset,
+    readerChromeTopInset,
+    readerChromeLeftInset,
+    readerChromeRightInset,
+    reflowNavigationMode,
+    reflowMeasureConstraint,
+  } = resolveReaderSurfaceGeometry({
+    insets,
+    windowWidth,
+    windowHeight,
+    isReflowSurface,
+    columnCount: reflowSettings.columnCount,
+    fontSize: reflowSettings.fontSize,
+    paddingX: reflowSettings.paddingX,
+    navigationMode: reflowSettings.navigationMode,
+  })
 
   return (
     <View style={styles.readerRouteFrame}>
@@ -1428,14 +1533,11 @@ export default function ReaderScreen() {
                   loadState={loadState}
                   reflowStyle={[
                     {
-                      paddingTop: readerContentTopInset(
-                        insets.top,
-                        Platform.OS,
-                        isIpadPlatform(),
-                      ),
+                      paddingTop: readerContentTopPadding,
                       paddingBottom: readerContentBottomPadding,
                       flex: 1,
                     },
+                    reflowMeasureConstraint,
                     themeBgStyle,
                   ]}
                   fixedStyle={{
@@ -1450,6 +1552,7 @@ export default function ReaderScreen() {
                       handlePublicationLanguagesReady,
                     onPublicationReady: handlePublicationReady,
                     onPublicationLayoutReady: handlePublicationLayoutReady,
+                    onReadingProgressionReady: handleReadingProgressionReady,
                     onCapabilitiesReady: handleCapabilitiesReady,
                     onTocReady: handleTocReady,
                     onUserLocationChange: handleUserLocationChange,
@@ -1463,6 +1566,7 @@ export default function ReaderScreen() {
                     paddingX: reflowSettings.paddingX,
                     textAlign: reflowSettings.textAlign,
                     columnCount: reflowSettings.columnCount,
+                    navigationMode: reflowNavigationMode,
                     language: readerLanguage,
                     decorations: readerDecorations,
                     selectionMenu: selectionMenu,
@@ -1511,14 +1615,14 @@ export default function ReaderScreen() {
             {/* State 2+: Close button (top-right circle) */}
             <ReaderCloseButton
               insetsTop={readerChromeTopInset}
-              visible={chromeState >= ChromeState.Chrome}
+              visible={topChromeVisible}
               palette={chromePalette}
               onPress={handleRequestClose}
             />
 
             <ReaderNavigationButtons
               history={history}
-              chromeVisible={chromeState >= ChromeState.Chrome}
+              chromeVisible={topChromeVisible}
               insetsTop={readerChromeTopInset}
               title={showChapterLabel ? chapterLabelTitle : undefined}
               palette={chromePalette}
@@ -1552,6 +1656,7 @@ export default function ReaderScreen() {
             {/* State 3: Expanded action pills */}
             <ReaderActionsExpanded
               onShare={() => {
+                dispatch({ type: "sharePillTap" })
                 const reader = isFixedSurface
                   ? fixedReaderRef.current
                   : reflowReaderRef.current
@@ -1562,7 +1667,9 @@ export default function ReaderScreen() {
               currentPositionIndex={currentPage ?? 0}
               positionCount={totalPages ?? 1}
               readingProgression={
-                isFixedSurface ? fixedSettings.readingProgression : "ltr"
+                isFixedSurface
+                  ? fixedSettings.readingProgression
+                  : reflowReadingProgression
               }
               palette={chromePalette}
               showSearchAction={searchAvailable}
@@ -1579,6 +1686,8 @@ export default function ReaderScreen() {
 
             <ReaderTtsControls
               bottomInset={readerChromeBottomInset}
+              leftInset={readerChromeLeftInset}
+              rightInset={readerChromeRightInset}
               visible={ttsPlayerVisible}
               expanded={ttsControlsExpanded}
               state={ttsState}
@@ -1682,6 +1791,7 @@ export default function ReaderScreen() {
               language={readerLanguage}
               palette={chromePalette}
               onConfigChange={handleTtsConfigChange}
+              onDismiss={handleTtsSettingsDismiss}
               book={narrationBook}
               currentHref={currentLocator?.href}
               readingPlan={readingPlan}

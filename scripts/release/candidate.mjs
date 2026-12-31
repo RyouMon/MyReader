@@ -2,7 +2,6 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { lstatSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { server } from "../gitea.mjs"
 
 export const evidenceFile = "release-evidence.json"
 
@@ -22,7 +21,7 @@ export function candidateIdentity(pr, repository, tree) {
   const commit = pr.head.sha
   for (const hash of [commit, tree]) assert.match(hash, /^[a-f0-9]{40}$/)
   return {
-    schema: 1,
+    schema: 2,
     repository,
     pr: pr.number,
     commit,
@@ -45,7 +44,6 @@ export function releaseFiles(version) {
     ],
     checksum: apk + ".sha256",
     ipa: `MyReader-${version}-ios.ipa`,
-    simulator: "MyReader-iOS-simulator.tar.gz",
   }
 }
 
@@ -59,10 +57,8 @@ export function digest(file) {
 
 export function manifestFor(directory, identity, windowsRun) {
   assert.ok(Number.isSafeInteger(windowsRun) && windowsRun > 0)
-  const { installers, checksum, ipa, simulator } = releaseFiles(
-    identity.version,
-  )
-  const names = [...installers, checksum, ipa, simulator]
+  const { installers, checksum, ipa } = releaseFiles(identity.version)
+  const names = [...installers, checksum, ipa]
   assert.deepEqual(
     readdirSync(directory)
       .filter((name) => name !== evidenceFile)
@@ -85,11 +81,7 @@ export function manifestFor(directory, identity, windowsRun) {
     ...identity,
     windowsRun,
     assets,
-    privateAssets: hashes([ipa, simulator]),
-    e2e: {
-      policy: "advisory",
-      report: `${server}/${identity.repository}/pulls/${identity.pr}`,
-    },
+    privateAssets: hashes([ipa]),
   }
 }
 

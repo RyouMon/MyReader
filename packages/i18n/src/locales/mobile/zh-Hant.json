@@ -12,41 +12,6 @@
     "library": "書庫",
     "settings": "設定"
   },
-  "home": {
-    "title": "主頁",
-    "continueReading": "繼續閱讀",
-    "noCover": "無封面",
-    "currentLibrary": "當前書庫：{{name}} · 共 {{count}} 本",
-    "viewBooks": "檢視書籍",
-    "reading": "讀取中",
-    "recentReading": "最近閱讀",
-    "recentAdded": "最近新增",
-    "bookCount": "{{count}} 本",
-    "readingStats": {
-      "title": "閱讀統計",
-      "streak": "連續閱讀",
-      "totalDuration": "累計時長",
-      "completed": "已讀完",
-      "dayUnit": "天",
-      "hourUnit": "小時",
-      "bookUnit": "本",
-      "year": "{{year}}年",
-      "previousYear": "上一年",
-      "nextYear": "下一年",
-      "noRecord": "無記錄",
-      "readingMinutes": "閱讀 {{count}} 分鐘",
-      "weekdays": {
-        "mon": "一",
-        "wed": "三",
-        "fri": "五"
-      }
-    },
-    "noReadingHistory": {
-      "title": "還沒有閱讀記錄",
-      "detail": "從書庫選一本書開始閱讀。",
-      "action": "開啟書庫"
-    }
-  },
   "library": {
     "allLibraries": "所有書庫",
     "importingBook": "匯入中…",
@@ -194,13 +159,13 @@
       "automaticVoice": "自動選擇",
       "playbackSection": "播放",
       "speed": "語速",
-      "pitch": "音調",
-      "pitchProviderHint": "音調由系統語音處理；首批網路引擎暫不支援音調調整。",
+      "pitch": "音高",
+      "pitchProviderHint": "音高由系統語音處理；首批網路引擎暫不支援音高調整。",
       "providersSection": "TTS 供應商",
       "providerTypeSection": "選擇供應商型別",
       "providerSection": "供應商配置",
       "providerKinds": {
-        "openAiCompatible": "OpenAI-compatible"
+        "openAiCompatible": "OpenAI 相容"
       },
       "addOpenAi": "新增 OpenAI 相容服務",
       "openAiProviderTypeDetail": "相容 OpenAI /v1/audio/speech 介面",
@@ -213,7 +178,7 @@
       "model": "模型",
       "voices": "聲音 ID",
       "voicesPlaceholder": "每行填寫一個供應商支援的聲音 ID",
-      "voicesDetail": "OpenAI-compatible 沒有統一的聲音發現介面；MyReader 不預設聲音名，請按供應商文件填寫。",
+      "voicesDetail": "OpenAI 相容介面 沒有統一的聲音發現介面；MyReader 不預設聲音名，請按供應商文件填寫。",
       "credential": "訪問憑據",
       "openAiCredentialPlaceholder": "OpenAI API Key",
       "credentialPlaceholder": "Bearer token（可選）",
@@ -358,7 +323,7 @@
       "notePlaceholder": "寫下你的想法（可選）",
       "editNoteHint": "輕點即可編輯筆記",
       "deleteTitle": "刪除高亮？",
-      "deleteMessage": "高亮及其筆記將從本機移除。",
+      "deleteMessage": "這條標註及其筆記將被刪除，並在同步後從已連接的裝置移除。",
       "colors": {
         "yellow": "琥珀色",
         "orange": "陶土色",
@@ -430,12 +395,12 @@
     "themeSepia": "護眼米黃",
     "themeGreen": "護眼綠色",
     "themeOcean": "深海",
-    "themeContrast1": "高對比 1",
+    "themeContrast1": "高對比度 1",
     "themeNight": "夜間",
-    "themeContrast2": "高對比 2",
+    "themeContrast2": "高對比度 2",
     "themes": {
-      "contrast1": "高對比 1",
-      "contrast2": "高對比 2"
+      "contrast1": "高對比度 1",
+      "contrast2": "高對比度 2"
     },
     "layoutScroll": "滾動",
     "layoutPaginate": "左右翻頁",
@@ -451,13 +416,11 @@
       "lxgwWenkai": "霞鶩文楷",
       "oldStyle": "舊式襯線",
       "modern": "現代襯線",
-      "humanist": "人文無襯線",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "IA Writer"
+      "humanist": "人文無襯線"
     },
     "moreActions": "更多操作",
-    "closeReader": "關閉閱讀器"
+    "closeReader": "關閉閱讀器",
+    "column2": "始終雙欄"
   },
   "bookDetail": {
     "title": "書籍詳情",
@@ -473,7 +436,6 @@
     "bookTitle": "書名",
     "titleSort": "排序書名",
     "authors": "作者",
-    "authorSort": "排序作者",
     "pubDate": "出版日期",
     "language": "語言",
     "publisher": "出版商",
@@ -523,7 +485,7 @@
     "shareFailed": "分享失敗"
   },
   "bookRow": {
-    "finished": "已讀"
+    "finished": "已讀完"
   },
   "addLibrary": {
     "addedPrompt": {
@@ -776,7 +738,7 @@
     "defaultFormat": "預設閱讀格式：{{format}}",
     "deleteDownload": "刪除下載檔案",
     "share": "分享",
-    "editMetadata": "修改書名與作者",
+    "editMetadata": "修改圖書資訊",
     "deleteBook": "刪除圖書",
     "deleteConfirmTitle": "刪除圖書",
     "deleteConfirmDetail": "確認從書庫中刪除《{{title}}》及其圖書檔案？",
@@ -971,12 +933,12 @@
       "addFailed": "新增失敗",
       "updateFailed": "儲存失敗",
       "connectionFailed": "連線測試失敗",
-      "clientIdLabel": "Google OAuth Client ID",
-      "clientIdPlaceholder": "Use the client ID registered for this app",
-      "appKeyLabel": "Dropbox App Key",
-      "appKeyPlaceholder": "Paste the Dropbox App Key",
-      "appKeyRequired": "Enter the Dropbox App Key.",
-      "openDropboxConsole": "Dropbox App Console",
+      "clientIdLabel": "Google OAuth 用戶端 ID",
+      "clientIdPlaceholder": "填寫為此應用程式註冊的用戶端 ID",
+      "appKeyLabel": "Dropbox 應用程式金鑰（App Key）",
+      "appKeyPlaceholder": "貼上 Dropbox 應用程式金鑰",
+      "appKeyRequired": "請輸入 Dropbox 應用程式金鑰。",
+      "openDropboxConsole": "開啟 Dropbox 開發者主控台",
       "rootPathLabel": "根路徑（選填）",
       "nameLabel": "名稱",
       "endpointLabel": "服務地址",
@@ -991,7 +953,7 @@
       "regionRequired": "請輸入 S3 區域。",
       "accessKeyRequired": "請輸入存取金鑰 ID。",
       "secretKeyRequired": "請輸入私密存取金鑰。",
-      "appKeyHint": "Create a Dropbox app and paste its App Key here. The redirect URI is configured by the app."
+      "appKeyHint": "請在 Dropbox 建立應用程式並在此貼上其 App Key，重新導向 URI 已由應用程式設定。"
     },
     "browser": {
       "title": "選擇 {{provider}} 書庫",

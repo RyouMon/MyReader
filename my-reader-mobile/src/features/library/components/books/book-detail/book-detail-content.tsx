@@ -69,6 +69,7 @@ const BOOK_DETAIL_MAX_CONTENT_WIDTH = 1120
 function LoadingBookDetail({
   bookId,
   colors,
+  contentTopInset,
   contentWidth,
   fontScale,
   heroMode,
@@ -76,6 +77,7 @@ function LoadingBookDetail({
 }: {
   bookId: string
   colors: DetailColors
+  contentTopInset: number
   contentWidth: number
   fontScale: number
   heroMode: ReturnType<typeof resolveBookDetailHeroMode>
@@ -92,12 +94,17 @@ function LoadingBookDetail({
       ? resolveNarrowBookDetailCoverHeight(contentWidth, fontScale)
       : loadingCoverWidth * 1.5,
   )
+  const topInset =
+    contentTopInset > 0 ? contentTopInset : heroMode === "wide" ? 56 : 0
   return (
     <View
       className={
         heroMode === "wide" ? "flex-1 items-start px-4" : "flex-1 items-center"
       }
-      style={{ backgroundColor: colors.background }}
+      style={{
+        backgroundColor: colors.background,
+        paddingTop: topInset,
+      }}
     >
       {loadingCoverUri ? (
         <ExpoImage
@@ -313,6 +320,7 @@ export function BookDetailContent({
       <LoadingBookDetail
         bookId={bookId}
         colors={colors}
+        contentTopInset={contentTopInset}
         contentWidth={contentWidth}
         fontScale={fontScale}
         heroMode={heroMode}

@@ -1,4 +1,4 @@
-use crate::{data_source, storage, types, CoreFfiError};
+use crate::{book_transfer, data_source, storage, sync, types, CoreFfiError};
 use my_reader_core::models;
 use serde_json::json;
 
@@ -48,27 +48,236 @@ fn invalid_cloud_records_fail_before_crossing_the_native_boundary() {
 }
 
 #[test]
-fn storage_records_preserve_scoped_roots_and_all_credential_fields() {
-    for kind in [
-        "local-direct",
-        "webdav",
-        "onedrive",
-        "gdrive",
-        "dropbox",
-        "s3",
+fn provider_flags_default_to_false_and_unknown_kinds_are_rejected() {
+    let mut record = types::DataSource::from(source("s3"));
+    record.virtual_host_style = None;
+    record.has_credentials = None;
+    let restored = models::DataSource::try_from(record.clone()).unwrap();
+    assert!(matches!(
+        restored,
+        models::DataSource::S3 {
+            virtual_host_style: false,
+            has_credentials: false,
+            ..
+        }
+    ));
+    record.kind = "unknown".into();
+    assert!(matches!(
+        models::DataSource::try_from(record),
+        Err(CoreFfiError::Core(message)) if message == "Unsupported data source type: unknown"
+    ));
+    assert!(matches!(
+        models::RemoteCredential::try_from(credential("unknown")),
+        Err(CoreFfiError::Core(message)) if message == "Unsupported credential type: unknown"
+    ));
+}
+
+fn registered_library(dir: &tempfile::TempDir, kind: &str) -> storage::LibraryAccess {
+    registered_library_at(dir, kind, "file:///old-sandbox/libraries/library", None)
+}
+
+fn registered_library_at(
+    dir: &tempfile::TempDir,
+    kind: &str,
+    location: &str,
+    bookmark: Option<models::SecurityScopedBookmark>,
+) -> storage::LibraryAccess {
+    let path = dir.path().join("config.json");
+    let remote = kind != "local";
+    let source_id = remote.then(|| format!("{kind}-1"));
+    let mut config = models::AppConfig::empty();
+    if remote {
+        config.data_sources.push(source(kind));
+    }
+    config.libraries.push(
+        serde_json::from_value(json!({
+            "id": "library", "name": "Library", "path": location, "securityScopedBookmark": bookmark,
+            "sourcePath": "Library", "sourceType": kind, "dataSourceId": source_id
+        }))
+        .unwrap(),
+    );
+    my_reader_core::api::config::ConfigService::save(&path, config).unwrap();
+    storage::LibraryAccess {
+        config_path: path.to_string_lossy().into_owned(),
+        library_id: "library".into(),
+        library_root_path: dir.path().join("libraries/library").display().to_string(),
+        data_source_id: source_id,
+        credential: remote.then(|| credential(kind)),
+    }
+}
+
+#[tokio::test]
+async fn registered_storage_uses_the_scoped_provider_and_fresh_credentials() {
+    for kind in ["webdav", "onedrive", "gdrive", "dropbox", "s3"] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut access = registered_library(&dir, kind);
+        let (_, storage) = access
+            .resolve(Some(&access.library_root_path))
+            .await
+            .unwrap();
+        let resolved = serde_json::to_value(storage).unwrap();
+        assert_eq!(resolved["kind"], kind);
+        assert_eq!(resolved["root"], "/Books/Library");
+        match kind {
+            "webdav" => assert_eq!(resolved["password"], "password"),
+            "s3" => {
+                assert_eq!(resolved["accessKeyId"], "key");
+                assert_eq!(resolved["sessionToken"], "session");
+            }
+            _ => assert_eq!(resolved["accessToken"], "token"),
+        }
+        if kind == "gdrive" {
+            assert_eq!(resolved["rootFolderId"], "folder-id");
+        }
+        access.credential = None;
+        assert!(matches!(
+            access.resolve(None).await,
+            Err(CoreFfiError::Config(_))
+        ));
+    }
+    assert_eq!(
+        storage::storage_scope_remote_root(Some("/Books".into()), "Library".into()).unwrap(),
+        "/Books/Library"
+    );
+    assert!(storage::storage_scope_remote_root(None, "../escape".into()).is_err());
+}
+
+#[tokio::test]
+async fn mismatched_registration_stops_storage_sync_and_upload_before_network_access() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut access = registered_library(&dir, "s3");
+    access.credential = Some(credential("dropbox"));
+    assert!(matches!(
+        access.resolve(None).await,
+        Err(CoreFfiError::Config(_))
+    ));
+    access.credential = Some(credential("s3"));
+    access.data_source_id = Some("stale-source".into());
+    let task = "stale-source".to_owned();
+    let sidecar = dir
+        .path()
+        .join("never-opened")
+        .to_string_lossy()
+        .into_owned();
+    assert!(matches!(
+        storage::storage_stat(access.clone(), "file".into()).await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert!(matches!(
+        sync::sync_run_library(
+            task.clone(),
+            access.clone(),
+            sidecar.clone(),
+            100.0,
+            types::LibrarySyncScope("all".into()),
+            false,
+            types::SidecarSyncMode("full".into()),
+        )
+        .await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert!(sync::sync_release_task(task.clone()));
+    assert!(matches!(
+        book_transfer::book_transfer_run_pending_uploads(task.clone(), access, sidecar.clone(),)
+            .await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert!(book_transfer::book_transfer_release_task(task));
+    assert!(!std::path::Path::new(&sidecar).exists());
+}
+
+#[tokio::test]
+async fn task_roots_use_the_current_sandbox_for_mobile_imports() {
+    for location in [
+        "file:///old-sandbox/libraries/library",
+        "content://provider/tree/books",
     ] {
-        let original: models::LibraryStorageConfig = serde_json::from_value(json!({
-            "kind": kind, "root": "/Books/Library", "endpoint": "https://storage.example",
-            "username": "reader", "password": " password ", "accessToken": "token",
-            "rootFolderId": "folder-id", "bucket": "books", "region": "us-east-1",
-            "virtualHostStyle": true, "accessKeyId": "key", "secretAccessKey": " secret ", "sessionToken": "session"
-        })).unwrap();
-        let record = types::LibraryStorageConfig::from(original.clone());
-        assert_eq!(record.kind, kind);
-        assert_eq!(
-            models::LibraryStorageConfig::try_from(record).unwrap(),
-            original
+        let dir = tempfile::tempdir().unwrap();
+        let access = registered_library_at(&dir, "local", location, None);
+        let (_, storage) = access
+            .resolve(Some(&access.library_root_path))
+            .await
+            .unwrap();
+        assert!(
+            matches!(storage, models::LibraryStorageConfig::LocalDirect { root } if root == access.library_root_path)
         );
+    }
+}
+
+#[tokio::test]
+async fn mismatched_storage_root_rejects_writes_to_another_local_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut access = registered_library(&dir, "local");
+    let other = dir.path().join("libraries/other");
+    std::fs::create_dir_all(&other).unwrap();
+    access.library_root_path = other.display().to_string();
+    let result = storage::storage_write(access, "book.epub".into(), vec![1]).await;
+    assert!(
+        matches!(&result, Err(CoreFfiError::Config(message)) if message == "LIBRARY_CONTENT_ROOT_MISMATCH"),
+        "{result:?}"
+    );
+    assert!(!other.join("book.epub").exists());
+}
+
+#[tokio::test]
+async fn mismatched_task_roots_reject_sync_before_opening_a_local_library() {
+    for (target, code) in [
+        ("sidecar", "LIBRARY_SIDECAR_ROOT_MISMATCH"),
+        ("content", "LIBRARY_CONTENT_ROOT_MISMATCH"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut access = registered_library(&dir, "local");
+        let root = dir.path().join("libraries/library");
+        let other = dir.path().join("libraries/other");
+        let sidecar = if target == "sidecar" { &other } else { &root };
+        let content = if target == "content" { &other } else { &root };
+        access.library_root_path = content.display().to_string();
+        let task = format!("sync-wrong-{target}");
+        let result = sync::sync_run_library(
+            task.clone(),
+            access,
+            sidecar.display().to_string(),
+            100.,
+            types::LibrarySyncScope("all".into()),
+            false,
+            types::SidecarSyncMode("full".into()),
+        )
+        .await;
+        assert!(sync::sync_release_task(task));
+        assert!(
+            matches!(&result, Err(CoreFfiError::Config(message)) if message == code),
+            "{result:?}"
+        );
+        assert!(!root.exists() && !other.exists());
+    }
+}
+
+#[tokio::test]
+async fn mismatched_task_roots_reject_upload_before_reading_another_queue() {
+    for (target, code) in [
+        ("sidecar", "LIBRARY_SIDECAR_ROOT_MISMATCH"),
+        ("content", "LIBRARY_CONTENT_ROOT_MISMATCH"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut access = registered_library(&dir, "s3");
+        let root = dir.path().join("libraries/library");
+        let other = dir.path().join("libraries/other");
+        let sidecar = if target == "sidecar" { &other } else { &root };
+        let content = if target == "content" { &other } else { &root };
+        access.library_root_path = content.display().to_string();
+        let task = format!("upload-wrong-{target}");
+        let result = book_transfer::book_transfer_run_pending_uploads(
+            task.clone(),
+            access,
+            sidecar.display().to_string(),
+        )
+        .await;
+        assert!(book_transfer::book_transfer_release_task(task));
+        assert!(
+            matches!(&result, Err(CoreFfiError::Config(message)) if message == code),
+            "{result:?}"
+        );
+        assert!(!root.exists() && !other.exists());
     }
 }
 
@@ -105,13 +314,36 @@ fn credentials_remain_typed_and_missing_tokens_are_rejected() {
 #[tokio::test]
 async fn storage_exports_round_trip_bytes_and_surface_missing_files() {
     let dir = tempfile::tempdir().unwrap();
-    let config = types::LibraryStorageConfig::from(models::LibraryStorageConfig::LocalDirect {
-        root: dir.path().to_string_lossy().into_owned(),
-    });
+    let old = "file:///old-grant";
+    let mut config = registered_library_at(
+        &dir,
+        "local",
+        old,
+        Some(models::SecurityScopedBookmark {
+            bookmark_base64: "bookmark".into(),
+            resolved_uri: old.into(),
+            stale: false,
+        }),
+    );
+    let sidecar = config.library_root_path.clone();
+    config.library_root_path = "relative".into();
+    assert!(
+        matches!(config.resolve(Some(&sidecar)).await, Err(CoreFfiError::Config(message)) if message == "LIBRARY_CONTENT_ROOT_MISMATCH")
+    );
+    config.library_root_path = dir.path().join("granted").display().to_string();
+    assert!(
+        matches!(config.resolve(Some(&config.library_root_path)).await, Err(CoreFfiError::Config(message)) if message == "LIBRARY_SIDECAR_ROOT_MISMATCH")
+    );
+    let (_, resolved) = config.resolve(Some(&sidecar)).await.unwrap();
+    assert!(
+        matches!(resolved, models::LibraryStorageConfig::LocalDirect { root } if root == config.library_root_path)
+    );
+    std::fs::create_dir_all(&config.library_root_path).unwrap();
     let path = "books/中文.epub".to_string();
     storage::storage_write(config.clone(), path.clone(), vec![0, 1, 255])
         .await
         .unwrap();
+    assert!(dir.path().join("granted").join(&path).exists());
     assert_eq!(
         storage::storage_read(config.clone(), path.clone())
             .await
@@ -150,21 +382,40 @@ async fn storage_exports_round_trip_bytes_and_surface_missing_files() {
 }
 
 #[tokio::test]
+async fn storage_operations_reject_parent_segments_before_touching_the_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let access = registered_library(&dir, "local");
+    let outside = dir.path().join("libraries/private");
+    std::fs::create_dir_all(&access.library_root_path).unwrap();
+    std::fs::write(&outside, b"keep").unwrap();
+    let path = "../private".to_string();
+    assert!(matches!(
+        storage::storage_read(access.clone(), path.clone()).await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert!(matches!(
+        storage::storage_write(access.clone(), path.clone(), vec![]).await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert!(matches!(
+        storage::storage_delete(access.clone(), path.clone()).await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert!(matches!(
+        storage::storage_list(access, path).await,
+        Err(CoreFfiError::Config(_))
+    ));
+    assert_eq!(std::fs::read(outside).unwrap(), b"keep");
+}
+
+#[tokio::test]
 async fn s3_download_exports_preserve_signature_and_session_token() {
-    let config = types::LibraryStorageConfig::from(models::LibraryStorageConfig::S3 {
-        endpoint: "https://s3.example.com".into(),
-        bucket: "books".into(),
-        region: "us-east-1".into(),
-        root: Some("Library".into()),
-        virtual_host_style: false,
-        access_key_id: "key".into(),
-        secret_access_key: "secret".into(),
-        session_token: Some("session".into()),
-    });
+    let dir = tempfile::tempdir().unwrap();
+    let config = registered_library(&dir, "s3");
     let result = storage::storage_download_request(config, "a book.epub".into())
         .await
         .unwrap();
-    assert!(result.url.contains("/books/Library/a%20book.epub"));
+    assert!(result.url.contains("/Books/Library/a%20book.epub"));
     assert!(result.url.contains("X-Amz-Signature="));
     assert!(result.url.contains("X-Amz-Security-Token=session"));
     assert!(!result.url.contains("secret"));

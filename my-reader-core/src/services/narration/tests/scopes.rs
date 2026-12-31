@@ -63,6 +63,8 @@ fn book(id: i64, series: Option<&str>) -> BookEntry {
         series: series.map(str::to_owned),
         series_index: Some(id as f64),
         formats: vec!["EPUB".into()],
+        readable_formats: vec!["EPUB".into()],
+        preferred_format: Some("EPUB".into()),
         has_cover: false,
         path: format!("book-{id}"),
         timestamp: None,

@@ -10,19 +10,23 @@ permissions:
 jobs:
   windows:
     name: Windows installers
-    runs-on: windows-latest
+    runs-on: windows-11
     env:
+      HUSKY: '0'
       RUSTUP_TOOLCHAIN: '1.95.0'
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22.22.2'
-          cache: pnpm
-      - run: rustup toolchain install 1.95.0 --profile minimal --no-self-update
+          persist-credentials: false
+      - name: Reuse WorkPC toolchains and compilation cache
+        shell: bash
+        run: |
+          test "$RUNNER_NAME" = wen-work-pc-windows
+          echo "CARGO_TARGET_DIR=$(cygpath -m "$LOCALAPPDATA")/MyReader-release/desktop" >> "$GITHUB_ENV"
+          rustc --version
+          node --version
+          pnpm --version
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm --filter my-reader tauri build --bundles msi,nsis -- --locked
       - name: Bind both installers to this checkout and run
@@ -30,7 +34,9 @@ jobs:
         run: |
           set -eu
           mkdir windows
-          cp target/release/bundle/msi/*.msi target/release/bundle/nsis/*-setup.exe windows/
+          version=$(node -p 'require("./my-reader/src-tauri/tauri.conf.json").version')
+          bundle="$CARGO_TARGET_DIR/release/bundle"
+          cp "$bundle/msi/MyReader_${version}_x64_en-US.msi" "$bundle/nsis/MyReader_${version}_x64-setup.exe" windows/
           git rev-parse HEAD > windows/commit.txt
       - uses: actions/upload-artifact@v4
         with:

@@ -14,10 +14,19 @@ import LibraryWorkspace from "../LibraryWorkspace"
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  canGoBack: vi.fn(() => false),
+  historyBack: vi.fn(),
+  locationSearch: {} as Record<string, unknown>,
   paginated: vi.fn(),
   favorites: vi.fn(),
   special: vi.fn(),
   deleteBook: vi.fn(),
+  isTauri: vi.fn(),
+  onDragDropEvent: vi.fn(),
+  open: vi.fn(),
+  importBook: vi.fn(),
+  syncDbForLibrary: vi.fn(),
+  toastInfo: vi.fn(),
   toastError: vi.fn(),
   refresh: vi.fn(),
   refetchFavorites: vi.fn(),
@@ -27,8 +36,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
-  useLocation: () => ({ search: {} }),
-  useRouter: () => ({ history: { canGoBack: () => false } }),
+  useLocation: () => ({ search: mocks.locationSearch }),
+  useRouter: () => ({
+    history: {
+      canGoBack: mocks.canGoBack,
+      back: mocks.historyBack,
+    },
+  }),
 }))
 vi.mock("@/hooks/queries/useCatalogNavigation", () => ({
   useCatalogNavigation: () => ({
@@ -38,9 +52,24 @@ vi.mock("@/hooks/queries/useCatalogNavigation", () => ({
     refetch: vi.fn(),
   }),
 }))
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }))
+vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isTauri: mocks.isTauri,
+}))
+vi.mock("@tauri-apps/api/window", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getCurrentWindow: () => ({ onDragDropEvent: mocks.onDragDropEvent }),
+}))
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.open }))
+vi.mock("sonner", () => ({
+  toast: { error: mocks.toastError, info: mocks.toastInfo },
+}))
 vi.mock("@/lib/tauri-api", () => ({
-  api: { deleteBook: mocks.deleteBook },
+  api: {
+    deleteBook: mocks.deleteBook,
+    importBook: mocks.importBook,
+    syncDbForLibrary: mocks.syncDbForLibrary,
+  },
   formatApiError: String,
 }))
 vi.mock("@/hooks/queries/useLibrariesQuery", async (importOriginal) => ({
@@ -90,6 +119,7 @@ vi.mock("../BookGrid", () => ({
   LibrarySkeletonGrid: () => <div>加载书库</div>,
   default: function BookGridMock({
     books,
+    onRead,
     onDeleteBook,
   }: ComponentProps<typeof BookGrid>) {
     const [value, setValue] = useState("")
@@ -101,13 +131,15 @@ vi.mock("../BookGrid", () => ({
           onChange={(event) => setValue(event.target.value)}
         />
         {Array.from(books.values(), (book) => (
-          <button
-            key={book.id}
-            type="button"
-            onClick={() => onDeleteBook?.(book)}
-          >
-            {book.title}
-          </button>
+          <div key={book.id}>
+            <button
+              type="button"
+              onClick={() => onRead?.(book)}
+            >{`打开:${book.title}`}</button>
+            <button type="button" onClick={() => onDeleteBook?.(book)}>
+              {book.title}
+            </button>
+          </div>
         ))}
       </div>
     )
@@ -131,10 +163,10 @@ function collectionResult(title: string, refresh = mocks.refresh) {
   }
 }
 
-function renderWorkspace(activeBookId: string | null = null) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+function renderWorkspace(
+  activeBookId: string | null = null,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <LibraryWorkspace
       activeBookId={activeBookId}
@@ -155,6 +187,9 @@ function renderWorkspace(activeBookId: string | null = null) {
 describe("LibraryWorkspace", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.isTauri.mockReturnValue(false)
+    mocks.canGoBack.mockReturnValue(false)
+    mocks.locationSearch = {}
     mocks.windowSizeClass.mockReturnValue("large")
     mocks.deleteBook.mockResolvedValue(undefined)
     mocks.paginated.mockReturnValue(collectionResult(book.title))
@@ -174,6 +209,82 @@ describe("LibraryWorkspace", () => {
       librarySortBy: "title",
     })
     useAppUiStore.setState({ detailFullScreen: false, libraryViewMode: "grid" })
+  })
+
+  it("imports supported drops, counts only immediate additions and detaches the listener", async () => {
+    const client = new QueryClient()
+    const libraries = [
+      { id: "lib-1", bookCount: 1 },
+      { id: "lib-2", bookCount: 5 },
+    ]
+    client.setQueryData(["libraries"], libraries)
+    const unlisten = vi.fn()
+    mocks.isTauri.mockReturnValue(true)
+    mocks.onDragDropEvent.mockResolvedValue(unlisten)
+    mocks.importBook
+      .mockResolvedValueOnce({ queued: false })
+      .mockResolvedValueOnce({ queued: true })
+    const { unmount } = renderWorkspace(null, client)
+    const listener = mocks.onDragDropEvent.mock.calls[0][0]
+    const drag = (type: string, paths: string[] = []) =>
+      act(() => {
+        listener({ payload: { type, paths } })
+      })
+
+    drag("enter")
+    expect(screen.getByText(i18n.t("library.importBook"))).toBeVisible()
+    drag("leave")
+    expect(screen.queryByText(i18n.t("library.importBook"))).toBeNull()
+    drag("drop", ["a.PDF", "notes.exe", "b.epub"])
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce())
+    expect(mocks.importBook.mock.calls.map(([id, path]) => [id, path])).toEqual(
+      [
+        ["lib-1", "a.PDF"],
+        ["lib-1", "b.epub"],
+      ],
+    )
+    expect(client.getQueryData(["libraries"])).toEqual([
+      { id: "lib-1", bookCount: 2 },
+      libraries[1],
+    ])
+    expect(mocks.toastInfo).toHaveBeenCalledWith(i18n.t("library.importQueued"))
+    unmount()
+    expect(unlisten).toHaveBeenCalled()
+    drag("drop", ["late.pdf"])
+    expect(mocks.importBook).toHaveBeenCalledTimes(2)
+  })
+
+  it("routes native menu actions and recovers from cancelled or failed imports", async () => {
+    const { APP_MENU_ACTION_DOM_EVENT } = await import("@/lib/settingsWindow")
+    const menu = async (detail: string) =>
+      act(async () => {
+        window.dispatchEvent(
+          new CustomEvent(APP_MENU_ACTION_DOM_EVENT, { detail }),
+        )
+      })
+    renderWorkspace()
+    await menu("search")
+    expect(screen.getByRole("combobox")).toHaveFocus()
+    await menu("sync")
+    expect(mocks.syncDbForLibrary).toHaveBeenCalledWith("lib-1")
+    mocks.open.mockResolvedValueOnce(null)
+    await menu("import")
+    expect(mocks.importBook).not.toHaveBeenCalled()
+    mocks.open.mockResolvedValueOnce(["", "bad.pdf"])
+    mocks.importBook.mockRejectedValueOnce(new Error("corrupt"))
+    await menu("import")
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      i18n.t("library.importFailed"),
+      expect.objectContaining({
+        description: expect.stringContaining("corrupt"),
+      }),
+    )
+    expect(mocks.refresh).not.toHaveBeenCalled()
+    mocks.open.mockResolvedValueOnce("retry.epub")
+    mocks.importBook.mockResolvedValueOnce({ queued: false })
+    await menu("import")
+    expect(mocks.importBook).toHaveBeenCalledTimes(2)
+    expect(mocks.refresh).toHaveBeenCalledOnce()
   })
 
   it("connects search, view mode and sorting from the window title bar", async () => {
@@ -239,10 +350,69 @@ describe("LibraryWorkspace", () => {
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: "/book/$bookId",
       params: { bookId: "42" },
+      replace: true,
       search: { catalog: undefined },
     })
     act(() => useLibraryUiStore.setState({ activeLibraryId: "lib-2" }))
     expect(screen.queryByTestId("book-detail-open")).toBeNull()
+  })
+
+  it("closes the side panel and exits fullscreen directly to the list instead of stepping back to previous books", async () => {
+    const user = userEvent.setup()
+    const activeCatalog = {
+      tokens: [{ kind: "tags" as const, value: "小说" }],
+      collection: "all" as const,
+      query: "",
+      sort: "title" as const,
+    }
+    mocks.canGoBack.mockReturnValue(true)
+    mocks.locationSearch = { catalog: activeCatalog }
+
+    const view = renderWorkspace("1")
+    await user.click(screen.getByRole("button", { name: `打开:${book.title}` }))
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: "/book/$bookId",
+      params: { bookId: "42" },
+      replace: true,
+      search: { catalog: activeCatalog },
+    })
+
+    view.rerender(
+      <LibraryWorkspace
+        activeBookId="42"
+        onAddLibrary={vi.fn()}
+        sidebar={null}
+        settings={null}
+      />,
+    )
+
+    // Collapse button in split mode must go straight to list, never history.back()
+    await user.click(screen.getByTestId("book-detail-close"))
+    expect(mocks.historyBack).not.toHaveBeenCalled()
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: "/",
+      replace: true,
+      search: { catalog: activeCatalog },
+    })
+
+    // Back button in fullscreen mode must also go straight to list, never history.back()
+    act(() => useAppUiStore.setState({ detailFullScreen: true }))
+    view.rerender(
+      <LibraryWorkspace
+        activeBookId="42"
+        onAddLibrary={vi.fn()}
+        sidebar={null}
+        settings={null}
+      />,
+    )
+    mocks.navigate.mockClear()
+    await user.click(screen.getByTestId("book-detail-back"))
+    expect(mocks.historyBack).not.toHaveBeenCalled()
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/",
+      replace: true,
+      search: { catalog: activeCatalog },
+    })
   })
 
   it("keeps back navigation and omits full-screen in a compact window", async () => {

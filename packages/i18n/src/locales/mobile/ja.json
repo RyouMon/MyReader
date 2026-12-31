@@ -12,44 +12,6 @@
     "library": "ライブラリ",
     "settings": "設定"
   },
-  "home": {
-    "title": "ホーム",
-    "continueReading": "読書を続ける",
-    "noCover": "カバーなし",
-    "currentLibrary": "ライブラリ: {{name}} · {{count}} 冊",
-    "viewBooks": "本を見る",
-    "reading": "読書",
-    "recentReading": "最近の読書",
-    "recentAdded": "最近追加した書籍",
-    "bookCount": "{{count}} 冊",
-    "readingStats": {
-      "title": "読書統計",
-      "streak": "連続読書日数",
-      "totalDuration": "合計時間",
-      "completed": "読了",
-      "dayUnit": "d",
-      "hourUnit": "h",
-      "bookUnit": "冊",
-      "year": "{{year}}",
-      "previousYear": "前年",
-      "nextYear": "来年",
-      "noRecord": "記録なし",
-      "readingMinutes": "{{count}} 分を読み取り",
-      "weekdays": {
-        "mon": "月",
-        "wed": "水",
-        "fri": "金曜日"
-      },
-      "bookUnit_other": "冊"
-    },
-    "noReadingHistory": {
-      "title": "読書履歴はまだありません",
-      "detail": "ライブラリから本を選んで読み始めてください。",
-      "action": "ライブラリを開く"
-    },
-    "currentLibrary_other": "ライブラリ: {{name}} · {{count}} 冊",
-    "bookCount_other": "{{count}} 冊"
-  },
   "library": {
     "allLibraries": "すべてのライブラリ",
     "importingBook": "インポート中…",
@@ -217,7 +179,7 @@
       "model": "モデル",
       "voices": "音声 ID",
       "voicesPlaceholder": "サービスが対応する音声 ID を 1 行に 1 つ入力してください",
-      "voicesDetail": "OpenAI-compatible APIs have no shared voice discovery contract. MyReader は音声名を想定しません。プロバイダーのドキュメントを使用してください。",
+      "voicesDetail": "OpenAI 互換 API には共通の音声検出仕様がありません。MyReader は手動で登録した音声 ID を使用します。",
       "credential": "資格情報",
       "openAiCredentialPlaceholder": "OpenAI API キー",
       "credentialPlaceholder": "ベアラートークン (オプション)",
@@ -367,7 +329,7 @@
       "notePlaceholder": "考えを書いてください (オプション)",
       "editNoteHint": "タップしてメモを編集します",
       "deleteTitle": "ハイライトを削除しますか?",
-      "deleteMessage": "ハイライトとそのメモはこのデバイスから削除されます。",
+      "deleteMessage": "このハイライトとメモは削除され、同期後に接続済みのデバイスからも削除されます。",
       "colors": {
         "yellow": "アンバー",
         "orange": "テラコッタ",
@@ -440,12 +402,12 @@
     "themeSepia": "セピア",
     "themeGreen": "グリーン",
     "themeOcean": "オーシャン",
-    "themeContrast1": "HC1",
+    "themeContrast1": "ハイコントラスト 1",
     "themeNight": "夜",
-    "themeContrast2": "HC2",
+    "themeContrast2": "ハイコントラスト 2",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "ハイコントラスト 1",
+      "contrast2": "ハイコントラスト 2"
     },
     "layoutScroll": "スクロール",
     "layoutPaginate": "ページ付け",
@@ -461,13 +423,11 @@
       "lxgwWenkai": "LXGW WenKai",
       "oldStyle": "オールドスタイル",
       "modern": "モダンセリフ",
-      "humanist": "ヒューマニスト・サンズ",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "IAライター"
+      "humanist": "ヒューマニスト・サンズ"
     },
     "moreActions": "その他のアクション",
-    "closeReader": "読者を閉じる"
+    "closeReader": "リーダーを閉じる",
+    "column2": "常に2段"
   },
   "bookDetail": {
     "title": "本の詳細",
@@ -483,7 +443,6 @@
     "bookTitle": "タイトル",
     "titleSort": "タイトルソート",
     "authors": "著者",
-    "authorSort": "著者の並べ替え",
     "pubDate": "出版日",
     "language": "言語",
     "publisher": "出版社",
@@ -787,7 +746,7 @@
     "defaultFormat": "デフォルトの読み取り形式: {{format}}",
     "deleteDownload": "ダウンロードしたファイルを削除します",
     "share": "シェア",
-    "editMetadata": "タイトルと著者を編集する",
+    "editMetadata": "書籍情報を編集",
     "deleteBook": "本を削除",
     "deleteConfirmTitle": "本を削除",
     "deleteConfirmDetail": "「{{title}}」とそのブック ファイルをこのライブラリから削除しますか?",
@@ -982,12 +941,12 @@
       "addFailed": "追加に失敗しました",
       "updateFailed": "保存に失敗しました",
       "connectionFailed": "接続テストに失敗しました",
-      "clientIdLabel": "Google OAuth Client ID",
-      "clientIdPlaceholder": "Use the client ID registered for this app",
-      "appKeyLabel": "Dropbox App Key",
-      "appKeyPlaceholder": "Paste the Dropbox App Key",
-      "appKeyRequired": "Enter the Dropbox App Key.",
-      "openDropboxConsole": "Dropbox App Console",
+      "clientIdLabel": "Google OAuth クライアント ID",
+      "clientIdPlaceholder": "このアプリ用に登録されたクライアント ID を使用",
+      "appKeyLabel": "Dropbox アプリキー",
+      "appKeyPlaceholder": "Dropbox アプリキーを貼り付け",
+      "appKeyRequired": "Dropbox アプリキーを入力してください。",
+      "openDropboxConsole": "Dropbox アプリコンソール",
       "rootPathLabel": "ルートパス（任意）",
       "nameLabel": "名前",
       "endpointLabel": "エンドポイント",
@@ -1002,7 +961,7 @@
       "regionRequired": "S3 リージョンを入力してください。",
       "accessKeyRequired": "アクセスキー ID を入力してください。",
       "secretKeyRequired": "シークレットアクセスキーを入力してください。",
-      "appKeyHint": "Create a Dropbox app and paste its App Key here. The redirect URI is configured by the app."
+      "appKeyHint": "Dropbox アプリを作成し、ここにアプリキーを貼り付けてください。リダイレクト URI はアプリ側で設定されます。"
     },
     "browser": {
       "title": "{{provider}} ライブラリを選択してください",

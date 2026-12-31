@@ -9,6 +9,17 @@ import type { Locator } from "@readium/shared"
 
 const TTS_DECORATION_GROUP = "tts-utterance"
 const TTS_DECORATION_ID = "tts-current-utterance"
+const TTS_HIGHLIGHT_OPACITY = 0.24
+
+function translucentTint(tint: string): string {
+  const hex = tint.trim().replace(/^#/, "")
+  if (!/^[\da-f]{6}$/i.test(hex)) return tint
+
+  const red = Number.parseInt(hex.slice(0, 2), 16)
+  const green = Number.parseInt(hex.slice(2, 4), 16)
+  const blue = Number.parseInt(hex.slice(4, 6), 16)
+  return `rgba(${red}, ${green}, ${blue}, ${TTS_HIGHLIGHT_OPACITY})`
+}
 
 function send(navigator: EpubNavigator, request: DecoratorRequest): boolean {
   let sent = false
@@ -38,7 +49,7 @@ export function applyEpubTtsHighlight(
     id: TTS_DECORATION_ID,
     locator,
     style: {
-      tint,
+      tint: translucentTint(tint),
       layout: Layout.Boxes,
       width: Width.Wrap,
     },

@@ -6,62 +6,27 @@ use crate::models::{
 };
 use crate::services::book_transfer_scheduler::BookTransferScheduler;
 use crate::services::library_service::LibraryService;
-use crate::utils::paths::{library_root_path, library_sidecar_path};
+use crate::utils::paths::{library_catalog, library_sidecar_path};
 
 pub struct BookService;
 
+fn catalog_context(
+    config_path: &Path,
+    lib: &LibraryConfig,
+    app_data_dir: &Path,
+) -> my_reader_core::api::catalog::CatalogContext {
+    let catalog = library_catalog(lib, app_data_dir);
+    my_reader_core::api::catalog::CatalogContext {
+        config_path: config_path.display().to_string(),
+        library_id: lib.id.clone(),
+        sidecar_root_path: catalog.sidecar_root.display().to_string(),
+        content_root_path: catalog.content_root.display().to_string(),
+    }
+}
+
+my_reader_bindings::shared_api!(service catalog);
+
 impl BookService {
-    pub async fn query_catalog_books(
-        lib: &LibraryConfig,
-        app_data_dir: &Path,
-        request: my_reader_core::models::CatalogQuery,
-    ) -> Result<PaginatedBooks, AppError> {
-        Ok(
-            my_reader_core::api::catalog::CatalogService::query_library_books(
-                lib.library_type.into(),
-                &library_sidecar_path(lib, app_data_dir),
-                &library_root_path(lib, app_data_dir),
-                request,
-            )
-            .await?
-            .into(),
-        )
-    }
-
-    pub async fn catalog_navigation(
-        lib: &LibraryConfig,
-        app_data_dir: &Path,
-    ) -> Result<crate::catalog_models::CatalogNavigation, AppError> {
-        Ok(
-            my_reader_core::api::catalog::CatalogService::catalog_navigation(
-                lib.library_type.into(),
-                &library_sidecar_path(lib, app_data_dir),
-                &library_root_path(lib, app_data_dir),
-            )
-            .await?
-            .into(),
-        )
-    }
-
-    pub async fn get_library_books(
-        lib: &LibraryConfig,
-        app_data_dir: &Path,
-    ) -> Result<Vec<BookEntry>, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::list_library_books(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
-            )
-            .await?
-            .into_iter()
-            .map(Into::into)
-            .collect(),
-        )
-    }
-
     pub async fn pending_book_upload_uuids(
         lib: &LibraryConfig,
         app_data_dir: &Path,
@@ -100,86 +65,19 @@ impl BookService {
         sort_by: Option<&str>,
         search: Option<&str>,
     ) -> Result<PaginatedBooks, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::list_library_books_page(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
-                offset,
-                limit,
-                sort_by,
-                search,
-            )
-            .await?
-            .into(),
-        )
-    }
-
-    pub async fn get_library_books_page_by_last_read(
-        lib: &LibraryConfig,
-        app_data_dir: &Path,
-        offset: usize,
-        limit: usize,
-        search: Option<&str>,
-    ) -> Result<PaginatedBooks, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::list_library_books_page_by_last_read(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
+        if sort_by == Some("lastRead") {
+            return Self::get_library_books_page_by_last_read(
+                lib,
+                app_data_dir,
                 offset,
                 limit,
                 search,
             )
-            .await?
-            .into(),
-        )
-    }
-
-    pub async fn get_library_book_detail(
-        lib: &LibraryConfig,
-        app_data_dir: &Path,
-        book_id: i64,
-    ) -> Result<BookDetail, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::get_library_book_detail(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
-                book_id,
-            )
-            .await?
-            .into(),
-        )
-    }
-
-    pub async fn get_library_series_books(
-        lib: &LibraryConfig,
-        app_data_dir: &Path,
-        series_name: &str,
-        exclude_book_id: Option<i64>,
-    ) -> Result<Vec<BookEntry>, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::list_library_series_books(
-                lib.library_type.into(),
-                &sidecar_root,
-                &content_root,
-                series_name,
-                exclude_book_id,
-            )
-            .await?
-            .into_iter()
-            .map(Into::into)
-            .collect(),
-        )
+            .await;
+        }
+        Ok(library_catalog(lib, app_data_dir)
+            .list_library_books_page(offset, limit, sort_by, search)
+            .await?)
     }
 
     pub async fn import_book(
@@ -188,30 +86,15 @@ impl BookService {
         app_data_dir: &Path,
         request: my_reader_core::models::ImportBookRequest,
     ) -> Result<ImportBookOutcome, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
+        let context = catalog_context(config_path, lib, app_data_dir);
         let book = if lib.is_remote() {
-            my_reader_core::api::catalog::CatalogService::stage_remote_book_import(
-                config_path,
-                &lib.id,
-                &sidecar_root,
-                &content_root,
-                request,
-            )
-            .await?
+            context.stage_remote_book_import(request).await?
         } else {
-            my_reader_core::api::catalog::CatalogService::import_local_book(
-                config_path,
-                &lib.id,
-                &sidecar_root,
-                &content_root,
-                request,
-            )
-            .await?
+            context.import_local_book(request).await?
         };
         Ok(ImportBookOutcome {
             queued: false,
-            book: Some(book.into()),
+            book: Some(book),
         })
     }
 
@@ -239,19 +122,9 @@ impl BookService {
         app_data_dir: &Path,
         request: my_reader_core::models::UpdateBookMetadataRequest,
     ) -> Result<BookEntry, AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::update_local_book_metadata(
-                config_path,
-                &lib.id,
-                &sidecar_root,
-                &content_root,
-                request,
-            )
-            .await?
-            .into(),
-        )
+        Ok(catalog_context(config_path, lib, app_data_dir)
+            .update_local_book_metadata(request)
+            .await?)
     }
 
     pub async fn delete_local_book(
@@ -261,29 +134,13 @@ impl BookService {
         book_id: i64,
         recorded_at_ms: i64,
     ) -> Result<(), AppError> {
-        let content_root = library_root_path(lib, app_data_dir);
-        let sidecar_root = library_sidecar_path(lib, app_data_dir);
-        Ok(
-            my_reader_core::api::catalog::CatalogService::delete_local_book(
-                config_path,
-                &lib.id,
-                &sidecar_root,
-                &content_root,
-                book_id,
-                recorded_at_ms,
-            )
-            .await?,
-        )
+        Ok(catalog_context(config_path, lib, app_data_dir)
+            .delete_local_book(book_id, recorded_at_ms)
+            .await?)
     }
 
     pub async fn get_books(lib_path: &str) -> Result<Vec<BookEntry>, AppError> {
-        Ok(
-            my_reader_core::api::catalog::CatalogService::list_books(Path::new(lib_path))
-                .await?
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-        )
+        Ok(my_reader_core::api::catalog::CatalogService::list_books(Path::new(lib_path)).await?)
     }
 
     pub async fn get_books_page(
@@ -301,8 +158,7 @@ impl BookService {
                 sort_by,
                 search,
             )
-            .await?
-            .into(),
+            .await?,
         )
     }
 
@@ -321,8 +177,7 @@ impl BookService {
                 limit,
                 search,
             )
-            .await?
-            .into(),
+            .await?,
         )
     }
 
@@ -332,8 +187,7 @@ impl BookService {
                 Path::new(lib_path),
                 book_id,
             )
-            .await?
-            .into(),
+            .await?,
         )
     }
 
@@ -348,10 +202,7 @@ impl BookService {
                 series_name,
                 exclude_book_id,
             )
-            .await?
-            .into_iter()
-            .map(Into::into)
-            .collect(),
+            .await?,
         )
     }
 

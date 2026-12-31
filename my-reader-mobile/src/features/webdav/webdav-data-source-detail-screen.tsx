@@ -6,6 +6,7 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Platform } from "react-native"
 import {
+  Button,
   EmptyState,
   ListRow,
   PrimaryButton,
@@ -176,31 +177,6 @@ export default function WebDavDataSourceDetailScreen() {
     )
   }
 
-  const deleteAction: ScreenHeaderAction | undefined = webdavSource
-    ? {
-        label: t("webdav.deleteSource"),
-        onPress: confirmDelete,
-        icon:
-          Platform.OS === "ios" ? (
-            <SymbolView
-              name="trash"
-              size={16}
-              tintColor={palette.destructive}
-            />
-          ) : (
-            <MaterialIcons
-              name="delete-outline"
-              size={22}
-              color={palette.destructive}
-            />
-          ),
-        iosSfSymbol: "trash",
-        color: Platform.OS === "android" ? palette.danger : palette.destructive,
-        iconOnly: true,
-        variant: "prominent" as const,
-      }
-    : undefined
-
   const editAction: ScreenHeaderAction | undefined = storedWebdavSource
     ? {
         label: t("webdav.reconfigureSource"),
@@ -223,9 +199,7 @@ export default function WebDavDataSourceDetailScreen() {
   const { options, toolbar } = useScreenHeader({
     title: t("webdav.sourceDetail"),
     backTitle: t("back"),
-    right: [editAction, deleteAction].filter(
-      (action): action is ScreenHeaderAction => action !== undefined,
-    ),
+    right: editAction ? [editAction] : [],
   })
 
   if (!webdavSource) {
@@ -286,16 +260,24 @@ export default function WebDavDataSourceDetailScreen() {
                   ? t("webdav.enabled")
                   : t("webdav.disabled")
               }
+              isLast={!webdavSource.createdAt}
             />
-            <ListRow
-              title={t("webdav.addedAt")}
-              detail={formatDate(
-                webdavSource.createdAt,
-                i18n.resolvedLanguage ?? i18n.language,
-              )}
-              isLast
-            />
+            {webdavSource.createdAt ? (
+              <ListRow
+                title={t("webdav.addedAt")}
+                detail={formatDate(
+                  webdavSource.createdAt,
+                  i18n.resolvedLanguage ?? i18n.language,
+                )}
+                isLast
+              />
+            ) : null}
           </SectionCard>
+          <Button
+            variant="danger"
+            title={t("webdav.deleteSource")}
+            onPress={confirmDelete}
+          />
         </View>
       </View>
     </Screen>

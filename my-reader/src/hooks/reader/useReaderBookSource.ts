@@ -100,6 +100,7 @@ export function useReaderBookSource({
     "idle" | "downloading" | "error" | "cancelled" | "done"
   >("idle")
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [reloadIndex, setReloadIndex] = useState(0)
   const closingRef = useRef(false)
 
   const mainHandoff = useMemo(() => isMainWebviewWindow(), [])
@@ -289,7 +290,15 @@ export function useReaderBookSource({
         void api.closeBookStreamer(activeLibraryId, Number(bookId))
       }
     }
-  }, [bookId, activeLibraryId, formatFromSearch, mainHandoff, startDownload, t])
+  }, [
+    bookId,
+    activeLibraryId,
+    formatFromSearch,
+    mainHandoff,
+    reloadIndex,
+    startDownload,
+    t,
+  ])
 
   useEffect(() => {
     if (downloadState !== "done") return
@@ -331,6 +340,10 @@ export function useReaderBookSource({
     }
   }, [navigate, bookId])
 
+  const handleRetryLoad = useCallback(() => {
+    setReloadIndex((value) => value + 1)
+  }, [])
+
   const handleRetryDownload = useCallback(() => {
     void startDownload(format)
   }, [format, startDownload])
@@ -366,6 +379,7 @@ export function useReaderBookSource({
     downloadProgress,
     activeLibraryId,
     handleErrorClose,
+    handleRetryLoad,
     handleRetryDownload,
     handleCancelDownload,
   }

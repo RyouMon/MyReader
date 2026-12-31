@@ -149,6 +149,12 @@ describe("HomeScreen", () => {
       coverUri: "https://example.com/cover.jpg",
       title: "Book",
     }
+    const secondBook = {
+      id: "2",
+      author: "Second Author",
+      coverUri: "https://example.com/cover-2.jpg",
+      title: "Second Book",
+    }
     const { useBooks } = jest.requireMock(
       "@/src/features/library/hooks/useLibraryQuery",
     )
@@ -158,8 +164,8 @@ describe("HomeScreen", () => {
     const { ContinueReadingCard, ReadingShelf } = jest.requireMock(
       "@/src/features/home/components",
     )
-    useBooks.mockReturnValueOnce({ data: [book] })
-    useRecentlyReadBooks.mockReturnValueOnce([book])
+    useBooks.mockReturnValueOnce({ data: [book, secondBook] })
+    useRecentlyReadBooks.mockReturnValueOnce([book, secondBook])
 
     render(<HomeScreen />)
 
@@ -175,5 +181,27 @@ describe("HomeScreen", () => {
       }),
       undefined,
     )
+  })
+
+  it("should omit the recent reading shelf when only one book is in reading history", () => {
+    const book = {
+      id: "1",
+      author: "Author",
+      coverUri: "https://example.com/cover.jpg",
+      title: "Book",
+    }
+    const { useBooks } = jest.requireMock(
+      "@/src/features/library/hooks/useLibraryQuery",
+    )
+    const { useRecentlyReadBooks } = jest.requireMock(
+      "@/src/domain/library/hooks/use-recently-read-books",
+    )
+    const { ReadingShelf } = jest.requireMock("@/src/features/home/components")
+    useBooks.mockReturnValueOnce({ data: [book] })
+    useRecentlyReadBooks.mockReturnValueOnce([book])
+
+    render(<HomeScreen />)
+
+    expect(ReadingShelf).not.toHaveBeenCalled()
   })
 })

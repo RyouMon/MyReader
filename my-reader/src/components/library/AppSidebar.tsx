@@ -1,8 +1,12 @@
-import { parseCatalogLocation } from "@/lib/catalogLocation"
+import {
+  type CatalogLocation,
+  parseCatalogLocation,
+} from "@/lib/catalogLocation"
 import type { DesktopTranslationKey } from "@my-reader/i18n/desktop"
 import type { BuiltInBookCollectionId } from "@my-reader/tools/types/book-collection"
 import {
   isRemoteLibrarySourceType,
+  type Library as LibraryRecord,
   libraryTypeOf,
 } from "@my-reader/tools/types/library"
 import { Link, useLocation, useNavigate } from "@tanstack/react-router"
@@ -10,6 +14,7 @@ import {
   BookCopy,
   Check,
   ChevronsUpDown,
+  House,
   Monitor,
   Moon,
   Palette,
@@ -75,6 +80,295 @@ interface AppSidebarProps {
   onAddLibrary: () => void
 }
 
+function useResetEmptyConditionalCollection(opts: {
+  activeCollectionId: BuiltInBookCollectionId
+  downloadingCount: number | undefined
+  uploadingCount: number | undefined
+  pendingUploadsLoading: boolean
+  localOnlyBooksLoading: boolean
+  hasLocalOnlyBooks: boolean
+  setActiveCollectionId: (id: BuiltInBookCollectionId) => void
+}) {
+  const {
+    activeCollectionId,
+    downloadingCount,
+    uploadingCount,
+    pendingUploadsLoading,
+    localOnlyBooksLoading,
+    hasLocalOnlyBooks,
+    setActiveCollectionId,
+  } = opts
+  useEffect(() => {
+    const emptyDownloading =
+      activeCollectionId === "downloading" && downloadingCount === 0
+    const emptyUploading =
+      activeCollectionId === "uploading" &&
+      !pendingUploadsLoading &&
+      uploadingCount === 0
+    const emptyLocalOnly =
+      activeCollectionId === "localOnly" &&
+      !localOnlyBooksLoading &&
+      !hasLocalOnlyBooks
+    if (emptyDownloading || emptyUploading || emptyLocalOnly) {
+      setActiveCollectionId("all")
+    }
+  }, [
+    activeCollectionId,
+    downloadingCount,
+    uploadingCount,
+    hasLocalOnlyBooks,
+    localOnlyBooksLoading,
+    pendingUploadsLoading,
+    setActiveCollectionId,
+  ])
+}
+
+function LibrarySwitcherHeader({
+  libraries,
+  activeLibraryId,
+  activeLibraryIconKind,
+  activeLibraryIconLabel,
+  libraryLabel,
+  onSwitchLibrary,
+  onAddLibrary,
+}: {
+  libraries: ReturnType<typeof useLibrariesQuery>["data"]
+  activeLibraryId: string | null
+  activeLibraryIconKind: "myreaderLibrary" | "calibreLibrary"
+  activeLibraryIconLabel: string
+  libraryLabel: string
+  onSwitchLibrary: (id: string) => void
+  onAddLibrary: () => void
+}) {
+  const { t } = useTranslation()
+  const list = libraries ?? []
+  return (
+    <SidebarHeader className="gap-0 overflow-x-hidden">
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <SidebarMenuButton
+                size="lg"
+                tooltip={t("sidebar.switchLibrary")}
+                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              >
+                <EntityIcon
+                  kind={activeLibraryIconKind}
+                  label={activeLibraryIconLabel}
+                />
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate font-semibold">MyReader</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {libraryLabel}
+                  </span>
+                </div>
+                <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+              </SidebarMenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+              side="right"
+              align="start"
+              sideOffset={4}
+            >
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                {t("sidebar.libraries")}
+              </DropdownMenuLabel>
+
+              {list.length === 0 ? (
+                <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                  {t("sidebar.noLibraries")}
+                </div>
+              ) : (
+                list.map((lib) => {
+                  const isMyReaderLibrary = libraryTypeOf(lib) === "myreader"
+                  return (
+                    <DropdownMenuItem
+                      key={lib.id}
+                      onClick={() => onSwitchLibrary(lib.id)}
+                      className="gap-2 p-2"
+                    >
+                      <EntityIcon
+                        kind={
+                          isMyReaderLibrary
+                            ? "myreaderLibrary"
+                            : "calibreLibrary"
+                        }
+                        label={isMyReaderLibrary ? "MyReader" : "Calibre"}
+                        variant="inline"
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {lib.name}
+                      </span>
+                      {lib.id === activeLibraryId && (
+                        <Check
+                          data-testid="active-library-check"
+                          className="ml-auto size-4 shrink-0 text-primary"
+                        />
+                      )}
+                    </DropdownMenuItem>
+                  )
+                })
+              )}
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem onClick={onAddLibrary} className="gap-2 p-2">
+                <PlusCircle className="size-4 shrink-0" />
+                <span className="font-medium text-muted-foreground">
+                  {t("addLibraryForm.label")}
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarHeader>
+  )
+}
+
+function SidebarFooterControls({
+  theme,
+  setTheme,
+  isSettingsActive,
+  catalogSearch,
+}: {
+  theme: AppThemeMode
+  setTheme: (mode: AppThemeMode) => void
+  isSettingsActive: boolean
+  catalogSearch: CatalogLocation | undefined
+}) {
+  const { t } = useTranslation()
+  return (
+    <SidebarFooter className="overflow-x-hidden p-2">
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <SidebarMenuButton tooltip={t("theme.label")}>
+                <Palette />
+                <span>{t("theme.label")}</span>
+              </SidebarMenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="end" sideOffset={8}>
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                {t("theme.label")}
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={theme}
+                onValueChange={(value) => setTheme(value as AppThemeMode)}
+              >
+                {THEME_OPTIONS.map(({ value, icon: Icon, tKey }) => (
+                  <DropdownMenuRadioItem
+                    key={value}
+                    value={value}
+                    className="gap-2"
+                  >
+                    <Icon className="size-4" />
+                    <span>{t(tKey)}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </SidebarMenuItem>
+
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            asChild
+            tooltip={t("sidebar.settings")}
+            isActive={isSettingsActive}
+          >
+            <Link to="/settings" search={{ catalog: catalogSearch }}>
+              <Settings />
+              <span>{t("sidebar.settings")}</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarFooter>
+  )
+}
+
+function SidebarBrowseGroup({
+  directory,
+  onSelectDirectory,
+}: {
+  directory: "tags" | "series" | "authors" | undefined
+  onSelectDirectory: (dir: "tags" | "series" | "authors") => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>{t("sidebar.browse")}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={t("sidebar.tags")}
+              isActive={directory === "tags"}
+              onClick={() => onSelectDirectory("tags")}
+            >
+              <Tags />
+              <span>{t("sidebar.tags")}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={t("sidebar.series")}
+              isActive={directory === "series"}
+              onClick={() => onSelectDirectory("series")}
+            >
+              <BookCopy />
+              <span>{t("sidebar.series")}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={t("sidebar.authors")}
+              isActive={directory === "authors"}
+              onClick={() => onSelectDirectory("authors")}
+            >
+              <User />
+              <span>{t("sidebar.authors")}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
+function resolveSidebarLibrarySummary(
+  libraries: LibraryRecord[],
+  activeLibraryId: string | null,
+  noLibraryLabel: string,
+) {
+  const activeLibrary = libraries.find((l) => l.id === activeLibraryId) ?? null
+  const activeLibraryType = activeLibrary
+    ? libraryTypeOf(activeLibrary)
+    : "myreader"
+  const activeLibraryIconKind: "myreaderLibrary" | "calibreLibrary" =
+    activeLibraryType === "myreader" ? "myreaderLibrary" : "calibreLibrary"
+  const activeLibraryIconLabel =
+    activeLibraryType === "myreader" ? "MyReader" : "Calibre"
+  const isRemoteManagedLibrary = Boolean(
+    activeLibrary &&
+      activeLibraryType === "myreader" &&
+      isRemoteLibrarySourceType(activeLibrary.sourceType),
+  )
+  return {
+    activeLibraryIconKind,
+    activeLibraryIconLabel,
+    isRemoteManagedLibrary,
+    totalCount: activeLibrary?.bookCount ?? 0,
+    libraryLabel: activeLibrary?.name ?? noLibraryLabel,
+  }
+}
+
 export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -82,25 +376,25 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
   const {
     activeLibraryId,
     activeCollectionId,
+    homeActive,
     setActiveCollectionId,
+    setHomeActive,
     switchLibrary,
   } = useLibraryUiStore()
   const { theme, setTheme } = useTheme()
-  const activeLibrary = libraries.find((l) => l.id === activeLibraryId) ?? null
-  const activeLibraryType = activeLibrary
-    ? libraryTypeOf(activeLibrary)
-    : "myreader"
-  const activeLibraryIconKind =
-    activeLibraryType === "myreader" ? "myreaderLibrary" : "calibreLibrary"
-  const activeLibraryIconLabel =
-    activeLibraryType === "myreader" ? "MyReader" : "Calibre"
+  const {
+    activeLibraryIconKind,
+    activeLibraryIconLabel,
+    isRemoteManagedLibrary,
+    totalCount,
+    libraryLabel,
+  } = resolveSidebarLibrarySummary(
+    libraries,
+    activeLibraryId,
+    t("sidebar.noLibrary"),
+  )
   const { data: favoriteIds = [] } = useFavoriteBookIds(activeLibraryId)
   const downloadQueue = useDownloadQueue(activeLibraryId)
-  const isRemoteManagedLibrary = Boolean(
-    activeLibrary &&
-      activeLibraryType === "myreader" &&
-      isRemoteLibrarySourceType(activeLibrary.sourceType),
-  )
   const {
     data: pendingUploadBookUuids = [],
     isLoading: pendingUploadsLoading,
@@ -115,8 +409,6 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
   const isSettingsActive = location.pathname === "/settings"
   const isLibraryWorkspace =
     location.pathname === "/" || location.pathname.startsWith("/book/")
-  const totalCount = activeLibrary?.bookCount ?? 0
-  const libraryLabel = activeLibrary?.name ?? t("sidebar.noLibrary")
   const collectionCounts: Partial<Record<BuiltInBookCollectionId, number>> = {
     all: totalCount,
     favorites: favoriteIds.length,
@@ -128,28 +420,15 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
   const visibleStorageCollections =
     getVisibleStorageBookCollections(hasLocalOnlyBooks)
 
-  useEffect(() => {
-    const activeConditionalCollectionIsEmpty =
-      (activeCollectionId === "downloading" &&
-        collectionCounts.downloading === 0) ||
-      (activeCollectionId === "uploading" &&
-        !pendingUploadsLoading &&
-        collectionCounts.uploading === 0) ||
-      (activeCollectionId === "localOnly" &&
-        !localOnlyBooksLoading &&
-        !hasLocalOnlyBooks)
-    if (activeConditionalCollectionIsEmpty) {
-      setActiveCollectionId("all")
-    }
-  }, [
+  useResetEmptyConditionalCollection({
     activeCollectionId,
-    collectionCounts.downloading,
-    collectionCounts.uploading,
-    hasLocalOnlyBooks,
-    localOnlyBooksLoading,
+    downloadingCount: collectionCounts.downloading,
+    uploadingCount: collectionCounts.uploading,
     pendingUploadsLoading,
+    localOnlyBooksLoading,
+    hasLocalOnlyBooks,
     setActiveCollectionId,
-  ])
+  })
 
   function renderBookCollection(collection: DesktopBookCollectionDefinition) {
     const Icon = collection.icon
@@ -160,13 +439,14 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
         <SidebarMenuButton
           isActive={
             isLibraryWorkspace &&
+            !homeActive &&
             !directory &&
             selectedCollectionId === collection.id
           }
           tooltip={title}
           onClick={() => {
             setActiveCollectionId(collection.id)
-            navigate({ to: "/", search: {} })
+            void navigate({ to: "/", replace: true, search: {} })
           }}
         >
           <Icon />
@@ -186,89 +466,15 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
       collapsible="icon"
       className="absolute h-full min-w-0 overflow-x-hidden touch-pan-y overscroll-x-none"
     >
-      <SidebarHeader className="gap-0 overflow-x-hidden">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
-                  tooltip={t("sidebar.switchLibrary")}
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                >
-                  <EntityIcon
-                    kind={activeLibraryIconKind}
-                    label={activeLibraryIconLabel}
-                  />
-                  <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                    <span className="truncate font-semibold">MyReader</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {libraryLabel}
-                    </span>
-                  </div>
-                  <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
-                side="right"
-                align="start"
-                sideOffset={4}
-              >
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  {t("sidebar.libraries")}
-                </DropdownMenuLabel>
-
-                {libraries.length === 0 ? (
-                  <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                    {t("sidebar.noLibraries")}
-                  </div>
-                ) : (
-                  libraries.map((lib) => {
-                    const isMyReaderLibrary = libraryTypeOf(lib) === "myreader"
-
-                    return (
-                      <DropdownMenuItem
-                        key={lib.id}
-                        onClick={() => switchLibrary(lib.id)}
-                        className="gap-2 p-2"
-                      >
-                        <EntityIcon
-                          kind={
-                            isMyReaderLibrary
-                              ? "myreaderLibrary"
-                              : "calibreLibrary"
-                          }
-                          label={isMyReaderLibrary ? "MyReader" : "Calibre"}
-                          variant="inline"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {lib.name}
-                        </span>
-                        {lib.id === activeLibraryId && (
-                          <Check
-                            data-testid="active-library-check"
-                            className="ml-auto size-4 shrink-0 text-primary"
-                          />
-                        )}
-                      </DropdownMenuItem>
-                    )
-                  })
-                )}
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem onClick={onAddLibrary} className="gap-2 p-2">
-                  <PlusCircle className="size-4 shrink-0" />
-                  <span className="font-medium text-muted-foreground">
-                    {t("addLibraryForm.label")}
-                  </span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
+      <LibrarySwitcherHeader
+        libraries={libraries}
+        activeLibraryId={activeLibraryId}
+        activeLibraryIconKind={activeLibraryIconKind}
+        activeLibraryIconLabel={activeLibraryIconLabel}
+        libraryLabel={libraryLabel}
+        onSwitchLibrary={(id) => void switchLibrary(id)}
+        onAddLibrary={onAddLibrary}
+      />
 
       <SidebarSeparator />
 
@@ -276,6 +482,19 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={isLibraryWorkspace && homeActive && !directory}
+                  tooltip={t("home.title")}
+                  onClick={() => {
+                    setHomeActive(true)
+                    void navigate({ to: "/", replace: true, search: {} })
+                  }}
+                >
+                  <House />
+                  <span>{t("home.title")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               {PRIMARY_BOOK_COLLECTIONS.map(renderBookCollection)}
             </SidebarMenu>
           </SidebarGroupContent>
@@ -315,112 +534,25 @@ export default function AppSidebar({ onAddLibrary }: AppSidebarProps) {
 
         <SidebarSeparator />
 
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("sidebar.browse")}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t("sidebar.tags")}
-                  isActive={directory === "tags"}
-                  onClick={() =>
-                    navigate({
-                      to: "/",
-                      search: { catalog: { directory: "tags" } },
-                    })
-                  }
-                >
-                  <Tags />
-                  <span>{t("sidebar.tags")}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t("sidebar.series")}
-                  isActive={directory === "series"}
-                  onClick={() =>
-                    navigate({
-                      to: "/",
-                      search: { catalog: { directory: "series" } },
-                    })
-                  }
-                >
-                  <BookCopy />
-                  <span>{t("sidebar.series")}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={t("sidebar.authors")}
-                  isActive={directory === "authors"}
-                  onClick={() =>
-                    navigate({
-                      to: "/",
-                      search: { catalog: { directory: "authors" } },
-                    })
-                  }
-                >
-                  <User />
-                  <span>{t("sidebar.authors")}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <SidebarBrowseGroup
+          directory={directory}
+          onSelectDirectory={(nextDirectory) => {
+            setHomeActive(false)
+            void navigate({
+              to: "/",
+              replace: true,
+              search: { catalog: { directory: nextDirectory } },
+            })
+          }}
+        />
       </SidebarContent>
 
-      <SidebarFooter className="overflow-x-hidden p-2">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton tooltip={t("theme.label")}>
-                  <Palette />
-                  <span>{t("theme.label")}</span>
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="end" sideOffset={8}>
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  {t("theme.label")}
-                </DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={theme}
-                  onValueChange={(value) => setTheme(value as AppThemeMode)}
-                >
-                  {THEME_OPTIONS.map(({ value, icon: Icon, tKey }) => (
-                    <DropdownMenuRadioItem
-                      key={value}
-                      value={value}
-                      className="gap-2"
-                    >
-                      <Icon className="size-4" />
-                      <span>{t(tKey)}</span>
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              asChild
-              tooltip={t("sidebar.settings")}
-              isActive={isSettingsActive}
-            >
-              <Link
-                to="/settings"
-                search={{ catalog: location.search.catalog }}
-              >
-                <Settings />
-                <span>{t("sidebar.settings")}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
+      <SidebarFooterControls
+        theme={theme}
+        setTheme={setTheme}
+        isSettingsActive={isSettingsActive}
+        catalogSearch={location.search.catalog}
+      />
     </Sidebar>
   )
 }

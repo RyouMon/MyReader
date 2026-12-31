@@ -22,10 +22,12 @@ const mockCancelQueries = jest.fn((..._args: unknown[]) => Promise.resolve())
 const mockInvalidateQueries = jest.fn((..._args: unknown[]) => undefined)
 const mockSetQueryData = jest.fn((..._args: unknown[]) => undefined)
 const mockRemoveAppLibrary = jest.fn()
+const mockStopDownloads = jest.fn(
+  async (_id: string, remove: () => Promise<void>) => remove(),
+)
 const mockRemoveQueries = jest.fn((..._args: unknown[]) => undefined)
-const mockReplaceAppLibrary = jest.fn()
+const mockRefreshLibraryBookCount = jest.fn()
 const mockRunLibrarySync = jest.fn((_input: unknown) => Promise.resolve())
-const mockScheduleIdleWork = jest.fn()
 const mockSetLibraries = jest.fn((libraries: Library[]) => {
   mockLibraries = libraries
 })
@@ -38,6 +40,11 @@ const mockShowAlert = jest.fn()
 let mockLibraries: Library[] = []
 let mockActiveLibraryId: string | null = null
 let mockDataSources: DataSource[] = []
+
+jest.mock("@/src/domain/download/download-store", () => ({
+  withLibraryDownloadsStopped: (id: string, remove: () => Promise<void>) =>
+    mockStopDownloads(id, remove),
+}))
 
 jest.mock("expo-file-system", () => ({
   Directory: jest.fn((parent: string | { uri: string }, name?: string) => {
@@ -85,6 +92,8 @@ jest.mock("@/src/domain/library/catalog", () => ({
   deleteBookFromLibrary: (...args: unknown[]) =>
     mockDeleteBookFromLibrary(...args),
   ensureLibraryMetadataCached: jest.fn(),
+  refreshLibraryBookCount: (...args: unknown[]) =>
+    mockRefreshLibraryBookCount(...args),
   importBookIntoLibrary: (...args: unknown[]) =>
     mockImportBookIntoLibrary(...args),
   libraryQueryKeys: {
@@ -107,14 +116,12 @@ jest.mock("@/src/services/core/app-config", () => ({
     mockCreateManagedLocalMyReaderLibrary(...args),
   initializeAppConfig: jest.fn(),
   removeAppLibrary: (...args: unknown[]) => mockRemoveAppLibrary(...args),
-  replaceAppLibrary: (...args: unknown[]) => mockReplaceAppLibrary(...args),
   openLocalMyReaderLibrary: (...args: unknown[]) =>
     mockOpenLocalMyReaderLibrary(...args),
   switchAppLibrary: (...args: unknown[]) => mockSwitchAppLibrary(...args),
 }))
 
 jest.mock("@/src/services/fs/library-paths", () => ({
-  libraryContainerRootUri: (id: string) => `file:///documents/libraries/${id}`,
   librariesContainerRootUri: () => "file:///documents/libraries",
   METADATA_DB_RELATIVE: "metadata.db",
 }))
@@ -160,7 +167,6 @@ jest.mock("@/src/store/app-store", () => ({
 }))
 
 jest.mock("@/src/utils/common", () => ({
-  scheduleIdleWork: (...args: unknown[]) => mockScheduleIdleWork(...args),
   uuid: () => "generated-id",
 }))
 
@@ -184,7 +190,7 @@ describe("managed book deletion", () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockDeleteBookFromLibrary.mockResolvedValue(undefined)
-    mockReplaceAppLibrary.mockReset()
+    mockRefreshLibraryBookCount.mockReset()
   })
 
   it("should remove the cached book and recent entry before persisting the library count", async () => {
@@ -196,17 +202,17 @@ describe("managed book deletion", () => {
       sourceType: "local",
       bookCount: 2,
     } as Library
+    mockLibraries = [library]
     let finishCountUpdate: (() => void) | undefined
     let markCountUpdateStarted: (() => void) | undefined
     const countUpdateStarted = new Promise<void>((resolve) => {
       markCountUpdateStarted = resolve
     })
-    mockReplaceAppLibrary.mockImplementationOnce(
+    mockRefreshLibraryBookCount.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           markCountUpdateStarted?.()
-          finishCountUpdate = () =>
-            resolve({ libraries: [library], activeLibraryId: library.id })
+          finishCountUpdate = () => resolve(6)
         }),
     )
 
@@ -232,8 +238,12 @@ describe("managed book deletion", () => {
     ])
     expect(mockInvalidateQueries).not.toHaveBeenCalled()
 
+    mockLibraries = [{ ...library, name: "Renamed during deletion" }]
     finishCountUpdate?.()
     await deletion
+    expect(mockLibraries).toEqual([
+      { ...library, name: "Renamed during deletion", bookCount: 6 },
+    ])
 
     expect(mockCancelQueries).toHaveBeenCalledWith({
       queryKey: ["books", library.id],
@@ -249,6 +259,47 @@ describe("managed book deletion", () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
       queryKey: ["recently-read-books", library.id],
     })
+  })
+
+  it("ignores an older count arriving after a concurrent deletion", async () => {
+    const library = { id: "library-1", bookCount: 10 } as Library
+    mockLibraries = [library]
+    let finish: (count: number) => void
+    const oldCount = new Promise<number>((resolve) => {
+      finish = resolve
+    })
+    const started = new Promise<void>((resolve) => {
+      mockRefreshLibraryBookCount
+        .mockImplementationOnce(() => {
+          resolve()
+          return oldCount
+        })
+        .mockResolvedValueOnce(8)
+    })
+
+    const first = deleteManagedBook(library, 1)
+    await started
+    await deleteManagedBook(library, 2)
+    finish!(9)
+    await first
+    expect(mockLibraries).toEqual([{ ...library, bookCount: 8 }])
+  })
+
+  it("keeps the deletion committed when refreshing its count fails", async () => {
+    const library = { id: "library-1", bookCount: 10 } as Library
+    mockLibraries = [library]
+    mockRefreshLibraryBookCount.mockRejectedValueOnce(
+      new Error("removed library"),
+    )
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      await expect(deleteManagedBook(library, 1)).resolves.toBeUndefined()
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["books", library.id],
+      })
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 
@@ -427,10 +478,7 @@ describe("book import", () => {
     mockLibraries = [library]
     mockActiveLibraryId = library.id
     mockImportBookIntoLibrary.mockResolvedValue({ id: 1 })
-    mockReplaceAppLibrary.mockResolvedValue({
-      libraries: [{ ...library, bookCount: 1 }],
-      activeLibraryId: library.id,
-    })
+    mockRefreshLibraryBookCount.mockResolvedValue(1)
 
     await importBookFromFile(
       sharedFile as never,
@@ -467,10 +515,7 @@ describe("book import", () => {
       canceled: false,
     })
     mockImportBookIntoLibrary.mockResolvedValue({ id: 42 })
-    mockReplaceAppLibrary.mockResolvedValue({
-      libraries: [{ ...library, bookCount: 4 }],
-      activeLibraryId: library.id,
-    })
+    mockRefreshLibraryBookCount.mockResolvedValue(10)
 
     const result = await importBookFromPicker(library)
 
@@ -481,10 +526,8 @@ describe("book import", () => {
         sourceFileUri: pickedUri,
       }),
     )
-    expect(mockReplaceAppLibrary).toHaveBeenCalledWith({
-      ...library,
-      bookCount: 4,
-    })
+    expect(mockRefreshLibraryBookCount).toHaveBeenCalledWith(library)
+    expect(mockLibraries).toEqual([{ ...library, bookCount: 10 }])
     expect(mockFileCopy).not.toHaveBeenCalled()
     expect(mockShowAlert).not.toHaveBeenCalled()
     expect(result).toEqual({ library, bookId: 42 })
@@ -541,10 +584,7 @@ describe("book import", () => {
         finishImport = resolve
       }),
     )
-    mockReplaceAppLibrary.mockResolvedValue({
-      libraries: [{ ...library, bookCount: 1 }],
-      activeLibraryId: library.id,
-    })
+    mockRefreshLibraryBookCount.mockResolvedValue(1)
 
     const importPromise = importBookFromFile(pickedFile as never, library)
 
@@ -584,10 +624,7 @@ describe("book import", () => {
     mockLibraries = [library]
     mockActiveLibraryId = library.id
     mockImportBookIntoLibrary.mockResolvedValue({ id: 42 })
-    mockReplaceAppLibrary.mockResolvedValue({
-      libraries: [{ ...library, bookCount: 1 }],
-      activeLibraryId: library.id,
-    })
+    mockRefreshLibraryBookCount.mockResolvedValue(1)
 
     await importBookFromFile(pickedFile as never, library)
 
@@ -614,7 +651,14 @@ describe("removeLibrary", () => {
     mockLibraries = []
   })
 
-  it("should resolve before container cleanup when removing a remote library", async () => {
+  it("preserves the library if its native downloads cannot be stopped", async () => {
+    mockStopDownloads.mockRejectedValueOnce(new Error("stop failed"))
+    await expect(removeLibrary("library-1")).rejects.toThrow("stop failed")
+    expect(mockRemoveAppLibrary).not.toHaveBeenCalled()
+    expect(mockSetLibraries).not.toHaveBeenCalled()
+  })
+
+  it("applies Core's removal result without deleting files from JavaScript", async () => {
     const removedLibrary = {
       id: "library-1",
       name: "Remote Library",
@@ -626,19 +670,14 @@ describe("removeLibrary", () => {
       name: "Remaining Library",
       path: "file:///Library/Remaining",
     } as Library
-    let cleanup: (() => void) | undefined
     mockLibraries = [removedLibrary, remainingLibrary]
     mockRemoveAppLibrary.mockResolvedValue({
       libraries: [remainingLibrary],
       activeLibraryId: remainingLibrary.id,
     })
-    mockScheduleIdleWork.mockImplementation((callback: () => void) => {
-      cleanup = callback
-      return 1
-    })
-
     await removeLibrary(removedLibrary.id)
 
+    expect(mockRemoveAppLibrary).toHaveBeenCalledWith(removedLibrary.id)
     expect(mockSetLibraries).toHaveBeenCalledWith([remainingLibrary])
     expect(mockSetActiveLibraryId).toHaveBeenCalledWith(remainingLibrary.id)
     expect(mockRemoveLibrarySyncStatus).toHaveBeenCalledWith(removedLibrary.id)
@@ -648,13 +687,9 @@ describe("removeLibrary", () => {
     })
     expect(mockInvalidateQueries).not.toHaveBeenCalled()
     expect(mockDirectoryDelete).not.toHaveBeenCalled()
-
-    cleanup?.()
-
-    expect(mockDirectoryDelete).toHaveBeenCalledTimes(1)
   })
 
-  it("should delete the app-owned container when removing a local library", async () => {
+  it("keeps the library, queries and files when Core rejects removal", async () => {
     const removedLibrary = {
       id: "library-1",
       name: "My Library",
@@ -662,21 +697,18 @@ describe("removeLibrary", () => {
       libraryType: "myreader",
       sourceType: "local",
     } as Library
-    let cleanup: (() => void) | undefined
     mockLibraries = [removedLibrary]
-    mockRemoveAppLibrary.mockResolvedValue({
-      libraries: [],
-      activeLibraryId: null,
-    })
-    mockScheduleIdleWork.mockImplementation((callback: () => void) => {
-      cleanup = callback
-      return 1
-    })
+    mockRemoveAppLibrary.mockRejectedValueOnce(new Error("container busy"))
 
-    await removeLibrary(removedLibrary.id)
-    cleanup?.()
+    await expect(removeLibrary(removedLibrary.id)).rejects.toThrow(
+      "container busy",
+    )
 
-    expect(mockDirectoryDelete).toHaveBeenCalledWith(removedLibrary.path)
+    expect(mockSetLibraries).not.toHaveBeenCalled()
+    expect(mockSetActiveLibraryId).not.toHaveBeenCalled()
+    expect(mockRemoveLibrarySyncStatus).not.toHaveBeenCalled()
+    expect(mockRemoveQueries).not.toHaveBeenCalled()
+    expect(mockDirectoryDelete).not.toHaveBeenCalled()
   })
 })
 

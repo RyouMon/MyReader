@@ -6,7 +6,6 @@ import i18n from "@/src/i18n"
 import {
   ensureLibrarySidecarDirectory,
   libraryMetadataUri,
-  librarySidecarRootUri,
   resolveCoverUri,
 } from "@/src/services/fs/library-paths"
 import { fileUriFor } from "@/src/services/fs/path"
@@ -22,6 +21,8 @@ import {
   listLibraryBooks,
   getCatalogNavigation,
   queryCatalogBooks,
+  withLibraryCatalog,
+  refreshLibraryBookCount as refreshLibraryBookCountFromCore,
   updateLocalBookMetadata as updateLocalBookMetadataThroughCore,
 } from "../../services/core/catalog"
 import type { BookItem, DataSource, Library } from "../types"
@@ -32,6 +33,10 @@ import {
 } from "../../services/fs/local-library-content"
 import { requestPendingBookUploads } from "@/src/domain/sync/book-upload-store"
 import { refreshRemoteLibrary } from "@/src/services/core/remote"
+
+export function refreshLibraryBookCount(library: Library): Promise<number> {
+  return withLibraryCatalog(library, refreshLibraryBookCountFromCore)
+}
 
 export function buildCoverUri(
   library: Library,
@@ -143,13 +148,8 @@ export async function readBookDetailFromMetadata(
     return null
   }
 
-  return withLocalLibraryContentRoot(library, (contentRootUri) =>
-    getLibraryBookDetail(
-      library,
-      contentRootUri,
-      librarySidecarRootUri(library),
-      calibreBookId,
-    ),
+  return withLibraryCatalog(library, (context) =>
+    getLibraryBookDetail(context, calibreBookId),
   )
 }
 
@@ -162,14 +162,8 @@ async function lookupBookFileRelativePath(
     throw new Error(i18n.t("sync.metadataDbNotAvailable"))
   }
 
-  const row = await withLocalLibraryContentRoot(library, (contentRootUri) =>
-    getLibraryBookFormat(
-      library,
-      contentRootUri,
-      librarySidecarRootUri(library),
-      calibreBookId,
-      format,
-    ),
+  const row = await withLibraryCatalog(library, (context) =>
+    getLibraryBookFormat(context, calibreBookId, format),
   )
   if (!row) {
     throw new Error(
@@ -188,13 +182,8 @@ export async function getBookFormatPaths(
     return []
   }
 
-  const formats = await withLocalLibraryContentRoot(library, (contentRootUri) =>
-    listLibraryBookFormats(
-      library,
-      contentRootUri,
-      librarySidecarRootUri(library),
-      calibreBookId,
-    ),
+  const formats = await withLibraryCatalog(library, (context) =>
+    listLibraryBookFormats(context, calibreBookId),
   )
   return formats.map((item) => ({
     format: item.format.toUpperCase(),
@@ -209,13 +198,7 @@ export async function getAllBookFormats(
     return {}
   }
 
-  const books = await withLocalLibraryContentRoot(library, (contentRootUri) =>
-    listLibraryBookSummaries(
-      library,
-      contentRootUri,
-      librarySidecarRootUri(library),
-    ),
-  )
+  const books = await withLibraryCatalog(library, listLibraryBookSummaries)
   return Object.fromEntries(
     books.map((book) => [String(book.id), book.readableFormats]),
   )
@@ -265,21 +248,10 @@ export async function readBooksFromLibrary(
   dataSources: DataSource[],
   request?: ReturnType<typeof catalogQuery>,
 ): Promise<BookItem[]> {
-  return withLocalLibraryContentRoot(library, async (contentRootUri) => {
+  return withLibraryCatalog(library, async (context) => {
     const rows = request
-      ? (
-          await queryCatalogBooks(
-            library,
-            contentRootUri,
-            librarySidecarRootUri(library),
-            request,
-          )
-        ).items
-      : await listLibraryBooks(
-          library,
-          contentRootUri,
-          librarySidecarRootUri(library),
-        )
+      ? (await queryCatalogBooks(context, request)).items
+      : await listLibraryBooks(context)
     if (rows.length === 0) {
       return []
     }
@@ -365,37 +337,33 @@ export async function importBookIntoLibrary(
   },
 ): Promise<CalibreBook> {
   ensureLibrarySidecarDirectory(library)
-  return withLocalLibraryContentRoot(library, async (libraryRootUri) => {
+  return withLibraryCatalog(library, async (context) => {
     if (isRemoteSourceType(library.sourceType)) {
-      const book = await importRemoteBookThroughCore(
-        library,
-        libraryRootUri,
-        librarySidecarRootUri(library),
-        input,
-      )
+      const book = await importRemoteBookThroughCore(context, input)
       requestPendingBookUploads(library.id, book.uuid ?? undefined)
       return book
     }
-    return importLocalBookThroughCore(
-      library,
-      libraryRootUri,
-      librarySidecarRootUri(library),
-      input,
-    )
+    return importLocalBookThroughCore(context, input)
   })
+}
+
+export type UpdateBookMetadataInput = {
+  bookId: number
+  title: string
+  authors: string[]
+  comment?: string
+  tags?: string[]
+  series?: string
+  seriesIndex?: number
+  publisher?: string
 }
 
 export async function updateBookMetadataInLibrary(
   library: Library,
-  input: { bookId: number; title: string; authors: string[] },
+  input: UpdateBookMetadataInput,
 ): Promise<CalibreBook> {
-  return withLocalLibraryContentRoot(library, (libraryRootUri) =>
-    updateLocalBookMetadataThroughCore(
-      library,
-      libraryRootUri,
-      librarySidecarRootUri(library),
-      input,
-    ),
+  return withLibraryCatalog(library, (context) =>
+    updateLocalBookMetadataThroughCore(context, input),
   )
 }
 
@@ -403,13 +371,8 @@ export async function deleteBookFromLibrary(
   library: Library,
   bookId: number,
 ): Promise<void> {
-  return withLocalLibraryContentRoot(library, (libraryRootUri) =>
-    deleteLocalBookFromCore(
-      library,
-      libraryRootUri,
-      librarySidecarRootUri(library),
-      bookId,
-    ),
+  return withLibraryCatalog(library, (context) =>
+    deleteLocalBookFromCore(context, bookId),
   )
 }
 
@@ -422,11 +385,5 @@ export async function fetchCatalogNavigation(
     dataSources,
   )
   if (!readableLibrary) throw new Error(i18n.t("sync.metadataDbNotAvailable"))
-  return withLocalLibraryContentRoot(readableLibrary, (root) =>
-    getCatalogNavigation(
-      readableLibrary,
-      root,
-      librarySidecarRootUri(readableLibrary),
-    ),
-  )
+  return withLibraryCatalog(readableLibrary, getCatalogNavigation)
 }

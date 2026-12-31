@@ -36,6 +36,20 @@ test("partial reports show skipped languages and require the active summary", ()
   )
 })
 
+test("a package subset cannot be compared with an unrelated main baseline", () => {
+  const active = new Set(["js"])
+  const counts = { ...summary.js, scope: "JS / TS · my-reader" }
+  const body = coverageReport(
+    { js: counts },
+    { js: { ...counts, scope: "JS / TS · my-reader-mobile" } },
+    "abc",
+    13,
+    active,
+  )
+  assert.match(body, /JS \/ TS · my-reader \| .*No base report/)
+  assert.doesNotMatch(body, /pp vs main/)
+})
+
 function fixture() {
   const writes = []
   const comments = [

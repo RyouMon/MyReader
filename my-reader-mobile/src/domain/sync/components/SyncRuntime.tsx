@@ -12,7 +12,6 @@ import { isRemoteSourceType } from "@/src/domain/types"
 import { notifySyncError } from "@/src/domain/sync/notify-sync-error"
 import { getValidAccessToken } from "@/src/services/auth/onedrive"
 import { subscribeLocalSidecarWork } from "@/src/services/core/sync-events"
-import { setCachedAuth } from "@/src/services/remote/auth-cache"
 import { useAppStore } from "@/src/store/app-store"
 import { observeLibrarySync } from "@/src/store/sync-status-observer"
 import { cancelIdleWork, scheduleIdleWork } from "@/src/utils/common"
@@ -50,15 +49,7 @@ export function SyncRuntime(): null {
     const state = useAppStore.getState()
     for (const ds of state.dataSources) {
       if (ds.type === "onedrive") {
-        void getValidAccessToken(ds.id)
-          .then(({ accessToken, expiresAt }) => {
-            setCachedAuth(
-              ds.id,
-              { Authorization: `Bearer ${accessToken}` },
-              expiresAt,
-            )
-          })
-          .catch(() => {})
+        void getValidAccessToken(ds.id).catch(() => {})
       }
     }
 
@@ -154,7 +145,7 @@ export function SyncRuntime(): null {
     let lastNetworkReachable: boolean | null = null
     const handleNetworkState = (networkState: Network.NetworkState) => {
       const reachable =
-        networkState.isInternetReachable ?? networkState.isConnected ?? true
+        networkState.isConnected ?? networkState.isInternetReachable ?? true
       const current = useAppStore.getState()
       for (const library of current.libraries) {
         if (isRemoteSourceType(library.sourceType)) {

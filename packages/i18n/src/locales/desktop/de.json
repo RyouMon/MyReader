@@ -96,7 +96,7 @@
     "localLibrary": "Lokale Bibliotheksdatei",
     "defaultFormat": "Standardformat: {{format}}",
     "setDefaultFormat": "Standard-Leseformat",
-    "editMetadata": "Titel und Autor bearbeiten",
+    "editMetadata": "Buchinformationen bearbeiten",
     "deleteBook": "Buch aus der Bibliothek löschen"
   },
   "bookShare": {
@@ -227,7 +227,6 @@
       "deleteTitle": "Datenquelle löschen"
     },
     "about": {
-      "title": "Über MyReader",
       "description": "Versionsinformationen und Open-Source-Lizenzen",
       "version": "MyReader v0.1.0"
     },
@@ -428,7 +427,7 @@
       "portRange": "Der Port muss zwischen 1 und 65535 liegen",
       "username": "Bitte geben Sie einen Benutzernamen ein",
       "password": "Bitte geben Sie ein Passwort oder ein App-spezifisches Passwort ein",
-      "appKey": "Please enter a Dropbox App Key",
+      "appKey": "Bitte geben Sie einen Dropbox-App-Schlüssel ein",
       "endpoint": "Gib einen S3-Endpunkt ein.",
       "bucket": "Gib einen S3-Bucket ein.",
       "region": "Gib eine S3-Region ein.",
@@ -441,16 +440,16 @@
     "typeDropboxDesc": "Dropbox Cloud-Speicher",
     "typeS3": "S3-kompatibler Speicher",
     "typeS3Desc": "S3, MinIO oder ein anderer kompatibler Objektspeicher",
-    "clientIdLabel": "OAuth client ID",
-    "clientIdPlaceholder": "Desktop OAuth client ID",
-    "appKeyLabel": "Dropbox App Key",
-    "appKeyPlaceholder": "Paste the Dropbox App Key",
-    "clientSecretLabel": "OAuth client secret (optional)",
-    "clientSecretPlaceholder": "Leave blank for a public desktop client",
-    "rootFolderIdLabel": "Google Drive root folder ID (optional)",
-    "rootFolderIdPlaceholder": "Leave blank to use My Drive",
-    "nameLabel": "Display name",
-    "s3EndpointLabel": "S3 endpoint",
+    "clientIdLabel": "OAuth-Client-ID",
+    "clientIdPlaceholder": "Desktop-OAuth-Client-ID",
+    "appKeyLabel": "Dropbox-App-Schlüssel",
+    "appKeyPlaceholder": "Dropbox-App-Schlüssel einfügen",
+    "clientSecretLabel": "OAuth-Client-Geheimnis (optional)",
+    "clientSecretPlaceholder": "Für öffentlichen Desktop-Client leer lassen",
+    "rootFolderIdLabel": "Google-Drive-Stammordner-ID (optional)",
+    "rootFolderIdPlaceholder": "Leer lassen, um Meine Ablage zu verwenden",
+    "nameLabel": "Anzeigename",
+    "s3EndpointLabel": "S3-Endpunkt",
     "s3BucketLabel": "Bucket",
     "s3RegionLabel": "Region",
     "s3RootPathLabel": "Stammpfad (optional)",
@@ -540,7 +539,7 @@
     "annotationLoadFailed": "Notizen konnten nicht geladen werden",
     "annotationSaveFailed": "Hervorhebung oder Notiz konnte nicht aktualisiert werden",
     "confirmDeleteAnnotation": "Diese Markierung und Notiz löschen?",
-    "deleteAnnotationDescription": "Die Markierung und die dazugehörige Notiz werden von diesem Gerät entfernt.",
+    "deleteAnnotationDescription": "Diese Markierung und ihre Notiz werden gelöscht und nach der Synchronisierung auf verbundenen Geräten entfernt.",
     "annotationColors": {
       "yellow": "Bernsteingelb",
       "orange": "Terrakotta-Orange",
@@ -585,8 +584,8 @@
     "fixedLayoutNote": "Ähnlich wie bei Thorium: Einstellungen werden in der lokalen Konfiguration gespeichert und bleiben beim nächsten Öffnen bestehen.",
     "theme": "Thema",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "Hoher Kontrast 1",
+      "contrast2": "Hoher Kontrast 2"
     },
     "fontOptions": {
       "defaultChinese": "Standard-Chinesisch",
@@ -676,5 +675,8 @@
     "refresh": "Aktualisieren",
     "retry": "Erneut versuchen",
     "more": "Mehr"
+  },
+  "homeDeck": {
+    "bookDetails": "Buchdetails"
   }
 }

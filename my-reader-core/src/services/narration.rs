@@ -127,8 +127,8 @@ impl NarrationService {
         Ok(settings)
     }
 
-    pub async fn cancel(root: &Path, book_id: i64) -> Result<(), CoreError> {
-        let context = LibraryContext::open(root).await?;
+    pub async fn cancel(sidecar_root: &Path, book_id: i64) -> Result<(), CoreError> {
+        let context = LibraryContext::open(sidecar_root).await?;
         NarrationRepository::new(context.database())
             .invalidate(book_id)
             .await

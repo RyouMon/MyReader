@@ -1,19 +1,21 @@
 use crate::CoreFfiError;
-use my_reader_core::{api::llm::LlmService, models as core};
-use std::path::Path;
+use my_reader_core::models as core;
+pub use my_reader_core::{api::llm::LlmModel, models::LlmCredential};
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct LlmProviderProfile {
-    pub id: String,
-    pub name: String,
-    pub protocol: String,
-    pub endpoint: String,
-    pub model: String,
-    pub context_window: u32,
-    pub max_output_tokens: Option<u32>,
-    pub credential_reference: Option<String>,
-    pub revision: u32,
+my_reader_bindings::shared_api!(mobile llm, llm_profile);
+
+my_reader_bindings::mobile_records! {
+    "models/llm.rs";
+    map LlmProtocol => String via parse_protocol;
+    both LlmProvider;
+    both LlmProviderProfile;
 }
+
+fn parse_protocol(value: String) -> Result<core::LlmProtocol, CoreFfiError> {
+    serde_json::from_value(value.into())
+        .map_err(|_| CoreFfiError::Config("LLM_PROTOCOL_INVALID".into()))
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct LlmConfig {
     pub providers: Vec<LlmProvider>,
@@ -21,213 +23,30 @@ pub struct LlmConfig {
     pub default_profile_id: Option<String>,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct LlmModel {
-    pub id: String,
-    pub model: String,
-    pub max_output_tokens: Option<u32>,
-    pub context_window: u32,
-}
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct LlmProvider {
-    pub id: String,
-    pub name: String,
-    pub protocol: String,
-    pub endpoint: String,
-    pub credential_reference: Option<String>,
-    pub models: Vec<LlmModel>,
-}
-impl TryFrom<LlmProvider> for core::LlmProvider {
+impl TryFrom<core::LlmConfig> for LlmConfig {
     type Error = CoreFfiError;
-    fn try_from(value: LlmProvider) -> Result<Self, Self::Error> {
+    fn try_from(value: core::LlmConfig) -> Result<Self, Self::Error> {
         Ok(Self {
-            id: value.id,
-            name: value.name,
-            endpoint: value.endpoint,
-            protocol: match value.protocol.as_str() {
-                "chatCompletions" => core::LlmProtocol::ChatCompletions,
-                "responses" => core::LlmProtocol::Responses,
-                _ => return Err(CoreFfiError::Config("LLM_PROTOCOL_INVALID".into())),
-            },
-            credential_reference: value.credential_reference,
-            models: value
-                .models
+            profiles: value
+                .profiles()
                 .into_iter()
-                .map(|m| core::LlmModel {
-                    max_output_tokens: m.max_output_tokens,
-                    id: m.id,
-                    model: m.model,
-                    context_window: m.context_window,
-                    revision: 0,
-                })
-                .collect(),
-        })
-    }
-}
-impl From<core::LlmProvider> for LlmProvider {
-    fn from(value: core::LlmProvider) -> Self {
-        Self {
-            id: value.id,
-            name: value.name,
-            endpoint: value.endpoint,
-            protocol: match value.protocol {
-                core::LlmProtocol::ChatCompletions => "chatCompletions",
-                core::LlmProtocol::Responses => "responses",
-            }
-            .into(),
-            credential_reference: value.credential_reference,
-            models: value
-                .models
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
+            providers: value
+                .providers
                 .into_iter()
-                .map(|m| LlmModel {
-                    max_output_tokens: m.max_output_tokens,
-                    id: m.id,
-                    model: m.model,
-                    context_window: m.context_window,
-                })
-                .collect(),
-        }
-    }
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_save_provider(
-    config_path: String,
-    provider: LlmProvider,
-) -> Result<LlmConfig, CoreFfiError> {
-    Ok(
-        LlmService::upsert_provider(Path::new(&config_path), provider.try_into()?)
-            .map_err(CoreFfiError::from_core)?
-            .into(),
-    )
-}
-
-#[derive(uniffi::Record)]
-pub struct LlmCredential {
-    pub profile_id: String,
-    pub profile_revision: u32,
-    pub value: Option<String>,
-}
-
-impl From<LlmCredential> for core::LlmCredential {
-    fn from(value: LlmCredential) -> Self {
-        Self {
-            profile_id: value.profile_id,
-            profile_revision: value.profile_revision,
-            value: value.value,
-        }
-    }
-}
-
-impl TryFrom<LlmProviderProfile> for core::LlmProviderProfile {
-    type Error = CoreFfiError;
-    fn try_from(value: LlmProviderProfile) -> Result<Self, Self::Error> {
-        Ok(Self {
-            id: value.id,
-            name: value.name,
-            protocol: match value.protocol.as_str() {
-                "chatCompletions" => core::LlmProtocol::ChatCompletions,
-                "responses" => core::LlmProtocol::Responses,
-                _ => return Err(CoreFfiError::Config("LLM_PROTOCOL_INVALID".into())),
-            },
-            endpoint: value.endpoint,
-            model: value.model,
-            context_window: value.context_window,
-            max_output_tokens: value.max_output_tokens,
-            credential_reference: value.credential_reference,
-            revision: value.revision,
-        })
-    }
-}
-impl From<core::LlmProviderProfile> for LlmProviderProfile {
-    fn from(value: core::LlmProviderProfile) -> Self {
-        Self {
-            max_output_tokens: value.max_output_tokens,
-            id: value.id,
-            name: value.name,
-            protocol: match value.protocol {
-                core::LlmProtocol::ChatCompletions => "chatCompletions",
-                core::LlmProtocol::Responses => "responses",
-            }
-            .into(),
-            endpoint: value.endpoint,
-            model: value.model,
-            context_window: value.context_window,
-            credential_reference: value.credential_reference,
-            revision: value.revision,
-        }
-    }
-}
-impl From<core::LlmConfig> for LlmConfig {
-    fn from(value: core::LlmConfig) -> Self {
-        Self {
-            profiles: value.profiles().into_iter().map(Into::into).collect(),
-            providers: value.providers.into_iter().map(Into::into).collect(),
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
             default_profile_id: value.default_profile_id,
-        }
+        })
     }
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_get_config(config_path: String) -> Result<LlmConfig, CoreFfiError> {
-    Ok(LlmService::get_config(Path::new(&config_path))
-        .map_err(CoreFfiError::from_core)?
-        .into())
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_upsert_profile(
-    config_path: String,
-    profile: LlmProviderProfile,
-) -> Result<LlmConfig, CoreFfiError> {
-    Ok(
-        LlmService::upsert_profile(Path::new(&config_path), profile.try_into()?)
-            .map_err(CoreFfiError::from_core)?
-            .into(),
-    )
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_remove_profile(
-    config_path: String,
-    profile_id: String,
-) -> Result<LlmConfig, CoreFfiError> {
-    Ok(
-        LlmService::remove_profile(Path::new(&config_path), &profile_id)
-            .map_err(CoreFfiError::from_core)?
-            .into(),
-    )
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_select_profile(
-    config_path: String,
-    profile_id: Option<String>,
-) -> Result<LlmConfig, CoreFfiError> {
-    Ok(
-        LlmService::select_profile(Path::new(&config_path), profile_id)
-            .map_err(CoreFfiError::from_core)?
-            .into(),
-    )
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_list_models(
-    profile: LlmProviderProfile,
-    credential: Option<String>,
-) -> Result<Vec<String>, CoreFfiError> {
-    LlmService::list_models(&profile.try_into()?, credential.as_deref())
-        .await
-        .map_err(CoreFfiError::from_core)
-}
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn llm_probe(
-    profile: LlmProviderProfile,
-    credential: Option<String>,
-) -> Result<(), CoreFfiError> {
-    LlmService::probe(&profile.try_into()?, credential.as_deref())
-        .await
-        .map_err(CoreFfiError::from_core)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use my_reader_core::api::llm::LlmService;
+    use std::path::Path;
 
     #[tokio::test]
     async fn profile_round_trip_preserves_reference_and_rejects_unknown_protocol() {

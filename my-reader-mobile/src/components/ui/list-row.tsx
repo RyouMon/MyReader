@@ -215,6 +215,7 @@ function ListRowBody({
   palette: ThemePalette
 }) {
   const hasValue = value != null && value.length > 0
+  const expandValueSlot = hasValue && !accessory
 
   return (
     <>
@@ -225,7 +226,10 @@ function ListRowBody({
           centered={Boolean(detail)}
         />
       ) : null}
-      <View className="flex-1 gap-1" style={{ minWidth: 96 }}>
+      <View
+        className={expandValueSlot ? "shrink gap-1" : "flex-1 gap-1"}
+        style={{ minWidth: 96 }}
+      >
         <Text
           className="text-base"
           style={[listRowTextStyle(palette.text), { fontWeight: titleWeight }]}
@@ -246,9 +250,12 @@ function ListRowBody({
         <View style={styles.accessorySlot}>{accessory}</View>
       ) : hasValue ? (
         <Text
-          selectable
-          className="shrink text-base"
-          style={[listRowTextStyle(palette.textMuted), { flexShrink: 1 }]}
+          textBreakStrategy="simple"
+          className="grow shrink text-right text-base"
+          style={[
+            listRowTextStyle(palette.textMuted),
+            { flexGrow: 1, flexShrink: 1, minWidth: 48 },
+          ]}
         >
           {value}
         </Text>

@@ -59,6 +59,25 @@ describe("runCoreLibrarySync", () => {
     jest.mocked(syncLibraryData).mockResolvedValue(report)
   })
 
+  it("releases a failed sync even when reading its final progress throws", async () => {
+    jest.mocked(syncLibraryData).mockRejectedValueOnce(new Error("sync failed"))
+    jest.mocked(readSyncTaskProgress).mockImplementationOnce(() => {
+      throw new Error("progress failed")
+    })
+    await expect(
+      runCoreLibrarySync({
+        library,
+        libraryRootUri: library.path,
+        nowMs: 100,
+        scope: "all",
+        forceCalibre: false,
+        mode: "full",
+        taskId: "failed-task",
+      }),
+    ).rejects.toThrow("sync failed")
+    expect(releaseSyncTask).toHaveBeenCalledWith("failed-task")
+  })
+
   it("should pass one explicit use-case contract when a library is synced", async () => {
     const result = await runCoreLibrarySync({
       library,
@@ -67,21 +86,23 @@ describe("runCoreLibrarySync", () => {
       scope: "all",
       forceCalibre: true,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
       taskId: "task-1",
     })
 
     expect(syncLibraryData).toHaveBeenCalledWith({
       taskId: "task-1",
-      configPath: "/config.json",
+      access: {
+        configPath: "/config.json",
+        libraryRootPath: "/resolved-library",
+        libraryId: library.id,
+        dataSourceId: undefined,
+        credential: undefined,
+      },
       sidecarRootPath: "/sidecar",
-      libraryRootPath: "/resolved-library",
-      libraryId: library.id,
       nowMs: 100,
       scope: "all",
       forceCalibre: true,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
     })
     expect(releaseSyncTask).toHaveBeenCalledWith("task-1")
     expect(result).toBe(report)
@@ -104,7 +125,6 @@ describe("runCoreLibrarySync", () => {
       scope: "all",
       forceCalibre: false,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
       taskId: "task-1",
       onSidecarComplete,
     })
@@ -142,7 +162,6 @@ describe("runCoreLibrarySync", () => {
       scope: "all",
       forceCalibre: false,
       mode: "full",
-      storage: { kind: "local-direct", root: "/library" },
       taskId: "task-1",
       onProgress,
     })

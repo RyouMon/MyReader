@@ -47,6 +47,7 @@ async function runNativeDownload(
   onProgress?: (received: number, total: number) => void,
   options: NativeDownloadOptions = {},
 ): Promise<number> {
+  options.assertActive?.()
   const request = await backend.getDownloadRequest(remotePath, destUri)
 
   return startNativeDownload({
@@ -70,6 +71,7 @@ export async function downloadRemoteToLocalUri(
   onProgress?: (received: number, total: number) => void,
   options: NativeDownloadOptions = {},
 ): Promise<LocalFileStat> {
+  options.assertActive?.()
   if (fileHasNonEmptyBytes(destUri)) {
     const stat = readFileStat(destUri)
     onProgress?.(stat.size, stat.size)
@@ -80,6 +82,7 @@ export async function downloadRemoteToLocalUri(
     await deleteFileAtUri(destUri)
   }
 
+  options.assertActive?.()
   await ensureParentDirectoryForFile(destUri)
   try {
     const bytesDownloaded = await runNativeDownload(

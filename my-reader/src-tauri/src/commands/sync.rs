@@ -8,7 +8,6 @@ use crate::services::sync_orchestration_service::SyncOrchestrationService;
 use crate::services::sync_service::DbSyncReport;
 
 #[tauri::command]
-#[specta::specta]
 pub async fn sync_db_for_library<R: tauri::Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
@@ -27,7 +26,6 @@ pub async fn sync_db_for_library<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn notify_sidecar_network_reconnected(
     scheduler: State<'_, SidecarSyncScheduler>,
     book_transfers: State<'_, BookTransferScheduler>,

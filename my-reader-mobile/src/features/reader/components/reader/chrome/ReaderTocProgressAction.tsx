@@ -339,6 +339,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
+    direction: "ltr",
   },
   pillFillBar: {
     position: "absolute",
@@ -381,5 +382,6 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     overflow: "hidden",
+    direction: "ltr",
   },
 })

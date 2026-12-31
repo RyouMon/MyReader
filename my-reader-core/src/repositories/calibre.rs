@@ -16,7 +16,7 @@ use crate::entities::calibre::{
     library_id, publishers, ratings, series, tags,
 };
 use crate::models::catalog::BookFilePathRequest;
-use crate::models::{BookEntry, BookFormat, BookSummary, LibraryType};
+use crate::models::{BookEntry, BookFormat, BookSummary, LibraryType, ReadingFormatPolicy};
 use crate::CoreError;
 
 mod navigation;
@@ -241,12 +241,18 @@ impl CatalogRepository {
 
         Ok(book_rows
             .into_iter()
-            .map(|book| BookSummary {
-                id: book.id,
-                path: book.path.unwrap_or_default(),
-                has_cover: book.has_cover.unwrap_or_default() != 0,
-                formats: formats_by_book.remove(&book.id).unwrap_or_default(),
-                format_paths: format_paths_by_book.remove(&book.id).unwrap_or_default(),
+            .map(|book| {
+                let formats = formats_by_book.remove(&book.id).unwrap_or_default();
+                let policy = ReadingFormatPolicy::from_formats(&formats);
+                BookSummary {
+                    id: book.id,
+                    path: book.path.unwrap_or_default(),
+                    has_cover: book.has_cover.unwrap_or_default() != 0,
+                    formats,
+                    readable_formats: policy.readable_formats,
+                    preferred_format: policy.preferred_format,
+                    format_paths: format_paths_by_book.remove(&book.id).unwrap_or_default(),
+                }
             })
             .collect())
     }
@@ -833,26 +839,32 @@ async fn assemble_book_entries(
     // Assemble BookEntry objects
     Ok(book_models
         .into_iter()
-        .map(|b| BookEntry {
-            id: b.id,
-            title: b.title.unwrap_or_default(),
-            title_sort: b.sort.unwrap_or_default(),
-            author_sort: b.author_sort.unwrap_or_default(),
-            authors: book_authors_map.remove(&b.id).unwrap_or_default(),
-            tags: book_tags_map.remove(&b.id).unwrap_or_default(),
-            series: book_series_map.remove(&b.id),
-            series_index: b.series_index,
-            formats: book_formats_map.remove(&b.id).unwrap_or_default(),
-            has_cover: b.has_cover.unwrap_or(0) != 0,
-            path: b.path.unwrap_or_default(),
-            timestamp: b.timestamp,
-            pubdate: b.pubdate,
-            last_modified: b.last_modified,
-            comment: book_comment_map.remove(&b.id),
-            publisher: book_publisher_map.remove(&b.id),
-            languages: book_languages_map.remove(&b.id).unwrap_or_default(),
-            rating: book_rating_map.remove(&b.id),
-            uuid: b.uuid,
+        .map(|b| {
+            let formats = book_formats_map.remove(&b.id).unwrap_or_default();
+            let policy = ReadingFormatPolicy::from_formats(&formats);
+            BookEntry {
+                id: b.id,
+                title: b.title.unwrap_or_default(),
+                title_sort: b.sort.unwrap_or_default(),
+                author_sort: b.author_sort.unwrap_or_default(),
+                authors: book_authors_map.remove(&b.id).unwrap_or_default(),
+                tags: book_tags_map.remove(&b.id).unwrap_or_default(),
+                series: book_series_map.remove(&b.id),
+                series_index: b.series_index,
+                formats,
+                readable_formats: policy.readable_formats,
+                preferred_format: policy.preferred_format,
+                has_cover: b.has_cover.unwrap_or(0) != 0,
+                path: b.path.unwrap_or_default(),
+                timestamp: b.timestamp,
+                pubdate: b.pubdate,
+                last_modified: b.last_modified,
+                comment: book_comment_map.remove(&b.id),
+                publisher: book_publisher_map.remove(&b.id),
+                languages: book_languages_map.remove(&b.id).unwrap_or_default(),
+                rating: book_rating_map.remove(&b.id),
+                uuid: b.uuid,
+            }
         })
         .collect())
 }

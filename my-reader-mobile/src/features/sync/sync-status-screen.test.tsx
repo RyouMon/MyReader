@@ -151,6 +151,22 @@ jest.mock("@/src/components/ui", () => {
         React.createElement(Text, null, title),
         value ? React.createElement(Text, null, value) : null,
       ),
+    HeaderCloseButton: ({
+      label,
+      onPress,
+    }: {
+      label: string
+      onPress: () => void
+    }) =>
+      React.createElement(
+        Pressable,
+        {
+          accessibilityLabel: label,
+          accessibilityRole: "button",
+          onPress,
+        },
+        React.createElement(Text, null, label),
+      ),
     Screen: ({ children }: { children: React.ReactNode }) =>
       React.createElement(View, null, children),
     SectionCard: ({ children }: { children: React.ReactNode }) =>

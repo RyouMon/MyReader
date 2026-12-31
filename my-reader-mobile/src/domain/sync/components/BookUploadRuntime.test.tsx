@@ -82,10 +82,9 @@ describe("BookUploadRuntime", () => {
     jest.clearAllMocks()
     mockOpenSyncContext.mockResolvedValue({
       libraryRootUri: "file:///library",
-      libraryStorage: {
+      credential: {
         kind: "onedrive",
         accessToken: "token",
-        root: "/Library",
       },
     })
     mockRunPendingBookUploads.mockResolvedValue(["book-uuid"])
@@ -100,6 +99,7 @@ describe("BookUploadRuntime", () => {
         expect.objectContaining({
           library: mockLibrary,
           libraryRootUri: "file:///library",
+          credential: { kind: "onedrive", accessToken: "token" },
         }),
       )
     })

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import {
   BackHandler,
   FlatList,
+  KeyboardAvoidingView,
   View as NativeView,
   Platform,
   Pressable,
@@ -535,76 +536,82 @@ export default function ModelDiscoveryScreen() {
           onConfirm={confirmPress}
         />
 
-        <FlatList
-          testID="model-discovery-list"
-          data={rows}
-          keyExtractor={(item) => item.id}
-          contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={{ flex: 1 }}
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: 12,
-            paddingBottom: Math.max(bottomInset, 24),
-          }}
-          ListHeaderComponent={
-            <ModelDiscoveryListHeader
-              submitError={submitError}
-              showSearch={totalCount >= SEARCH_THRESHOLD}
-              query={query}
-              labels={session.labels}
-              availableCount={availableCount}
-              filteredAvailableCount={filteredAvailableIds.length}
-              selectedCount={selected.length}
-              allVisibleSelected={allVisibleSelected}
-              busy={submitting}
-              onQueryChange={setQuery}
-              onToggleSelectAll={toggleSelectAll}
-            />
-          }
-          ListEmptyComponent={
-            query.trim() ? (
-              <Text
-                className="py-8 text-center text-base"
-                style={{ color: palette.textMuted }}
-              >
-                {session.labels?.noMatchesLabel ??
-                  t("providerEditor.noMatchingModels")}
-              </Text>
-            ) : null
-          }
-          renderItem={({ item, index }) => (
-            <View
-              style={[
-                index === 0 && {
-                  borderTopLeftRadius: 20,
-                  borderTopRightRadius: 20,
-                  borderTopWidth: 1,
-                },
-                index === rows.length - 1 && {
-                  borderBottomLeftRadius: 20,
-                  borderBottomRightRadius: 20,
-                  borderBottomWidth: 1,
-                },
-                {
-                  borderLeftWidth: 1,
-                  borderRightWidth: 1,
-                  borderColor: palette.border,
-                  overflow: "hidden",
-                },
-              ]}
-            >
-              <ModelDiscoveryRow
-                item={item}
-                checked={selectedSet.has(item.id)}
+        >
+          <FlatList
+            testID="model-discovery-list"
+            data={rows}
+            keyExtractor={(item) => item.id}
+            automaticallyAdjustKeyboardInsets
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 12,
+              paddingBottom: Math.max(bottomInset, 24),
+            }}
+            ListHeaderComponent={
+              <ModelDiscoveryListHeader
+                submitError={submitError}
+                showSearch={totalCount >= SEARCH_THRESHOLD}
+                query={query}
+                labels={session.labels}
+                availableCount={availableCount}
+                filteredAvailableCount={filteredAvailableIds.length}
+                selectedCount={selected.length}
+                allVisibleSelected={allVisibleSelected}
                 busy={submitting}
-                isLast={index === rows.length - 1}
-                onToggle={toggle}
+                onQueryChange={setQuery}
+                onToggleSelectAll={toggleSelectAll}
               />
-            </View>
-          )}
-        />
+            }
+            ListEmptyComponent={
+              query.trim() ? (
+                <Text
+                  className="py-8 text-center text-base"
+                  style={{ color: palette.textMuted }}
+                >
+                  {session.labels?.noMatchesLabel ??
+                    t("providerEditor.noMatchingModels")}
+                </Text>
+              ) : null
+            }
+            renderItem={({ item, index }) => (
+              <View
+                style={[
+                  index === 0 && {
+                    borderTopLeftRadius: 20,
+                    borderTopRightRadius: 20,
+                    borderTopWidth: 1,
+                  },
+                  index === rows.length - 1 && {
+                    borderBottomLeftRadius: 20,
+                    borderBottomRightRadius: 20,
+                    borderBottomWidth: 1,
+                  },
+                  {
+                    borderLeftWidth: 1,
+                    borderRightWidth: 1,
+                    borderColor: palette.border,
+                    overflow: "hidden",
+                  },
+                ]}
+              >
+                <ModelDiscoveryRow
+                  item={item}
+                  checked={selectedSet.has(item.id)}
+                  busy={submitting}
+                  isLast={index === rows.length - 1}
+                  onToggle={toggle}
+                />
+              </View>
+            )}
+          />
+        </KeyboardAvoidingView>
       </NativeView>
     </>
   )

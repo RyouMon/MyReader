@@ -26,6 +26,7 @@ jest.mock("my-reader-core", () => ({
   readingGetPosition: jest.fn(),
   readingGetStatistics: jest.fn(),
   readingListFavoriteBookIds: jest.fn(),
+  readingListPositionCandidates: jest.fn(),
   readingSetFavoriteBook: jest.fn(),
   readingSetPosition: jest.fn(),
 }))
@@ -38,6 +39,7 @@ import {
   readingGetPosition,
   readingGetStatistics,
   readingListFavoriteBookIds,
+  readingListPositionCandidates,
   readingSetFavoriteBook,
   readingSetPosition,
 } from "my-reader-core"
@@ -48,6 +50,7 @@ import {
   getReadingPosition,
   getReadingStatistics,
   listFavoriteBookIds,
+  listReadingPositionCandidates,
   setFavoriteBook,
   setReadingPosition,
 } from "./reading"
@@ -138,6 +141,25 @@ describe("core reading adapter", () => {
       0.4,
       900,
     )
+  })
+
+  it("normalizes missing progress and preserves candidate identity without announcing a write", async () => {
+    jest.mocked(readingGetPosition).mockResolvedValueOnce(undefined)
+    await expect(getReadingPosition(library, 42, "EPUB")).resolves.toBeNull()
+    const candidate = {
+      operationId: "operation",
+      replicaId: "device",
+      isLocal: false,
+      recordedAt: 45,
+      locator: { href: "chapter.xhtml", type: "application/xhtml+xml" },
+    }
+    jest
+      .mocked(readingListPositionCandidates)
+      .mockResolvedValueOnce([candidate])
+    await expect(
+      listReadingPositionCandidates(library, 42, "EPUB"),
+    ).resolves.toEqual([{ ...candidate, displayProgression: null }])
+    expect(announceLocalSidecarWork).not.toHaveBeenCalled()
   })
 
   it("should pass canonical bookmark fields when bookmark is added", async () => {

@@ -8,7 +8,6 @@ const mockStorageRead = jest.fn()
 const mockStorageStat = jest.fn()
 const mockStorageDownloadRequest = jest.fn()
 const mockResolveRemoteCredential = jest.fn()
-const mockResolveLibraryStorage = jest.fn()
 const mockCreateDirectory = jest.fn()
 const mockDeleteFile = jest.fn()
 
@@ -35,11 +34,6 @@ jest.mock("../core/remote-credentials", () => ({
   resolveRemoteCredential: (...args: unknown[]) =>
     mockResolveRemoteCredential(...args),
 }))
-jest.mock("../core/sync", () => ({
-  toCoreLibraryStorage: (value: unknown) => value,
-  resolveLibraryStorage: (...args: unknown[]) =>
-    mockResolveLibraryStorage(...args),
-}))
 jest.mock("../core/app-config", () => ({ appConfigPath: "/config.json" }))
 jest.mock("../fs/library-paths", () => ({
   libraryRootUri: () => "file:///documents/library",
@@ -49,25 +43,15 @@ jest.mock("../fs/path", () => ({
   toNativeFilesystemPath: (uri: string) => uri,
 }))
 
-const storage = {
-  kind: "s3" as const,
-  endpoint: "https://s3.example.com",
-  bucket: "books",
-  region: "us-east-1",
-  root: "/library",
-  virtualHostStyle: false,
-  accessKeyId: "key",
-  secretAccessKey: "secret",
-}
 const source = {
   id: "s3-source",
   type: "s3" as const,
   name: "S3",
   enabled: true,
-  endpoint: storage.endpoint,
-  bucket: storage.bucket,
-  region: storage.region,
-  virtualHostStyle: storage.virtualHostStyle,
+  endpoint: "https://s3.example.com",
+  bucket: "books",
+  region: "us-east-1",
+  virtualHostStyle: false,
   hasCredentials: true,
 }
 const library = {
@@ -75,6 +59,14 @@ const library = {
   name: "Library",
   path: "file:///documents/library",
   bookCount: 0,
+  dataSourceId: source.id,
+}
+const access = {
+  configPath: "/config.json",
+  libraryId: library.id,
+  libraryRootPath: library.path,
+  dataSourceId: source.id,
+  credential: { kind: "s3", accessKeyId: "key", secretAccessKey: "secret" },
 }
 
 describe("CoreRemoteBackend", () => {
@@ -85,7 +77,6 @@ describe("CoreRemoteBackend", () => {
       accessKeyId: "key",
       secretAccessKey: "secret",
     })
-    mockResolveLibraryStorage.mockReturnValue(storage)
   })
 
   it("writes only the selected byte range, lists objects, and deletes through Core", async () => {
@@ -94,16 +85,16 @@ describe("CoreRemoteBackend", () => {
     jest.mocked(storageList).mockResolvedValue(["books/a.epub"])
     await backend.writeBytes("books/a.epub", bytes)
     expect(storageWrite).toHaveBeenCalledWith(
-      storage,
+      access,
       "books/a.epub",
       new Uint8Array([1, 2]).buffer,
     )
     await expect(backend.listRemote("books/")).resolves.toEqual([
       "books/a.epub",
     ])
-    expect(storageList).toHaveBeenCalledWith(storage, "books/")
+    expect(storageList).toHaveBeenCalledWith(access, "books/")
     await backend.deleteRemote("books/a.epub")
-    expect(storageDelete).toHaveBeenCalledWith(storage, "books/a.epub")
+    expect(storageDelete).toHaveBeenCalledWith(access, "books/a.epub")
     mockStorageStat.mockResolvedValue(null)
     await expect(backend.statRemoteFile("missing.epub")).resolves.toBeNull()
   })
@@ -112,7 +103,7 @@ describe("CoreRemoteBackend", () => {
     "gdrive",
     "dropbox",
   ] as const)("resolves fresh %s authorization headers and invalidates on demand", async (type) => {
-    mockResolveLibraryStorage.mockReturnValue({
+    mockResolveRemoteCredential.mockResolvedValue({
       kind: type,
       accessToken: "current",
     })
@@ -211,7 +202,6 @@ describe("CoreRemoteBackend", () => {
       accessKeyId: "key",
       secretAccessKey: "secret",
     })
-    mockResolveLibraryStorage.mockReturnValue(storage)
     const backend = new CoreRemoteBackend("s3-source", source, library)
 
     await expect(backend.readBytes("books/a.epub")).resolves.toEqual(
@@ -222,10 +212,7 @@ describe("CoreRemoteBackend", () => {
       size: 2,
       mtimeMs: 3,
     })
-    expect(mockStorageRead).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "s3", accessKeyId: "key" }),
-      "books/a.epub",
-    )
+    expect(mockStorageRead).toHaveBeenCalledWith(access, "books/a.epub")
   })
 
   it("converts Core map headers into native downloader headers", async () => {
@@ -238,7 +225,6 @@ describe("CoreRemoteBackend", () => {
       accessKeyId: "key",
       secretAccessKey: "secret",
     })
-    mockResolveLibraryStorage.mockReturnValue(storage)
     const backend = new CoreRemoteBackend("s3-source", source, library)
 
     await expect(
@@ -252,8 +238,6 @@ describe("CoreRemoteBackend", () => {
   })
 
   it("resolves storage on every operation so rotated credentials are used", async () => {
-    const firstStorage = { ...storage, accessKeyId: "first" }
-    const secondStorage = { ...storage, accessKeyId: "second" }
     mockResolveRemoteCredential
       .mockResolvedValueOnce({
         kind: "s3",
@@ -265,16 +249,17 @@ describe("CoreRemoteBackend", () => {
         accessKeyId: "second",
         secretAccessKey: "secret",
       })
-    mockResolveLibraryStorage
-      .mockReturnValueOnce(firstStorage)
-      .mockReturnValueOnce(secondStorage)
     mockStorageRead.mockResolvedValue(new Uint8Array([1]).buffer)
     const backend = new CoreRemoteBackend("s3-source", source, library)
 
     await backend.readBytes("one")
     await backend.readBytes("two")
 
-    expect(mockStorageRead.mock.calls[0]?.[0].accessKeyId).toBe("first")
-    expect(mockStorageRead.mock.calls[1]?.[0].accessKeyId).toBe("second")
+    expect(mockStorageRead.mock.calls[0]?.[0].credential.accessKeyId).toBe(
+      "first",
+    )
+    expect(mockStorageRead.mock.calls[1]?.[0].credential.accessKeyId).toBe(
+      "second",
+    )
   })
 })

@@ -1,11 +1,18 @@
 import { syncFailureDetail, syncFailureKeys } from "@my-reader/i18n/mobile"
 import { formatHumanReadableTime } from "@my-reader/tools/human-readable-time"
 import * as Haptics from "expo-haptics"
+import { router } from "expo-router"
 import { useTranslation } from "react-i18next"
 import { Platform } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { Button, EmptyState, ListRow, SectionCard } from "@/src/components/ui"
+import {
+  Button,
+  EmptyState,
+  HeaderCloseButton,
+  ListRow,
+  SectionCard,
+} from "@/src/components/ui"
 import { AndroidHeaderTitle } from "@/src/components/ui/android-header-layout"
 import { useThemePalette } from "@/src/design/tokens"
 import { useSyncLibrary } from "@/src/domain/sync/hooks/use-sync-library"
@@ -76,22 +83,28 @@ function SyncProgressSlot({
 }
 
 function SyncStatusSheetTitle({
+  closeLabel,
   color,
+  onClose,
   title,
 }: {
+  closeLabel: string
   color: string
+  onClose: () => void
   title: string
 }) {
   if (Platform.OS === "android") {
     return (
-      <View className="min-h-14 flex-row items-center">
+      <View className="min-h-14 flex-row items-center justify-between">
         <AndroidHeaderTitle color={color}>{title}</AndroidHeaderTitle>
+        <HeaderCloseButton color={color} label={closeLabel} onPress={onClose} />
       </View>
     )
   }
 
   return (
-    <View className="h-12 items-center justify-center">
+    <View className="h-12 flex-row items-center justify-between">
+      <View className="w-11" />
       <Text
         accessibilityRole="header"
         className="text-base font-bold"
@@ -99,6 +112,7 @@ function SyncStatusSheetTitle({
       >
         {title}
       </Text>
+      <HeaderCloseButton color={color} label={closeLabel} onPress={onClose} />
     </View>
   )
 }
@@ -149,7 +163,8 @@ function SyncStatusSummary({
       <Text
         accessibilityLiveRegion="polite"
         selectable
-        className="-mt-3 min-h-8 text-center text-xl font-bold"
+        textBreakStrategy="simple"
+        className="-mt-3 min-h-8 w-full text-center text-xl font-bold"
         style={{ color: statusColor }}
       >
         {failureTitle
@@ -202,26 +217,13 @@ function SyncHistoryDetails({
 
   return (
     <SectionCard>
-      <ListRow
-        isLast
-        title={t("syncStatus.currentLibrary")}
-        value={libraryName}
-      />
-      <ListRow
-        isLast
-        title={t("syncStatus.currentStatus")}
-        value={statusLabel}
-      />
+      <ListRow title={t("syncStatus.currentLibrary")} value={libraryName} />
+      <ListRow title={t("syncStatus.currentStatus")} value={statusLabel} />
       {stageLabel ? (
-        <ListRow
-          isLast
-          title={t("syncStatus.currentStage")}
-          value={stageLabel}
-        />
+        <ListRow title={t("syncStatus.currentStage")} value={stageLabel} />
       ) : null}
       {reasonLabel ? (
         <ListRow
-          isLast
           title={t(
             activity || transientResult
               ? "syncStatus.currentReason"
@@ -232,17 +234,12 @@ function SyncHistoryDetails({
       ) : null}
       {!activity && lastFailure?.failureStage ? (
         <ListRow
-          isLast
           title={t("syncStatus.failureStage")}
           value={t(SYNC_STAGE_LABEL_KEYS[lastFailure.failureStage])}
         />
       ) : null}
       {lastAttemptTime ? (
-        <ListRow
-          isLast
-          title={t("syncStatus.lastAttempt")}
-          value={lastAttemptTime}
-        />
+        <ListRow title={t("syncStatus.lastAttempt")} value={lastAttemptTime} />
       ) : null}
       <ListRow isLast title={t("syncStatus.lastSync")} value={lastSyncTime} />
     </SectionCard>
@@ -265,12 +262,22 @@ export default function SyncStatusScreen() {
   const { isSyncing: isManualSyncing, syncNow } = useSyncLibrary()
   const failureKeys = syncFailureKeys(history?.lastFailure?.failureKind)
 
+  const handleClose = () => {
+    if (router.canGoBack()) {
+      router.back()
+      return
+    }
+    router.replace("/")
+  }
+
   if (!library || !activeLibraryId) {
     return (
       <View className="flex-1" style={{ backgroundColor: palette.background }}>
         <View className="px-4">
           <SyncStatusSheetTitle
+            closeLabel={t("common.close")}
             color={palette.text}
+            onClose={handleClose}
             title={t("syncStatus.title")}
           />
         </View>
@@ -298,7 +305,15 @@ export default function SyncStatusScreen() {
   }
 
   return (
-    <>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
+      <View className="px-4">
+        <SyncStatusSheetTitle
+          closeLabel={t("common.close")}
+          color={palette.text}
+          onClose={handleClose}
+          title={t("syncStatus.title")}
+        />
+      </View>
       <ScrollView
         accessibilityLabel={t("syncStatus.details")}
         className="flex-1"
@@ -314,11 +329,6 @@ export default function SyncStatusScreen() {
           className="px-4"
           style={{ backgroundColor: palette.background }}
         >
-          <SyncStatusSheetTitle
-            color={palette.text}
-            title={t("syncStatus.title")}
-          />
-
           <SyncStatusSummary
             activity={activity}
             indicator={indicator}
@@ -395,6 +405,6 @@ export default function SyncStatusScreen() {
           }
         />
       </View>
-    </>
+    </View>
   )
 }

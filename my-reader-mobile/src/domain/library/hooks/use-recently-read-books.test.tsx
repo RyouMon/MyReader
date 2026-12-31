@@ -12,21 +12,12 @@ jest.mock("@/src/domain/library/catalog", () => ({
   mapListRowsToBookItems: jest.fn(),
 }))
 
-jest.mock("@/src/services/fs/local-library-content", () => ({
-  withLocalLibraryContentRoot: jest.fn(
-    (
-      _library: Library,
-      operation: (libraryRootUri: string) => Promise<unknown>,
-    ) => operation("file:///library"),
-  ),
-}))
-
 jest.mock("@/src/services/core/catalog", () => ({
   listLibraryBooksPageByLastRead: jest.fn(),
-}))
-
-jest.mock("@/src/services/fs/library-paths", () => ({
-  librarySidecarRootUri: jest.fn(() => "file:///sidecar"),
+  withLibraryCatalog: (
+    library: Library,
+    operation: (context: unknown) => Promise<unknown>,
+  ) => operation({ libraryId: library.id }),
 }))
 
 const library = {

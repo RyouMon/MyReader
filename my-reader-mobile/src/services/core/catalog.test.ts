@@ -1,3 +1,13 @@
+jest.mock("../fs/library-paths", () => ({
+  librarySidecarRootUri: ({ id }: { id: string }) =>
+    `file:///documents/libraries/${id}`,
+}))
+jest.mock("../fs/local-library-content", () => ({
+  withLocalLibraryContentRoot: (
+    _library: unknown,
+    operation: (uri: string) => Promise<unknown>,
+  ) => operation("file:///library"),
+}))
 jest.mock("../fs/path", () => ({
   toNativeFilesystemPath: (uri: string) => uri.replace("file://", ""),
 }))
@@ -25,17 +35,18 @@ jest.mock("my-reader-core", () => ({
 }))
 
 import {
-  catalogImportLocalBook,
-  catalogStageRemoteBookImport,
   catalogGetBookDetail,
   catalogGetBookFormat,
   catalogGetLibraryBookFormat,
+  catalogImportLocalBook,
   catalogListBookFormats,
   catalogListBookSummaries,
   catalogListBooksPageByLastRead,
   catalogListLibraryBooks,
+  catalogStageRemoteBookImport,
   contentGetFileState,
 } from "my-reader-core"
+import { cacheFileState } from "../query/invalidate-table"
 import {
   getCalibreBookDetail,
   getCalibreBookFormat,
@@ -45,8 +56,8 @@ import {
   listCalibreBookSummaries,
   listCalibreBooksPageByLastRead,
   listLibraryBooks,
+  withLibraryCatalog,
 } from "./catalog"
-import { cacheFileState } from "../query/invalidate-table"
 import { announceLocalSidecarWork } from "./sync-events"
 
 describe("core catalog adapter", () => {
@@ -162,23 +173,19 @@ describe("core catalog adapter", () => {
     const library = {
       id: "library-1",
       name: "Library",
-      path: "file:///library",
+      path: "file:///previous-location/library",
       bookCount: 0,
       libraryType: "myreader" as const,
     }
 
-    await listLibraryBooks(
-      library,
-      "file:///library",
-      "file:///documents/libraries/library-1",
-    )
+    await withLibraryCatalog(library, listLibraryBooks)
 
-    expect(catalogListLibraryBooks).toHaveBeenCalledWith(
-      "/documents/config.json",
-      "library-1",
-      "/documents/libraries/library-1",
-      "/library",
-    )
+    expect(catalogListLibraryBooks).toHaveBeenCalledWith({
+      configPath: "/documents/config.json",
+      libraryId: "library-1",
+      sidecarRootPath: "/documents/libraries/library-1",
+      contentRootPath: "/library",
+    })
   })
 
   it("should announce sync work only after a local book import succeeds", async () => {
@@ -200,28 +207,27 @@ describe("core catalog adapter", () => {
     const library = {
       id: "library-1",
       name: "Library",
-      path: "file:///library",
+      path: "file:///previous-location/library",
       bookCount: 0,
       libraryType: "myreader" as const,
     }
 
-    await importLocalBook(
-      library,
-      "file:///library",
-      "file:///documents/libraries/library-1",
-      {
+    await withLibraryCatalog(library, (context) =>
+      importLocalBook(context, {
         sourceFileUri: "file:///inbox/Earthsea.epub",
         sourceFileName: "Earthsea.epub",
         authors: ["Ursula K. Le Guin"],
         consumeSourceFile: true,
-      },
+      }),
     )
 
     expect(catalogImportLocalBook).toHaveBeenCalledWith(
-      "/documents/config.json",
-      "library-1",
-      "/documents/libraries/library-1",
-      "/library",
+      {
+        configPath: "/documents/config.json",
+        libraryId: "library-1",
+        sidecarRootPath: "/documents/libraries/library-1",
+        contentRootPath: "/library",
+      },
       {
         sourceFilePath: "/inbox/Earthsea.epub",
         sourceFileName: "Earthsea.epub",
@@ -266,30 +272,29 @@ describe("core catalog adapter", () => {
     const library = {
       id: "library-1",
       name: "Library",
-      path: "file:///library",
+      path: "file:///previous-location/library",
       bookCount: 0,
       libraryType: "myreader" as const,
     }
 
     await expect(
-      importRemoteBook(
-        library,
-        "file:///library",
-        "file:///documents/libraries/library-1",
-        {
+      withLibraryCatalog(library, (context) =>
+        importRemoteBook(context, {
           sourceFileUri: "file:///inbox/Earthsea.epub",
           sourceFileName: "Earthsea.epub",
           authors: ["Ursula K. Le Guin"],
           consumeSourceFile: true,
-        },
+        }),
       ),
     ).resolves.toEqual(expect.objectContaining({ id: 42 }))
 
     expect(catalogStageRemoteBookImport).toHaveBeenCalledWith(
-      "/documents/config.json",
-      "library-1",
-      "/documents/libraries/library-1",
-      "/library",
+      {
+        configPath: "/documents/config.json",
+        libraryId: "library-1",
+        sidecarRootPath: "/documents/libraries/library-1",
+        contentRootPath: "/library",
+      },
       {
         sourceFilePath: "/inbox/Earthsea.epub",
         sourceFileName: "Earthsea.epub",
@@ -308,6 +313,9 @@ describe("core catalog adapter", () => {
       expect.objectContaining({
         isLocallyAvailable: true,
         localState: "dirty_push",
+        localSha256: null,
+        localMtime: null,
+        localSize: null,
         path: "Books/Earthsea (018f2f)/Earthsea.epub",
       }),
     )

@@ -12,41 +12,6 @@
     "library": "书库",
     "settings": "设置"
   },
-  "home": {
-    "title": "主页",
-    "continueReading": "继续阅读",
-    "noCover": "无封面",
-    "currentLibrary": "当前书库：{{name}} · 共 {{count}} 本",
-    "viewBooks": "查看书籍",
-    "reading": "读取中",
-    "recentReading": "最近阅读",
-    "recentAdded": "最近添加",
-    "bookCount": "{{count}} 本",
-    "readingStats": {
-      "title": "阅读统计",
-      "streak": "连续阅读",
-      "totalDuration": "累计时长",
-      "completed": "已读完",
-      "dayUnit": "天",
-      "hourUnit": "小时",
-      "bookUnit": "本",
-      "year": "{{year}}年",
-      "previousYear": "上一年",
-      "nextYear": "下一年",
-      "noRecord": "无记录",
-      "readingMinutes": "阅读 {{count}} 分钟",
-      "weekdays": {
-        "mon": "一",
-        "wed": "三",
-        "fri": "五"
-      }
-    },
-    "noReadingHistory": {
-      "title": "还没有阅读记录",
-      "detail": "从书库选一本书开始阅读。",
-      "action": "打开书库"
-    }
-  },
   "library": {
     "allLibraries": "所有书库",
     "importingBook": "导入中…",
@@ -194,13 +159,13 @@
       "automaticVoice": "自动选择",
       "playbackSection": "播放",
       "speed": "语速",
-      "pitch": "音调",
-      "pitchProviderHint": "音调由系统语音处理；首批网络引擎暂不支持音调调整。",
+      "pitch": "音高",
+      "pitchProviderHint": "音高由系统语音处理；首批网络引擎暂不支持音高调整。",
       "providersSection": "TTS 供应商",
       "providerTypeSection": "选择供应商类型",
       "providerSection": "供应商配置",
       "providerKinds": {
-        "openAiCompatible": "OpenAI-compatible"
+        "openAiCompatible": "OpenAI 兼容"
       },
       "addOpenAi": "添加 OpenAI 兼容服务",
       "openAiProviderTypeDetail": "兼容 OpenAI /v1/audio/speech 接口",
@@ -213,7 +178,7 @@
       "model": "模型",
       "voices": "声音 ID",
       "voicesPlaceholder": "每行填写一个供应商支持的声音 ID",
-      "voicesDetail": "OpenAI-compatible 没有统一的声音发现接口；MyReader 不预设声音名，请按供应商文档填写。",
+      "voicesDetail": "OpenAI 兼容接口 没有统一的声音发现接口；MyReader 不预设声音名，请按供应商文档填写。",
       "credential": "访问凭据",
       "openAiCredentialPlaceholder": "OpenAI API Key",
       "credentialPlaceholder": "Bearer token（可选）",
@@ -358,7 +323,7 @@
       "notePlaceholder": "写下你的想法（可选）",
       "editNoteHint": "轻点即可编辑笔记",
       "deleteTitle": "删除高亮？",
-      "deleteMessage": "高亮及其笔记将从本机移除。",
+      "deleteMessage": "这条高亮及其笔记将被删除，并在同步后从已连接的设备移除。",
       "colors": {
         "yellow": "琥珀色",
         "orange": "陶土色",
@@ -430,12 +395,12 @@
     "themeSepia": "护眼米黄",
     "themeGreen": "护眼绿色",
     "themeOcean": "深海",
-    "themeContrast1": "高对比 1",
+    "themeContrast1": "高对比度 1",
     "themeNight": "夜间",
-    "themeContrast2": "高对比 2",
+    "themeContrast2": "高对比度 2",
     "themes": {
-      "contrast1": "高对比 1",
-      "contrast2": "高对比 2"
+      "contrast1": "高对比度 1",
+      "contrast2": "高对比度 2"
     },
     "layoutScroll": "滚动",
     "layoutPaginate": "左右翻页",
@@ -451,13 +416,11 @@
       "lxgwWenkai": "霞鹜文楷",
       "oldStyle": "旧式衬线",
       "modern": "现代衬线",
-      "humanist": "人文无衬线",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "IA Writer"
+      "humanist": "人文无衬线"
     },
     "moreActions": "更多操作",
-    "closeReader": "关闭阅读器"
+    "closeReader": "关闭阅读器",
+    "column2": "始终双栏"
   },
   "bookDetail": {
     "title": "书籍详情",
@@ -473,7 +436,6 @@
     "bookTitle": "书名",
     "titleSort": "排序书名",
     "authors": "作者",
-    "authorSort": "排序作者",
     "pubDate": "出版日期",
     "language": "语言",
     "publisher": "出版商",
@@ -523,7 +485,7 @@
     "shareFailed": "分享失败"
   },
   "bookRow": {
-    "finished": "已读"
+    "finished": "已读完"
   },
   "addLibrary": {
     "addedPrompt": {
@@ -776,7 +738,7 @@
     "defaultFormat": "默认阅读格式：{{format}}",
     "deleteDownload": "删除下载文件",
     "share": "分享",
-    "editMetadata": "修改书名与作者",
+    "editMetadata": "修改图书信息",
     "deleteBook": "删除图书",
     "deleteConfirmTitle": "删除图书",
     "deleteConfirmDetail": "确认从书库中删除《{{title}}》及其图书文件？",
@@ -971,12 +933,12 @@
       "addFailed": "添加失败",
       "updateFailed": "保存失败",
       "connectionFailed": "连接测试失败",
-      "clientIdLabel": "Google OAuth Client ID",
-      "clientIdPlaceholder": "Use the client ID registered for this app",
-      "appKeyLabel": "Dropbox App Key",
-      "appKeyPlaceholder": "Paste the Dropbox App Key",
-      "appKeyRequired": "Enter the Dropbox App Key.",
-      "openDropboxConsole": "Dropbox App Console",
+      "clientIdLabel": "Google OAuth 客户端 ID",
+      "clientIdPlaceholder": "填写为此应用注册的客户端 ID",
+      "appKeyLabel": "Dropbox 应用密钥（App Key）",
+      "appKeyPlaceholder": "粘贴 Dropbox 应用密钥",
+      "appKeyRequired": "请输入 Dropbox 应用密钥。",
+      "openDropboxConsole": "打开 Dropbox 开发者控制台",
       "rootPathLabel": "根路径（可选）",
       "nameLabel": "名称",
       "endpointLabel": "服务地址",
@@ -991,7 +953,7 @@
       "regionRequired": "请输入 S3 区域。",
       "accessKeyRequired": "请输入访问密钥 ID。",
       "secretKeyRequired": "请输入访问密钥。",
-      "appKeyHint": "Create a Dropbox app and paste its App Key here. The redirect URI is configured by the app."
+      "appKeyHint": "请在 Dropbox 创建应用并在此粘贴其 App Key，回调地址已由应用配置。"
     },
     "browser": {
       "title": "选择 {{provider}} 书库",

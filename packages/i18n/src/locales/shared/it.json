@@ -262,7 +262,14 @@
     },
     "readingProgress": "Avanzamento della lettura",
     "retry": "Riprova",
-    "synopsis": "Sinossi"
+    "synopsis": "Sinossi",
+    "authorSort": "Ordinamento autore",
+    "synopsisLabel": "Sinossi",
+    "tagsLabel": "Tag",
+    "tagsPlaceholder": "Separa più tag con virgole",
+    "seriesLabel": "Serie",
+    "seriesIndexLabel": "Numero serie",
+    "publisherLabel": "Editore"
   },
   "bookRow": {
     "unread": "Non letto"
@@ -367,7 +374,10 @@
       "notoSansSc": "Noto Sans SC",
       "notoSerifSc": "Noto Serif SC",
       "sans": "Sans",
-      "serif": "Serif"
+      "serif": "Serif",
+      "openDyslexic": "OpenDyslexic",
+      "accessibleDfa": "AccessibleDfA",
+      "iaWriterDuospace": "iA Writer Duospace"
     },
     "navigation": "Indice",
     "themes": {
@@ -380,7 +390,13 @@
     }
   },
   "settings": {
-    "title": "Impostazioni"
+    "title": "Impostazioni",
+    "about": {
+      "title": "Informazioni",
+      "versionLabel": "Versione",
+      "license": "Licenza open source",
+      "licenseValue": "MIT License"
+    }
   },
   "syncStatus": {
     "title": "Stato della sincronizzazione",
@@ -514,5 +530,49 @@
     "creating": "Creazione…",
     "invalid": "Inserisci un nome di cartella senza / o \\.",
     "exists": "Esiste già un file o una cartella con questo nome."
+  },
+  "home": {
+    "title": "Home",
+    "continueReading": "Continua a leggere",
+    "noCover": "Nessuna copertura",
+    "currentLibrary": "Biblioteca: {{name}} · {{count}} libri",
+    "viewBooks": "Visualizza libri",
+    "reading": "Lettura",
+    "recentReading": "Lettura recente",
+    "recentAdded": "Aggiunti di recente",
+    "bookCount": "{{count}} libri",
+    "readingStats": {
+      "title": "Statistiche di lettura",
+      "streak": "Giorni di lettura consecutivi",
+      "totalDuration": "Tempo totale",
+      "completed": "Terminato",
+      "dayUnit": "d",
+      "hourUnit": "h",
+      "bookUnit": " libri",
+      "year": "{{year}}",
+      "previousYear": "Anno precedente",
+      "nextYear": "L'anno prossimo",
+      "noRecord": "Nessun record",
+      "readingMinutes": "Leggi {{count}} min",
+      "weekdays": {
+        "mon": "Lun",
+        "wed": "Merc",
+        "fri": "ven"
+      },
+      "bookUnit_one": " libro",
+      "bookUnit_other": " libri",
+      "bookUnit_many": " libri"
+    },
+    "noReadingHistory": {
+      "title": "Ancora nessuna cronologia di lettura",
+      "detail": "Scegli un libro dalla tua libreria per iniziare a leggere.",
+      "action": "Apri biblioteca"
+    },
+    "currentLibrary_one": "Biblioteca: {{name}} · {{count}} libro",
+    "currentLibrary_other": "Biblioteca: {{name}} · {{count}} libri",
+    "currentLibrary_many": "Biblioteca: {{name}} · {{count}} libri",
+    "bookCount_one": "{{count}} libro",
+    "bookCount_other": "{{count}} libri",
+    "bookCount_many": "{{count}} libri"
   }
 }

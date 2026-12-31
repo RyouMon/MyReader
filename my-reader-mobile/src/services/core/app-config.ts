@@ -12,24 +12,23 @@ import {
   libraryCreateManagedLocalMyreader,
   libraryOpenLocalMyreader,
   libraryRemove,
-  libraryReplace,
   librarySwitch,
   type AppConfig as CoreAppConfig,
   type DataSource as CoreDataSource,
   type Library as CoreLibrary,
   type LibraryResult as CoreLibraryResult,
+  type LocalLibraryRequest,
+  type ManagedLocalLibraryRequest,
 } from "my-reader-core"
 import { toNativeFilesystemPath } from "../fs/path"
 
 export type { LibraryResult as CoreLibraryResult } from "my-reader-core"
 
-export type AppConfigSnapshot = {
-  schemaVersion: number
+export type AppConfigSnapshot = Pick<
+  CoreAppConfig,
+  "schemaVersion" | "preferences"
+> & {
   deviceId: string | null
-  preferences: {
-    theme: string
-    language: string
-  }
   dataSources: DataSource[]
   libraries: Library[]
   activeLibraryId: string | null
@@ -45,161 +44,94 @@ export const appConfigPath = toNativeFilesystemPath(
   new File(Paths.document, "config.json").uri,
 )
 
-export function toCoreDataSource(source: DataSource): CoreDataSource {
-  if (source.type === "webdav") {
-    return {
-      kind: "webdav",
-      id: source.id,
-      name: source.name,
-      enabled: source.enabled,
-      endpoint: source.endpoint,
-      username: source.username,
-      rootPath: source.rootPath ?? undefined,
-      hasPassword: source.hasPassword,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
-  }
-  if (source.type === "onedrive")
-    return {
-      kind: "onedrive",
-      id: source.id,
-      name: source.name,
-      enabled: source.enabled,
-      clientId: source.clientId,
-      tenantId: source.tenantId ?? undefined,
-      displayName: source.displayName ?? undefined,
-      email: source.email ?? undefined,
-      rootPath: source.rootPath ?? undefined,
-      hasRefreshToken: source.hasRefreshToken,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
-  if (source.type === "gdrive")
-    return {
-      kind: "gdrive",
-      id: source.id,
-      name: source.name,
-      enabled: source.enabled,
-      clientId: source.clientId,
-      accountId: source.accountId ?? undefined,
-      displayName: source.displayName ?? undefined,
-      email: source.email ?? undefined,
-      rootPath: source.rootPath ?? undefined,
-      hasRefreshToken: source.hasRefreshToken,
-      rootFolderId: source.rootFolderId ?? undefined,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
-  if (source.type === "dropbox")
-    return {
-      kind: "dropbox",
-      id: source.id,
-      name: source.name,
-      enabled: source.enabled,
-      clientId: source.clientId,
-      accountId: source.accountId ?? undefined,
-      displayName: source.displayName ?? undefined,
-      email: source.email ?? undefined,
-      rootPath: source.rootPath ?? undefined,
-      hasRefreshToken: source.hasRefreshToken,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
+// Whitelist common fields in both directions. OneDrive may carry a refresh
+// token in memory, while Core sources may have a private credential reference.
+function sourceFields(source: DataSource | CoreDataSource) {
   return {
-    kind: "s3",
     id: source.id,
     name: source.name,
     enabled: source.enabled,
-    endpoint: source.endpoint,
-    bucket: source.bucket,
-    region: source.region,
     rootPath: source.rootPath ?? undefined,
-    virtualHostStyle: source.virtualHostStyle,
-    hasCredentials: source.hasCredentials,
     readonly: source.readonly,
     createdAt: source.createdAt,
   }
 }
 
-function dataSourceFromCore(source: CoreDataSource): DataSource | null {
-  if (source.kind === "webdav") {
+export function toCoreDataSource(source: DataSource): CoreDataSource {
+  const base = { ...sourceFields(source), kind: source.type }
+  if (source.type === "webdav")
     return {
-      id: source.id,
+      ...base,
+      endpoint: source.endpoint,
+      username: source.username,
+      hasPassword: source.hasPassword,
+    }
+  if (source.type === "s3")
+    return {
+      ...base,
+      endpoint: source.endpoint,
+      bucket: source.bucket,
+      region: source.region,
+      virtualHostStyle: source.virtualHostStyle,
+      hasCredentials: source.hasCredentials,
+    }
+  return {
+    ...base,
+    clientId: source.clientId,
+    displayName: source.displayName ?? undefined,
+    email: source.email ?? undefined,
+    hasRefreshToken: source.hasRefreshToken,
+    ...(source.type === "onedrive"
+      ? { tenantId: source.tenantId ?? undefined }
+      : { accountId: source.accountId ?? undefined }),
+    ...(source.type === "gdrive"
+      ? { rootFolderId: source.rootFolderId ?? undefined }
+      : {}),
+  }
+}
+
+function dataSourceFromCore(source: CoreDataSource): DataSource | null {
+  const base = sourceFields(source)
+  if (source.kind === "webdav")
+    return {
+      ...base,
       type: "webdav",
-      name: source.name,
-      enabled: source.enabled,
       endpoint: source.endpoint ?? "",
       username: source.username ?? "",
-      rootPath: source.rootPath,
       hasPassword: source.hasPassword ?? false,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
-  }
-  if (source.kind === "onedrive") {
-    return {
-      id: source.id,
-      type: "onedrive",
-      name: source.name,
-      enabled: source.enabled,
-      clientId: source.clientId ?? "",
-      tenantId: source.tenantId,
-      displayName: source.displayName,
-      email: source.email,
-      rootPath: source.rootPath,
-      hasRefreshToken: source.hasRefreshToken ?? false,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
-  }
-  if (source.kind === "gdrive")
-    return {
-      id: source.id,
-      type: "gdrive",
-      name: source.name,
-      enabled: source.enabled,
-      clientId: source.clientId ?? "",
-      accountId: source.accountId,
-      displayName: source.displayName,
-      email: source.email,
-      rootPath: source.rootPath,
-      rootFolderId: source.rootFolderId,
-      hasRefreshToken: source.hasRefreshToken ?? false,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
-    }
-  if (source.kind === "dropbox")
-    return {
-      id: source.id,
-      type: "dropbox",
-      name: source.name,
-      enabled: source.enabled,
-      clientId: source.clientId ?? "",
-      accountId: source.accountId,
-      displayName: source.displayName,
-      email: source.email,
-      rootPath: source.rootPath,
-      hasRefreshToken: source.hasRefreshToken ?? false,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
     }
   if (source.kind === "s3")
     return {
-      id: source.id,
+      ...base,
       type: "s3",
-      name: source.name,
-      enabled: source.enabled,
       endpoint: source.endpoint ?? "",
       bucket: source.bucket ?? "",
       region: source.region ?? "",
-      rootPath: source.rootPath,
       virtualHostStyle: source.virtualHostStyle ?? false,
       hasCredentials: source.hasCredentials ?? false,
-      readonly: source.readonly,
-      createdAt: source.createdAt,
     }
-  return null
+  const cloud = {
+    ...base,
+    clientId: source.clientId ?? "",
+    displayName: source.displayName,
+    email: source.email,
+    hasRefreshToken: source.hasRefreshToken ?? false,
+  }
+  switch (source.kind) {
+    case "onedrive":
+      return { ...cloud, type: source.kind, tenantId: source.tenantId }
+    case "gdrive":
+      return {
+        ...cloud,
+        type: source.kind,
+        accountId: source.accountId,
+        rootFolderId: source.rootFolderId,
+      }
+    case "dropbox":
+      return { ...cloud, type: source.kind, accountId: source.accountId }
+    default:
+      return null
+  }
 }
 
 export function toCoreLibrary(library: Library): CoreLibrary {
@@ -259,13 +191,13 @@ export function libraryResultFromCore(
   }
 }
 
-export async function initializeAppConfig(initial: {
-  dataSources: DataSource[]
-  libraries: Library[]
-  activeLibraryId: string | null
-  preferences?: AppConfigSnapshot["preferences"]
-  mobileJson?: string | null
-}): Promise<AppConfigSnapshot> {
+export async function initializeAppConfig(
+  initial: Pick<
+    AppConfigSnapshot,
+    "dataSources" | "libraries" | "activeLibraryId"
+  > &
+    Partial<Pick<AppConfigSnapshot, "preferences" | "mobileJson">>,
+): Promise<AppConfigSnapshot> {
   const config = await appConfigInitialize(appConfigPath, {
     schemaVersion: 1,
     deviceId: undefined,
@@ -320,14 +252,6 @@ export async function removeAppDataSource(
   return appConfigFromCore(await dataSourceRemove(appConfigPath, dataSourceId))
 }
 
-export async function replaceAppLibrary(
-  library: Library,
-): Promise<AppConfigSnapshot> {
-  return appConfigFromCore(
-    await libraryReplace(appConfigPath, toCoreLibrary(library)),
-  )
-}
-
 export async function removeAppLibrary(
   libraryId: string,
 ): Promise<AppConfigSnapshot> {
@@ -340,11 +264,11 @@ export async function switchAppLibrary(
   return appConfigFromCore(await librarySwitch(appConfigPath, libraryId))
 }
 
-export async function createManagedLocalMyReaderLibrary(request: {
-  librariesRootUri: string
-  name: string
-  addedAt?: number
-}): Promise<LocalLibraryResult> {
+export async function createManagedLocalMyReaderLibrary(
+  request: Pick<ManagedLocalLibraryRequest, "name" | "addedAt"> & {
+    librariesRootUri: string
+  },
+): Promise<LocalLibraryResult> {
   return libraryResultFromCore(
     await libraryCreateManagedLocalMyreader(
       appConfigPath,
@@ -359,82 +283,49 @@ export async function createManagedLocalMyReaderLibrary(request: {
   )
 }
 
-export async function addLocalAppLibrary(request: {
+type LocalLibraryInput = Pick<
+  LocalLibraryRequest,
+  "path" | "name" | "metadataUri" | "addedAt" | "securityScopedBookmark"
+> & {
   libraryRootUri: string
-  path: string
   sidecarContainerParentUri?: string
-  name?: string
-  metadataUri?: string
-  addedAt?: number
-  securityScopedBookmark?: Library["securityScopedBookmark"]
-}): Promise<LocalLibraryResult> {
-  return libraryResultFromCore(
-    await libraryAddLocal(appConfigPath, {
-      libraryRootPath: toNativeFilesystemPath(request.libraryRootUri),
-      path: request.path,
-      sidecarContainerParentPath: request.sidecarContainerParentUri
+}
+
+function localLibraryRequest(request: LocalLibraryInput): LocalLibraryRequest {
+  return {
+    libraryRootPath: toNativeFilesystemPath(request.libraryRootUri),
+    path: request.path,
+    sidecarContainerParentPath:
+      request.sidecarContainerParentUri !== undefined
         ? toNativeFilesystemPath(request.sidecarContainerParentUri)
         : undefined,
-      name: request.name,
-      metadataUri: request.metadataUri,
-      addedAt: request.addedAt,
-      securityScopedBookmark: request.securityScopedBookmark,
-    }),
+    name: request.name,
+    metadataUri: request.metadataUri,
+    addedAt: request.addedAt,
+    securityScopedBookmark: request.securityScopedBookmark,
+  }
+}
+
+export async function addLocalAppLibrary(request: LocalLibraryInput) {
+  return libraryResultFromCore(
+    await libraryAddLocal(appConfigPath, localLibraryRequest(request)),
   )
 }
 
-export async function createLocalMyReaderLibrary(request: {
-  libraryRootUri: string
-  path: string
-  sidecarContainerParentUri: string
-  name?: string
-  addedAt?: number
-  securityScopedBookmark?: Library["securityScopedBookmark"]
-}): Promise<LocalLibraryResult> {
-  return libraryResultFromCore(
-    await libraryCreateLocalMyreader(
-      appConfigPath,
-      {
-        libraryRootPath: toNativeFilesystemPath(request.libraryRootUri),
-        path: request.path,
-        sourcePath: undefined,
-        sidecarContainerParentPath: toNativeFilesystemPath(
-          request.sidecarContainerParentUri,
-        ),
-        name: request.name,
-        metadataUri: undefined,
-        addedAt: request.addedAt,
-        securityScopedBookmark: request.securityScopedBookmark,
-      },
-      Date.now(),
-    ),
-  )
+function localMyReaderLibrary(operation: typeof libraryCreateLocalMyreader) {
+  return async (
+    request: Omit<LocalLibraryInput, "metadataUri"> & {
+      sidecarContainerParentUri: string
+    },
+  ) =>
+    libraryResultFromCore(
+      await operation(appConfigPath, localLibraryRequest(request), Date.now()),
+    )
 }
 
-export async function openLocalMyReaderLibrary(request: {
-  libraryRootUri: string
-  path: string
-  sidecarContainerParentUri: string
-  name?: string
-  addedAt?: number
-  securityScopedBookmark?: Library["securityScopedBookmark"]
-}): Promise<LocalLibraryResult> {
-  return libraryResultFromCore(
-    await libraryOpenLocalMyreader(
-      appConfigPath,
-      {
-        libraryRootPath: toNativeFilesystemPath(request.libraryRootUri),
-        path: request.path,
-        sourcePath: undefined,
-        sidecarContainerParentPath: toNativeFilesystemPath(
-          request.sidecarContainerParentUri,
-        ),
-        name: request.name,
-        metadataUri: undefined,
-        addedAt: request.addedAt,
-        securityScopedBookmark: request.securityScopedBookmark,
-      },
-      Date.now(),
-    ),
-  )
-}
+export const createLocalMyReaderLibrary = localMyReaderLibrary(
+  libraryCreateLocalMyreader,
+)
+export const openLocalMyReaderLibrary = localMyReaderLibrary(
+  libraryOpenLocalMyreader,
+)

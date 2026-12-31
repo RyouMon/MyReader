@@ -21,6 +21,51 @@ use crate::{
 pub struct LibraryService;
 
 impl LibraryService {
+    /// Acquire before starting work that could create or mutate library files.
+    pub fn operation(sidecar_root: &Path) -> Result<crate::database::LibraryOperation, CoreError> {
+        crate::database::operation(sidecar_root)
+    }
+
+    pub fn registered_operation(
+        config_path: &Path,
+        id: &str,
+    ) -> Result<crate::database::LibraryOperation, CoreError> {
+        Self::operation(&crate::library::app_library_container(config_path, id)?)
+    }
+
+    /// Check per-operation paths against the same registration used to select storage.
+    /// Remote caches and mobile imports follow the current sandbox, while iOS can
+    /// resolve a security-scoped bookmark to a new absolute path on each access.
+    pub fn validate_registered_roots(
+        config_path: &Path,
+        library: &Library,
+        sidecar_root: Option<&Path>,
+        content_root: &Path,
+    ) -> Result<(), CoreError> {
+        let container = crate::library::app_library_container(config_path, &library.id)?;
+        if sidecar_root.is_some_and(|root| root != container) {
+            return Err(CoreError::Config("LIBRARY_SIDECAR_ROOT_MISMATCH".into()));
+        }
+        let valid = if !content_root.is_absolute() {
+            false
+        } else if !library.is_remote() && library.security_scoped_bookmark.is_some() {
+            true
+        } else if library.is_remote()
+            || library.path.starts_with("file:")
+            || library.path.starts_with("content:")
+        {
+            content_root == container
+        } else {
+            let registered = Path::new(&library.path);
+            content_root == registered
+                || dunce::canonicalize(content_root).as_deref().ok() == Some(registered)
+        };
+        if !valid {
+            return Err(CoreError::Config("LIBRARY_CONTENT_ROOT_MISMATCH".into()));
+        }
+        Ok(())
+    }
+
     pub async fn create_managed_local_myreader(
         config_path: &Path,
         request: ManagedLocalLibraryRequest,
@@ -29,7 +74,7 @@ impl LibraryService {
         if recorded_at_ms < 0 {
             return Err(CoreError::Config("RECORDED_AT_INVALID".into()));
         }
-        let libraries_root = resolve_managed_libraries_root(&request.libraries_root_path)?;
+        let libraries_root = managed_parent(config_path, Some(&request.libraries_root_path))?;
         let name = request.name.trim();
         if name.is_empty() {
             return Err(CoreError::Config("LIBRARY_NAME_REQUIRED".into()));
@@ -86,6 +131,10 @@ impl LibraryService {
         if recorded_at_ms < 0 {
             return Err(CoreError::Config("RECORDED_AT_INVALID".into()));
         }
+        let sidecar_parent = managed_parent(
+            config_path,
+            request.sidecar_container_parent_path.as_deref(),
+        )?;
         let requested_library_root = request.library_root_path.trim().to_owned();
         let (library_root, created_library_root) =
             resolve_empty_library_root(&requested_library_root)?;
@@ -99,13 +148,6 @@ impl LibraryService {
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(ToOwned::to_owned);
-        let sidecar_parent = request
-            .sidecar_container_parent_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(ToOwned::to_owned)
-            .ok_or_else(|| CoreError::Config("SIDECAR_CONTAINER_PARENT_REQUIRED".into()))?;
         let name = request
             .name
             .as_deref()
@@ -145,7 +187,7 @@ impl LibraryService {
         };
         config::ConfigService::ensure_library_can_add(config_path, &library)?;
 
-        let sidecar_root = Path::new(&sidecar_parent).join(&id);
+        let sidecar_root = sidecar_parent.join(&id);
         if sidecar_root.exists() {
             return Err(CoreError::Config("LIBRARY_CONTAINER_ALREADY_EXISTS".into()));
         }
@@ -177,6 +219,10 @@ impl LibraryService {
         if recorded_at_ms < 0 {
             return Err(CoreError::Config("RECORDED_AT_INVALID".into()));
         }
+        let sidecar_parent = managed_parent(
+            config_path,
+            request.sidecar_container_parent_path.as_deref(),
+        )?;
         let requested_library_root = request.library_root_path.trim();
         let library_root = resolve_existing_library_root(requested_library_root)?;
         if library_root.join("metadata.db").exists() {
@@ -206,12 +252,6 @@ impl LibraryService {
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(ToOwned::to_owned);
-        let sidecar_parent = request
-            .sidecar_container_parent_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| CoreError::Config("SIDECAR_CONTAINER_PARENT_REQUIRED".into()))?;
         let name = request
             .name
             .as_deref()
@@ -227,7 +267,7 @@ impl LibraryService {
             .filter(|value| !value.is_empty())
             .ok_or_else(|| CoreError::Config("LIBRARY_NAME_REQUIRED".into()))?;
         let id = Uuid::new_v4().to_string();
-        let sidecar_root = Path::new(sidecar_parent).join(&id);
+        let sidecar_root = sidecar_parent.join(&id);
         let library = Library {
             id,
             name,
@@ -291,7 +331,7 @@ impl LibraryService {
         credential: &RemoteCredential,
         recorded_at_ms: i64,
     ) -> Result<(AppConfig, Library), CoreError> {
-        validate_remote_myreader_request(&request, recorded_at_ms)?;
+        validate_remote_myreader_request(config_path, &request, recorded_at_ms)?;
         let config_snapshot = config::ConfigService::load(config_path)?
             .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
         let source = config_snapshot
@@ -327,7 +367,7 @@ impl LibraryService {
         credential: &RemoteCredential,
         recorded_at_ms: i64,
     ) -> Result<(AppConfig, Library), CoreError> {
-        validate_remote_myreader_request(&request, recorded_at_ms)?;
+        validate_remote_myreader_request(config_path, &request, recorded_at_ms)?;
         let config_snapshot = config::ConfigService::load(config_path)?
             .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
         let source = config_snapshot
@@ -364,6 +404,10 @@ impl LibraryService {
         config_path: &Path,
         request: LocalLibraryRequest,
     ) -> Result<(AppConfig, Library), CoreError> {
+        let sidecar_parent = managed_parent(
+            config_path,
+            request.sidecar_container_parent_path.as_deref(),
+        )?;
         let requested_library_root = request.library_root_path.trim();
         let library_root = dunce::canonicalize(requested_library_root)
             .map_err(|error| CoreError::Config(format!("INVALID_LIBRARY_PATH: {error}")))?;
@@ -425,19 +469,10 @@ impl LibraryService {
 
         config::ConfigService::ensure_library_can_add(config_path, &library)?;
 
-        let container_parent = request
-            .sidecar_container_parent_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty());
-        let sidecar_root = container_parent
-            .map(|parent| Path::new(parent).join(&id))
-            .unwrap_or_else(|| library_root.clone());
-        let created_container = container_parent.is_some() && !sidecar_root.exists();
-        if created_container {
-            std::fs::create_dir_all(&sidecar_root)?;
+        let sidecar_root = sidecar_parent.join(&id);
+        if sidecar_root.exists() {
+            return Err(CoreError::Config("LIBRARY_CONTAINER_ALREADY_EXISTS".into()));
         }
-
         let result = (|| {
             crate::database::ensure_library_data_dir(
                 sidecar_root
@@ -448,7 +483,7 @@ impl LibraryService {
             Ok((state, library))
         })();
 
-        if result.is_err() && created_container {
+        if result.is_err() {
             let _ = std::fs::remove_dir_all(&sidecar_root);
         }
         result
@@ -459,7 +494,7 @@ impl LibraryService {
         request: RemoteLibraryRequest,
         credential: &RemoteCredential,
     ) -> Result<(AppConfig, Library), CoreError> {
-        validate_request(&request)?;
+        validate_request(config_path, &request)?;
         let config_snapshot = config::ConfigService::load(config_path)?
             .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
         let source = config_snapshot
@@ -493,6 +528,10 @@ impl LibraryService {
         if library.library_type != LibraryType::Calibre {
             return Err(CoreError::Config("LIBRARY_NOT_CALIBRE".into()));
         }
+        if !library.is_remote() {
+            return Err(CoreError::Config("LIBRARY_NOT_REMOTE".into()));
+        }
+        Self::validate_registered_roots(config_path, &library, None, local_root_path)?;
         let data_source_id = library
             .data_source_id
             .as_deref()
@@ -510,21 +549,48 @@ impl LibraryService {
             .source_path
             .as_deref()
             .ok_or_else(|| CoreError::Config("REMOTE_LIBRARY_MISSING_SOURCE_PATH".into()))?;
-        let metadata_path = local_root_path.join("metadata.db");
-        let book_count =
-            download_and_validate_metadata(&operator, source_path, &metadata_path).await?;
+        let (book_count, _operation) =
+            download_and_validate_metadata(&operator, source_path, local_root_path).await?;
         let mut next_library = library;
         next_library.book_count = book_count;
         let state = config::ConfigService::replace_library(config_path, next_library.clone())?;
         Ok((state, next_library))
     }
 
-    pub fn replace(path: &Path, library: Library) -> Result<AppConfig, CoreError> {
-        config::ConfigService::replace_library(path, library)
+    /// Both platforms keep the app-owned container beside config.json. The
+    /// registered source path may point at the user's library or an old sandbox.
+    pub async fn remove(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
+        Self::remove_with_cleanup(path, id, || Ok(())).await
     }
 
-    pub fn remove(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
-        config::ConfigService::remove_library(path, id)
+    /// Run platform cleanup after draining work but before committing removal.
+    pub async fn remove_with_cleanup(
+        path: &Path,
+        id: &str,
+        cleanup: impl FnOnce() -> Result<(), CoreError> + Send + 'static,
+    ) -> Result<AppConfig, CoreError> {
+        let container = crate::library::app_library_container(path, id)?;
+        let removal = crate::database::close_library_store(&container).await?;
+        let path = path.to_owned();
+        let id = id.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let Some(current) = config::ConfigService::load(&path)? else {
+                return Err(CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()));
+            };
+            if !current.libraries.iter().any(|library| library.id == id) {
+                crate::library::removal::cleanup(&path, &id)?;
+                return Ok(current);
+            }
+            cleanup()?;
+            let config = config::ConfigService::remove_library(&path, &id)?;
+            removal.commit();
+            if let Err(error) = crate::library::removal::cleanup(&path, &id) {
+                tracing::warn!(%id, %error, "Library cleanup will retry on startup");
+            }
+            Ok(config)
+        })
+        .await
+        .map_err(std::io::Error::other)?
     }
 
     pub fn switch(path: &Path, id: &str) -> Result<AppConfig, CoreError> {
@@ -568,22 +634,15 @@ fn resolve_empty_library_root(value: &str) -> Result<(PathBuf, bool), CoreError>
     Ok((root, !existed))
 }
 
-fn resolve_managed_libraries_root(value: &str) -> Result<PathBuf, CoreError> {
-    let value = value.trim();
-    if value.is_empty() {
-        return Err(CoreError::Config("LIBRARIES_ROOT_PATH_REQUIRED".into()));
-    }
-    let requested = PathBuf::from(value);
-    let requested = if requested.is_absolute() {
-        requested
-    } else {
-        std::env::current_dir()?.join(requested)
-    };
-    std::fs::create_dir_all(&requested)?;
-    let root = dunce::canonicalize(&requested)
-        .map_err(|error| CoreError::Config(format!("INVALID_LIBRARY_PATH: {error}")))?;
-    if !root.is_dir() {
-        return Err(CoreError::Config("LIBRARIES_ROOT_NOT_DIRECTORY".into()));
+fn managed_parent(config_path: &Path, supplied: Option<&str>) -> Result<PathBuf, CoreError> {
+    let root = crate::library::app_libraries_root(config_path)?;
+    if let Some(value) = supplied.map(str::trim) {
+        if value.is_empty() {
+            return Err(CoreError::Config("LIBRARIES_ROOT_PATH_REQUIRED".into()));
+        }
+        if Path::new(value) != root {
+            return Err(CoreError::Config("LIBRARY_SIDECAR_ROOT_MISMATCH".into()));
+        }
     }
     Ok(root)
 }
@@ -651,8 +710,13 @@ async fn create_remote_myreader_with_operators(
     scoped_operator: &Operator,
 ) -> Result<(AppConfig, Library), CoreError> {
     let source_path = storage::normalize_remote_path(&request.source_path)?;
-    let (library, local_root) =
-        remote_myreader_registration(&request, source_type, source_name, &source_path, None)?;
+    let (library, local_root) = remote_myreader_registration(
+        &request,
+        source_type,
+        source_name,
+        &source_path,
+        config_path,
+    )?;
     config::ConfigService::ensure_library_can_add(config_path, &library)?;
     if local_root.exists() {
         return Err(CoreError::Config("LIBRARY_CONTAINER_ALREADY_EXISTS".into()));
@@ -706,8 +770,13 @@ async fn open_remote_myreader_with_operators(
         ));
     }
 
-    let (mut library, local_root) =
-        remote_myreader_registration(&request, source_type, source_name, &source_path, None)?;
+    let (mut library, local_root) = remote_myreader_registration(
+        &request,
+        source_type,
+        source_name,
+        &source_path,
+        config_path,
+    )?;
     config::ConfigService::ensure_library_can_add(config_path, &library)?;
     if local_root.exists() {
         return Err(CoreError::Config("LIBRARY_CONTAINER_ALREADY_EXISTS".into()));
@@ -747,10 +816,10 @@ fn remote_myreader_registration(
     source_type: LibrarySourceType,
     source_name: &str,
     source_path: &str,
-    library_id: Option<String>,
+    config_path: &Path,
 ) -> Result<(Library, PathBuf), CoreError> {
-    let id = library_id.unwrap_or_else(|| Uuid::new_v4().to_string());
-    let local_root = Path::new(request.libraries_root_path.trim()).join(&id);
+    let id = Uuid::new_v4().to_string();
+    let local_root = managed_parent(config_path, Some(&request.libraries_root_path))?.join(&id);
     let public_root = request
         .libraries_root_uri
         .as_deref()
@@ -922,7 +991,7 @@ async fn add_remote_library_with_operator(
 ) -> Result<(AppConfig, Library), CoreError> {
     let source_path = storage::normalize_remote_path(&request.source_path)?;
     let id = Uuid::new_v4().to_string();
-    let local_root = Path::new(request.libraries_root_path.trim()).join(&id);
+    let local_root = managed_parent(config_path, Some(&request.libraries_root_path))?.join(&id);
     let public_root = request
         .libraries_root_uri
         .as_deref()
@@ -969,9 +1038,9 @@ async fn add_remote_library_with_operator(
                 .to_str()
                 .ok_or_else(|| CoreError::Config("LIBRARY_PATH_INVALID_UTF8".into()))?,
         )?;
-        library.book_count =
-            download_and_validate_metadata(operator, &source_path, &local_root.join("metadata.db"))
-                .await?;
+        let (count, _operation) =
+            download_and_validate_metadata(operator, &source_path, &local_root).await?;
+        library.book_count = count;
         let state = config::ConfigService::add_library(config_path, library.clone())?;
         Ok((state, library.clone()))
     }
@@ -1001,22 +1070,21 @@ fn ensure_remote_source_writable(source: &DataSource) -> Result<(), CoreError> {
 }
 
 fn validate_remote_myreader_request(
+    config_path: &Path,
     request: &RemoteLibraryRequest,
     recorded_at_ms: i64,
 ) -> Result<(), CoreError> {
     if recorded_at_ms < 0 {
         return Err(CoreError::Config("RECORDED_AT_INVALID".into()));
     }
-    validate_request(request)
+    validate_request(config_path, request)
 }
 
-fn validate_request(request: &RemoteLibraryRequest) -> Result<(), CoreError> {
+fn validate_request(config_path: &Path, request: &RemoteLibraryRequest) -> Result<(), CoreError> {
     if request.data_source_id.trim().is_empty() {
         return Err(CoreError::Config("DATASOURCE_ID_REQUIRED".into()));
     }
-    if request.libraries_root_path.trim().is_empty() {
-        return Err(CoreError::Config("LIBRARIES_ROOT_PATH_REQUIRED".into()));
-    }
+    managed_parent(config_path, Some(&request.libraries_root_path))?;
     storage::normalize_remote_path(&request.source_path)?;
     Ok(())
 }
@@ -1031,6 +1099,249 @@ mod tests {
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
     use super::*;
+
+    #[tokio::test]
+    async fn refresh_only_writes_its_registered_cache_and_cannot_resurrect_it() {
+        use tokio::{
+            io::{AsyncReadExt, AsyncWriteExt},
+            net::TcpListener,
+            time::{timeout, Duration},
+        };
+
+        let app = tempfile::tempdir().unwrap();
+        let config = app.path().join("config.json");
+        let target = app.path().join("libraries/remote");
+        let other = app.path().join("libraries/other");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("metadata.db"), b"other books").unwrap();
+        let db = app.path().join("remote.db");
+        seed_calibre_database(&db);
+        let bytes = std::fs::read(db).unwrap();
+        let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let state = serde_json::from_value(serde_json::json!({
+            "dataSources": [{"id":"source", "name":"Server", "type":"webdav",
+                "endpoint":format!("http://{}",server.local_addr().unwrap()), "username":"fixture", "hasPassword":true}],
+            "libraries":[{"id":"remote","name":"Remote","path":"file:///old/libraries/remote","sourceType":"webdav",
+                "dataSourceId":"source","sourcePath":"/books"},
+                {"id":"other","name":"Other","path":other}]
+        })).unwrap();
+        config::ConfigService::save(&config, state).unwrap();
+        let credential = RemoteCredential::Webdav {
+            password: "stub".into(),
+        };
+        let limit = Duration::from_secs(5);
+        let wrong = LibraryService::refresh_remote(&config, "remote", &other, &credential);
+        assert!(
+            matches!(timeout(limit, wrong).await.unwrap(), Err(CoreError::Config(e)) if e == "LIBRARY_CONTENT_ROOT_MISMATCH")
+        );
+        assert_eq!(
+            std::fs::read(other.join("metadata.db")).unwrap(),
+            b"other books"
+        );
+
+        for remove in [false, true] {
+            let refresh = LibraryService::refresh_remote(&config, "remote", &target, &credential);
+            let respond = async {
+                let (mut stream, _) = server.accept().await.unwrap();
+                let mut request = [0; 2048];
+                let n = stream.read(&mut request).await.unwrap();
+                assert!(request[..n].starts_with(b"GET /books/metadata.db "));
+                if remove {
+                    LibraryService::remove(&config, "remote").await.unwrap();
+                    assert!(!target.exists());
+                }
+                stream
+                    .write_all(
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            bytes.len()
+                        )
+                        .as_bytes(),
+                    )
+                    .await
+                    .unwrap();
+                stream.write_all(&bytes).await.unwrap();
+            };
+            let (result, ()) = timeout(limit, async { tokio::join!(refresh, respond) })
+                .await
+                .unwrap();
+            if remove {
+                assert!(
+                    matches!(result, Err(CoreError::NotFound(e)) if e == "LIBRARY_DATABASE_REMOVED")
+                );
+                assert!(!target.exists());
+                let state = config::ConfigService::load(&config).unwrap().unwrap();
+                assert_eq!(state.libraries.len(), 1);
+                assert_eq!(state.libraries[0].id, "other");
+            } else {
+                assert_eq!(result.unwrap().1.book_count, 1);
+                assert_eq!(std::fs::read(target.join("metadata.db")).unwrap(), bytes);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_custom_managed_roots_before_creating_local_or_remote_state() {
+        let app = tempfile::tempdir().unwrap();
+        let path = app.path().join("config.json");
+        let alternate = app.path().join("other");
+        let root = alternate.to_string_lossy().into_owned();
+        let result = LibraryService::create_managed_local_myreader(
+            &path,
+            ManagedLocalLibraryRequest {
+                libraries_root_path: root.clone(),
+                libraries_root_uri: None,
+                name: "Books".into(),
+                added_at: None,
+            },
+            1,
+        )
+        .await;
+        assert!(
+            matches!(result, Err(CoreError::Config(e)) if e == "LIBRARY_SIDECAR_ROOT_MISMATCH")
+        );
+        let external = app.path().join("external");
+        let local = LocalLibraryRequest {
+            library_root_path: external.display().to_string(),
+            path: external.display().to_string(),
+            source_path: None,
+            sidecar_container_parent_path: Some(root.clone()),
+            name: None,
+            metadata_uri: None,
+            added_at: None,
+            security_scoped_bookmark: None,
+        };
+        for result in [
+            LibraryService::create_local_myreader(&path, local.clone(), 1).await,
+            LibraryService::open_local_myreader(&path, local.clone(), 1).await,
+            LibraryService::add_local(&path, local).await,
+        ] {
+            assert!(
+                matches!(result, Err(CoreError::Config(e)) if e == "LIBRARY_SIDECAR_ROOT_MISMATCH")
+            );
+        }
+        let remote = RemoteLibraryRequest {
+            data_source_id: "source".into(),
+            source_path: "/books".into(),
+            libraries_root_path: root,
+            libraries_root_uri: None,
+            name: None,
+            added_at: None,
+        };
+        let credential = RemoteCredential::Webdav {
+            password: "stub".into(),
+        };
+        for result in [
+            LibraryService::add_remote(&path, remote.clone(), &credential).await,
+            LibraryService::create_remote_myreader(&path, remote.clone(), &credential, 1).await,
+            LibraryService::open_remote_myreader(&path, remote, &credential, 1).await,
+        ] {
+            assert!(
+                matches!(result, Err(CoreError::Config(e)) if e == "LIBRARY_SIDECAR_ROOT_MISMATCH")
+            );
+        }
+        assert!(!alternate.exists());
+        assert!(!external.exists());
+        assert!(!path.exists());
+    }
+
+    #[tokio::test]
+    async fn remove_library_drains_transactions_and_is_idempotent_for_concurrent_callers() {
+        use sea_orm::TransactionTrait;
+
+        let app = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        let id = "旧书库 #1";
+        let container = app.path().join("libraries").join(id);
+        let source = app.path().join("external");
+        std::fs::create_dir(&source).unwrap();
+        std::fs::write(source.join("book.epub"), b"original").unwrap();
+        let config = serde_json::from_value(serde_json::json!({
+            "libraries": [{"id": id, "name": "Books", "path": source}],
+            "activeLibraryId": id,
+        }))
+        .unwrap();
+        config::ConfigService::save(&config_path, config).unwrap();
+        let context = LibraryContext::open(&container).await.unwrap();
+        let transaction = context.database().begin().await.unwrap();
+        let mut removal = Box::pin(LibraryService::remove(&config_path, id));
+        assert!(futures::poll!(removal.as_mut()).is_pending());
+        assert!(LibraryContext::open(&container).await.is_err());
+        transaction.commit().await.unwrap();
+        let (first, second) = tokio::join!(removal, LibraryService::remove(&config_path, id));
+        let state = first.unwrap();
+        assert_eq!(state, second.unwrap());
+        assert!(state.libraries.is_empty());
+        assert!(state.active_library_id.is_none());
+        assert!(context.database().ping().await.is_err());
+        assert!(LibraryContext::open(&container).await.is_err());
+        assert!(!container.exists());
+        assert_eq!(
+            std::fs::read(source.join("book.epub")).unwrap(),
+            b"original"
+        );
+    }
+
+    #[tokio::test]
+    async fn remove_library_never_deletes_unknown_or_traversal_paths() {
+        let app = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        let other = app.path().join("libraries/other");
+        std::fs::create_dir_all(&other).unwrap();
+        let config = config::ConfigService::save(&config_path, AppConfig::empty()).unwrap();
+        for id in ["", "..", "../other", "other/.", "..\\other", "/other"] {
+            assert!(matches!(
+                LibraryService::remove(&config_path, id).await,
+                Err(CoreError::Config(_))
+            ));
+        }
+        assert_eq!(
+            LibraryService::remove(&config_path, "other").await.unwrap(),
+            config
+        );
+        assert!(other.is_dir());
+    }
+
+    #[test]
+    fn remove_library_restores_the_container_if_config_cannot_be_updated() {
+        let app = tempfile::tempdir().unwrap();
+        let container = app.path().join("libraries/one");
+        std::fs::create_dir_all(&container).unwrap();
+        std::fs::write(container.join("book.epub"), b"original").unwrap();
+        let config_path = app.path().join("config.json");
+        std::fs::write(&config_path, b"invalid json").unwrap();
+        assert!(
+            crate::library::removal::unregister(&config_path, "one", || {
+                config::ConfigService::remove_library(&config_path, "one")
+            })
+            .is_err()
+        );
+        assert_eq!(
+            std::fs::read(container.join("book.epub")).unwrap(),
+            b"original"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn remove_library_rejects_a_linked_container_root() {
+        let app = tempfile::tempdir().unwrap();
+        let source = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        std::fs::create_dir(source.path().join("one")).unwrap();
+        std::os::unix::fs::symlink(source.path(), app.path().join("libraries")).unwrap();
+        let state = serde_json::from_value(serde_json::json!({
+            "libraries": [{"id": "one", "name": "Books", "path": source.path()}]
+        }))
+        .unwrap();
+        let saved = config::ConfigService::save(&config_path, state).unwrap();
+        assert!(LibraryService::remove(&config_path, "one").await.is_err());
+        assert_eq!(
+            config::ConfigService::load(&config_path).unwrap(),
+            Some(saved)
+        );
+        assert!(source.path().join("one").is_dir());
+    }
 
     #[test]
     fn marker_read_errors_only_report_missing_when_the_file_is_absent() {
@@ -1092,7 +1403,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("Ursula K. Le Guin");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         std::fs::create_dir_all(&library_root).unwrap();
         seed_calibre_database(&library_root.join("metadata.db"));
 
@@ -1124,6 +1435,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn implicit_sidecar_uses_the_same_container_for_access_and_removal() {
+        let app = tempfile::tempdir().unwrap();
+        let config_path = app.path().join("config.json");
+        let external = tempfile::tempdir().unwrap();
+        let content = dunce::canonicalize(external.path()).unwrap();
+        seed_calibre_database(&content.join("metadata.db"));
+        let (_, library) = LibraryService::add_local(
+            &config_path,
+            LocalLibraryRequest {
+                library_root_path: content.display().to_string(),
+                path: content.display().to_string(),
+                source_path: None,
+                sidecar_container_parent_path: None,
+                name: None,
+                metadata_uri: None,
+                added_at: None,
+                security_scoped_bookmark: None,
+            },
+        )
+        .await
+        .unwrap();
+        let container = app.path().join("libraries").join(&library.id);
+        LibraryService::validate_registered_roots(
+            &config_path,
+            &library,
+            Some(&container),
+            &content,
+        )
+        .unwrap();
+        assert!(container.join(".myreader").is_dir());
+        assert!(!content.join(".myreader").exists());
+        let credential = RemoteCredential::Webdav {
+            password: "stub".into(),
+        };
+        let refresh =
+            LibraryService::refresh_remote(&config_path, &library.id, &content, &credential).await;
+        assert!(matches!(refresh, Err(CoreError::Config(e)) if e == "LIBRARY_NOT_REMOTE"));
+        LibraryService::remove(&config_path, &library.id)
+            .await
+            .unwrap();
+        assert!(!container.exists());
+        assert!(content.join("metadata.db").is_file());
+    }
+
+    #[tokio::test]
     async fn should_reject_duplicate_when_local_library_path_already_exists() {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
@@ -1137,7 +1493,7 @@ mod tests {
             sidecar_container_parent_path: Some(
                 directory
                     .path()
-                    .join("sidecars")
+                    .join("libraries")
                     .to_string_lossy()
                     .into_owned(),
             ),
@@ -1208,7 +1564,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("My Library");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
 
         let (state, library) = LibraryService::create_local_myreader(
             &config_path,
@@ -1265,7 +1621,7 @@ mod tests {
     async fn should_reject_duplicate_local_source_path_across_mirrors() {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let request = |name: &str| LocalLibraryRequest {
             library_root_path: directory.path().join(name).to_string_lossy().into_owned(),
             path: directory.path().join(name).to_string_lossy().into_owned(),
@@ -1291,10 +1647,10 @@ mod tests {
     async fn should_open_existing_local_myreader_library_from_shared_snapshot() {
         let directory = tempfile::tempdir().unwrap();
         let config_one = directory.path().join("device-one.json");
-        let config_two = directory.path().join("device-two.json");
+        let config_two = directory.path().join("device-two/config.json");
         let library_root = directory.path().join("Shared Library");
-        let sidecars_one = directory.path().join("device-one-sidecars");
-        let sidecars_two = directory.path().join("device-two-sidecars");
+        let sidecars_one = directory.path().join("libraries");
+        let sidecars_two = directory.path().join("device-two/libraries");
         std::fs::create_dir_all(&sidecars_one).unwrap();
         std::fs::create_dir_all(&sidecars_two).unwrap();
 
@@ -1302,7 +1658,7 @@ mod tests {
             &config_one,
             LocalLibraryRequest {
                 library_root_path: library_root.to_string_lossy().into_owned(),
-                path: "file:///shared-library".into(),
+                path: library_root.display().to_string(),
                 source_path: None,
                 sidecar_container_parent_path: Some(sidecars_one.to_string_lossy().into_owned()),
                 name: Some("Shared Library".into()),
@@ -1316,22 +1672,23 @@ mod tests {
         .unwrap();
         let source_file = directory.path().join("book.epub");
         tokio::fs::write(&source_file, b"epub").await.unwrap();
-        crate::services::catalog::CatalogService::import_local_book(
-            &config_one,
-            &created.id,
-            &sidecars_one.join(&created.id),
-            &library_root,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_one.display().to_string(),
+            library_id: created.id.clone(),
+            sidecar_root_path: sidecars_one.join(&created.id).display().to_string(),
+            content_root_path: library_root.display().to_string(),
+        };
+        catalog
+            .import_local_book(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: None,
                 title: Some("Book".into()),
                 authors: vec!["Author".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         let operator = Operator::new(
             Fs::default().root(library_root.to_str().expect("temporary path is UTF-8")),
         )
@@ -1441,22 +1798,22 @@ mod tests {
         let sync_guard = sync_lock.lock().await;
         // Keep the lock held to prove staging is independent of sync. Allow slow file/SQLite
         // I/O on CI; the deadline only guards against a lock-order regression.
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: local_root.display().to_string(),
+            content_root_path: local_root.display().to_string(),
+        };
         let imported = tokio::time::timeout(
             std::time::Duration::from_secs(30),
-            crate::services::catalog::CatalogService::stage_remote_book_import(
-                &config_path,
-                &library.id,
-                &local_root,
-                &local_root,
-                crate::models::ImportBookRequest {
-                    source_file_path: source_file.to_string_lossy().into_owned(),
-                    source_file_name: None,
-                    title: None,
-                    authors: vec!["Ursula K. Le Guin".into()],
-                    recorded_at_ms: 200,
-                    consume_source_file: true,
-                },
-            ),
+            catalog.stage_remote_book_import(crate::models::ImportBookRequest {
+                source_file_path: source_file.to_string_lossy().into_owned(),
+                source_file_name: None,
+                title: None,
+                authors: vec!["Ursula K. Le Guin".into()],
+                recorded_at_ms: 200,
+                consume_source_file: true,
+            }),
         )
         .await
         .expect("remote import must not wait for the background sync lock")
@@ -1606,20 +1963,20 @@ mod tests {
         );
         std::fs::rename(&temporarily_missing_path, &local_book_path).unwrap();
 
-        crate::services::catalog::CatalogService::update_local_book_metadata(
-            &config_path,
-            &library.id,
-            &local_root,
-            &local_root,
-            crate::models::UpdateBookMetadataRequest {
+        catalog
+            .update_local_book_metadata(crate::models::UpdateBookMetadataRequest {
                 book_id: imported.id,
                 title: "The Dispossessed: An Ambiguous Utopia".into(),
                 authors: vec!["Ursula Le Guin".into()],
+                comment: None,
+                tags: None,
+                series: None,
+                series_index: None,
+                publisher: None,
                 recorded_at_ms: 330,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
 
         let upload = crate::services::book_transfer::BookTransferService::upload_pending_books_with_operator(
             &local_root,
@@ -1736,35 +2093,27 @@ mod tests {
         tokio::fs::write(&source_file, b"epub-content")
             .await
             .unwrap();
-        let imported = crate::services::catalog::CatalogService::stage_remote_book_import(
-            &config_path,
-            &library.id,
-            &local_root,
-            &local_root,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: local_root.display().to_string(),
+            content_root_path: local_root.display().to_string(),
+        };
+        let imported = catalog
+            .stage_remote_book_import(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: Some("Readable Book.epub".into()),
                 title: None,
                 authors: vec!["Author".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         assert_eq!(imported.title, "Readable Book");
         let relative_path = format!("{}/Readable Book.epub", imported.path);
 
-        crate::services::catalog::CatalogService::delete_local_book(
-            &config_path,
-            &library.id,
-            &local_root,
-            &local_root,
-            imported.id,
-            300,
-        )
-        .await
-        .unwrap();
+        catalog.delete_local_book(imported.id, 300).await.unwrap();
         let report = crate::services::book_transfer::BookTransferService::upload_pending_books_with_operator(
             &local_root,
             &local_root,
@@ -1913,7 +2262,7 @@ mod tests {
             created_at: None,
         };
         let config_path_one = directory.path().join("device-one.json");
-        let config_path_two = directory.path().join("device-two.json");
+        let config_path_two = directory.path().join("device-two/config.json");
         for path in [&config_path_one, &config_path_two] {
             crate::services::config::ConfigService::load_or_initialize(
                 path,
@@ -1927,7 +2276,7 @@ mod tests {
             )
             .unwrap();
         }
-        let device_one_root = directory.path().join("device-one-libraries");
+        let device_one_root = directory.path().join("libraries");
         let request_one = RemoteLibraryRequest {
             data_source_id: "source".into(),
             source_path: "Books/Library".into(),
@@ -1950,22 +2299,23 @@ mod tests {
         let local_one = device_one_root.join(&library_one.id);
         let source_file = directory.path().join("The Dispossessed.cbz");
         write_cbz_fixture(&source_file);
-        let imported = crate::services::catalog::CatalogService::stage_remote_book_import(
-            &config_path_one,
-            &library_one.id,
-            &local_one,
-            &local_one,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path_one.display().to_string(),
+            library_id: library_one.id.clone(),
+            sidecar_root_path: local_one.display().to_string(),
+            content_root_path: local_one.display().to_string(),
+        };
+        let imported = catalog
+            .stage_remote_book_import(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: None,
                 title: None,
                 authors: vec!["Ursula K. Le Guin".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         crate::services::book_transfer::BookTransferService::upload_pending_books_with_operator(
             &local_one,
             &local_one,
@@ -1984,7 +2334,7 @@ mod tests {
         .await
         .unwrap();
 
-        let device_two_root = directory.path().join("device-two-libraries");
+        let device_two_root = directory.path().join("device-two/libraries");
         let request_two = RemoteLibraryRequest {
             data_source_id: "source".into(),
             source_path: "Books/Library".into(),
@@ -2054,16 +2404,7 @@ mod tests {
         .await
         .unwrap();
 
-        crate::services::catalog::CatalogService::delete_local_book(
-            &config_path_one,
-            &library_one.id,
-            &local_one,
-            &local_one,
-            imported.id,
-            500,
-        )
-        .await
-        .unwrap();
+        catalog.delete_local_book(imported.id, 500).await.unwrap();
         assert!(scoped_operator.exists(&relative_path).await.unwrap());
         crate::services::sync::SyncService::sync_sidecar_with_operator(
             &local_one,
@@ -2133,7 +2474,7 @@ mod tests {
         let remote_library = remote.path().join("Books/Library");
         std::fs::create_dir_all(&remote_library).unwrap();
         seed_calibre_database(&remote_library.join("metadata.db"));
-        let libraries = tempfile::tempdir().unwrap();
+        let libraries = directory.path().join("libraries");
         let source = DataSource::Webdav {
             id: "source".into(),
             name: "Source".into(),
@@ -2164,7 +2505,7 @@ mod tests {
         let request = RemoteLibraryRequest {
             data_source_id: "source".into(),
             source_path: "/Books/Library/".into(),
-            libraries_root_path: libraries.path().to_string_lossy().into_owned(),
+            libraries_root_path: libraries.to_string_lossy().into_owned(),
             libraries_root_uri: Some("file:///libraries".into()),
             name: None,
             added_at: Some(1.0),
@@ -2183,11 +2524,7 @@ mod tests {
         assert_eq!(library.name, "Library");
         assert_eq!(library.book_count, 1);
         assert_eq!(library.source_path.as_deref(), Some("/Books/Library"));
-        assert!(libraries
-            .path()
-            .join(&library.id)
-            .join("metadata.db")
-            .is_file());
+        assert!(libraries.join(&library.id).join("metadata.db").is_file());
         assert_eq!(
             state.active_library_id.as_deref(),
             Some(library.id.as_str())
@@ -2255,7 +2592,7 @@ mod tests {
         let config_path = directory.path().join("config.json");
         let remote = tempfile::tempdir().unwrap();
         seed_calibre_database(&remote.path().join("metadata.db"));
-        let libraries = tempfile::tempdir().unwrap();
+        let libraries = directory.path().join("libraries");
         crate::services::config::ConfigService::load_or_initialize(
             &config_path,
             Some(crate::models::AppConfig {
@@ -2285,7 +2622,7 @@ mod tests {
         let request = RemoteLibraryRequest {
             data_source_id: "source".into(),
             source_path: "/".into(),
-            libraries_root_path: libraries.path().to_string_lossy().into_owned(),
+            libraries_root_path: libraries.to_string_lossy().into_owned(),
             libraries_root_uri: None,
             name: None,
             added_at: None,

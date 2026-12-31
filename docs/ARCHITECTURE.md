@@ -86,10 +86,15 @@ flowchart TB
 应用生命周期由平台实现。Core 只接收执行请求所需的临时凭据，持久配置保存凭据引用。
 移动 Core binding 与 Readium bridge 是两个独立边界：前者承载业务，后者承载阅读器能力。
 
-书库数据源统一经过 Core 的 `StorageService` 和 OpenDAL transport。供应商差异集中在数据源配置、
-凭据解析和 transport 构建，目录浏览、文件传输、预签名下载和同步复用同一套路径隔离、超时与
-重试策略。桌面与移动端只负责供应商授权、平台安全存储和类型转换；新增供应商时实现 Core
-transport、凭据映射和平台配置表单即可，不需要再为每个平台复制一套 HTTP 传输层。
+[ADR-0025](./adr/0025-shared-rust-api-bindings.md) 规定跨端出口。
+Core 通过可选 feature 为同构记录派生 UniFFI 和 Specta 元数据。移动 JSI 从一个库注册 Core 和移动适配器。
+[编译期生成器](../my-reader-core/bindings/src/lib.rs)从选中的服务方法和模型生成 FFI、桌面服务及命令。
+桌面按模块登记公开命令，运行、测试及 TypeScript 生成共用注册结果。
+普通双端方法只在[共享清单](../my-reader-core/bindings/src/exports.rs)选择一次。移动字符串枚举从 Core 序列化值生成。
+适配器注入平台资源并管理取消。新增接口的选择和边界见 [ADR-0025](./adr/0025-shared-rust-api-bindings.md)。
+
+书目操作使用具名书库上下文，Core 统一校验登记并更新书目计数。存储操作传入书库身份、操作参数和临时凭据，
+Core 按当前配置解析存储并统一归类同步错误。OneDrive 和 WebDAV 保留授权及后台下载所需的平台流程。
 
 ## 3. 数据所有权
 
@@ -124,6 +129,16 @@ flowchart LR
 
 Core 的有序数据库迁移是 MyReader schema 与升级历史的唯一来源；实体映射服务于查询。
 外部 Calibre 数据库按实际读取能力验证，不进入 MyReader 的迁移链。
+
+### 书库的登记与移除
+
+Core 从 `config.json` 所在目录和登记 ID 推导 `libraries/<id>`，统一存放应用管理的书库、远程缓存和 sidecar。
+外部书库的源目录与该容器分开。iOS 通过系统书签获取当前授权路径，移除书库时保留外部源文件。
+
+移除期间，移动端拦截入队并等待原生下载停止，Core 拒绝新操作，等已开始的文件写入和上传收尾后关闭数据库。
+远程元数据请求在写入前重新取得书库访问权，已移除的书库会拒绝迟到的响应。桌面派生缓存清理失败时保留登记。
+Core 将容器临时移至 `.library-removals/<id>/container`，再原子更新配置。下次初始化按登记恢复未提交的移除，
+或重试清理已注销的容器。配置丢失或恢复目标已存在时保留现场并报错。
 
 ## 4. 打开与阅读图书
 

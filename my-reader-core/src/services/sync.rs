@@ -20,7 +20,7 @@ use crate::{
     },
     repositories::calibre::CatalogRepository,
     sync::{
-        exchange::{self, SyncMode, SyncObserver},
+        exchange::{self, SyncObserver},
         persistence::{async_io as persistence, SyncScheduleState},
         scheduler::{
             SchedulerEvent, SchedulerPolicy, SchedulerState, SchedulerTransition, SyncExecution,
@@ -62,7 +62,7 @@ impl SyncCoordinator {
     ) -> SchedulerTransition {
         self.apply(SchedulerEvent::Request {
             library_id: library_id.to_owned(),
-            mode: engine_mode(mode),
+            mode,
             reason: reason.to_owned(),
             timing,
             now_ms,
@@ -145,17 +145,16 @@ impl SyncCoordinator {
         mut execution: SyncExecution,
         now_ms: u64,
     ) -> Result<Option<SyncExecution>, CoreError> {
-        let requested_mode = sidecar_mode(execution.mode);
         match SyncService::effective_mode(
             sidecar_root,
-            requested_mode,
+            execution.mode,
             sqlite_timestamp(now_ms)?,
             sqlite_timestamp(self.policy.pull_freshness_ms)?,
         )
         .await?
         {
             Some(mode) => {
-                execution.mode = engine_mode(mode);
+                execution.mode = mode;
                 Ok(Some(execution))
             }
             None => Ok(None),
@@ -279,20 +278,6 @@ fn database_path(sidecar_root: &Path) -> Result<String, CoreError> {
     LibraryContext::database_path(sidecar_root)
 }
 
-fn engine_mode(mode: SidecarSyncMode) -> SyncMode {
-    match mode {
-        SidecarSyncMode::PushOnly => SyncMode::PushOnly,
-        SidecarSyncMode::Full => SyncMode::Full,
-    }
-}
-
-fn sidecar_mode(mode: SyncMode) -> SidecarSyncMode {
-    match mode {
-        SyncMode::PushOnly => SidecarSyncMode::PushOnly,
-        SyncMode::Full => SidecarSyncMode::Full,
-    }
-}
-
 fn sqlite_timestamp(timestamp: u64) -> Result<i64, CoreError> {
     i64::try_from(timestamp)
         .map_err(|_| CoreError::Sync("Timestamp exceeds SQLite INTEGER range".into()))
@@ -305,15 +290,33 @@ impl SyncService {
         crate::infrastructure::storage::scope_remote_root(base, library)
     }
 
-    pub fn resolve_library_storage_at_path(
+    /// Read the registration once off the caller's thread. A credential may only be
+    /// used with the data source it was obtained for, including after a rebind.
+    pub async fn registered_library_storage(
         config_path: &Path,
         library_id: &str,
-        local_root_path: &str,
-        credential: Option<&RemoteCredential>,
-    ) -> Result<LibraryStorageConfig, CoreError> {
-        let config = super::config::ConfigService::load(config_path)?
+        library_root: &str,
+        data_source_id: Option<&str>,
+        credential: Option<RemoteCredential>,
+    ) -> Result<(Library, LibraryStorageConfig), CoreError> {
+        let path = config_path.to_owned();
+        let config = tokio::task::spawn_blocking(move || super::config::ConfigService::load(&path))
+            .await
+            .map_err(|error| CoreError::Config(error.to_string()))??
             .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
-        Self::resolve_library_storage(&config, library_id, local_root_path, credential)
+        let library = config
+            .libraries
+            .iter()
+            .find(|library| library.id == library_id)
+            .ok_or_else(|| CoreError::LibraryNotFound(library_id.to_owned()))?;
+        if (library.is_remote() && library.data_source_id.as_deref() != data_source_id)
+            || (!library.is_remote() && (credential.is_some() || data_source_id.is_some()))
+        {
+            return Err(CoreError::Config("LIBRARY_DATASOURCE_MISMATCH".into()));
+        }
+        let storage =
+            Self::storage_for_library(&config, library, library_root, credential.as_ref())?;
+        Ok((library.clone(), storage))
     }
 
     pub fn resolve_library_storage(
@@ -327,6 +330,15 @@ impl SyncService {
             .iter()
             .find(|library| library.id == library_id)
             .ok_or_else(|| CoreError::LibraryNotFound(library_id.to_owned()))?;
+        Self::storage_for_library(config, library, local_root_path, credential)
+    }
+
+    fn storage_for_library(
+        config: &AppConfig,
+        library: &Library,
+        local_root_path: &str,
+        credential: Option<&RemoteCredential>,
+    ) -> Result<LibraryStorageConfig, CoreError> {
         if !library.is_remote() {
             let root = local_root_path.trim();
             if root.is_empty() {
@@ -426,6 +438,7 @@ impl SyncService {
         remote_content: bool,
         observer: &dyn SyncObserver,
     ) -> Result<SidecarSyncReport, CoreError> {
+        let _operation = crate::database::operation(sidecar_root)?;
         let started_at = tokio::time::Instant::now();
         let context = LibraryContext::open(sidecar_root).await?;
         let database_path = context.path();
@@ -438,7 +451,7 @@ impl SyncService {
             operator,
             &identity,
             now_ms,
-            engine_mode(mode),
+            mode,
             observer,
         )
         .await?;
@@ -459,11 +472,7 @@ impl SyncService {
             (mode == SidecarSyncMode::Full).then_some(completed_at),
         )
         .await?;
-        Ok(SidecarSyncReport {
-            reading_positions: report.reading_positions,
-            pushed: report.pushed,
-            pulled: report.pulled,
-        })
+        Ok(report)
     }
 
     pub async fn sync_library(
@@ -499,15 +508,45 @@ impl SyncService {
         storage: &LibraryStorageConfig,
         observer: &dyn SyncObserver,
     ) -> Result<LibrarySyncReport, CoreError> {
-        let started_at = Instant::now();
         let config = super::config::ConfigService::load(config_path)?
             .ok_or_else(|| CoreError::NotFound("APP_CONFIG_NOT_FOUND".into()))?;
-        let mut library = config
+        let library = config
             .libraries
             .iter()
             .find(|library| library.id == library_id)
             .cloned()
             .ok_or_else(|| CoreError::LibraryNotFound(library_id.to_owned()))?;
+        Self::sync_resolved_library_observed(
+            config_path,
+            sidecar_root,
+            library_root,
+            library,
+            now_ms,
+            options,
+            storage,
+            observer,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn sync_resolved_library_observed(
+        config_path: &Path,
+        sidecar_root: &Path,
+        library_root: &Path,
+        mut library: Library,
+        now_ms: i64,
+        options: LibrarySyncOptions,
+        storage: &LibraryStorageConfig,
+        observer: &dyn SyncObserver,
+    ) -> Result<LibrarySyncReport, CoreError> {
+        super::library::LibraryService::validate_registered_roots(
+            config_path,
+            &library,
+            Some(sidecar_root),
+            library_root,
+        )?;
+        let started_at = Instant::now();
         let operator = transport::build_storage_operator(storage)?;
 
         let myreader = if scope_has_myreader(options.scope) {
@@ -566,16 +605,13 @@ impl SyncService {
         };
 
         if library.library_type == crate::models::LibraryType::MyReader && !myreader.skipped {
-            let book_count =
-                CatalogRepository::open_library(library.library_type, sidecar_root, library_root)
-                    .await?
-                    .get_book_count()
-                    .await?;
-            let book_count = u64::try_from(book_count).unwrap_or(u64::MAX);
-            if library.book_count != book_count {
-                library.book_count = book_count;
-                super::config::ConfigService::replace_library(config_path, library.clone())?;
-            }
+            library = super::catalog::refresh_managed_book_count(
+                config_path,
+                &library.id,
+                sidecar_root,
+                library_root,
+            )
+            .await?;
         }
 
         let (calibre, calibre_failure_kind) = if library.library_type
@@ -636,7 +672,7 @@ impl SyncService {
             (calibre.error.clone(), calibre_failure_kind)
         };
         Ok(LibrarySyncReport {
-            library_id: library_id.to_owned(),
+            library_id: calibre.library.id.clone(),
             library_name: calibre.library.name.clone(),
             calibre,
             myreader,
@@ -734,20 +770,30 @@ impl SyncService {
         .await?)
     }
 
+    /// Both Rust adapters use this policy, even when linked to different HTTP clients.
+    pub fn request_failure_kind(
+        status: Option<u16>,
+        is_builder: bool,
+        is_decode: bool,
+    ) -> SyncFailureKind {
+        match status {
+            Some(401 | 403) => SyncFailureKind::Credential,
+            Some(408 | 429) => SyncFailureKind::Connectivity,
+            Some(400..=499) => SyncFailureKind::Configuration,
+            _ if is_builder => SyncFailureKind::Configuration,
+            _ if is_decode => SyncFailureKind::Unexpected,
+            _ => SyncFailureKind::Connectivity,
+        }
+    }
+
     /// Classifies a sync failure without interpreting diagnostic text.
     pub fn failure_kind(error: &CoreError) -> SyncFailureKind {
         match error {
-            CoreError::Request(error) => match error.status().map(|status| status.as_u16()) {
-                Some(401 | 403) => SyncFailureKind::Credential,
-                Some(400..=499)
-                    if !matches!(error.status().map(|s| s.as_u16()), Some(408 | 429)) =>
-                {
-                    SyncFailureKind::Configuration
-                }
-                _ if error.is_builder() => SyncFailureKind::Configuration,
-                _ if error.is_decode() => SyncFailureKind::Unexpected,
-                _ => SyncFailureKind::Connectivity,
-            },
+            CoreError::Request(error) => Self::request_failure_kind(
+                error.status().map(|status| status.as_u16()),
+                error.is_builder(),
+                error.is_decode(),
+            ),
             CoreError::StorageBackend(error) => match error.kind() {
                 opendal::ErrorKind::PermissionDenied => SyncFailureKind::Credential,
                 opendal::ErrorKind::ConfigInvalid
@@ -809,6 +855,7 @@ async fn sync_calibre(
     force: bool,
     operator: &Operator,
 ) -> Result<CalibreSyncReport, CoreError> {
+    drop(crate::database::operation(sidecar_root)?);
     let metadata = match operator.stat("metadata.db").await {
         Ok(metadata) => Some(metadata),
         Err(error) if error.kind() == opendal::ErrorKind::NotFound => None,
@@ -853,14 +900,13 @@ async fn sync_calibre(
     } else {
         Vec::new()
     };
-    if library.is_remote() {
-        library::metadata::download_and_validate_metadata(
-            operator,
-            "",
-            &library_root.join("metadata.db"),
-        )
-        .await?;
-    }
+    let _operation = if library.is_remote() {
+        library::metadata::download_and_validate_metadata(operator, "", library_root)
+            .await?
+            .1
+    } else {
+        crate::database::operation(sidecar_root)?
+    };
     let (_, new_books) = CatalogRepository::inspect_library(library_root).await?;
     if library.is_remote() {
         evict_stale_book_files(sidecar_root, library_root, &old_books, &new_books).await;
@@ -1052,6 +1098,44 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn resolving_storage_yields_to_the_caller_while_a_config_write_holds_the_lock() {
+        use crate::services::config::ConfigService;
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.json");
+        seed_config(&config);
+        let writer_path = config.clone();
+        let (locked, ready) = std::sync::mpsc::channel();
+        let (release, resume) = std::sync::mpsc::channel();
+        let writer = std::thread::spawn(move || {
+            ConfigService::mutate_config(&writer_path, |state| {
+                locked.send(()).unwrap();
+                resume
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .unwrap();
+                state.libraries.clear();
+                state.active_library_id = None;
+                Ok(())
+            })
+            .unwrap()
+        });
+        ready.recv().unwrap();
+        let mut resolution = Box::pin(SyncService::registered_library_storage(
+            &config,
+            "library-1",
+            "/cache",
+            Some("source-1"),
+            None,
+        ));
+        assert!(futures::poll!(&mut resolution).is_pending());
+        release.send(()).unwrap();
+        writer.join().unwrap();
+        assert!(matches!(
+            resolution.await,
+            Err(CoreError::LibraryNotFound(_))
+        ));
+    }
+
     struct OrderObserver {
         library_root: std::path::PathBuf,
         count_at_sidecar_completion: Mutex<Option<usize>>,
@@ -1209,18 +1293,18 @@ mod tests {
     #[tokio::test]
     async fn should_sync_calibre_without_legacy_book_columns() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[1, 2]);
         let config_path = app.path().join("config.json");
         seed_config(&config_path);
 
         let report = crate::api::sync::SyncService::sync_library(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1235,10 +1319,9 @@ mod tests {
         assert_eq!(report.myreader.error, None);
         assert!(report.calibre.changed);
         assert_eq!(report.calibre.library.book_count, 2);
-        let summaries =
-            crate::api::catalog::CatalogService::list_book_summaries(local_library.path())
-                .await
-                .unwrap();
+        let summaries = crate::api::catalog::CatalogService::list_book_summaries(local_library)
+            .await
+            .unwrap();
         assert_eq!(summaries.len(), 2);
         assert_eq!(summaries[1].format_paths, ["Author/Book 2/Book 2.epub"]);
     }
@@ -1246,22 +1329,22 @@ mod tests {
     #[tokio::test]
     async fn should_sync_sidecar_before_calibre_when_scope_is_all() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[1, 2]);
         let config_path = app.path().join("config.json");
         seed_config(&config_path);
         let observer = OrderObserver {
-            library_root: local_library.path().to_owned(),
+            library_root: local_library.to_owned(),
             count_at_sidecar_completion: Mutex::new(None),
         };
 
         let report = SyncService::sync_library_observed(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1277,7 +1360,7 @@ mod tests {
             *observer.count_at_sidecar_completion.lock().unwrap(),
             Some(1)
         );
-        assert_eq!(count_calibre_books(local_library.path()), 2);
+        assert_eq!(count_calibre_books(local_library), 2);
         assert!(report.calibre.changed);
         assert_eq!(report.myreader.error, None);
     }
@@ -1287,7 +1370,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("My Library");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let (_, library) = crate::services::library::LibraryService::create_local_myreader(
             &config_path,
             crate::models::LocalLibraryRequest {
@@ -1341,7 +1424,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let config_path = directory.path().join("config.json");
         let library_root = directory.path().join("My Library");
-        let sidecars = directory.path().join("sidecars");
+        let sidecars = directory.path().join("libraries");
         let (_, library) = crate::services::library::LibraryService::create_local_myreader(
             &config_path,
             crate::models::LocalLibraryRequest {
@@ -1363,22 +1446,23 @@ mod tests {
         tokio::fs::write(&source_file, b"epub-content")
             .await
             .unwrap();
-        let imported = crate::services::catalog::CatalogService::import_local_book(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            crate::models::ImportBookRequest {
+        let catalog = crate::services::catalog::CatalogContext {
+            config_path: config_path.display().to_string(),
+            library_id: library.id.clone(),
+            sidecar_root_path: sidecar_root.display().to_string(),
+            content_root_path: library_root.display().to_string(),
+        };
+        let imported = catalog
+            .import_local_book(crate::models::ImportBookRequest {
                 source_file_path: source_file.to_string_lossy().into_owned(),
                 source_file_name: None,
                 title: Some("Book".into()),
                 authors: vec!["Author".into()],
                 recorded_at_ms: 200,
                 consume_source_file: false,
-            },
-        )
-        .await
-        .unwrap();
+            })
+            .await
+            .unwrap();
         let storage = LibraryStorageConfig::LocalDirect {
             root: library_root.to_string_lossy().into_owned(),
         };
@@ -1401,16 +1485,7 @@ mod tests {
             .unwrap();
         assert_eq!(imported_config.libraries[0].book_count, 1);
 
-        crate::services::catalog::CatalogService::delete_local_book(
-            &config_path,
-            &library.id,
-            &sidecar_root,
-            &library_root,
-            imported.id,
-            400,
-        )
-        .await
-        .unwrap();
+        catalog.delete_local_book(imported.id, 400).await.unwrap();
 
         let deleted_report = SyncService::sync_library(
             &config_path,
@@ -1434,10 +1509,10 @@ mod tests {
     #[tokio::test]
     async fn should_continue_calibre_when_sidecar_data_is_damaged() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[1, 2]);
         let invalid_object = remote_library
             .path()
@@ -1453,8 +1528,8 @@ mod tests {
 
         let report = SyncService::sync_library(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1465,7 +1540,7 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(count_calibre_books(local_library.path()), 2);
+        assert_eq!(count_calibre_books(local_library), 2);
         assert!(report.calibre.changed);
         assert!(report.myreader.error.is_some());
         assert_eq!(
@@ -1478,12 +1553,12 @@ mod tests {
     #[tokio::test]
     async fn should_evict_removed_book_files_when_remote_calibre_changes() {
         let app = tempfile::tempdir().unwrap();
-        let sidecar = tempfile::tempdir().unwrap();
-        let local_library = tempfile::tempdir().unwrap();
+        let cache = app.path().join("libraries/library-1");
+        let local_library = cache.as_path();
         let remote_library = tempfile::tempdir().unwrap();
-        seed_calibre_database(local_library.path(), &[1]);
+        seed_calibre_database(local_library, &[1]);
         seed_calibre_database(remote_library.path(), &[2]);
-        let removed_book_root = local_library.path().join("Author/Book 1");
+        let removed_book_root = local_library.join("Author/Book 1");
         std::fs::create_dir_all(&removed_book_root).unwrap();
         let cover = removed_book_root.join("cover.jpg");
         let format = removed_book_root.join("Book 1.epub");
@@ -1494,8 +1569,8 @@ mod tests {
 
         SyncService::sync_library(
             &config_path,
-            sidecar.path(),
-            local_library.path(),
+            local_library,
+            local_library,
             "library-1",
             1_000,
             all_sync_options(),
@@ -1509,7 +1584,7 @@ mod tests {
         assert!(!cover.exists());
         assert!(!format.exists());
         let state = crate::services::content::ContentService::get_file_state(
-            sidecar.path(),
+            local_library,
             "Author/Book 1/Book 1.epub",
         )
         .await
@@ -1594,6 +1669,36 @@ mod tests {
     }
 
     #[test]
+    fn http_failures_only_retry_transient_or_transport_errors() {
+        use SyncFailureKind::{Configuration, Connectivity, Credential, Unexpected};
+        for (status, expected) in [
+            (401, Credential),
+            (403, Credential),
+            (404, Configuration),
+            (408, Connectivity),
+            (429, Connectivity),
+            (503, Connectivity),
+        ] {
+            assert_eq!(
+                SyncService::request_failure_kind(Some(status), false, false),
+                expected
+            );
+        }
+        assert_eq!(
+            SyncService::request_failure_kind(None, true, false),
+            Configuration
+        );
+        assert_eq!(
+            SyncService::request_failure_kind(None, false, true),
+            Unexpected
+        );
+        assert_eq!(
+            SyncService::request_failure_kind(None, false, false),
+            Connectivity
+        );
+    }
+
+    #[test]
     fn should_preserve_storage_failure_semantics_across_sync_errors() {
         use opendal::{Error, ErrorKind};
         use std::error::Error as _;
@@ -1662,16 +1767,16 @@ mod tests {
                 }
             });
             let app = tempfile::tempdir().unwrap();
-            let sidecar = tempfile::tempdir().unwrap();
-            let library = tempfile::tempdir().unwrap();
-            seed_calibre_database(library.path(), &[1]);
+            let cache = app.path().join("libraries/library-1");
+            let library = cache.as_path();
+            seed_calibre_database(library, &[1]);
             let config_path = app.path().join("config.json");
             seed_config(&config_path);
 
             let result = SyncService::sync_library(
                 &config_path,
-                sidecar.path(),
-                library.path(),
+                library,
+                library,
                 "library-1",
                 1_000,
                 all_sync_options(),
@@ -1697,7 +1802,7 @@ mod tests {
             let coordinator = SyncCoordinator::default();
             let transition = coordinator
                 .fail(
-                    sidecar.path(),
+                    library,
                     begin_execution(&coordinator),
                     report.failure_kind.unwrap(),
                     "remote failure",
@@ -1706,9 +1811,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let snapshot = SyncService::schedule_snapshot(sidecar.path())
-                .await
-                .unwrap();
+            let snapshot = SyncService::schedule_snapshot(library).await.unwrap();
             if expected == SyncFailureKind::Connectivity {
                 assert!(transition.retry.is_some());
                 assert!(snapshot.next_retry_at.is_some());

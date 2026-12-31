@@ -17,12 +17,6 @@ jest.mock("@/src/store/app-store", () => ({
   },
 }))
 
-jest.mock("@/src/services/core/app-config", () => ({
-  replaceAppLibrary: jest.fn(() =>
-    Promise.resolve({ libraries: mockStoreState.libraries }),
-  ),
-}))
-
 jest.mock("@/src/services/query/query-client", () => ({
   queryClient: {
     invalidateQueries: jest.fn(() => Promise.resolve()),
@@ -30,7 +24,6 @@ jest.mock("@/src/services/query/query-client", () => ({
   },
 }))
 
-import { replaceAppLibrary } from "@/src/services/core/app-config"
 import { queryClient } from "@/src/services/query/query-client"
 import type { LibrarySyncReport } from "../types"
 import { applySyncReport } from "./apply-sync-report"
@@ -61,7 +54,7 @@ describe("applySyncReport", () => {
     jest.clearAllMocks()
   })
 
-  it("should refresh UI state without persisting business data when Core already synced", async () => {
+  it("should refresh UI state when Core already synced", async () => {
     await applySyncReport(report, { trigger: "scheduled" })
 
     expect(mockSetLibraries).toHaveBeenCalledWith([
@@ -73,7 +66,6 @@ describe("applySyncReport", () => {
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
       queryKey: ["file-states", "library-1"],
     })
-    expect(replaceAppLibrary).not.toHaveBeenCalled()
   })
 
   it("should invalidate managed books when sidecar changes are pulled", async () => {

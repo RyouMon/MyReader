@@ -28,7 +28,7 @@ import type {
   NarrationMergePlanDto,
   TtsConfigDto,
   TtsVoiceRefDto,
-} from "@/lib/tauri-specta"
+} from "@/lib/tauri-api"
 import { archetypeLabel } from "@/lib/tts/archetypeLabels"
 import type { NarrationBook, NarrationSubview } from "./BookNarrationSettings"
 import { CharacterEditor } from "./CharacterEditor"

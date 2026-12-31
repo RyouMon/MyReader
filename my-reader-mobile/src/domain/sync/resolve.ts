@@ -4,22 +4,17 @@ import {
   libraryRootUri,
   librarySidecarRootUri,
 } from "@/src/services/fs/library-paths"
-import { toNativeFilesystemPath } from "@/src/services/fs/path"
 import { SyncConfigError } from "../../errors"
 import { resolveRemoteBackend } from "../../services/remote/factory"
 import type { RemoteBackend } from "../../services/remote/backend"
-import {
-  resolveLibraryStorage,
-  type LibraryStorageConfig,
-} from "../../services/core/sync"
-import { appConfigPath } from "../../services/core/app-config"
+import type { RemoteCredential } from "my-reader-core"
 import { LocalDirectBackend } from "./local"
 
 export type SyncBackend = RemoteBackend | LocalDirectBackend
 
 export type ResolvedSyncTarget = {
   backend: SyncBackend
-  libraryStorage: LibraryStorageConfig
+  credential?: RemoteCredential
   dataSourceId: string
   libraryId: string
   /** Calibre tree root (metadata, books, covers). */
@@ -46,7 +41,7 @@ export async function resolveSyncTarget(
     if (!resolved) throw new SyncConfigError("sync.webdavPasswordMissing")
     return {
       backend: resolved.backend,
-      libraryStorage: resolved.libraryStorage,
+      credential: resolved.credential,
       dataSourceId: rawSource.id,
       libraryId: library.id,
       libraryRootUri: rootUri,
@@ -65,7 +60,7 @@ export async function resolveSyncTarget(
     if (!resolved) throw new SyncConfigError("sync.onedriveRefreshTokenMissing")
     return {
       backend: resolved.backend,
-      libraryStorage: resolved.libraryStorage,
+      credential: resolved.credential,
       dataSourceId: rawSource.id,
       libraryId: library.id,
       libraryRootUri: rootUri,
@@ -89,7 +84,7 @@ export async function resolveSyncTarget(
     if (!resolved) throw new SyncConfigError("sync.remoteCredentialsMissing")
     return {
       backend: resolved.backend,
-      libraryStorage: resolved.libraryStorage,
+      credential: resolved.credential,
       dataSourceId: rawSource.id,
       libraryId: library.id,
       libraryRootUri: rootUri,
@@ -100,11 +95,6 @@ export async function resolveSyncTarget(
   const backend = new LocalDirectBackend(rootUri)
   return {
     backend,
-    libraryStorage: resolveLibraryStorage({
-      configPath: appConfigPath,
-      libraryId: library.id,
-      localRootPath: toNativeFilesystemPath(rootUri),
-    }),
     dataSourceId: library.dataSourceId ?? LOCAL_LIBRARY_DATA_SOURCE_ID,
     libraryId: library.id,
     libraryRootUri: rootUri,

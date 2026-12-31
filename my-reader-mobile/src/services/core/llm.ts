@@ -15,41 +15,38 @@ import {
 } from "my-reader-core"
 import { appConfigPath } from "./app-config"
 
-export type LlmProfile = Omit<LlmProviderProfile, "credentialReference"> & {
+type PublicSettings<T> = Omit<T, "credentialReference"> & {
   hasCredential: boolean
 }
-export type LlmProviderSettings = Omit<LlmProvider, "credentialReference"> & {
-  hasCredential: boolean
-}
+export type LlmProfile = PublicSettings<LlmProviderProfile>
+export type LlmProviderSettings = PublicSettings<LlmProvider>
 export type LlmSettings = Omit<LlmConfig, "profiles" | "providers"> & {
   providers: LlmProviderSettings[]
   profiles: LlmProfile[]
 }
-export type LlmProfileInput = {
-  profile: LlmProfile
+type CredentialEdit = {
   credential?: string
   clearCredential?: boolean
+}
+export type LlmProfileInput = CredentialEdit & { profile: LlmProfile }
+
+async function publicSettings<T extends LlmProviderProfile | LlmProvider>({
+  credentialReference,
+  ...settings
+}: T): Promise<PublicSettings<T>> {
+  return {
+    ...settings,
+    hasCredential: credentialReference
+      ? Boolean(await SecureStore.getItemAsync(credentialReference))
+      : false,
+  }
 }
 
 async function hydrate(config: LlmConfig): Promise<LlmSettings> {
   return {
     ...config,
-    providers: await Promise.all(
-      config.providers.map(async ({ credentialReference, ...provider }) => ({
-        ...provider,
-        hasCredential: credentialReference
-          ? Boolean(await SecureStore.getItemAsync(credentialReference))
-          : false,
-      })),
-    ),
-    profiles: await Promise.all(
-      config.profiles.map(async ({ credentialReference, ...profile }) => ({
-        ...profile,
-        hasCredential: credentialReference
-          ? Boolean(await SecureStore.getItemAsync(credentialReference))
-          : false,
-      })),
-    ),
+    providers: await Promise.all(config.providers.map(publicSettings)),
+    profiles: await Promise.all(config.profiles.map(publicSettings)),
   }
 }
 export async function getLlmConfig() {
@@ -81,56 +78,57 @@ export async function selectedLlmCredential(): Promise<LlmCredential> {
       : undefined,
   }
 }
+async function saveWithCredential(
+  input: CredentialEdit,
+  oldReference: string | undefined,
+  save: (reference?: string) => Promise<LlmConfig>,
+) {
+  const key = input.credential?.trim()
+  const reference = input.clearCredential
+    ? undefined
+    : key
+      ? `llm-provider-${randomUUID()}`
+      : oldReference
+  const config = await save(reference)
+  if (!input.clearCredential && key && reference)
+    await SecureStore.setItemAsync(reference, key)
+  if (oldReference && oldReference !== reference)
+    await SecureStore.deleteItemAsync(oldReference)
+  return hydrate(config)
+}
+
 export async function upsertLlmProfile(input: LlmProfileInput) {
   const id = input.profile.id || randomUUID()
   const previous = await llmGetConfig(appConfigPath)
-  const oldReference = previous.profiles.find(
+  const reference = previous.profiles.find(
     (profile) => profile.id === id,
   )?.credentialReference
-  const key = input.credential?.trim()
-  const credentialReference = input.clearCredential
-    ? undefined
-    : key
-      ? `llm-provider-${randomUUID()}`
-      : oldReference
-  const config = await llmUpsertProfile(appConfigPath, {
-    ...input.profile,
-    id,
-    credentialReference,
-  })
-  if (!input.clearCredential && key && credentialReference)
-    await SecureStore.setItemAsync(credentialReference, key)
-  if (oldReference && oldReference !== credentialReference)
-    await SecureStore.deleteItemAsync(oldReference)
-  return hydrate(config)
+  return saveWithCredential(input, reference, (credentialReference) =>
+    llmUpsertProfile(appConfigPath, {
+      ...input.profile,
+      id,
+      credentialReference,
+    }),
+  )
 }
-export async function saveLlmProvider(input: {
-  provider: LlmProviderSettings
-  credential?: string
-  clearCredential?: boolean
-}) {
+
+export async function saveLlmProvider(
+  input: CredentialEdit & { provider: LlmProviderSettings },
+) {
   const id = input.provider.id || randomUUID()
   const previous = await llmGetConfig(appConfigPath)
-  const oldReference = previous.providers.find(
-    (profile) => profile.id === id,
+  const reference = previous.providers.find(
+    (provider) => provider.id === id,
   )?.credentialReference
-  const key = input.credential?.trim()
-  const credentialReference = input.clearCredential
-    ? undefined
-    : key
-      ? `llm-provider-${randomUUID()}`
-      : oldReference
-  const config = await llmSaveProvider(appConfigPath, {
-    ...input.provider,
-    id,
-    credentialReference,
-  })
-  if (!input.clearCredential && key && credentialReference)
-    await SecureStore.setItemAsync(credentialReference, key)
-  if (oldReference && oldReference !== credentialReference)
-    await SecureStore.deleteItemAsync(oldReference)
-  return hydrate(config)
+  return saveWithCredential(input, reference, (credentialReference) =>
+    llmSaveProvider(appConfigPath, {
+      ...input.provider,
+      id,
+      credentialReference,
+    }),
+  )
 }
+
 export async function removeLlmProfile(id: string) {
   const previous = await llmGetConfig(appConfigPath)
   const config = await llmRemoveProfile(appConfigPath, id)

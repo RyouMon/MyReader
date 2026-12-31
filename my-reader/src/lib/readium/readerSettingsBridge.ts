@@ -69,7 +69,7 @@ export function readerSettingsToEpubPreferences(
     READIUM_LINE_HEIGHT_MAX,
     Math.max(
       READIUM_LINE_HEIGHT_MIN,
-      Math.round(settings.lineHeight * 10) / 10,
+      Math.round(settings.lineHeight * 100) / 100,
     ),
   )
   const gutter = readerPaddingXToInlinePaddingPx(settings.paddingX)
@@ -88,10 +88,10 @@ export function readerSettingsToEpubPreferences(
     columnCount: uiColCountToReadium(settings.colCount),
     optimalLineLength: 35,
     maximalLineLength:
-      settings.colCount === "auto"
-        ? 9999
-        : settings.colCount === "1"
-          ? null
+      settings.readingLayout === "scroll" || settings.colCount === "1"
+        ? 66
+        : settings.colCount === "auto"
+          ? 9999
           : undefined,
   })
 }

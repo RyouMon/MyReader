@@ -24,19 +24,45 @@ struct LibraryStore {
 static LIBRARY_STORES: LazyLock<Mutex<HashMap<PathBuf, LibraryStore>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-// The flag records committed removal. Retain it for this process so stale tasks
-// cannot reopen a deleted container; newly added libraries use a fresh UUID path.
-static LIBRARY_LIFECYCLES: LazyLock<StdMutex<HashMap<PathBuf, Arc<RwLock<bool>>>>> =
+// Stop new top-level work first. An in-flight upload must still be able to
+// open its sidecar to finalize a successful PUT while removal is waiting.
+#[derive(Default)]
+struct Lifecycle {
+    operations: Arc<RwLock<()>>,
+    database: Arc<RwLock<bool>>,
+}
+
+static LIBRARY_LIFECYCLES: LazyLock<StdMutex<HashMap<PathBuf, Lifecycle>>> =
     LazyLock::new(|| StdMutex::new(HashMap::new()));
 
-fn lifecycle(path: &Path) -> Result<Arc<RwLock<bool>>, CoreError> {
+fn lifecycle<T>(path: &Path, select: impl FnOnce(&Lifecycle) -> T) -> Result<T, CoreError> {
     let path = absolute_path(path)?;
     let mut lifecycles = LIBRARY_LIFECYCLES.lock().unwrap_or_else(|e| e.into_inner());
-    Ok(lifecycles.entry(path).or_default().clone())
+    Ok(select(lifecycles.entry(path).or_default()))
+}
+
+/// Held across filesystem and network work that must finish before removal.
+#[must_use]
+pub struct LibraryOperation {
+    _read: OwnedRwLockReadGuard<()>,
+}
+
+fn store_path(root: &Path) -> PathBuf {
+    root.join(MYREADER_LIBRARY_DIR_NAME)
+        .join(MYREADER_LIBRARY_DB_FILE_NAME)
+}
+
+pub(crate) fn operation(root: &Path) -> Result<LibraryOperation, CoreError> {
+    let path = store_path(root);
+    let read = lifecycle(&path, |state| state.operations.clone())?
+        .try_read_owned()
+        .map_err(|_| CoreError::NotFound("LIBRARY_DATABASE_REMOVING".into()))?;
+    let _available = database_lease(&path)?;
+    Ok(LibraryOperation { _read: read })
 }
 
 pub(crate) fn database_lease(path: &Path) -> Result<OwnedRwLockReadGuard<bool>, CoreError> {
-    let lease = lifecycle(path)?
+    let lease = lifecycle(path, |state| state.database.clone())?
         .try_read_owned()
         .map_err(|_| CoreError::NotFound("LIBRARY_DATABASE_REMOVING".into()))?;
     if *lease {
@@ -49,6 +75,7 @@ pub(crate) fn database_lease(path: &Path) -> Result<OwnedRwLockReadGuard<bool>, 
 /// Dropping without committing permits a failed removal to be retried.
 pub struct LibraryDatabaseRemoval {
     lifecycle: OwnedRwLockWriteGuard<bool>,
+    _operations: OwnedRwLockWriteGuard<()>,
 }
 
 impl LibraryDatabaseRemoval {
@@ -115,12 +142,26 @@ fn absolute_path(path: &Path) -> Result<PathBuf, CoreError> {
 
 pub async fn close_database_file(path: &Path) -> Result<LibraryDatabaseRemoval, CoreError> {
     let path = absolute_path(path)?;
-    let lifecycle = lifecycle(&path)?.write_owned().await;
+    let (operations, database) = lifecycle(&path, |state| {
+        (state.operations.clone(), state.database.clone())
+    })?;
+    let operations = operations.write_owned().await;
+    let lifecycle = database.write_owned().await;
     let store = LIBRARY_STORES.lock().await.remove(&path);
     if let Some(store) = store {
         store.database.close().await?;
     }
-    Ok(LibraryDatabaseRemoval { lifecycle })
+    Ok(LibraryDatabaseRemoval {
+        lifecycle,
+        _operations: operations,
+    })
+}
+
+pub(crate) async fn close_library_store(
+    sidecar_root: &Path,
+) -> Result<LibraryDatabaseRemoval, CoreError> {
+    // Unlike opening a store, removal must never create a missing container.
+    close_database_file(&store_path(sidecar_root)).await
 }
 
 pub async fn migrate_database_file(path: &Path) -> Result<(), CoreError> {

@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+#[cfg_attr(feature = "mobile-bindings", derive(strum::VariantArray))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DownloadTaskStatus {
@@ -10,6 +11,12 @@ pub enum DownloadTaskStatus {
     Error,
     Cancelled,
 }
+
+#[cfg(feature = "mobile-bindings")]
+uniffi::custom_type!(DownloadTaskStatus, String, {
+    lower: |status| status.as_str().to_owned(),
+    try_lift: |tag| Ok(serde_json::from_value(tag.into())?),
+});
 
 impl DownloadTaskStatus {
     pub fn as_str(self) -> &'static str {
@@ -40,6 +47,7 @@ pub struct DownloadTaskRequest {
     pub label: String,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadTask {
@@ -54,6 +62,7 @@ pub struct DownloadTask {
     pub error: Option<String>,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnqueuedDownloadTask {

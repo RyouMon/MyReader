@@ -96,20 +96,13 @@ const localContext = {
   dataSourceId: "local",
   libraryId: library.id,
   backend: { kind: "local-direct" as const },
-  libraryStorage: { kind: "local-direct" as const, root: "/tmp/lib" },
 } as SyncTargetContext
 
 const remoteContext = {
   ...localContext,
   libraryRootUri: "file:///cache/lib-1",
   backend: { kind: "webdav" as const },
-  libraryStorage: {
-    kind: "webdav" as const,
-    endpoint: "https://dav.example.test",
-    username: "reader",
-    password: "secret",
-    root: "/Library",
-  },
+  credential: { kind: "webdav", password: "secret" },
 } as SyncTargetContext
 
 function coreReport(
@@ -159,7 +152,7 @@ describe("syncLibrary", () => {
       scope: "all",
       forceCalibre: true,
       mode: "full",
-      storage: localContext.libraryStorage,
+      credential: undefined,
       taskId: "generated-task",
       onProgress: expect.any(Function),
       onSidecarComplete: expect.any(Function),
@@ -196,6 +189,7 @@ describe("syncLibrary", () => {
     expect(runCoreLibrarySync).toHaveBeenCalledWith(
       expect.objectContaining({
         libraryRootUri: "file:///cache/lib-1",
+        credential: remoteContext.credential,
         scope: "myreader",
         forceCalibre: false,
         mode: "push_only",

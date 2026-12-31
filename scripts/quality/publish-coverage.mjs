@@ -15,7 +15,7 @@ import {
 import { parseCoverageGroups } from "./coverage-reports.mjs"
 
 const groups = [
-  ["js", "JS / TS · six packages"],
+  ["js", "JS / TS"],
   ["rust", "Rust · Core / FFI / Tauri"],
   ["swift", "Swift · Readium / sharing patch"],
   ["android", "Java / Kotlin · Readium / sharing patch"],
@@ -37,10 +37,14 @@ async function storedSummary(id) {
 
 async function mainBaseline(runId) {
   const runs = await api(
-    "actions/workflows/quality.yml/runs?branch=main&event=push&status=success&limit=20",
+    "actions/workflows/quality.yml/runs?branch=main&event=workflow_dispatch&status=success&limit=20",
   )
   for (const run of runs.workflow_runs) {
-    if (run.id >= runId || run.head_branch !== "main" || run.event !== "push")
+    if (
+      run.id >= runId ||
+      run.head_branch !== "main" ||
+      run.event !== "workflow_dispatch"
+    )
       continue
     const files = await list(`actions/runs/${run.id}/artifacts`, "artifacts")
     const file = files.find(
@@ -66,13 +70,14 @@ export function coverageReport(
     const { changed, covered, lines, hits } = counts
     const total = (hits * 100) / lines
     const base = baseline[key]
-    const delta = base?.lines
-      ? `${(total - (base.hits * 100) / base.lines).toFixed(2)} pp vs main`
-      : "No base report"
+    const delta =
+      base?.lines && base.scope === counts.scope
+        ? `${(total - (base.hits * 100) / base.lines).toFixed(2)} pp vs main`
+        : "No base report"
     const patch = changed
       ? `${((covered * 100) / changed).toFixed(2)}% (${covered}/${changed}) ${covered * 100 >= changed * 80 ? ">=" : "<"} target 80%`
       : "N/A — no measured executable changes"
-    return `| ${label} | ${total.toFixed(2)}% (${delta}) | ${patch} |`
+    return `| ${counts.scope || label} | ${total.toFixed(2)}% (${delta}) | ${patch} |`
   })
   return [
     marker,

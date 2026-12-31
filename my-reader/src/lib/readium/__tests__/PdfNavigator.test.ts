@@ -196,4 +196,37 @@ describe("PdfNavigator", () => {
     expect(page.render).toHaveBeenCalledTimes(2)
     expect(maxActiveRenders).toBe(1)
   })
+
+  it("should render native 2x Retina bitmap resolution without changing CSS display dimensions", async () => {
+    const originalDpr = window.devicePixelRatio
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 2,
+    })
+    try {
+      const navigator = new PdfNavigator("book.pdf")
+      const page = {
+        getViewport: vi.fn(({ scale }: { scale: number }) => ({
+          width: 100 * scale,
+          height: 200 * scale,
+        })),
+        render: vi.fn(() => ({ promise: Promise.resolve() })),
+      }
+      Reflect.set(navigator, "pdf", {})
+      Reflect.set(navigator, "_totalPages", 1)
+      Reflect.get(navigator, "pageCache").set(1, page)
+      const canvas = document.createElement("canvas")
+      await navigator.renderPageAt(canvas, 1, 800, 600, "ltr", true)
+
+      expect(canvas.width).toBe(600)
+      expect(canvas.height).toBe(1200)
+      expect(canvas.style.width).toBe("300px")
+      expect(canvas.style.height).toBe("600px")
+    } finally {
+      Object.defineProperty(window, "devicePixelRatio", {
+        configurable: true,
+        value: originalDpr,
+      })
+    }
+  })
 })

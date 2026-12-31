@@ -21,10 +21,10 @@ import type { EpubTtsSession } from "@/hooks/reader/useEpubTtsSession"
 import { useTtsPreviewPlayer } from "@/hooks/useTtsPreviewPlayer"
 import { errorMessage } from "@/lib/error-presentation"
 import type { CharacterIntroduction } from "@/lib/readium/characterIntroductions"
-import { openTtsProviderSettings } from "@/lib/settingsWindow"
+import { openLlmSettings, openTtsProviderSettings } from "@/lib/settingsWindow"
 import { api } from "@/lib/tauri-api"
 import type {
-  TtsConfigDto,
+  TtsConfigDto_Serialize as TtsConfigDto,
   TtsPlaybackPreferencesDto,
 } from "@/lib/tauri-specta"
 import { notifyTtsConfigChanged } from "@/lib/tts/events"
@@ -309,7 +309,7 @@ export function ReaderTtsSettingsPanel({
             themeStyle={themeStyle}
             findIntroductions={findIntroductions}
             onConfigureLlm={() =>
-              void openTtsProviderSettings().catch((err: unknown) =>
+              void openLlmSettings().catch((err: unknown) =>
                 setError(errorMessage(err)),
               )
             }

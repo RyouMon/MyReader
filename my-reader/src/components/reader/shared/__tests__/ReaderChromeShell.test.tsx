@@ -2,7 +2,11 @@ import { readerChromePalette } from "@my-reader/tools/reader-chrome-palette"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { api } from "@/lib/tauri-api"
-import { ReaderChromeShell, readerChromeThemeStyle } from "../ReaderChromeShell"
+import {
+  ReaderChromeShell,
+  readerChromeThemeStyle,
+  resolveOpenReaderPanelSides,
+} from "../ReaderChromeShell"
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -323,5 +327,34 @@ describe("ReaderChromeShell", () => {
     fireEvent.pointerLeave(footer as Element, { relatedTarget: content })
 
     expect(scheduleChromeHide).toHaveBeenCalledOnce()
+  })
+
+  it("should reserve the right side for search, settings, and TTS panels and the left side for navigation panels", () => {
+    expect(resolveOpenReaderPanelSides(topBar, false)).toEqual({
+      leftPanelOpen: false,
+      rightPanelOpen: false,
+    })
+
+    for (const panel of [
+      { tocOpen: true },
+      { bookmarksOpen: true },
+      { annotationsOpen: true },
+    ]) {
+      expect(
+        resolveOpenReaderPanelSides({ ...topBar, ...panel }, true),
+      ).toEqual({
+        leftPanelOpen: true,
+        rightPanelOpen: false,
+      })
+    }
+
+    for (const panel of [{ searchOpen: true }, { settingsOpen: true }, {}]) {
+      expect(
+        resolveOpenReaderPanelSides({ ...topBar, ...panel }, true),
+      ).toEqual({
+        leftPanelOpen: false,
+        rightPanelOpen: true,
+      })
+    }
   })
 })

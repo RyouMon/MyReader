@@ -35,7 +35,7 @@ const READER_CHROME_BORDER = {
 /** Chrome UI tokens — used for controls/chrome overlay. Always dark. */
 export const READER_CHROME = {
   /** Primary accent (bookmark, slider active, segment active). */
-  accent: "#d4803a",
+  accent: "#db863f",
 
   /** Canvas/surface for chrome overlays. */
   surface: "#110D0A",
@@ -59,7 +59,7 @@ export const READER_CHROME = {
   /** Surface for inactive segments/cards. */
   surfaceIdle: "rgba(255,255,255,0.06)",
   /** Surface for active/selected items (accent tint). */
-  surfaceActive: "rgba(196, 96, 42, 0.12)",
+  surfaceActive: "rgba(219, 134, 63, 0.12)",
 
   /** Loading indicator color. */
   loadingIndicator: "rgba(255,255,255,0.70)",

@@ -1,13 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons"
-import {
-  Fragment,
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { Fragment, memo, useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Modal, useWindowDimensions } from "react-native"
 import type {
@@ -63,6 +55,7 @@ type HeatmapCellsProps = {
   cancelable: boolean
   dayFormatter: Intl.DateTimeFormat
   days: Record<string, number>
+  onPressDay: (dayKey: string, column: number, row: number) => void
   onPressIn: (
     dayKey: string,
     column: number,
@@ -89,6 +82,7 @@ const HeatmapCells = memo(function HeatmapCells({
   cancelable,
   dayFormatter,
   days,
+  onPressDay,
   onPressIn,
   onPressMove,
   onTouchEnd,
@@ -124,6 +118,7 @@ const HeatmapCells = memo(function HeatmapCells({
                 cancelable={cancelable}
                 disabled={isFuture}
                 hitSlop={2}
+                onPress={() => onPressDay(day.key, column, row)}
                 onPressIn={(event) => onPressIn(day.key, column, row, event)}
                 onPressMove={onPressMove}
                 onTouchCancel={onTouchEnd}
@@ -187,12 +182,14 @@ function popoverPosition(popover: DayPopover | null, windowWidth: number) {
 
 function ReadingDayPopover({
   popover,
+  isScrubbing,
   windowWidth,
   palette,
   feedback,
   hidePopover,
 }: {
   popover: DayPopover | null
+  isScrubbing: boolean
   windowWidth: number
   palette: ReturnType<typeof useThemePalette>
   feedback: string
@@ -210,6 +207,14 @@ function ReadingDayPopover({
       statusBarTranslucent
       onRequestClose={hidePopover}
     >
+      {!isScrubbing && popover ? (
+        <Pressable
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="absolute inset-0"
+          onPress={hidePopover}
+        />
+      ) : null}
       <View pointerEvents="none" className="absolute inset-0">
         {popover ? (
           <View
@@ -271,7 +276,9 @@ export function ReadingStatisticsCard({
   const [isScrubbing, setIsScrubbing] = useState(false)
   const activeDayKeyRef = useRef<string | null>(null)
   const isScrubbingRef = useRef(false)
+  const wasScrubbingOnReleaseRef = useRef(false)
   const activeScrubRef = useRef<HeatmapGridOrigin | null>(null)
+  const lastTapOriginRef = useRef<HeatmapGridOrigin | null>(null)
   const scrubActivationTimeoutRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null)
@@ -293,24 +300,25 @@ export function ReadingStatisticsCard({
   const heatmapWidth = weeks.length * CELL_STEP - CELL_GAP
   const selectedDuration = popover ? (days[popover.dayKey] ?? 0) : 0
 
+  const resolvedLocale = i18n.resolvedLanguage || i18n.language || undefined
   const monthFormatter = useMemo(
-    () => new Intl.DateTimeFormat(i18n.resolvedLanguage, { month: "short" }),
-    [i18n.resolvedLanguage],
+    () => new Intl.DateTimeFormat(resolvedLocale, { month: "short" }),
+    [resolvedLocale],
   )
   const dayFormatter = useMemo(
     () =>
-      new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+      new Intl.DateTimeFormat(resolvedLocale, {
         month: "long",
         day: "numeric",
       }),
-    [i18n.resolvedLanguage],
+    [resolvedLocale],
   )
   const numberFormatter = useMemo(
     () =>
-      new Intl.NumberFormat(i18n.resolvedLanguage, {
+      new Intl.NumberFormat(resolvedLocale, {
         maximumFractionDigits: 1,
       }),
-    [i18n.resolvedLanguage],
+    [resolvedLocale],
   )
 
   const monthMarkers = useMemo(
@@ -349,13 +357,10 @@ export function ReadingStatisticsCard({
     onInspectingChange?.(false)
   }, [clearScrubActivation, onInspectingChange])
 
-  useEffect(
-    () => () => {
-      clearScrubActivation()
-      onInspectingChange?.(false)
-    },
-    [clearScrubActivation, onInspectingChange],
-  )
+  const handleTouchEnd = useCallback(() => {
+    wasScrubbingOnReleaseRef.current = isScrubbingRef.current
+    hidePopover()
+  }, [hidePopover])
 
   const showDayPopover = useCallback(
     (
@@ -379,6 +384,18 @@ export function ReadingStatisticsCard({
     [],
   )
 
+  const handlePressDay = useCallback(
+    (dayKey: string, column: number, row: number) => {
+      if (wasScrubbingOnReleaseRef.current) {
+        wasScrubbingOnReleaseRef.current = false
+        return
+      }
+      const origin = lastTapOriginRef.current ?? { x: 24, y: 120 }
+      showDayPopover(dayKey, column, row, origin)
+    },
+    [showDayPopover],
+  )
+
   const startDayScrub = useCallback(
     (
       dayKey: string,
@@ -397,6 +414,8 @@ export function ReadingStatisticsCard({
           row * CELL_STEP,
       }
       activeScrubRef.current = origin
+      lastTapOriginRef.current = origin
+      wasScrubbingOnReleaseRef.current = false
       clearScrubActivation()
       scrubActivationTimeoutRef.current = setTimeout(() => {
         scrubActivationTimeoutRef.current = null
@@ -546,9 +565,13 @@ export function ReadingStatisticsCard({
         </Pressable>
       </View>
 
-      <View testID="reading-statistics-heatmap" className="w-full flex-row">
+      <View
+        testID="reading-statistics-heatmap"
+        accessibilityLabel={`${t("home.readingStats.title")} ${year}: ${metrics.map((m) => `${m.label} ${m.value}`).join(", ")}`}
+        className="w-full flex-row"
+      >
         <View
-          className="shrink-0 items-end pr-1"
+          className="min-w-6 shrink-0 items-end pr-1.5"
           style={{ paddingTop: MONTH_LABEL_HEIGHT }}
         >
           {[
@@ -565,7 +588,12 @@ export function ReadingStatisticsCard({
               className="justify-center"
               style={{ height: CELL_STEP }}
             >
-              <Text className="text-base" style={{ color: palette.textMuted }}>
+              <Text
+                className="text-xs"
+                maxFontSizeMultiplier={1.2}
+                numberOfLines={1}
+                style={{ color: palette.textMuted }}
+              >
                 {label}
               </Text>
             </View>
@@ -595,7 +623,8 @@ export function ReadingStatisticsCard({
               {monthMarkers.map((marker) => (
                 <Text
                   key={marker.key}
-                  className="absolute text-base"
+                  className="absolute text-xs"
+                  maxFontSizeMultiplier={1.2}
                   numberOfLines={1}
                   style={{
                     color: palette.textMuted,
@@ -613,9 +642,10 @@ export function ReadingStatisticsCard({
                 cancelable={!isScrubbing}
                 dayFormatter={dayFormatter}
                 days={days}
+                onPressDay={handlePressDay}
                 onPressIn={startDayScrub}
                 onPressMove={moveDayScrub}
-                onTouchEnd={hidePopover}
+                onTouchEnd={handleTouchEnd}
                 primaryColor={palette.primary}
                 t={t}
                 todayKey={todayKey}
@@ -641,6 +671,7 @@ export function ReadingStatisticsCard({
 
       <ReadingDayPopover
         popover={popover}
+        isScrubbing={isScrubbing}
         windowWidth={windowWidth}
         palette={palette}
         feedback={feedback}

@@ -58,7 +58,11 @@ const patterns = {
     ...parserSources,
     /^my-reader-core\//,
     /^my-reader\/src-tauri\//,
-    /^my-reader-mobile\/modules\/my-reader-core\/rust\//,
+    /^my-reader-mobile\/modules\/my-reader-core\//,
+    // Keep the Rust contract gate on changes to mobile clients of the generated bindings.
+    /^my-reader-mobile\/src\/services\/core\/(?!.*\.test\.ts$)[^/]+\.ts$/,
+    /^my-reader\/src\/lib\/tauri-specta\.ts$/,
+    /^pnpm-lock\.yaml$/,
     /(?:^|\/)(?:Cargo\.(?:toml|lock)|rust-toolchain(?:\.toml)?|clippy\.toml)$/,
     /^\.cargo\//,
   ],
@@ -179,7 +183,7 @@ export function classifyChangedPaths(paths, options = {}) {
   return areas
 }
 
-function changedContext() {
+export function changedContext() {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"))
   const pullRequest = event.pull_request
   if (
@@ -202,8 +206,6 @@ function changedContext() {
     }
   }
 
-  // Pushes, workflow calls and workflow dispatches are complete quality runs.
-  // A PR is the only event where unrelated checks may be skipped safely.
   return null
 }
 

@@ -34,14 +34,15 @@ const ReaderSettingsSheetContainer = forwardRef<
   const [presented, setPresented] = useState(false)
   const presentedRef = useRef(false)
   const sheetRef = useRef<ModalBottomSheetRef>(null)
-  const heightModifiers = useMemo(
-    () => [
-      heightModifier(
-        windowHeight * (expanded ? 1 : READER_SETTINGS_SHEET_HEIGHT_RATIO),
-      ),
-    ],
-    [expanded, windowHeight],
-  )
+  const heightModifiers = useMemo(() => {
+    const targetHeight = expanded
+      ? windowHeight
+      : Math.min(
+          windowHeight * 0.86,
+          Math.max(windowHeight * READER_SETTINGS_SHEET_HEIGHT_RATIO, 460),
+        )
+    return [heightModifier(targetHeight)]
+  }, [expanded, windowHeight])
 
   const finishDismiss = useCallback(() => {
     if (!presentedRef.current) return

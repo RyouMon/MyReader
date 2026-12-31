@@ -50,7 +50,7 @@ jest.mock("@kesha-antonov/react-native-background-downloader", () => ({
     mockDownloadOptions = options
     mockDownloadTask = {
       start: jest.fn(),
-      stop: jest.fn(),
+      stop: jest.fn().mockResolvedValue(undefined),
     }
     return {
       id: options.id,
@@ -117,9 +117,11 @@ jest.mock("@kesha-antonov/react-native-background-downloader", () => ({
 import {
   cancelNativeDownload,
   cancelNativeUpload,
+  hasPendingNativeDownloadStop,
   isNativeCancel,
   recoverNativeDownloads,
   recoverNativeUploads,
+  retryNativeDownloadStop,
   startNativeDownload,
   startNativeUpload,
   toNativeDestinationPath,
@@ -195,6 +197,7 @@ describe("native download adapter", () => {
     expect(onProgress).toHaveBeenCalledWith(10, 20)
     expect(onProgress).toHaveBeenCalledWith(20, 20)
     expect(mockCompleteHandler).toHaveBeenCalledWith("download-1")
+    expect(mockDownloadTask?.stop).not.toHaveBeenCalled()
   })
 
   it("should mark native cancellation when download error is cancellation", async () => {
@@ -222,6 +225,7 @@ describe("native download adapter", () => {
     jest.advanceTimersByTime(15000)
 
     await expect(promise).rejects.toBeInstanceOf(Error)
+    expect(mockDownloadTask?.stop).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
       "Failed to run native download task:",
       expect.objectContaining({
@@ -231,7 +235,7 @@ describe("native download adapter", () => {
     )
   })
 
-  it("should reject when native download stalls after progress", async () => {
+  it("waits for a stalled writer to stop and ignores its late callbacks", async () => {
     const onProgress = jest.fn()
     const promise = startNativeDownload({
       relativePath: "Book/book.epub",
@@ -241,11 +245,72 @@ describe("native download adapter", () => {
       options: { taskId: "download-stalled" },
     })
 
+    let finishStop!: () => void
+    mockDownloadTask!.stop.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishStop = resolve
+      }),
+    )
+    const rejected = jest.fn()
+    void promise.catch(rejected)
     mockDownloadProgress?.({ bytesDownloaded: 1, bytesTotal: 10 })
     jest.advanceTimersByTime(60000)
+    expect(hasPendingNativeDownloadStop("download-stalled")).toBe(true)
+    const pending = retryNativeDownloadStop("download-stalled")
+    expect(retryNativeDownloadStop("download-stalled")).toBe(pending)
+    const cancelled = cancelNativeDownload("download-stalled")
+    mockDownloadDone?.({ bytesDownloaded: 10, bytesTotal: 10 })
+    mockDownloadError?.({ error: "cancelled", errorCode: -999 })
+    mockDownloadProgress?.({ bytesDownloaded: 5, bytesTotal: 10 })
+    await Promise.resolve()
+    expect(rejected).not.toHaveBeenCalled()
+    expect(mockDownloadTask?.stop).toHaveBeenCalledTimes(1)
+    expect(mockCompleteHandler).not.toHaveBeenCalled()
+    expect(onProgress).toHaveBeenCalledTimes(1)
 
-    await expect(promise).rejects.toBeInstanceOf(Error)
+    finishStop()
+    await cancelled
+    expect(hasPendingNativeDownloadStop("download-stalled")).toBe(false)
+    await expect(promise).rejects.toThrow("download Stalled")
     expect(onProgress).toHaveBeenCalledWith(1, 10)
+  })
+
+  it.each([
+    "timeout",
+    "cancel",
+  ])("requires a successful stop after a failed %s before reusing the task ID", async (mode) => {
+    const taskId = `retry-stop-${mode}`
+    const request = {
+      relativePath: "Book/book.epub",
+      url: "https://dav.example/books/Book/book.epub",
+      destinationUri: "file:///tmp/book.epub",
+      options: { taskId },
+    }
+    const result = startNativeDownload(request).catch((error: unknown) => error)
+    const stop = mockDownloadTask!.stop
+    const failure = new Error("Native stop failed")
+    stop.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure)
+    if (mode === "cancel") {
+      await expect(cancelNativeDownload(taskId)).rejects.toBe(failure)
+    } else {
+      jest.advanceTimersByTime(15000)
+    }
+    expect(await result).toBeInstanceOf(Error)
+    expect(hasPendingNativeDownloadStop(taskId)).toBe(true)
+    await expect(retryNativeDownloadStop(taskId)).rejects.toBe(failure)
+    await expect(startNativeDownload(request)).rejects.toThrow()
+    expect(mockDownloadTask?.stop).toBe(stop)
+    await retryNativeDownloadStop(taskId)
+    expect(stop).toHaveBeenCalledTimes(3)
+    expect(retryNativeDownloadStop(taskId)).toBeUndefined()
+    expect(hasPendingNativeDownloadStop(taskId)).toBe(false)
+
+    const retry = startNativeDownload(request)
+    mockDownloadDone?.({ bytesDownloaded: 10, bytesTotal: 10 })
+    await expect(retry).resolves.toEqual({
+      bytesDownloaded: 10,
+      bytesTotal: 10,
+    })
   })
 
   it("should reject generic native download errors when native error callback fires", async () => {
@@ -259,28 +324,83 @@ describe("native download adapter", () => {
     mockDownloadError?.({ error: "", errorCode: 500 })
 
     await expect(promise).rejects.toBeInstanceOf(Error)
+    expect(mockDownloadTask?.stop).not.toHaveBeenCalled()
     expect(mockCompleteHandler).not.toHaveBeenCalled()
   })
 
   it("should stop active task and reject promise when cancelling download", async () => {
+    const onProgress = jest.fn()
     const promise = startNativeDownload({
       relativePath: "Book/book.epub",
       url: "https://dav.example/books/Book/book.epub",
       destinationUri: "file:///tmp/book.epub",
       options: { taskId: "download-3" },
+      onProgress,
     })
 
-    cancelNativeDownload("download-3")
+    const stopping = cancelNativeDownload("download-3")
+    mockDownloadProgress?.({ bytesDownloaded: 3, bytesTotal: 10 })
+    mockDownloadDone?.({ bytesDownloaded: 10, bytesTotal: 10 })
 
     await expect(promise).rejects.toMatchObject({ name: "AbortError" })
+    await stopping
     expect(mockDownloadTask?.stop).toHaveBeenCalledTimes(1)
+    expect(onProgress).not.toHaveBeenCalled()
+    expect(mockCompleteHandler).not.toHaveBeenCalled()
+  })
+
+  it("does not start a task stopped synchronously during native registration", async () => {
+    await expect(
+      startNativeDownload({
+        relativePath: "Book/book.epub",
+        url: "https://dav.example/books/Book/book.epub",
+        destinationUri: "file:///tmp/book.epub",
+        options: {
+          taskId: "cancel-on-registration",
+          onNativeTask: (task) => {
+            void cancelNativeDownload(task.id)
+          },
+        },
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" })
+    expect(mockDownloadTask?.start).not.toHaveBeenCalled()
+    expect(mockDownloadTask?.stop).toHaveBeenCalledTimes(1)
+  })
+
+  it("checks cancellation after resolving a download URL and before allocating a native task", () => {
+    expect(() =>
+      startNativeDownload({
+        relativePath: "Book/book.epub",
+        url: "https://dav.example/books/Book/book.epub",
+        destinationUri: "file:///tmp/book.epub",
+        options: {
+          assertActive: () => {
+            throw new Error("cancelled")
+          },
+        },
+      }),
+    ).toThrow("cancelled")
+    expect(mockDownloadTask).toBeNull()
+  })
+
+  it("retries a failed stop before recovering orphaned downloads", async () => {
+    const stop = jest
+      .fn()
+      .mockRejectedValueOnce(new Error("stop failed"))
+      .mockResolvedValue(undefined)
+    mockGetExistingDownloadTasks.mockResolvedValue([{ id: "orphan", stop }])
+    const [task] = await recoverNativeDownloads()
+    await expect(task!.stop()).rejects.toThrow("stop failed")
+    await expect(recoverNativeDownloads()).resolves.toEqual([])
+    expect(stop).toHaveBeenCalledTimes(2)
+    expect(hasPendingNativeDownloadStop("orphan")).toBe(false)
   })
 
   it("should rebind recovered download handlers when recovering native downloads", async () => {
     const recoveredProgress = jest.fn()
     const recoveredDone = jest.fn()
     const recoveredError = jest.fn()
-    const stop = jest.fn()
+    const stop = jest.fn().mockResolvedValue(undefined)
     let progress:
       | ((payload: { bytesDownloaded: number; bytesTotal: number }) => void)
       | undefined
@@ -324,7 +444,7 @@ describe("native download adapter", () => {
     progress?.({ bytesDownloaded: 4, bytesTotal: 9 })
     done?.({ bytesDownloaded: 9, bytesTotal: 9 })
     error?.({ error: "failed", errorCode: 500 })
-    recoveredTask.stop()
+    await recoveredTask.stop()
 
     expect(recoveredTask).toMatchObject({
       id: "download-existing",

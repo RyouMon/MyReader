@@ -75,6 +75,12 @@ impl Fixture {
                             timestamp: "2026-10-10T00:00:00Z".into(),
                             last_modified: "2026-10-10T00:00:00Z".into(),
                             deleted: false,
+                            comment: None,
+                            tags: Vec::new(),
+                            series: None,
+                            series_index: None,
+                            publisher: None,
+                            languages: Vec::new(),
                         },
                         1_000,
                     )?;

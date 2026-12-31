@@ -97,6 +97,7 @@ describe("LibrarySyncStatus", () => {
       taskId: "failure",
       completedAt: Date.now(),
       failureKind: "credential",
+      failureStage: null,
       message: "network 503 INTERNAL_DIAGNOSTIC",
       reason: "manual",
     })
@@ -244,6 +245,36 @@ describe("LibrarySyncStatus", () => {
     } finally {
       view.unmount()
       vi.useRealTimers()
+    }
+  })
+
+  it("should forward the trigger ref so the popover anchors on screen without React ref warnings", async () => {
+    const consoleError = vi.spyOn(console, "error")
+    try {
+      render(<LibrarySyncStatus library={library} onSync={vi.fn()} />)
+      fireEvent.click(screen.getByRole("button", { name: "Sync status: Idle" }))
+
+      const details = await screen.findByRole("dialog", {
+        name: "Sync details",
+      })
+      const popperWrapper = details.closest(
+        "[data-radix-popper-content-wrapper]",
+      ) as HTMLElement | null
+      expect(popperWrapper).not.toBeNull()
+      await waitFor(() => {
+        expect(popperWrapper?.style.transform).not.toContain("-200%")
+      })
+      expect(
+        consoleError.mock.calls.some((args) =>
+          args.some(
+            (arg) =>
+              typeof arg === "string" &&
+              arg.includes("Function components cannot be given refs"),
+          ),
+        ),
+      ).toBe(false)
+    } finally {
+      consoleError.mockRestore()
     }
   })
 })

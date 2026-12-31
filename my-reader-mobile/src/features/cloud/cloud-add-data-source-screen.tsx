@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 
 import {
   EmptyState,
+  FormPasswordField,
   FormSwitch,
   FormTextField,
   PrimaryButton,
@@ -63,12 +64,20 @@ function isAddLibraryFlow(from: string | undefined): boolean {
   return from === "add-library"
 }
 
+type S3FieldErrors = Partial<
+  Record<
+    "endpoint" | "bucket" | "region" | "accessKeyId" | "secretAccessKey",
+    string
+  >
+>
+
 type CloudDataSourceFieldsProps = {
   provider: CloudProvider
   editing: boolean
   saving: boolean
   authenticating: boolean
   credentialsLoading: boolean
+  fieldErrors: S3FieldErrors
   rootPath: string
   name: string
   endpoint: string
@@ -96,6 +105,7 @@ function CloudDataSourceFields({
   saving,
   authenticating,
   credentialsLoading,
+  fieldErrors,
   rootPath,
   name,
   endpoint,
@@ -154,6 +164,8 @@ function CloudDataSourceFields({
       />
       <FormTextField
         label={t("cloud.form.endpointLabel")}
+        required
+        error={fieldErrors.endpoint}
         value={endpoint}
         onChangeText={setEndpoint}
         placeholder="https://s3.example.com"
@@ -163,6 +175,8 @@ function CloudDataSourceFields({
       />
       <FormTextField
         label={t("cloud.form.bucketLabel")}
+        required
+        error={fieldErrors.bucket}
         value={bucket}
         onChangeText={setBucket}
         autoCapitalize="none"
@@ -171,6 +185,8 @@ function CloudDataSourceFields({
       />
       <FormTextField
         label={t("cloud.form.regionLabel")}
+        required
+        error={fieldErrors.region}
         value={region}
         onChangeText={setRegion}
         placeholder="us-east-1"
@@ -189,26 +205,28 @@ function CloudDataSourceFields({
       />
       <FormTextField
         label={t("cloud.form.accessKeyLabel")}
+        required
+        error={fieldErrors.accessKeyId}
         value={accessKeyId}
         onChangeText={setAccessKeyId}
         autoCapitalize="none"
         autoCorrect={false}
         editable={editable}
       />
-      <FormTextField
+      <FormPasswordField
         label={t("cloud.form.secretKeyLabel")}
+        required
+        error={fieldErrors.secretAccessKey}
         value={secretAccessKey}
         onChangeText={setSecretAccessKey}
-        secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
         editable={editable}
       />
-      <FormTextField
+      <FormPasswordField
         label={t("cloud.form.sessionTokenLabel")}
         value={sessionToken}
         onChangeText={setSessionToken}
-        secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
         editable={editable}
@@ -269,7 +287,7 @@ export function CloudAddDataSourceScreen({
   const [virtualHostStyle, setVirtualHostStyle] = useState(
     initialVirtualHostStyle(source),
   )
-  const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<S3FieldErrors>({})
 
   useEffect(() => {
     if (source?.type !== "s3") {
@@ -347,7 +365,6 @@ export function CloudAddDataSourceScreen({
 
   async function handleOAuthSave() {
     if (!isOAuthCloudProvider(provider) || saving || authenticating) return
-    setError(null)
     setSaving(true)
     try {
       if (
@@ -403,21 +420,49 @@ export function CloudAddDataSourceScreen({
     }
   }
 
-  async function handleS3Save() {
-    if (provider !== "s3" || saving || credentialsLoading) return
-    const required: Array<[string, string]> = [
-      [endpoint, "cloud.form.endpointRequired"],
-      [bucket, "cloud.form.bucketRequired"],
-      [region, "cloud.form.regionRequired"],
-      [accessKeyId, "cloud.form.accessKeyRequired"],
-      [secretAccessKey, "cloud.form.secretKeyRequired"],
-    ]
-    const missing = required.find(([value]) => !value.trim())
-    if (missing) {
-      setError(String(t(missing[1] as never)))
+  async function handleOAuthRootPathSave() {
+    if (
+      !editing ||
+      !source ||
+      (source.type !== "gdrive" && source.type !== "dropbox") ||
+      saving ||
+      authenticating
+    ) {
       return
     }
-    setError(null)
+    setSaving(true)
+    try {
+      const nextSource = {
+        ...source,
+        rootPath: rootPath.trim() || null,
+      }
+      await updateDataSource(nextSource)
+      returnToNextStep(nextSource)
+    } catch (caught) {
+      showErrorAlert(t("cloud.form.updateFailed"), errorMessage(caught))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleS3Save() {
+    if (provider !== "s3" || saving || credentialsLoading) return
+    const nextErrors: S3FieldErrors = {}
+    if (!endpoint.trim())
+      nextErrors.endpoint = String(t("cloud.form.endpointRequired"))
+    if (!bucket.trim())
+      nextErrors.bucket = String(t("cloud.form.bucketRequired"))
+    if (!region.trim())
+      nextErrors.region = String(t("cloud.form.regionRequired"))
+    if (!accessKeyId.trim())
+      nextErrors.accessKeyId = String(t("cloud.form.accessKeyRequired"))
+    if (!secretAccessKey.trim())
+      nextErrors.secretAccessKey = String(t("cloud.form.secretKeyRequired"))
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      return
+    }
+    setFieldErrors({})
     setSaving(true)
     try {
       const nextSource: DataSourceS3 = {
@@ -431,6 +476,7 @@ export function CloudAddDataSourceScreen({
         rootPath: rootPath.trim() || null,
         virtualHostStyle,
         hasCredentials: true,
+        createdAt: source?.createdAt,
       }
       const test = await testDataSourceConnection(nextSource, {
         type: "s3",
@@ -468,27 +514,15 @@ export function CloudAddDataSourceScreen({
     }
   }
 
-  const isAddFlow = isAddLibraryFlow(from)
+  const showHeaderSave =
+    !missingEditTarget && (!isOAuthCloudProvider(provider) || editing)
   const { options, toolbar } = useScreenHeader({
     title: t(editing ? "cloud.form.editTitle" : "cloud.form.addTitle", {
       provider: providerTitle(provider),
     }),
-    ...(isAddFlow
-      ? {
-          back: "hidden" as const,
-          left: [
-            {
-              label: t("back"),
-              onPress: () => router.back(),
-              iosSfSymbol: "chevron.left" as const,
-              iconOnly: true,
-            },
-          ],
-        }
-      : { backTitle: t("back") }),
-    right: missingEditTarget
-      ? []
-      : [
+    backTitle: t("back"),
+    right: showHeaderSave
+      ? [
           createSaveAction({
             label:
               saving || authenticating
@@ -496,12 +530,13 @@ export function CloudAddDataSourceScreen({
                 : t("cloud.form.save"),
             onPress: () =>
               void (isOAuthCloudProvider(provider)
-                ? handleOAuthSave()
+                ? handleOAuthRootPathSave()
                 : handleS3Save()),
             loading: saving || authenticating,
             color: palette.primary,
           }),
-        ],
+        ]
+      : [],
   })
 
   if (missingEditTarget) {
@@ -531,7 +566,7 @@ export function CloudAddDataSourceScreen({
       <Stack.Screen options={options} />
       {toolbar}
       <View className="flex-1" style={{ backgroundColor: palette.background }}>
-        <Screen>
+        <Screen maxWidth={600}>
           <View className="gap-3">
             <CloudDataSourceFields
               provider={provider}
@@ -539,6 +574,7 @@ export function CloudAddDataSourceScreen({
               saving={saving}
               authenticating={authenticating}
               credentialsLoading={credentialsLoading}
+              fieldErrors={fieldErrors}
               rootPath={rootPath}
               name={name}
               endpoint={endpoint}
@@ -550,20 +586,41 @@ export function CloudAddDataSourceScreen({
               virtualHostStyle={virtualHostStyle}
               setRootPath={setRootPath}
               setName={setName}
-              setEndpoint={setEndpoint}
-              setBucket={setBucket}
-              setRegion={setRegion}
-              setAccessKeyId={setAccessKeyId}
-              setSecretAccessKey={setSecretAccessKey}
+              setEndpoint={(v) => {
+                setEndpoint(v)
+                if (fieldErrors.endpoint)
+                  setFieldErrors((prev) => ({ ...prev, endpoint: undefined }))
+              }}
+              setBucket={(v) => {
+                setBucket(v)
+                if (fieldErrors.bucket)
+                  setFieldErrors((prev) => ({ ...prev, bucket: undefined }))
+              }}
+              setRegion={(v) => {
+                setRegion(v)
+                if (fieldErrors.region)
+                  setFieldErrors((prev) => ({ ...prev, region: undefined }))
+              }}
+              setAccessKeyId={(v) => {
+                setAccessKeyId(v)
+                if (fieldErrors.accessKeyId)
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    accessKeyId: undefined,
+                  }))
+              }}
+              setSecretAccessKey={(v) => {
+                setSecretAccessKey(v)
+                if (fieldErrors.secretAccessKey)
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    secretAccessKey: undefined,
+                  }))
+              }}
               setSessionToken={setSessionToken}
               setVirtualHostStyle={setVirtualHostStyle}
               onOAuthSave={() => void handleOAuthSave()}
             />
-            {error ? (
-              <View className="px-4">
-                <PrimaryButton title={error} disabled />
-              </View>
-            ) : null}
           </View>
         </Screen>
       </View>

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MediaPlayer
 import ReadiumNavigator
 import ReadiumShared
 import UIKit
@@ -299,6 +300,7 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
   private var remotePrefetchTask: Task<Void, Never>?
   private var remotePrefetchAnchor: Locator?
   private var remotePrefetchRevision = 0
+  private var remoteCommandTargets: [(MPRemoteCommand, Any)] = []
 
   init?(
     publication: Publication,
@@ -392,6 +394,8 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
     from locator: Locator?
   ) async {
     stopRequested = false
+    activateAudioSessionAndRemoteCommands()
+    updateNowPlayingInfo(isPlaying: true)
     onStateChange(["state": "loading"])
     let startLocator: Locator?
     if let locator {
@@ -410,6 +414,8 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
     case .stopped:
       Task { @MainActor [weak self] in await self?.start(from: nil) }
     case .paused:
+      activateAudioSessionAndRemoteCommands()
+      updateNowPlayingInfo(isPlaying: true)
       synthesizer.resume()
     case .playing:
       break
@@ -417,6 +423,7 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
   }
 
   func pause() {
+    remoteEngine?.markPausing()
     synthesizer.pause()
   }
 
@@ -432,14 +439,17 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
     remoteEngine?.cancelAll()
     synthesizer.stop()
     clearHighlight()
+    teardownAudioSessionAndRemoteCommands()
   }
 
   func previous() {
+    remoteEngine?.clearPausedState()
     sentenceNavigationPlaybackState.beginSentenceNavigation()
     synthesizer.previous()
   }
 
   func next() {
+    remoteEngine?.clearPausedState()
     sentenceNavigationPlaybackState.beginSentenceNavigation()
     synthesizer.next()
   }
@@ -464,6 +474,7 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
       remoteBufferingKey = nil
       sentenceNavigationPlaybackState.didStop()
       if shouldClearHighlight { clearHighlight() }
+      teardownAudioSessionAndRemoteCommands()
       if shouldEmitState {
         onStateChange(["state": stopRequested ? "stopped" : "ended"])
       }
@@ -475,6 +486,7 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
       currentUtterance = utterance
       currentLocator = locator
       sentenceNavigationPlaybackState.didPause()
+      updateNowPlayingInfo(isPlaying: false, subtitle: utterance.text)
       if config.singleUtterance { clearHighlight() } else { updateHighlight(at: locator) }
       scheduleRemotePrefetch(from: utterance.locator)
       followText(at: locator)
@@ -482,12 +494,14 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
 
     case let .playing(utterance, range):
       if sentenceNavigationPlaybackState.didStartPlaying() {
+        remoteEngine?.markPausing()
         synthesizer.pause()
         return
       }
       currentUtterance = utterance
       let locator = ttsPlaybackTextLocator(range ?? utterance.locator)
       currentLocator = locator
+      updateNowPlayingInfo(isPlaying: true, subtitle: utterance.text)
       updateHighlight(at: locator)
       scheduleRemotePrefetch(from: utterance.locator)
       let buffering = remoteBufferingKey == speechKey(for: utterance)
@@ -681,5 +695,79 @@ final class EPUBTtsController: NSObject, PublicationSpeechSynthesizerDelegate {
     highlightedLocator = nil
     invalidateFollowTextNavigation()
     navigator.apply(decorations: [], in: Self.decorationGroup)
+  }
+
+  private func activateAudioSessionAndRemoteCommands() {
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playback, mode: .spokenAudio, options: [])
+    try? session.setActive(true, options: [])
+    guard remoteCommandTargets.isEmpty else { return }
+    let center = MPRemoteCommandCenter.shared()
+    let playTarget = center.playCommand.addTarget { [weak self] _ in
+      Task { @MainActor in self?.play() }
+      return .success
+    }
+    let pauseTarget = center.pauseCommand.addTarget { [weak self] _ in
+      Task { @MainActor in self?.pause() }
+      return .success
+    }
+    let toggleTarget = center.togglePlayPauseCommand.addTarget { [weak self] _ in
+      Task { @MainActor in
+        guard let self else { return }
+        if case .playing = self.synthesizer.state {
+          self.pause()
+        } else {
+          self.play()
+        }
+      }
+      return .success
+    }
+    let nextTarget = center.nextTrackCommand.addTarget { [weak self] _ in
+      Task { @MainActor in self?.next() }
+      return .success
+    }
+    let prevTarget = center.previousTrackCommand.addTarget { [weak self] _ in
+      Task { @MainActor in self?.previous() }
+      return .success
+    }
+    center.playCommand.isEnabled = true
+    center.pauseCommand.isEnabled = true
+    center.togglePlayPauseCommand.isEnabled = true
+    center.nextTrackCommand.isEnabled = true
+    center.previousTrackCommand.isEnabled = true
+    remoteCommandTargets = [
+      (center.playCommand, playTarget),
+      (center.pauseCommand, pauseTarget),
+      (center.togglePlayPauseCommand, toggleTarget),
+      (center.nextTrackCommand, nextTarget),
+      (center.previousTrackCommand, prevTarget),
+    ]
+  }
+
+  private func updateNowPlayingInfo(isPlaying: Bool, subtitle: String? = nil) {
+    var info: [String: Any] = [
+      MPMediaItemPropertyTitle: publication.metadata.title ?? "MyReader",
+      MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+    ]
+    let authors = publication.metadata.authors.map(\.name).joined(separator: ", ")
+    if !authors.isEmpty {
+      info[MPMediaItemPropertyArtist] = authors
+    }
+    if let subtitle, !subtitle.isEmpty {
+      info[MPMediaItemPropertyAlbumTitle] = subtitle
+    }
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+  }
+
+  private func teardownAudioSessionAndRemoteCommands() {
+    for (command, target) in remoteCommandTargets {
+      command.removeTarget(target)
+    }
+    remoteCommandTargets.removeAll()
+    MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    try? AVAudioSession.sharedInstance().setActive(
+      false,
+      options: .notifyOthersOnDeactivation
+    )
   }
 }

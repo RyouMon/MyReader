@@ -1,4 +1,5 @@
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -16,6 +17,50 @@ export type ReaderProgressPreview = {
 
 function clampProgress(progress: number): number {
   return Math.max(0, Math.min(100, progress))
+}
+
+function handleProgressSliderKeyDown(
+  event: ReactKeyboardEvent<HTMLButtonElement>,
+  opts: {
+    direction: "ltr" | "rtl"
+    progressValue: number
+    resolveProgressCommit?: (value: number) => number
+    onProgressChange?: (value: number) => void
+    onProgressStepBackward?: () => void
+    onProgressStepForward?: () => void
+  },
+) {
+  const {
+    direction,
+    progressValue,
+    resolveProgressCommit,
+    onProgressChange,
+    onProgressStepBackward,
+    onProgressStepForward,
+  } = opts
+  const commit = (raw: number) =>
+    onProgressChange?.(clampProgress(resolveProgressCommit?.(raw) ?? raw))
+  const backwardKey = direction === "rtl" ? "ArrowRight" : "ArrowLeft"
+  const forwardKey = direction === "rtl" ? "ArrowLeft" : "ArrowRight"
+  if (event.key === backwardKey || event.key === "ArrowDown") {
+    event.preventDefault()
+    event.stopPropagation()
+    if (onProgressStepBackward) onProgressStepBackward()
+    else commit(progressValue - 1)
+    return
+  }
+  if (event.key === forwardKey || event.key === "ArrowUp") {
+    event.preventDefault()
+    event.stopPropagation()
+    if (onProgressStepForward) onProgressStepForward()
+    else commit(progressValue + 1)
+    return
+  }
+  if (event.key === "Home" || event.key === "End") {
+    event.preventDefault()
+    event.stopPropagation()
+    commit(event.key === "Home" ? 0 : 100)
+  }
 }
 
 interface ReaderBottomStatusBarProps {
@@ -302,6 +347,16 @@ export function ReaderBottomStatusBar({
           aria-valuenow={Math.round(displayProgress)}
           role="slider"
           onPointerDown={onHandlePointerDown}
+          onKeyDown={(event) =>
+            handleProgressSliderKeyDown(event, {
+              direction,
+              progressValue,
+              resolveProgressCommit,
+              onProgressChange,
+              onProgressStepBackward,
+              onProgressStepForward,
+            })
+          }
         />
       </div>
     </div>

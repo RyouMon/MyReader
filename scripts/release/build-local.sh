@@ -78,7 +78,7 @@ JS
     xcodebuild -quiet -jobs 8 -workspace my-reader-mobile/ios/MyReader.xcworkspace -scheme MyReader \
       -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath "$cache/xcode-simulator" CODE_SIGN_IDENTITY=- ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" build
-    tar -czf "$out/MyReader-iOS-simulator.tar.gz" -C "$cache/xcode-simulator/Build/Products/Release-iphonesimulator" MyReader.app
+    ditto "$cache/xcode-simulator/Build/Products/Release-iphonesimulator/MyReader.app" "$out/MyReader.app"
     ;;
   *) exit 2 ;;
 esac

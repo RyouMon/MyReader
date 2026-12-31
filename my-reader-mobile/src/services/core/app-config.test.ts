@@ -30,7 +30,6 @@ jest.mock("my-reader-core", () => ({
   libraryAddLocal: jest.fn(),
   libraryOpenLocalMyreader: jest.fn(),
   libraryRemove: jest.fn(),
-  libraryReplace: jest.fn(),
   librarySwitch: jest.fn(),
   dataSourceRemove: jest.fn(),
   dataSourceUpsert: jest.fn(),
@@ -80,6 +79,32 @@ describe("app config", () => {
       "/documents/config.json",
       expect.objectContaining({ kind: type, rootPath: "/Books" }),
     )
+  })
+
+  it("keeps OneDrive secrets and private credential references out of mobile config", async () => {
+    const source = {
+      type: "onedrive" as const,
+      id: "drive",
+      name: "Books",
+      enabled: true,
+      clientId: "client",
+      tenantId: "consumers",
+      hasRefreshToken: true,
+      refreshToken: "private",
+    }
+    const wire = toCoreDataSource(source)
+    expect(wire).not.toHaveProperty("refreshToken")
+    jest.mocked(dataSourcePrepareForUpsert).mockResolvedValue({
+      ...wire,
+      credentialReference: "private-account",
+    })
+    const prepared = await prepareAppDataSourceForUpsert(source)
+    expect(prepared).toMatchObject({
+      type: "onedrive",
+      tenantId: "consumers",
+      hasRefreshToken: true,
+    })
+    expect(prepared).not.toHaveProperty("credentialReference")
   })
 
   const coreLibrary = {

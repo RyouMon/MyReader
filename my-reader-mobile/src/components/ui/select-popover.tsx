@@ -29,7 +29,7 @@ export function SelectPopover({
       setAnchor(null)
       setPresented(false)
     }
-  }, [visible])
+  }, [visible, window.width, window.height])
   return (
     <>
       <View ref={root} collapsable={false}>
@@ -54,7 +54,7 @@ export function SelectPopover({
               overlayAccessibilityLabel={t("common.close")}
               contentStyle={{ backgroundColor, borderRadius: 16 }}
             >
-              {children(Math.min(anchor.width, window.width - 32))}
+              {children(Math.min(anchor.width, window.width - 32, 420))}
             </Menu>
           </PaperProvider>
         </Modal>

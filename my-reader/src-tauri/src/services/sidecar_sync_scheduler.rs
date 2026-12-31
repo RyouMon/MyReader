@@ -2,9 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use my_reader_core::api::sync::{
-    SchedulerTransition, SyncCoordinator, SyncExecution, SyncMode, SyncTiming,
-};
+use my_reader_core::api::sync::{SchedulerTransition, SyncCoordinator, SyncExecution};
 use my_reader_core::models::SyncFailureKind;
 use tauri::{AppHandle, Manager};
 use tokio::sync::Semaphore;
@@ -20,11 +18,7 @@ use crate::utils::paths::library_sidecar_path;
 
 const MAX_CONCURRENT_SYNCS: usize = 2;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SidecarSyncTiming {
-    Debounced,
-    Immediate,
-}
+pub use my_reader_core::api::sync::SyncTiming as SidecarSyncTiming;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SidecarSyncReason {
@@ -46,13 +40,6 @@ impl SidecarSyncReason {
             Self::SafetySweep => "safety_sweep",
             Self::StartupRecovery => "startup_recovery",
         }
-    }
-}
-
-fn scheduler_timing(timing: SidecarSyncTiming) -> SyncTiming {
-    match timing {
-        SidecarSyncTiming::Debounced => SyncTiming::Debounced,
-        SidecarSyncTiming::Immediate => SyncTiming::Immediate,
     }
 }
 
@@ -85,13 +72,9 @@ impl SidecarSyncScheduler {
     ) {
         let library_id = library_id.into();
         let now_ms = unix_epoch_millis();
-        let transition = self.coordinator.request(
-            &library_id,
-            mode,
-            reason.as_str(),
-            scheduler_timing(timing),
-            now_ms,
-        );
+        let transition =
+            self.coordinator
+                .request(&library_id, mode, reason.as_str(), timing, now_ms);
         self.spawn_transition(transition);
     }
 
@@ -231,10 +214,7 @@ impl SidecarSyncScheduler {
                 return;
             }
         };
-        let mode = match execution.mode {
-            SyncMode::PushOnly => SidecarSyncMode::PushOnly,
-            SyncMode::Full => SidecarSyncMode::Full,
-        };
+        let mode = execution.mode;
         status.started();
         let result = SyncService::sync_sidecar_for_library_observed(
             &self.app_data_dir,
@@ -256,16 +236,11 @@ impl SidecarSyncScheduler {
                     pulled = report.pulled,
                     "Completed scheduled sidecar sync"
                 );
+                let changed = report.pushed > 0 || report.pulled > 0;
                 if mode == SidecarSyncMode::Full {
-                    emit_sidecar_sync_completed(
-                        &self.app,
-                        &library_id,
-                        report.pushed,
-                        report.pulled,
-                        &report.reading_positions,
-                    );
+                    emit_sidecar_sync_completed(&self.app, &library_id, report);
                 }
-                status.finished(report.changed);
+                status.finished(changed);
                 let transition = self.coordinator.complete(&library_id, unix_epoch_millis());
                 self.spawn_transition(transition);
             }
@@ -378,7 +353,7 @@ mod tests {
     fn execution_with_reasons(reasons: &[&str]) -> SyncExecution {
         SyncExecution {
             library_id: "library-1".to_owned(),
-            mode: SyncMode::Full,
+            mode: SidecarSyncMode::Full,
             reasons: reasons.iter().map(|reason| (*reason).to_owned()).collect(),
         }
     }

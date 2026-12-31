@@ -1,25 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/tauri-api"
-import type { SaveLlmProviderInput } from "@/lib/tauri-specta"
+import type { LlmProfileInput, SaveLlmProviderInput } from "@/lib/tauri-specta"
 
 const key = ["llm-settings"]
 export function useLlmSettings() {
   const client = useQueryClient()
-  const query = useQuery({ queryKey: key, queryFn: api.getLlmConfig })
+  const query = useQuery({ queryKey: key, queryFn: () => api.getLlmConfig() })
   const save = useMutation({
     mutationFn: (input: SaveLlmProviderInput) => api.saveLlmProvider(input),
     onSuccess: (data) => client.setQueryData(key, data),
   })
   const remove = useMutation({
-    mutationFn: api.removeLlmProfile,
+    mutationFn: (id: string) => api.removeLlmProfile(id),
     onSuccess: (data) => client.setQueryData(key, data),
   })
   const select = useMutation({
-    mutationFn: api.selectLlmProfile,
+    mutationFn: (id: string | null) => api.selectLlmProfile(id),
     onSuccess: (data) => client.setQueryData(key, data),
   })
-  const models = useMutation({ mutationFn: api.listLlmModels })
-  const probe = useMutation({ mutationFn: api.probeLlmProfile })
+  const models = useMutation({
+    mutationFn: (input: LlmProfileInput) => api.listLlmModels(input),
+  })
+  const probe = useMutation({
+    mutationFn: (input: LlmProfileInput) => api.probeLlmProfile(input),
+  })
   const error =
     save.error ??
     remove.error ??

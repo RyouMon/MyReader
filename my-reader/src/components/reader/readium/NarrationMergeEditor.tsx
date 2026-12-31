@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/field"
 import type {
   BookNarrationSettingsDto,
   NarrationMergePlanDto,
-} from "@/lib/tauri-specta"
+} from "@/lib/tauri-api"
 
 export function NarrationMergeEditor({
   settings,

@@ -1,7 +1,7 @@
 use super::reader_image::ReaderCaptureRect;
 
-pub async fn capture(
-    window: &tauri::WebviewWindow,
+pub async fn capture<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
     rect: ReaderCaptureRect,
 ) -> Result<Vec<u8>, String> {
     if [rect.x, rect.y, rect.width, rect.height]
@@ -18,8 +18,8 @@ pub async fn capture(
 }
 
 #[cfg(target_os = "macos")]
-async fn capture_platform(
-    window: &tauri::WebviewWindow,
+async fn capture_platform<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
     rect: ReaderCaptureRect,
 ) -> Result<Vec<u8>, String> {
     use objc2::{AnyThread, MainThreadMarker};
@@ -66,8 +66,8 @@ async fn capture_platform(
 }
 
 #[cfg(target_os = "windows")]
-async fn capture_platform(
-    window: &tauri::WebviewWindow,
+async fn capture_platform<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
     rect: ReaderCaptureRect,
 ) -> Result<Vec<u8>, String> {
     use webview2_com::{
@@ -132,8 +132,8 @@ async fn capture_platform(
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-async fn capture_platform(
-    _: &tauri::WebviewWindow,
+async fn capture_platform<R: tauri::Runtime>(
+    _: &tauri::WebviewWindow<R>,
     _: ReaderCaptureRect,
 ) -> Result<Vec<u8>, String> {
     Err("READER_IMAGE_UNSUPPORTED".into())

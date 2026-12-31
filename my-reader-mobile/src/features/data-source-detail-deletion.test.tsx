@@ -14,7 +14,6 @@ import { router } from "expo-router"
 import type { ComponentType, ReactNode } from "react"
 import * as mockReact from "react"
 import {
-  Platform,
   Pressable as mockPressable,
   Text as mockText,
   View as mockView,
@@ -86,6 +85,21 @@ jest.mock("react-i18next", () => ({
 }))
 
 jest.mock("@/src/components", () => ({
+  Button: jest.fn(
+    ({
+      onPress,
+      title,
+    }: {
+      onPress?: () => void
+      title: string
+      variant?: string
+    }) =>
+      mockReact.createElement(
+        mockPressable,
+        { accessibilityLabel: title, accessibilityRole: "button", onPress },
+        mockReact.createElement(mockText, null, title),
+      ),
+  ),
   EmptyState: jest.fn(
     ({
       action,
@@ -211,23 +225,18 @@ describe.each(detailCases)("$source.type data source detail", ({
     mockDeleteAction = undefined
   })
 
-  it("should pass a serializable danger color to the Android header", () => {
-    const initialPlatform = Platform.OS
-    Object.defineProperty(Platform, "OS", {
-      configurable: true,
-      value: "android",
-    })
+  it("should render destructive delete in the screen body instead of the top header", () => {
+    const { Button } = jest.requireMock("@/src/components")
+    render(<DetailScreen />)
 
-    try {
-      render(<DetailScreen />)
-
-      expect(mockDeleteAction?.color).toBe("#b44a3a")
-    } finally {
-      Object.defineProperty(Platform, "OS", {
-        configurable: true,
-        value: initialPlatform,
-      })
-    }
+    expect(mockDeleteAction).toBeUndefined()
+    expect(Button).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: expect.stringMatching(/\.deleteSource$/),
+        variant: "danger",
+      }),
+      undefined,
+    )
   })
 
   it("should preserve details until dismissal when deleting the current data source", async () => {
@@ -240,9 +249,7 @@ describe.each(detailCases)("$source.type data source detail", ({
 
     const view = render(<DetailScreen />)
 
-    act(() => {
-      mockDeleteAction?.onPress()
-    })
+    fireEvent.press(screen.getByRole("button", { name: /\.deleteSource$/ }))
     const alertButtons = jest.mocked(showAlertWithStatusBarRestore).mock
       .calls[0]?.[2]
     const confirmButton = alertButtons?.find(

@@ -56,7 +56,12 @@ export function useReaderTheme({
     : fixedBgColor === "#000000"
       ? "#D4CBC3"
       : "#2C2420"
-  const isDarkTheme = activeTheme === "night" || activeTheme === "contrast2"
+  const isDarkTheme = shouldUseReflowTheme
+    ? activeTheme === "night" ||
+      activeTheme === "ocean" ||
+      activeTheme === "contrast1" ||
+      activeTheme === "contrast2"
+    : fixedBgColor === "#000000"
   const statusBarStyle: StatusBarStyle = isDarkTheme
     ? "light-content"
     : "dark-content"
@@ -81,11 +86,14 @@ export function useReaderTheme({
   }))
 
   const chromePalette = useMemo<ReaderChromePalette>(() => {
+    if (!shouldUseReflowTheme) {
+      return readerChromePalette("#F4EEE6", "#110D0A")
+    }
     const option =
       READER_THEME_OPTIONS.find((o) => o.key === activeTheme) ??
       READER_THEME_OPTIONS[0]!
     return readerChromePalette(option.fg, option.swatch)
-  }, [activeTheme])
+  }, [activeTheme, shouldUseReflowTheme])
   return {
     fixedBgColor,
     themeBgColor,

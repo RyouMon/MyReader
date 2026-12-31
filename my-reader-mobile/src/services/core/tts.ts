@@ -10,7 +10,6 @@ import {
   type TtsEngine,
   type TtsLanguageVoice,
   type TtsModel,
-  type TtsModelVoices,
   type TtsPlayback,
   type TtsProvider,
   type TtsProviderProfile,
@@ -59,20 +58,31 @@ export type MobileTtsConfig = Omit<TtsConfig, "profiles" | "providers"> & {
   profiles: MobileTtsProviderProfile[]
 }
 
-export type UpsertMobileTtsProfileInput = {
+type CredentialEdit = {
+  credential?: string
+  clearCredential?: boolean
+}
+
+export type UpsertMobileTtsProfileInput = CredentialEdit & {
   profile: Omit<
     MobileTtsProviderProfile,
     "id" | "credentialReference" | "revision" | "hasCredential"
   > & {
     id?: string
   }
-  credential?: string
-  clearCredential?: boolean
 }
 
 const ttsCachePath = toNativeFilesystemPath(
   new Directory(Paths.cache, "tts").uri,
 )
+
+function nativeVoiceNames(names?: MobileTtsModel["voiceNames"]) {
+  return names ? new Map(Object.entries(names)) : undefined
+}
+
+function mobileVoiceNames(names?: TtsModel["voiceNames"]) {
+  return names ? Object.fromEntries(names) : undefined
+}
 
 async function hydrateConfig(config: TtsConfig): Promise<MobileTtsConfig> {
   const credentialPresence = new Map<string, Promise<boolean>>()
@@ -88,23 +98,17 @@ async function hydrateConfig(config: TtsConfig): Promise<MobileTtsConfig> {
   const profiles = await Promise.all(
     config.profiles.map(async (profile) => ({
       ...profile,
-      voiceNames: profile.voiceNames
-        ? Object.fromEntries(profile.voiceNames)
-        : undefined,
+      voiceNames: mobileVoiceNames(profile.voiceNames),
       hasCredential: await hasCredentialFor(profile.credentialReference),
     })),
   )
   const providers = await Promise.all(
     config.providers.map(async (provider) => ({
       ...provider,
-      voiceNames: provider.voiceNames
-        ? Object.fromEntries(provider.voiceNames)
-        : undefined,
+      voiceNames: mobileVoiceNames(provider.voiceNames),
       models: provider.models.map((model) => ({
         ...model,
-        voiceNames: model.voiceNames
-          ? Object.fromEntries(model.voiceNames)
-          : undefined,
+        voiceNames: mobileVoiceNames(model.voiceNames),
       })),
       hasCredential: await hasCredentialFor(provider.credentialReference),
     })),
@@ -129,36 +133,34 @@ export async function getTtsConfig(): Promise<MobileTtsConfig> {
   return hydrateConfig(await ttsGetConfig(appConfigPath))
 }
 
-export async function getQwenTtsModels(
-  input: { endpoint: string; profileId?: string; credential?: string },
-  signal?: AbortSignal,
-): Promise<QwenTtsModel[]> {
-  const credential =
+type QwenInput = Pick<TtsProvider, "endpoint"> & {
+  profileId?: string
+  credential?: string
+}
+
+function qwenCredential(input: QwenInput) {
+  return (
     input.credential?.trim() ||
-    (input.profileId ? await getTtsCredential(input.profileId) : undefined)
+    (input.profileId ? getTtsCredential(input.profileId) : undefined)
+  )
+}
+
+export async function getQwenTtsModels(input: QwenInput, signal?: AbortSignal) {
   return ttsQwenModels(
     input.endpoint,
-    credential,
+    await qwenCredential(input),
     signal ? { signal } : undefined,
   )
 }
 
 export async function discoverQwenTtsVoices(
-  input: {
-    endpoint: string
-    model: string
-    profileId?: string
-    credential?: string
-  },
+  input: QwenInput & Pick<TtsModel, "model">,
   signal?: AbortSignal,
-): Promise<TtsVoice[]> {
-  const credential =
-    input.credential?.trim() ||
-    (input.profileId ? await getTtsCredential(input.profileId) : undefined)
+) {
   return ttsDiscoverQwenVoices(
     input.endpoint,
     input.model,
-    credential,
+    await qwenCredential(input),
     signal ? { signal } : undefined,
   )
 }
@@ -174,36 +176,26 @@ async function draftCredential(input: UpsertMobileTtsProfileInput) {
 function draftProfile(input: UpsertMobileTtsProfileInput): TtsProviderProfile {
   return {
     ...input.profile,
-    voiceNames: input.profile.voiceNames
-      ? new Map(Object.entries(input.profile.voiceNames))
-      : undefined,
+    voiceNames: nativeVoiceNames(input.profile.voiceNames),
     id: input.profile.id ?? "",
     revision: 1,
     credentialReference: undefined,
   }
 }
 
-export async function discoverTtsModels(
-  input: UpsertMobileTtsProfileInput,
-  signal?: AbortSignal,
-): Promise<string[]> {
-  return ttsDiscoverModels(
-    draftProfile(input),
-    await draftCredential(input),
-    signal ? { signal } : undefined,
-  )
+function withDraftProfile<T>(
+  discover: (...args: Parameters<typeof ttsDiscoverModels>) => Promise<T>,
+) {
+  return async (input: UpsertMobileTtsProfileInput, signal?: AbortSignal) =>
+    discover(
+      draftProfile(input),
+      await draftCredential(input),
+      signal ? { signal } : undefined,
+    )
 }
 
-export async function discoverTtsVoices(
-  input: UpsertMobileTtsProfileInput,
-  signal?: AbortSignal,
-): Promise<TtsVoice[]> {
-  return ttsDiscoverVoices(
-    draftProfile(input),
-    await draftCredential(input),
-    signal ? { signal } : undefined,
-  )
-}
+export const discoverTtsModels = withDraftProfile(ttsDiscoverModels)
+export const discoverTtsVoices = withDraftProfile(ttsDiscoverVoices)
 
 export async function previewTtsProvider(
   input: UpsertMobileTtsProfileInput,
@@ -236,9 +228,7 @@ export async function upsertTtsProfile(
 
   const config = await ttsUpsertProfile(appConfigPath, {
     ...input.profile,
-    voiceNames: input.profile.voiceNames
-      ? new Map(Object.entries(input.profile.voiceNames))
-      : undefined,
+    voiceNames: nativeVoiceNames(input.profile.voiceNames),
     id,
     credentialReference,
     revision: existing?.revision ?? 1,
@@ -254,11 +244,11 @@ export async function upsertTtsProfile(
   return hydrateConfig(config)
 }
 
-export async function saveTtsProvider(input: {
-  provider: Omit<MobileTtsProvider, "credentialReference" | "hasCredential">
-  credential?: string
-  clearCredential?: boolean
-}): Promise<MobileTtsConfig> {
+export async function saveTtsProvider(
+  input: CredentialEdit & {
+    provider: Omit<MobileTtsProvider, "credentialReference" | "hasCredential">
+  },
+): Promise<MobileTtsConfig> {
   const current = await ttsGetConfig(appConfigPath)
   const id = input.provider.id || randomUUID()
   const credentialReference =
@@ -266,14 +256,10 @@ export async function saveTtsProvider(input: {
       ?.credentialReference ?? ttsCredentialReference(id)
   const config = await ttsSaveProvider(appConfigPath, {
     ...input.provider,
-    voiceNames: input.provider.voiceNames
-      ? new Map(Object.entries(input.provider.voiceNames))
-      : undefined,
+    voiceNames: nativeVoiceNames(input.provider.voiceNames),
     models: input.provider.models.map((model) => ({
       ...model,
-      voiceNames: model.voiceNames
-        ? new Map(Object.entries(model.voiceNames))
-        : undefined,
+      voiceNames: nativeVoiceNames(model.voiceNames),
     })),
     id,
     credentialReference,
@@ -308,9 +294,9 @@ export async function setTtsDefaultEngine(
 }
 
 export async function setTtsPlayback(
-  playback: TtsPlayback,
-): Promise<MobileTtsConfig> {
-  return hydrateConfig(await ttsSetPlayback(appConfigPath, playback))
+  ...args: ConfigArgs<Parameters<typeof ttsSetPlayback>>
+) {
+  return hydrateConfig(await ttsSetPlayback(appConfigPath, ...args))
 }
 
 export async function setTtsVoice(
@@ -367,9 +353,18 @@ export type {
   TtsVoice,
 }
 
-export function getTtsChangeUsage(
-  providerId: string,
-  models: TtsModelVoices[],
+type ConfigArgs<T> = T extends [string, ...infer Args, { signal: AbortSignal }?]
+  ? Args
+  : never
+
+export async function getTtsChangeUsage(
+  ...args: ConfigArgs<Parameters<typeof ttsChangeUsage>>
 ) {
-  return ttsChangeUsage(appConfigPath, providerId, models)
+  const usages = await ttsChangeUsage(appConfigPath, ...args)
+  return usages.map(({ bookId, ...usage }) => {
+    if (bookId === undefined) return usage
+    const id = Number(bookId)
+    if (!Number.isSafeInteger(id)) throw new RangeError("Invalid book ID")
+    return { ...usage, bookId: id }
+  })
 }

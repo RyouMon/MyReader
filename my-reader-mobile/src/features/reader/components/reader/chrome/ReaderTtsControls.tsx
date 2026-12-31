@@ -14,6 +14,7 @@ import type { ReaderTtsViewportRelation } from "@/src/features/reader/tts/reader
 import { ReaderFloatingIconButton } from "./ReaderFloatingIconButton"
 import {
   READER_FLOATING_BUTTON_LEFT,
+  READER_FLOATING_BUTTON_RIGHT,
   READER_FLOATING_BUTTON_SIZE,
   readerTtsControlLayout,
 } from "./readerChromeConstants"
@@ -27,6 +28,8 @@ export type ReaderNarrationStatus = {
 
 type Props = {
   bottomInset: number
+  leftInset?: number
+  rightInset?: number
   visible: boolean
   expanded: boolean
   state: TtsPlaybackState | null
@@ -44,8 +47,21 @@ type Props = {
   onReturnToPlaybackPosition: () => void
 }
 
+function canStepPlayback(
+  busy: boolean,
+  state: TtsPlaybackState | null,
+  viewportRelation: ReaderTtsViewportRelation,
+  canStep: boolean | undefined,
+): boolean {
+  if (busy || !state) return false
+  if (viewportRelation !== null) return true
+  return canStep !== false
+}
+
 export function ReaderTtsControls({
   bottomInset,
+  leftInset = READER_FLOATING_BUTTON_LEFT,
+  rightInset = READER_FLOATING_BUTTON_RIGHT,
   visible,
   expanded,
   state,
@@ -77,7 +93,11 @@ export function ReaderTtsControls({
     remote ? "reader.tts.states.generating" : "reader.tts.states.loading",
   )
   const playbackControlsVisible = visible && expanded
-  const { anchorStep } = readerTtsControlLayout(windowWidth)
+  const { anchorStep } = readerTtsControlLayout(
+    windowWidth,
+    leftInset,
+    rightInset,
+  )
 
   return (
     <View
@@ -94,6 +114,7 @@ export function ReaderTtsControls({
         status={narrationStatus}
         active={playing || state?.state === "paused"}
         expanded={expanded}
+        leftInset={leftInset}
         visible={visible}
         palette={palette}
       />
@@ -104,7 +125,7 @@ export function ReaderTtsControls({
         icon={expanded ? "stop" : "tts"}
         onPress={expanded ? onStop : onExpand}
         palette={palette}
-        position={{ left: READER_FLOATING_BUTTON_LEFT, top: 0 }}
+        position={{ left: leftInset, top: 0 }}
         visible={visible}
       />
 
@@ -112,14 +133,12 @@ export function ReaderTtsControls({
         testID="reader-tts-left-action"
         accessibilityLabel={t(left.label)}
         disabled={
-          busy ||
-          !state ||
-          (viewportRelation === null && state.canGoPrevious === false)
+          !canStepPlayback(busy, state, viewportRelation, state?.canGoPrevious)
         }
         icon={left.icon}
         onPress={left.onPress}
         palette={palette}
-        position={{ left: READER_FLOATING_BUTTON_LEFT + anchorStep, top: 0 }}
+        position={{ left: leftInset + anchorStep, top: 0 }}
         visible={playbackControlsVisible}
       />
 
@@ -134,7 +153,7 @@ export function ReaderTtsControls({
         onPress={playing ? onPause : onPlay}
         palette={palette}
         position={{
-          left: READER_FLOATING_BUTTON_LEFT + anchorStep * 2,
+          left: leftInset + anchorStep * 2,
           top: 0,
         }}
         visible={playbackControlsVisible}
@@ -144,15 +163,13 @@ export function ReaderTtsControls({
         testID="reader-tts-right-action"
         accessibilityLabel={t(right.label)}
         disabled={
-          busy ||
-          !state ||
-          (viewportRelation === null && state.canGoNext === false)
+          !canStepPlayback(busy, state, viewportRelation, state?.canGoNext)
         }
         icon={right.icon}
         onPress={right.onPress}
         palette={palette}
         position={{
-          left: READER_FLOATING_BUTTON_LEFT + anchorStep * 3,
+          left: leftInset + anchorStep * 3,
           top: 0,
         }}
         visible={playbackControlsVisible}
@@ -196,12 +213,14 @@ function NarrationStatusPill({
   status,
   active,
   expanded,
+  leftInset,
   visible,
   palette,
 }: {
   status?: ReaderNarrationStatus
   active: boolean
   expanded: boolean
+  leftInset: number
   visible: boolean
   palette: ReaderChromePalette
 }) {
@@ -224,6 +243,7 @@ function NarrationStatusPill({
       style={[
         styles.statusPill,
         {
+          left: leftInset,
           backgroundColor: palette.bg,
           borderColor: palette.border,
         },

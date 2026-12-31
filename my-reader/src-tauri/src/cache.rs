@@ -121,9 +121,8 @@ pub async fn write_missing_cover_marker(
     Ok(())
 }
 
-pub fn clear_library_cache_files(library_id: &str) -> Result<(), AppError> {
-    let root = reader_cache_extracted_root();
-    if !root.exists() {
+pub(crate) fn clear_library_cache_files(root: &Path, library_id: &str) -> std::io::Result<()> {
+    if !root.try_exists()? {
         return Ok(());
     }
     let prefix = format!("{}-", sanitize_key_part(library_id));

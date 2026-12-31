@@ -134,7 +134,7 @@ function BookMetadataSection({
         />
         <FactRow label={t("bookDetail.uuid")} value={uuidValue} mono />
         <FactRow
-          label={t("bookDetail.sortTitle")}
+          label={t("bookDetail.authorSort")}
           value={book.authorSort || "--"}
         />
         <FactRow label={t("bookDetail.path")} value={book.path} mono />

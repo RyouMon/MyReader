@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Library;
 
+#[cfg_attr(feature = "mobile-bindings", derive(strum::VariantArray))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SidecarSyncMode {
@@ -9,6 +10,7 @@ pub enum SidecarSyncMode {
     Full,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(strum::VariantArray))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LibrarySyncScope {
@@ -25,6 +27,7 @@ pub struct LibrarySyncOptions {
     pub sidecar_mode: SidecarSyncMode,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncedReadingPosition {
@@ -35,6 +38,7 @@ pub struct SyncedReadingPosition {
     pub recorded_at: i64,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SidecarSyncReport {
@@ -86,6 +90,8 @@ pub struct SyncScheduleSnapshot {
     pub suspended_reason: Option<String>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
+#[cfg_attr(feature = "mobile-bindings", derive(strum::VariantArray))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncFailureKind {

@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Popover } from "radix-ui"
-import { useState } from "react"
+import { forwardRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { SectionHeader } from "@/components/common/SectionHeader"
 import { Button } from "@/components/ui/button"
@@ -299,6 +299,50 @@ function SyncHistoryDetails({
   )
 }
 
+type SyncTriggerButtonProps = React.ComponentPropsWithoutRef<"button"> & {
+  hasLibrary: boolean
+  displayIndicator: ReturnType<typeof useSyncStatusPresentation>["indicator"]
+  triggerLabel: string
+  ariaLabel: string
+}
+
+const SyncTriggerButton = forwardRef<HTMLButtonElement, SyncTriggerButtonProps>(
+  function SyncTriggerButton(
+    {
+      hasLibrary,
+      displayIndicator,
+      triggerLabel,
+      ariaLabel,
+      className,
+      ...buttonProps
+    },
+    ref,
+  ) {
+    return (
+      <button
+        ref={ref}
+        type="button"
+        {...buttonProps}
+        className={cn(
+          "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+          displayIndicator === "failed"
+            ? "font-medium text-danger hover:text-danger"
+            : "text-muted-foreground hover:text-accent-foreground",
+          className,
+        )}
+        aria-label={ariaLabel}
+      >
+        {hasLibrary ? (
+          <StatusIcon className="size-3.5" indicator={displayIndicator} />
+        ) : (
+          <CloudOff aria-hidden className="size-3.5" />
+        )}
+        <span>{triggerLabel}</span>
+      </button>
+    )
+  },
+)
+
 export default function LibrarySyncStatus({
   library,
   onSync,
@@ -336,20 +380,14 @@ export default function LibrarySyncStatus({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button
-          type="button"
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={t("syncStatus.accessibilityLabel", {
+        <SyncTriggerButton
+          hasLibrary={Boolean(library)}
+          displayIndicator={displayIndicator}
+          triggerLabel={triggerLabel}
+          ariaLabel={t("syncStatus.accessibilityLabel", {
             status: triggerLabel,
           })}
-        >
-          {library ? (
-            <StatusIcon className="size-3.5" indicator={displayIndicator} />
-          ) : (
-            <CloudOff aria-hidden className="size-3.5" />
-          )}
-          <span>{triggerLabel}</span>
-        </button>
+        />
       </Popover.Trigger>
 
       <Popover.Portal>

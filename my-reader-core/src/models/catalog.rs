@@ -80,6 +80,7 @@ impl ReadingFormatPolicy {
     }
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaginatedBooks {
@@ -89,8 +90,9 @@ pub struct PaginatedBooks {
 
 /// Every selected value must match. Names are stable across rebuilt projections;
 /// database-local author/tag IDs are deliberately not part of this contract.
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase")]
 pub struct CatalogQuery {
     pub authors: Vec<String>,
     pub tags: Vec<String>,
@@ -102,6 +104,7 @@ pub struct CatalogQuery {
     pub limit: Option<usize>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogCover {
@@ -111,6 +114,7 @@ pub struct CatalogCover {
     pub has_cover: bool,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogFacet {
@@ -119,6 +123,7 @@ pub struct CatalogFacet {
     pub covers: Vec<CatalogCover>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogNavigation {
@@ -127,11 +132,13 @@ pub struct CatalogNavigation {
     pub series: Vec<CatalogFacet>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookEntry {
     pub id: i64,
     pub title: String,
+    #[cfg_attr(feature = "desktop-bindings", specta(optional))]
     pub title_sort: String,
     pub author_sort: String,
     pub authors: Vec<String>,
@@ -139,6 +146,9 @@ pub struct BookEntry {
     pub series: Option<String>,
     pub series_index: Option<f64>,
     pub formats: Vec<String>,
+    #[serde(default)]
+    pub readable_formats: Vec<String>,
+    pub preferred_format: Option<String>,
     pub has_cover: bool,
     pub path: String,
     pub timestamp: Option<String>,
@@ -151,6 +161,7 @@ pub struct BookEntry {
     pub uuid: Option<String>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookDetail {
@@ -160,6 +171,7 @@ pub struct BookDetail {
     pub identifiers: Vec<BookIdentifier>,
 }
 
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FormatSize {
@@ -167,6 +179,8 @@ pub struct FormatSize {
     pub size_bytes: i64,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookIdentifier {
@@ -181,6 +195,9 @@ pub struct BookSummary {
     pub path: String,
     pub has_cover: bool,
     pub formats: Vec<String>,
+    #[serde(default)]
+    pub readable_formats: Vec<String>,
+    pub preferred_format: Option<String>,
     pub format_paths: Vec<String>,
 }
 
@@ -217,17 +234,30 @@ pub struct ImportBookRequest {
     pub consume_source_file: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateBookMetadataRequest {
     pub book_id: i64,
     pub title: String,
     pub authors: Vec<String>,
+    #[serde(default)]
+    pub comment: Option<Option<String>>,
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub series: Option<Option<String>>,
+    #[serde(default)]
+    pub series_index: Option<Option<f64>>,
+    #[serde(default)]
+    pub publisher: Option<Option<String>>,
     pub recorded_at_ms: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct BookFilePathRequest {
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "desktop-bindings", serde(rename = "FileStateRequestDto"))]
+pub struct BookFilePathRequest {
     pub book_id: i64,
     pub format: String,
 }

@@ -1,7 +1,7 @@
 import type { Locator, ReaderCapabilities } from "@my-reader/readium"
 import type { ReaderLocator } from "@my-reader/tools/reader-toc"
 import type { useReaderSearch } from "./hooks/use-reader-search"
-import { ChromeState } from "./components/reader/chrome/chrome-state"
+import { ChromeState, isSheet } from "./components/reader/chrome/chrome-state"
 import { readerBookmarkButtonVisible } from "./components/reader/chrome/ReaderBookmarkButton"
 import { readerPositionLabelVisible } from "./components/reader/chrome/ReaderPositionLabel"
 import type { ReaderState, ReaderTocItem } from "./components/reader/types"
@@ -39,17 +39,12 @@ export function readerChromeState({
     totalPages,
     chapterTitle: currentChapterTitle,
   } = readerState ?? {}
-  const chromeActive = chromeState >= ChromeState.Chrome
-  const moreButtonVisible =
-    chromeState === ChromeState.Chrome ||
-    chromeState === ChromeState.NavigationSheet ||
-    chromeState === ChromeState.AnnotationsSheet ||
-    chromeState === ChromeState.SettingsSheet ||
-    chromeState === ChromeState.SearchSheet
-  const bookmarkButtonVisible = readerBookmarkButtonVisible(
-    chromeState,
-    isCurrentLocationBookmarked,
-  )
+  const sheetOpen = isSheet(chromeState)
+  const chromeActive = chromeState >= ChromeState.Chrome && !sheetOpen
+  const moreButtonVisible = chromeState === ChromeState.Chrome
+  const bookmarkButtonVisible =
+    !sheetOpen &&
+    readerBookmarkButtonVisible(chromeState, isCurrentLocationBookmarked)
   const bookmarkActionDisabled =
     bookmarkPending ||
     bookmarksLoading ||

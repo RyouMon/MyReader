@@ -563,6 +563,7 @@ fn catalog_metadata_and_deletion_should_preserve_reading_projections() {
             uuid: catalog_book().uuid,
             title: "New title".into(),
             authors: vec!["First author".into(), "Second author".into()],
+            patch: Default::default(),
             last_modified: "2026-10-10T00:00:00Z".into(),
             recorded_at: 200,
         },
@@ -621,4 +622,81 @@ fn empty_and_duplicate_remote_pulls_should_repair_stale_projection_metadata() {
         assert_eq!(rows(&connection, "books").len(), 1);
         assert_matches_rebuild(&path);
     }
+}
+
+#[test]
+fn remote_sync_should_project_extended_catalog_book_metadata() {
+    let (_dir_a, path_a) = create_database();
+    let (_dir_b, path_b) = create_database();
+    seed_catalog(&path_a);
+
+    execute_local_database_command(
+        &path_a,
+        &identity(),
+        200,
+        SyncDatabaseCommand {
+            command: DocumentCommand::UpdateCatalogBookMetadata {
+                uuid: catalog_book().uuid,
+                title: "静谧书房：暖纸与排版札记".into(),
+                authors: vec!["陈默".into()],
+                patch: crate::sync::document::CatalogBookMetadataPatch {
+                    comment: Some(Some("跨端同步简介测试".into())),
+                    tags: Some(vec!["排版美学".into(), "跨平台设计".into()]),
+                    series: Some(Some("静谧书房丛书".into())),
+                    series_index: Some(Some("2.5".into())),
+                    publisher: Some(Some("Quiet Study Press".into())),
+                },
+                last_modified: "2026-12-27T10:00:00Z".into(),
+                recorded_at: 200,
+            },
+        },
+    )
+    .unwrap();
+
+    let replica_b_identity = crate::sync::persistence::DatabaseIdentity {
+        library_uuid: identity().library_uuid,
+        replica_id: crate::test_support::persistence::ReplicaId::generate(),
+    };
+    let pull =
+        apply_remote_database_objects(&path_b, &replica_b_identity, 300, remote_objects(&path_a))
+            .unwrap();
+    assert!(pull.applied_objects >= 1);
+
+    let connection_b = Connection::open(&path_b).unwrap();
+    let (title, series_index): (String, Option<f64>) = connection_b
+        .query_row("SELECT title, series_index FROM books LIMIT 1", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(title, "静谧书房：暖纸与排版札记");
+    assert_eq!(series_index, Some(2.5));
+
+    let comment: String = connection_b
+        .query_row("SELECT text FROM comments LIMIT 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(comment, "跨端同步简介测试");
+
+    let mut tag_stmt = connection_b
+        .prepare("SELECT name FROM tags ORDER BY name")
+        .unwrap();
+    let synced_tags: Vec<String> = tag_stmt
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(
+        synced_tags,
+        vec!["排版美学".to_string(), "跨平台设计".to_string()]
+    );
+
+    let series_name: String = connection_b
+        .query_row("SELECT name FROM series LIMIT 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(series_name, "静谧书房丛书");
+
+    let publisher_name: String = connection_b
+        .query_row("SELECT name FROM publishers LIMIT 1", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(publisher_name, "Quiet Study Press");
+    assert_matches_rebuild(&path_b);
 }

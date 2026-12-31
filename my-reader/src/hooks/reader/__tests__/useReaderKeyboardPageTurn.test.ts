@@ -38,6 +38,7 @@ describe("useReaderKeyboardPageTurn", () => {
     ["ArrowRight", "next"],
     ["ArrowDown", "next"],
     ["PageDown", "next"],
+    [" ", "next"],
     ["ArrowLeft", "previous"],
     ["ArrowUp", "previous"],
     ["PageUp", "previous"],
@@ -47,6 +48,20 @@ describe("useReaderKeyboardPageTurn", () => {
     expect(event.defaultPrevented).toBe(true)
     expect(action === "next" ? onNext : onPrevious).toHaveBeenCalledTimes(1)
     expect(action === "next" ? onPrevious : onNext).not.toHaveBeenCalled()
+  })
+
+  it("turns backward on Shift+Space while leaving focused buttons alone for Space", () => {
+    const { onPrevious, onNext } = mount()
+    const shiftSpace = key(" ", { shiftKey: true })
+    expect(shiftSpace.defaultPrevented).toBe(true)
+    expect(onPrevious).toHaveBeenCalledTimes(1)
+    expect(onNext).not.toHaveBeenCalled()
+
+    const button = document.createElement("button")
+    document.body.append(button)
+    expect(key(" ", {}, button).defaultPrevented).toBe(false)
+    expect(onNext).not.toHaveBeenCalled()
+    button.remove()
   })
 
   it("reverses horizontal arrows for RTL while keeping vertical paging stable", () => {

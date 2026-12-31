@@ -2,6 +2,9 @@ use serde::{Deserialize, Serialize};
 
 /// Device-local file state. Unknown wire values remain readable and round-trip
 /// unchanged, but never count as locally available content.
+#[cfg_attr(feature = "desktop-bindings", derive(specta::Type))]
+#[cfg_attr(feature = "desktop-bindings", specta(inline))]
+#[cfg_attr(feature = "mobile-bindings", derive(strum::EnumIter))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum FileLocalState {
@@ -12,8 +15,12 @@ pub enum FileLocalState {
     DirtyPush,
     SourceMissing,
     RemoteDeletePending,
+    #[cfg_attr(feature = "mobile-bindings", strum(disabled))]
     Unknown(String),
 }
+
+#[cfg(feature = "mobile-bindings")]
+uniffi::custom_type!(FileLocalState, String);
 
 impl FileLocalState {
     pub fn as_str(&self) -> &str {

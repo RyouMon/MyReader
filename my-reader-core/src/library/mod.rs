@@ -4,6 +4,7 @@
 mod tests;
 
 pub(crate) mod metadata;
+pub(crate) mod removal;
 
 use std::path::Path;
 
@@ -19,6 +20,36 @@ use crate::{
     sync::persistence::{async_io::ensure_database_identity, DatabaseIdentity},
     CoreError,
 };
+
+pub(crate) fn app_libraries_root(config_path: &Path) -> Result<std::path::PathBuf, CoreError> {
+    let root = config_path.with_file_name("libraries");
+    if root.is_symlink() {
+        return Err(CoreError::Config("LIBRARY_CONTAINER_PATH_INVALID".into()));
+    }
+    Ok(root)
+}
+
+pub(crate) fn check_container(container: &Path) -> Result<(), CoreError> {
+    if container.parent().is_some_and(Path::is_symlink) || container.is_symlink() {
+        return Err(CoreError::Config("LIBRARY_CONTAINER_PATH_INVALID".into()));
+    }
+    Ok(())
+}
+
+pub(crate) fn app_library_container(
+    config_path: &Path,
+    id: &str,
+) -> Result<std::path::PathBuf, CoreError> {
+    if Path::new(id).file_name() != Some(std::ffi::OsStr::new(id))
+        || id.contains('\\')
+        || id.trim_end_matches([' ', '.']).is_empty()
+    {
+        return Err(CoreError::Config("LIBRARY_ID_INVALID".into()));
+    }
+    let container = config_path.with_file_name("libraries").join(id);
+    check_container(&container)?;
+    Ok(container)
+}
 
 pub(crate) struct LibraryContext {
     database: DatabaseConnection,

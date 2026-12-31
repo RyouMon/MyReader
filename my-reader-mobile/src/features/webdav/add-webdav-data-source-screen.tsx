@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { z } from "zod"
 import {
   EmptyState,
+  FormPasswordField,
   FormSwitch,
   FormTextField,
   PrimaryButton,
@@ -303,23 +304,9 @@ export default function AddWebDavDataSourceScreen() {
     }
   }
 
-  const isAddLibraryFlow = from === "add-library"
-
   const { options, toolbar } = useScreenHeader({
     title: t(editing ? "webdav.reconfigureSource" : "webdav.addSource"),
-    ...(isAddLibraryFlow
-      ? {
-          back: "hidden" as const,
-          left: [
-            {
-              label: t("back"),
-              onPress: () => router.back(),
-              iosSfSymbol: "chevron.left" as const,
-              iconOnly: true,
-            },
-          ],
-        }
-      : { backTitle: t("back") }),
+    backTitle: t("back"),
     right: missingEditTarget
       ? []
       : [
@@ -375,7 +362,7 @@ export default function AddWebDavDataSourceScreen() {
       {toolbar}
 
       <View className="flex-1" style={{ backgroundColor: palette.background }}>
-        <Screen>
+        <Screen maxWidth={600}>
           <View className="gap-3">
             <form.Field name="serverUrl">
               {(field) => (
@@ -385,7 +372,14 @@ export default function AddWebDavDataSourceScreen() {
                   error={fieldError("serverUrl")}
                   testID="webdav-server-url"
                   value={field.state.value}
-                  onChangeText={(t) => field.handleChange(t)}
+                  onChangeText={(nextText) => {
+                    field.handleChange(nextText)
+                    if (/^http:\/\//i.test(nextText.trim())) {
+                      form.setFieldValue("useSsl", false)
+                    } else if (/^https:\/\//i.test(nextText.trim())) {
+                      form.setFieldValue("useSsl", true)
+                    }
+                  }}
                   onBlur={field.handleBlur}
                   placeholder="dav.example.com"
                   autoCapitalize="none"
@@ -454,7 +448,7 @@ export default function AddWebDavDataSourceScreen() {
 
             <form.Field name="password">
               {(field) => (
-                <FormTextField
+                <FormPasswordField
                   label={t("webdav.add.passwordLabel")}
                   error={fieldError("password")}
                   testID="webdav-password"
@@ -467,7 +461,6 @@ export default function AddWebDavDataSourceScreen() {
                       ? "webdav.add.passwordKeepPlaceholder"
                       : "webdav.add.passwordPlaceholder",
                   )}
-                  secureTextEntry
                   returnKeyType="done"
                   onSubmitEditing={() => void handleSave()}
                 />
@@ -480,7 +473,21 @@ export default function AddWebDavDataSourceScreen() {
                   label={t("webdav.add.useSSL")}
                   align="between"
                   value={field.state.value}
-                  onValueChange={(next) => field.handleChange(next)}
+                  onValueChange={(next) => {
+                    field.handleChange(next)
+                    const currentUrl = form.store.state.values.serverUrl
+                    if (/^https?:\/\//i.test(currentUrl.trim())) {
+                      form.setFieldValue(
+                        "serverUrl",
+                        currentUrl
+                          .trim()
+                          .replace(
+                            /^https?:\/\//i,
+                            next ? "https://" : "http://",
+                          ),
+                      )
+                    }
+                  }}
                 />
               )}
             </form.Field>

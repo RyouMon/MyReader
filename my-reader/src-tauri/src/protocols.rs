@@ -9,7 +9,9 @@ use crate::commands::AppState;
 use crate::error::AppError;
 use crate::models::{AppConfig, DataSourceConfig, LibraryConfig};
 use crate::storage::from_data_source;
-use crate::utils::paths::{library_book_file_path, library_root_path, library_sidecar_path};
+use crate::utils::paths::{
+    library_book_file_path, library_catalog, library_root_path, library_sidecar_path,
+};
 
 fn build_response(status: u16, headers: Vec<(&str, &str)>, body: Vec<u8>) -> Response<Vec<u8>> {
     let mut builder = Response::builder().status(status);
@@ -29,6 +31,43 @@ fn not_found_cover() -> Response<Vec<u8>> {
 fn not_found_file() -> Response<Vec<u8>> {
     error!("Failed to serve book file. reason: not found");
     build_response(404, vec![("access-control-allow-origin", "*")], Vec::new())
+}
+
+fn respond_safely(responder: tauri::UriSchemeResponder, response: Response<Vec<u8>>) {
+    #[cfg(target_os = "macos")]
+    {
+        if let Err(exception) = objc2::exception::catch(std::panic::AssertUnwindSafe(|| {
+            responder.respond(response);
+        })) {
+            debug!(
+                "Ignore custom protocol response after WKURLSchemeTask cancellation: {exception:?}"
+            );
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        responder.respond(response);
+    }
+}
+
+fn respond_from_async_task<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    responder: tauri::UriSchemeResponder,
+    response: Response<Vec<u8>>,
+) {
+    #[cfg(target_os = "macos")]
+    {
+        if let Err(err) = app.run_on_main_thread(move || {
+            respond_safely(responder, response);
+        }) {
+            debug!("Skip custom protocol response after app shutdown: {err}");
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        respond_safely(responder, response);
+    }
 }
 
 /// Parse `bookcover://{lib_id}/{base64(book_path)}`.
@@ -101,7 +140,12 @@ async fn serve_remote_cover(
     }
 
     let op = from_data_source(&source).await?;
-    let data: Vec<u8> = match op.read(&remote_path).await {
+    let response = op.read(&remote_path).await;
+    // A cover request can outlive its library. Check before writing either cache.
+    let _operation = my_reader_core::api::library::LibraryService::operation(
+        &library_sidecar_path(lib, app_data_dir),
+    )?;
+    let data: Vec<u8> = match response {
         Ok(bytes) => bytes.to_vec(),
         Err(err) if err.kind() == opendal::ErrorKind::NotFound => {
             cache::write_missing_cover_marker(&missing_marker, &remote_path).await?;
@@ -180,12 +224,12 @@ pub fn bookcover_handler<R: tauri::Runtime>(
     let app = ctx.app_handle();
     let app_data_dir = match app.path().app_data_dir() {
         Ok(p) => p,
-        Err(_) => return responder.respond(not_found_cover()),
+        Err(_) => return respond_safely(responder, not_found_cover()),
     };
 
     let (lib_id, book_path) = match parse_cover_uri(request.uri()) {
         Some(v) => v,
-        None => return responder.respond(not_found_cover()),
+        None => return respond_safely(responder, not_found_cover()),
     };
 
     let config: AppConfig = {
@@ -195,12 +239,12 @@ pub fn bookcover_handler<R: tauri::Runtime>(
     };
 
     let Some(lib) = config.libraries.iter().find(|l| l.id == lib_id).cloned() else {
-        return responder.respond(not_found_cover());
+        return respond_safely(responder, not_found_cover());
     };
 
     if lib.is_remote() {
         let Some(data_source_id) = lib.data_source_id.clone() else {
-            return responder.respond(not_found_cover());
+            return respond_safely(responder, not_found_cover());
         };
         let Some(source) = config
             .data_sources
@@ -208,23 +252,25 @@ pub fn bookcover_handler<R: tauri::Runtime>(
             .find(|s| s.id == data_source_id)
             .cloned()
         else {
-            return responder.respond(not_found_cover());
+            return respond_safely(responder, not_found_cover());
         };
 
+        let main_app = app.clone();
         tauri::async_runtime::spawn(async move {
             let response = serve_remote_cover(&lib, &app_data_dir, source, &book_path)
                 .await
                 .unwrap_or_else(|_| not_found_cover());
-            responder.respond(response);
+            respond_from_async_task(&main_app, responder, response);
         });
         return;
     }
 
+    let main_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let response = serve_local_cover(&lib, &app_data_dir, &book_path)
             .await
             .unwrap_or_else(|_| not_found_cover());
-        responder.respond(response);
+        respond_from_async_task(&main_app, responder, response);
     });
 }
 
@@ -251,27 +297,19 @@ async fn serve_local_book_file(
     book_id: i64,
     format: &str,
 ) -> Result<Response<Vec<u8>>, AppError> {
-    let lib_path = library_root_path(lib, app_data_dir);
-    let lib_path = dunce::canonicalize(&lib_path)
+    let mut catalog = library_catalog(lib, app_data_dir);
+    catalog.content_root = dunce::canonicalize(&catalog.content_root)
         .map_err(|e| AppError::Config(format!("LIB_PATH_CANONICALIZE_FAILED: {e}")))?;
-    let lib_path_str = lib_path
-        .to_str()
-        .ok_or_else(|| AppError::Config("LIB_PATH_INVALID_UTF8".into()))?;
-    let sidecar_root = library_sidecar_path(lib, app_data_dir);
-    let book_format = my_reader_core::api::catalog::CatalogService::get_library_book_format(
-        lib.library_type.into(),
-        &sidecar_root,
-        Path::new(lib_path_str),
-        book_id,
-        format,
-    )
-    .await?
-    .ok_or_else(|| AppError::NotFound(format!("BOOK_FILE_NOT_FOUND: {book_id}")))?;
+    let lib_path = &catalog.content_root;
+    let book_format = catalog
+        .get_library_book_format(book_id, format)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("BOOK_FILE_NOT_FOUND: {book_id}")))?;
     let file_path = lib_path.join(book_format.relative_path);
 
     let file_path = dunce::canonicalize(&file_path)
         .map_err(|e| AppError::Config(format!("BOOK_FILE_CANONICALIZE_FAILED: {e}")))?;
-    if !file_path.starts_with(&lib_path) {
+    if !file_path.starts_with(lib_path) {
         return Err(AppError::Config("BOOK_FILE_PATH_TRAVERSAL_BLOCKED".into()));
     }
 
@@ -317,12 +355,12 @@ pub fn bookfile_handler<R: tauri::Runtime>(
     let app = ctx.app_handle();
     let app_data_dir = match app.path().app_data_dir() {
         Ok(p) => p,
-        Err(_) => return responder.respond(not_found_file()),
+        Err(_) => return respond_safely(responder, not_found_file()),
     };
 
     let (lib_id, book_id, format) = match parse_bookfile_uri(request.uri()) {
         Some(v) => v,
-        None => return responder.respond(not_found_file()),
+        None => return respond_safely(responder, not_found_file()),
     };
 
     let config: AppConfig = {
@@ -332,14 +370,15 @@ pub fn bookfile_handler<R: tauri::Runtime>(
     };
 
     let Some(lib) = config.libraries.iter().find(|l| l.id == lib_id).cloned() else {
-        return responder.respond(not_found_file());
+        return respond_safely(responder, not_found_file());
     };
 
+    let main_app = app.clone();
     tauri::async_runtime::spawn(async move {
         let response = serve_local_book_file(&lib, &app_data_dir, book_id, &format)
             .await
             .unwrap_or_else(|_| not_found_file());
-        responder.respond(response);
+        respond_from_async_task(&main_app, responder, response);
     });
 }
 
@@ -366,10 +405,30 @@ mod tests {
             id: id.to_string(),
             name: "Remote".to_string(),
             path: String::new(),
-            source_type: Some("webdav".to_string()),
+            source_type: Some("webdav".into()),
             data_source_id: Some("ds-local".to_string()),
             source_path: Some("Remote Library".to_string()),
         }
+    }
+
+    #[tokio::test]
+    async fn stale_remote_cover_request_should_not_recreate_a_removed_library() {
+        let app_data = tempfile::tempdir().unwrap();
+        let remote = tempfile::tempdir().unwrap();
+        let lib = remote_library("removed");
+        let container = crate::utils::paths::library_sidecar_path(&lib, app_data.path());
+        my_reader_core::api::close_library_database(&container.join(".myreader/myreader.db"))
+            .await
+            .unwrap()
+            .commit();
+
+        let result =
+            serve_remote_cover(&lib, app_data.path(), local_source(remote.path()), "Book").await;
+        assert!(result.is_err());
+        assert!(
+            !container.exists(),
+            "a missing-cover marker recreated the library"
+        );
     }
 
     #[tokio::test]

@@ -13,154 +13,20 @@ concurrency:
   group: release-${{ github.event.pull_request.number }}-${{ github.event.action == 'closed' && 'publish' || github.event.pull_request.head.sha }}
   cancel-in-progress: false
 
+# Gitea queues jobs with needs before evaluating their conditions. Gate each
+# graph before expansion so ordinary PRs never queue installer or publish jobs.
 jobs:
-  verify:
+  candidate:
     if: github.event.action != 'closed' && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - name: Check the branch version, applications and changelog
-        run: |
-          version="${GITHUB_HEAD_REF#release/}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$version" = "$(jq -er .version my-reader/src-tauri/tauri.conf.json)"
-          test "$version" = "$(jq -er .expo.version my-reader-mobile/app.json)"
-          for changelog in CHANGELOG.md CHANGELOG_EN.md; do
-            grep -Fq "## [$version] -" "$changelog"
-            awk -v v="$version" '
-              index($0, "## [" v "] -") == 1 { found = 1; next }
-              found && /^## \[/ { exit }
-              found && /[^[:space:]]/ { body = 1 }
-              END { exit(found && body ? 0 : 1) }
-            ' "$changelog"
-          done
+    uses: ./.gitea/workflows/release-candidate.yml
 
-  windows:
-    name: Windows
-    needs: verify
-    uses: ./.gitea/workflows/desktop-build.yml
-
-  desktop-e2e:
-    name: Windows E2E
-    needs: verify
-    uses: ./.gitea/workflows/desktop-e2e.yml
-    with:
-      platform: windows
-      advisory: true
-
-  macos-e2e:
-    name: macOS E2E
-    needs: verify
-    uses: ./.gitea/workflows/desktop-e2e.yml
-    with:
-      platform: macos
-      advisory: true
-
-  report:
-    needs: [verify, windows, desktop-e2e, macos-e2e]
-    if: always() && needs.verify.result == 'success'
-    runs-on: ubuntu-24.04
-    permissions:
-      pull-requests: write
-      issues: write
-    env:
-      GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
-      E2E: ${{ needs.desktop-e2e.outputs.result }}
-      MACOS_E2E: ${{ needs.macos-e2e.outputs.result }}
-      WINDOWS: ${{ needs.windows.result }}
-    steps:
-      - name: Report desktop results on the release PR
-        run: |
-          outcome() {
-            if [[ "$1" == success ]]; then printf 'passed'; else printf '⚠️ %s' "${1:-no result reported}"; fi
-          }
-          printf 'Windows installers: %s. Windows E2E: %s. macOS E2E: %s.\n\nCommit `%s` · [CI logs and reports](%s/%s/actions/runs/%s). E2E is advisory.\n' \
-            "$WINDOWS" "$(outcome "$E2E")" "$(outcome "$MACOS_E2E")" "$SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/report.md"
-          jq -n --rawfile body "$RUNNER_TEMP/report.md" '{body: $body}' |
-            curl -fsS -X POST -H "Authorization: token $GITEA_TOKEN" -H 'Content-Type: application/json' \
-              --data-binary @- "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/issues/$PR/comments" > /dev/null
-
-  stage:
-    name: Verify merged candidate and stage public installers
+  promote:
     if: github.event.action == 'closed' && github.event.pull_request.merged && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
     permissions:
       contents: write
-      actions: read
+      actions: write
+      issues: write
       pull-requests: read
-    env:
-      GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-    outputs:
-      tag: ${{ steps.verify.outputs.tag }}
-      candidate: ${{ steps.verify.outputs.candidate }}
-      ipa: ${{ steps.verify.outputs.ipa }}
-      public_assets: ${{ steps.verify.outputs.public_assets }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-      - name: Bind PR, merged tree, required checks and verified bytes
-        id: verify
-        run: node scripts/release/finalize-candidate.mjs
-
-  submit-ios:
-    name: Submit the verified IPA to TestFlight
-    needs: stage
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      CANDIDATE: ${{ needs.stage.outputs.candidate }}
-      EXPECTED: ${{ needs.stage.outputs.ipa }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-      - name: Check for a previous submission of the same IPA
-        id: prior
-        run: node scripts/release/publish.mjs prepare
-      - uses: pnpm/action-setup@v4
-        if: steps.prior.outputs.submitted != 'true'
-      - uses: actions/setup-node@v6
-        if: steps.prior.outputs.submitted != 'true'
-        with:
-          node-version: '22.22.2'
-          cache: pnpm
-      - if: steps.prior.outputs.submitted != 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
-      - name: Submit the same binary and record Apple's accepted submission
-        if: steps.prior.outputs.submitted != 'true'
-        working-directory: my-reader-mobile
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_INTERNAL_GROUP || 'Team (Expo)' }}
-        run: |
-          npx --yes eas-cli@27.11.0 submit --platform ios --profile production --path "$RUNNER_TEMP/MyReader.ipa" --groups "$TESTFLIGHT_GROUP" --non-interactive --wait
-          node ../scripts/release/publish.mjs submitted
-
-  publish:
-    name: Publish at the merge commit
-    needs: [stage, submit-ios]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-      EXPECTED: ${{ needs.stage.outputs.public_assets }}
-      TAG: ${{ needs.stage.outputs.tag }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      CANDIDATE: ${{ needs.stage.outputs.candidate }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-      - name: Check staged bytes and publish the final tag
-        run: node scripts/release/publish.mjs publish
+    uses: ./.gitea/workflows/release-promote.yml
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

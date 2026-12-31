@@ -17,49 +17,78 @@ const release = workflow("release")
 test("only release PRs into main can build or promote; no tag or manual entry point", () => {
   assert.deepEqual(Object.keys(release.on), ["pull_request"])
   assert.deepEqual(release.on.pull_request.branches, ["main"])
-  for (const name of ["verify", "stage"]) {
-    assert.match(
-      release.jobs[name].if,
-      /startsWith\(github.head_ref, 'release\/'\)/,
-    )
-    assert.match(
-      release.jobs[name].if,
-      /head.repo.full_name == github.repository/,
-    )
+  // In Gitea, jobs with needs are queued before their if is evaluated.
+  // Non-release PRs must be able to skip the entire graph at creation.
+  assert.deepEqual(Object.keys(release.jobs).sort(), ["candidate", "promote"])
+  for (const [name, job] of Object.entries(release.jobs)) {
+    assert.equal(job.needs, undefined)
+    assert.equal(job.uses, `./.gitea/workflows/release-${name}.yml`)
+    assert.deepEqual(Object.keys(workflow(`release-${name}`).on), [
+      "workflow_call",
+    ])
+    assert.match(job.if, /startsWith\(github.head_ref, 'release\/'\)/)
+    assert.match(job.if, /head.repo.full_name == github.repository/)
   }
+  assert.match(release.jobs.candidate.if, /github.event.action != 'closed'/)
   assert.match(
-    release.jobs.stage.if,
+    release.jobs.promote.if,
     /github.event.action == 'closed' && github.event.pull_request.merged/,
   )
-  assert.equal(release.jobs["submit-ios"].needs, "stage")
-  assert.deepEqual(release.jobs.publish.needs, ["stage", "submit-ios"])
+  const candidate = workflow("release-candidate").jobs
+  const promote = workflow("release-promote").jobs
+  assert.equal(candidate.windows.needs, "verify")
+  assert.equal(candidate.windows.uses, "./.gitea/workflows/desktop-build.yml")
+  assert.equal(promote["submit-ios"].needs, "stage")
+  assert.deepEqual(promote.publish.needs, ["stage", "submit-ios"])
   assert.ok(
-    !Object.values(release.jobs).some((j) => j.uses?.includes("mobile-build")),
+    !Object.values({ ...candidate, ...promote }).some((j) =>
+      j.uses?.includes("mobile-build"),
+    ),
   )
-  assert.equal(
-    workflow("desktop-build").jobs.windows["runs-on"],
-    "windows-latest",
+  assert.equal(workflow("desktop-build").jobs.windows["runs-on"], "windows-11")
+  const steps = promote.publish.steps
+  const publish = steps.findIndex((step) =>
+    step.run?.includes("publish.mjs publish"),
   )
-  assert.equal(release.jobs["desktop-e2e"].with.platform, "windows")
-  assert.equal(release.jobs["macos-e2e"].with.platform, "macos")
-  for (const job of ["desktop-e2e", "macos-e2e"]) {
-    assert.ok(release.jobs[job].with.advisory)
-    assert.ok(release.jobs.report.needs.includes(job))
+  const schedule = steps.findIndex((step) =>
+    step.run?.includes("post-release.mjs dispatch"),
+  )
+  assert.ok(publish >= 0 && schedule > publish)
+  assert.equal(steps[schedule]["continue-on-error"], true)
+  for (const name of [
+    "quality",
+    "release",
+    "release-candidate",
+    "release-promote",
+    "mobile-build",
+    "desktop-build",
+  ]) {
+    assert.doesNotMatch(
+      JSON.stringify(workflow(name).jobs),
+      /test:e2e|advisory\.sh|simulator\.tar|build:e2e|workflow.*-e2e\.yml/,
+    )
   }
-  assert.match(release.jobs.report.if, /always\(\)/)
-  const verifyRun = release.jobs.verify.steps.find((s) =>
+  const verifyRun = candidate.verify.steps.find((s) =>
     s.run?.includes("CHANGELOG.md"),
   )?.run
   assert.match(verifyRun, /CHANGELOG\.md/)
   assert.match(verifyRun, /CHANGELOG_EN\.md/)
 })
 test("automated desktop tests keep native windows off development machines", () => {
-  const desktop = workflow("desktop-e2e").jobs.desktop
-  assert.equal(desktop["runs-on"], "${{ matrix.host }}")
-  const runners = desktop.strategy.matrix.host
-  assert.match(runners, /"macmini"/)
-  assert.match(runners, /"windows-e2e"/)
-  assert.doesNotMatch(runners, /macos-latest|windows-latest/)
+  const post = workflow("post-release")
+  assert.deepEqual(Object.keys(post.on), ["workflow_dispatch"])
+  const desktop = post.jobs.suites
+  assert.match(desktop.if, /refs\/tags\/v/)
+  assert.match(desktop["runs-on"], /'macmini' .*'windows-11'/)
+  assert.doesNotMatch(desktop["runs-on"], /latest|mbpm5m/)
+  assert.match(desktop.steps[0].run, /wen-work-pc-windows/)
+  assert.ok(
+    desktop.steps.some((s) => s.run?.includes("post-release.mjs verify")),
+  )
+  assert.equal(post.jobs.warn.needs, "suites")
+  assert.match(post.jobs.warn.if, /needs.suites.result == 'failure'/)
+  assert.equal(post.jobs.watch.needs, undefined)
+  assert.equal(post.jobs.watch["runs-on"], "mbpm5m")
   const pkg = JSON.parse(
     readFileSync(
       new URL("../../my-reader/package.json", import.meta.url),
@@ -81,19 +110,20 @@ test("native image tests need a dedicated desktop and explicit Cargo opt-in", ()
     .split("[[test]]")
     .find((target) => target.includes('name = "reader_images_native"'))
   assert.match(imageTest, /required-features\s*=\s*\["e2e"\]/)
-  const coverage = workflow("quality").jobs["rust-desktop-coverage"]
-  assert.match(coverage["runs-on"], /'macos-latest' && 'macmini'/)
-  const windows = workflow("desktop-e2e").jobs.desktop.steps.find((step) =>
+  assert.doesNotMatch(
+    JSON.stringify(workflow("quality").jobs),
+    /MYREADER_NATIVE_DESKTOP/,
+  )
+  const images = workflow("post-release").jobs.suites.steps.find((step) =>
     step.run?.includes("--test reader_images_native"),
   )
-  assert.match(windows.if, /matrix.host == 'windows-e2e'/)
-  assert.equal(windows.env.MYREADER_NATIVE_DESKTOP, "1")
+  assert.equal(images.env.MYREADER_NATIVE_DESKTOP, "1")
 })
 
 test("persistent runners keep their Cargo binaries and default toolchain", () => {
   for (const name of [
     "desktop-build",
-    "desktop-e2e",
+    "post-release",
     "mobile-build",
     "quality",
   ]) {

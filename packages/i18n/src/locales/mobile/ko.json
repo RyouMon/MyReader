@@ -12,44 +12,6 @@
     "library": "서재",
     "settings": "설정"
   },
-  "home": {
-    "title": "홈",
-    "continueReading": "계속 읽기",
-    "noCover": "커버 없음",
-    "currentLibrary": "서재: {{name}} · {{count}}권",
-    "viewBooks": "도서 보기",
-    "reading": "읽기",
-    "recentReading": "최근 독서",
-    "recentAdded": "최근 추가한 책",
-    "bookCount": "{{count}}권",
-    "readingStats": {
-      "title": "독서 통계",
-      "streak": "연속 독서 일수",
-      "totalDuration": "총 시간",
-      "completed": "완독",
-      "dayUnit": "디",
-      "hourUnit": "h",
-      "bookUnit": "권",
-      "year": "{{year}}",
-      "previousYear": "전년도",
-      "nextYear": "내년",
-      "noRecord": "기록 없음",
-      "readingMinutes": "{{count}}분 읽기",
-      "weekdays": {
-        "mon": "월",
-        "wed": "수요일",
-        "fri": "금요일"
-      },
-      "bookUnit_other": "권"
-    },
-    "noReadingHistory": {
-      "title": "아직 읽은 기록이 없습니다.",
-      "detail": "읽기를 시작하려면 서재에서 책을 선택하세요.",
-      "action": "서재 열기"
-    },
-    "currentLibrary_other": "서재: {{name}} · {{count}}권",
-    "bookCount_other": "{{count}}권"
-  },
   "library": {
     "allLibraries": "모든 서재",
     "importingBook": "가져오는 중…",
@@ -367,7 +329,7 @@
       "notePlaceholder": "생각 쓰기(선택 사항)",
       "editNoteHint": "메모를 편집하려면 누르세요.",
       "deleteTitle": "하이라이트를 삭제하시겠습니까?",
-      "deleteMessage": "강조표시와 해당 메모가 이 장치에서 제거됩니다.",
+      "deleteMessage": "이 하이라이트와 메모가 삭제되며, 동기화 후 연결된 기기에서도 제거됩니다.",
       "colors": {
         "yellow": "호박색",
         "orange": "테라코타",
@@ -440,12 +402,12 @@
     "themeSepia": "세피아",
     "themeGreen": "녹색",
     "themeOcean": "바다",
-    "themeContrast1": "HC1",
+    "themeContrast1": "고대비 1",
     "themeNight": "밤",
-    "themeContrast2": "HC2",
+    "themeContrast2": "고대비 2",
     "themes": {
-      "contrast1": "HC1",
-      "contrast2": "HC2"
+      "contrast1": "고대비 1",
+      "contrast2": "고대비 2"
     },
     "layoutScroll": "스크롤",
     "layoutPaginate": "페이지 매기기",
@@ -461,13 +423,11 @@
       "lxgwWenkai": "LXGW WenKai",
       "oldStyle": "이전 스타일",
       "modern": "모던 세리프체",
-      "humanist": "인본주의자 산스",
-      "openDyslexic": "OpenDyslexic",
-      "accessibleDfa": "AccessibleDfA",
-      "iaWriterDuospace": "IA 작가"
+      "humanist": "인본주의자 산스"
     },
     "moreActions": "추가 작업",
-    "closeReader": "리더 닫기"
+    "closeReader": "리더 닫기",
+    "column2": "항상 2단"
   },
   "bookDetail": {
     "title": "도서 세부정보",
@@ -483,7 +443,6 @@
     "bookTitle": "제목",
     "titleSort": "제목 정렬",
     "authors": "작성자",
-    "authorSort": "작성자 정렬",
     "pubDate": "출판 날짜",
     "language": "언어",
     "publisher": "출판사",
@@ -787,7 +746,7 @@
     "defaultFormat": "기본 판독 형식: {{format}}",
     "deleteDownload": "다운로드한 파일 삭제",
     "share": "공유",
-    "editMetadata": "제목 및 저자 편집",
+    "editMetadata": "도서 정보 편집",
     "deleteBook": "도서 삭제",
     "deleteConfirmTitle": "도서 삭제",
     "deleteConfirmDetail": "이 서재에서 \"{{title}}\" 및 해당 책 파일을 삭제하시겠습니까?",
@@ -982,12 +941,12 @@
       "addFailed": "추가 실패",
       "updateFailed": "저장 실패",
       "connectionFailed": "연결 테스트 실패",
-      "clientIdLabel": "Google OAuth Client ID",
-      "clientIdPlaceholder": "Use the client ID registered for this app",
-      "appKeyLabel": "Dropbox App Key",
-      "appKeyPlaceholder": "Paste the Dropbox App Key",
-      "appKeyRequired": "Enter the Dropbox App Key.",
-      "openDropboxConsole": "Dropbox App Console",
+      "clientIdLabel": "Google OAuth 클라이언트 ID",
+      "clientIdPlaceholder": "이 앱에 등록된 클라이언트 ID 사용",
+      "appKeyLabel": "Dropbox 앱 키",
+      "appKeyPlaceholder": "Dropbox 앱 키 붙여넣기",
+      "appKeyRequired": "Dropbox 앱 키를 입력하세요.",
+      "openDropboxConsole": "Dropbox 앱 콘솔",
       "rootPathLabel": "루트 경로 (선택)",
       "nameLabel": "이름",
       "endpointLabel": "엔드포인트",
@@ -1002,7 +961,7 @@
       "regionRequired": "S3 리전을 입력하세요.",
       "accessKeyRequired": "액세스 키 ID를 입력하세요.",
       "secretKeyRequired": "보안 액세스 키를 입력하세요.",
-      "appKeyHint": "Create a Dropbox app and paste its App Key here. The redirect URI is configured by the app."
+      "appKeyHint": "Dropbox 앱을 만들고 여기에 앱 키를 붙여넣으세요. 리디렉션 URI는 앱에서 설정됩니다."
     },
     "browser": {
       "title": "{{provider}} 서재 선택",

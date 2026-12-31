@@ -1,7 +1,5 @@
 import {
   type SchedulerTransition as CoreSchedulerTransition,
-  type LibraryStorageConfig as CoreLibraryStorageConfig,
-  type RemoteCredential,
   type LibrarySyncReport as CoreLibrarySyncReport,
   type LibrarySyncScope,
   type RetrySchedule,
@@ -11,26 +9,26 @@ import {
   type SyncExecution,
   type SyncFailureKind,
   type SyncTaskProgress,
-  type SyncTiming,
-  syncBegin,
   syncCancelTask,
-  syncComplete,
   syncCreateCoordinator,
   syncDisposeCoordinator,
-  syncEffectiveExecution,
-  syncFail,
-  syncFlush,
   syncReadTaskProgress,
   syncReadTaskSidecarReport,
-  syncRecover,
   syncReleaseTask,
-  syncResolveLibraryStorage,
-  syncRequest,
-  syncRequestContextualPull,
-  syncRunLibrary,
   syncSafetySweepDelayMs,
-  syncSetLibraryOnline,
 } from "my-reader-core"
+import {
+  syncRequest,
+  syncFlush,
+  syncRecover,
+  syncRequestContextualPull,
+  syncBegin,
+  syncEffectiveExecution,
+  syncComplete,
+  syncFail,
+  syncSetLibraryOnline,
+  syncRunLibrary,
+} from "my-reader-core/src/generated/named"
 import type { Library } from "@my-reader/tools/types/library"
 import { coreSyncError } from "./sync-error"
 
@@ -43,7 +41,6 @@ export type {
   SyncExecution,
   SyncFailureKind,
   SyncTaskProgress,
-  SyncTiming,
 }
 
 export type LibrarySyncReport = Omit<CoreLibrarySyncReport, "calibre"> & {
@@ -59,43 +56,6 @@ export type SchedulerTransition = Omit<
   execution: SyncExecution | null
   retry: RetrySchedule | null
 }
-
-export type LibraryStorageConfig =
-  | { kind: "local-direct"; root: string }
-  | {
-      kind: "webdav"
-      endpoint: string
-      username: string
-      password: string
-      root: string | null
-    }
-  | {
-      kind: "onedrive"
-      accessToken: string
-      root: string | null
-    }
-  | {
-      kind: "gdrive"
-      accessToken: string
-      root: string | null
-      rootFolderId: string | null
-    }
-  | {
-      kind: "dropbox"
-      accessToken: string
-      root: string | null
-    }
-  | {
-      kind: "s3"
-      endpoint: string
-      bucket: string
-      region: string
-      root: string | null
-      virtualHostStyle: boolean
-      accessKeyId: string
-      secretAccessKey: string
-      sessionToken?: string
-    }
 
 function transitionFromCore(
   transition: CoreSchedulerTransition,
@@ -123,276 +83,42 @@ function syncReportFromCore(report: CoreLibrarySyncReport): LibrarySyncReport {
   }
 }
 
-export function toCoreLibraryStorage(
-  storage: LibraryStorageConfig,
-): CoreLibraryStorageConfig {
-  switch (storage.kind) {
-    case "local-direct":
-      return { kind: storage.kind, root: storage.root }
-    case "webdav":
-      return {
-        kind: storage.kind,
-        endpoint: storage.endpoint,
-        username: storage.username,
-        password: storage.password,
-        root: storage.root ?? undefined,
-      }
-    case "onedrive":
-      return {
-        kind: storage.kind,
-        accessToken: storage.accessToken,
-        root: storage.root ?? undefined,
-      }
-    case "gdrive":
-      return {
-        kind: storage.kind,
-        accessToken: storage.accessToken,
-        root: storage.root ?? undefined,
-        rootFolderId: storage.rootFolderId ?? undefined,
-      }
-    case "dropbox":
-      return {
-        kind: storage.kind,
-        accessToken: storage.accessToken,
-        root: storage.root ?? undefined,
-      }
-    case "s3":
-      return {
-        kind: storage.kind,
-        endpoint: storage.endpoint,
-        bucket: storage.bucket,
-        region: storage.region,
-        root: storage.root ?? undefined,
-        virtualHostStyle: storage.virtualHostStyle,
-        accessKeyId: storage.accessKeyId,
-        secretAccessKey: storage.secretAccessKey,
-        sessionToken: storage.sessionToken,
-      }
-  }
+export {
+  syncCreateCoordinator as createSyncCoordinator,
+  syncSafetySweepDelayMs as safetySweepDelayMs,
+  syncCancelTask as cancelSyncTask,
+  syncReleaseTask as releaseSyncTask,
 }
 
-function storageFromCore(
-  storage: CoreLibraryStorageConfig,
-): LibraryStorageConfig {
-  const root = storage.root ?? null
-  switch (storage.kind) {
-    case "local-direct":
-      if (!root) throw new Error("LIBRARY_ROOT_PATH_REQUIRED")
-      return { kind: storage.kind, root }
-    case "webdav":
-      if (!storage.endpoint || !storage.username || !storage.password) {
-        throw new Error("WEBDAV_STORAGE_CONFIG_INVALID")
-      }
-      return {
-        kind: storage.kind,
-        endpoint: storage.endpoint,
-        username: storage.username,
-        password: storage.password,
-        root,
-      }
-    case "onedrive":
-    case "dropbox":
-      if (!storage.accessToken) throw new Error("OAUTH_ACCESS_TOKEN_REQUIRED")
-      return { kind: storage.kind, accessToken: storage.accessToken, root }
-    case "gdrive":
-      if (!storage.accessToken) throw new Error("OAUTH_ACCESS_TOKEN_REQUIRED")
-      return {
-        kind: storage.kind,
-        accessToken: storage.accessToken,
-        root,
-        rootFolderId: storage.rootFolderId ?? null,
-      }
-    case "s3":
-      if (
-        !storage.endpoint ||
-        !storage.bucket ||
-        !storage.region ||
-        !storage.accessKeyId ||
-        !storage.secretAccessKey
-      ) {
-        throw new Error("S3_STORAGE_CONFIG_INVALID")
-      }
-      return {
-        kind: storage.kind,
-        endpoint: storage.endpoint,
-        bucket: storage.bucket,
-        region: storage.region,
-        root,
-        virtualHostStyle: storage.virtualHostStyle ?? false,
-        accessKeyId: storage.accessKeyId,
-        secretAccessKey: storage.secretAccessKey,
-        sessionToken: storage.sessionToken,
-      }
-    default:
-      throw new Error(`Unsupported sidecar storage type: ${storage.kind}`)
-  }
+function project<Input, Raw, Output>(
+  call: (input: Input) => Raw,
+  convert: (value: Raw) => Output,
+) {
+  return (input: Input) => convert(call(input))
 }
 
-export function resolveLibraryStorage(input: {
-  configPath: string
-  libraryId: string
-  localRootPath: string
-  credential?: RemoteCredential
-}): LibraryStorageConfig {
-  return storageFromCore(
-    syncResolveLibraryStorage(
-      input.configPath,
-      input.libraryId,
-      input.localRootPath,
-      input.credential,
-    ),
-  )
+async function pendingTransition(value: Promise<CoreSchedulerTransition>) {
+  return transitionFromCore(await value)
 }
 
-export function createSyncCoordinator(coordinatorId: string): boolean {
-  return syncCreateCoordinator(coordinatorId)
-}
-
-export function requestCoordinatedSync(input: {
-  coordinatorId: string
-  libraryId: string
-  mode: SidecarSyncMode
-  reason: string
-  timing: SyncTiming
-  nowMs: number
-}): SchedulerTransition {
-  return transitionFromCore(
-    syncRequest(
-      input.coordinatorId,
-      input.libraryId,
-      input.mode,
-      input.reason,
-      input.timing,
-      input.nowMs,
-    ),
-  )
-}
-
-export function flushCoordinatedSync(input: {
-  coordinatorId: string
-  libraryId: string
-  reason: string
-  nowMs: number
-}): SchedulerTransition {
-  return transitionFromCore(
-    syncFlush(input.coordinatorId, input.libraryId, input.reason, input.nowMs),
-  )
-}
-
-export async function recoverCoordinatedSync(input: {
-  coordinatorId: string
-  sidecarRootPath: string
-  libraryId: string
-  nowMs: number
-}): Promise<SchedulerTransition> {
-  return transitionFromCore(
-    await syncRecover(
-      input.coordinatorId,
-      input.sidecarRootPath,
-      input.libraryId,
-      input.nowMs,
-    ),
-  )
-}
-
-export async function requestCoordinatedPull(input: {
-  coordinatorId: string
-  sidecarRootPath: string
-  libraryId: string
-  reason: string
-  nowMs: number
-}): Promise<SchedulerTransition> {
-  return transitionFromCore(
-    await syncRequestContextualPull(
-      input.coordinatorId,
-      input.sidecarRootPath,
-      input.libraryId,
-      input.reason,
-      input.nowMs,
-    ),
-  )
-}
-
-export function beginCoordinatedSync(input: {
-  coordinatorId: string
-  libraryId: string
-  generation: number
-}): SchedulerTransition {
-  return transitionFromCore(
-    syncBegin(input.coordinatorId, input.libraryId, input.generation),
-  )
-}
-
-export async function effectiveCoordinatedSyncExecution(input: {
-  coordinatorId: string
-  sidecarRootPath: string
-  execution: SyncExecution
-  nowMs: number
-}): Promise<SyncExecution | null> {
-  return (
-    (await syncEffectiveExecution(
-      input.coordinatorId,
-      input.sidecarRootPath,
-      input.execution,
-      input.nowMs,
-    )) ?? null
-  )
-}
-
-export function safetySweepDelayMs(
-  coordinatorId: string,
-  randomFraction: number,
-): number {
-  return syncSafetySweepDelayMs(coordinatorId, randomFraction)
-}
-
-export function completeCoordinatedSync(input: {
-  coordinatorId: string
-  libraryId: string
-  nowMs: number
-}): SchedulerTransition {
-  return transitionFromCore(
-    syncComplete(input.coordinatorId, input.libraryId, input.nowMs),
-  )
-}
-
-export async function failCoordinatedSync(input: {
-  coordinatorId: string
-  sidecarRootPath: string
-  execution: SyncExecution
-  failureKind: SyncFailureKind
-  reason: string
-  nowMs: number
-  randomFraction: number
-}): Promise<SchedulerTransition> {
-  return transitionFromCore(
-    await syncFail(
-      input.coordinatorId,
-      input.sidecarRootPath,
-      input.execution,
-      input.failureKind,
-      input.reason,
-      input.nowMs,
-      input.randomFraction,
-    ),
-  )
-}
-
-export function setCoordinatedSyncLibraryOnline(input: {
-  coordinatorId: string
-  libraryId: string
-  online: boolean
-  nowMs: number
-}): SchedulerTransition {
-  return transitionFromCore(
-    syncSetLibraryOnline(
-      input.coordinatorId,
-      input.libraryId,
-      input.online,
-      input.nowMs,
-    ),
-  )
-}
+export const requestCoordinatedSync = project(syncRequest, transitionFromCore)
+export const flushCoordinatedSync = project(syncFlush, transitionFromCore)
+export const recoverCoordinatedSync = project(syncRecover, pendingTransition)
+export const requestCoordinatedPull = project(
+  syncRequestContextualPull,
+  pendingTransition,
+)
+export const beginCoordinatedSync = project(syncBegin, transitionFromCore)
+export const effectiveCoordinatedSyncExecution = project(
+  syncEffectiveExecution,
+  async (value) => (await value) ?? null,
+)
+export const completeCoordinatedSync = project(syncComplete, transitionFromCore)
+export const failCoordinatedSync = project(syncFail, pendingTransition)
+export const setCoordinatedSyncLibraryOnline = project(
+  syncSetLibraryOnline,
+  transitionFromCore,
+)
 
 export function disposeSyncCoordinator(
   coordinatorId: string,
@@ -410,41 +136,13 @@ export function readSyncTaskSidecarReport(
   return syncReadTaskSidecarReport(taskId) ?? null
 }
 
-export function cancelSyncTask(taskId: string): boolean {
-  return syncCancelTask(taskId)
-}
+const runLibrary = project(syncRunLibrary, async (value) =>
+  syncReportFromCore(await value),
+)
 
-export function releaseSyncTask(taskId: string): boolean {
-  return syncReleaseTask(taskId)
-}
-
-export async function syncLibraryData(input: {
-  taskId: string
-  configPath: string
-  sidecarRootPath: string
-  libraryRootPath: string
-  libraryId: string
-  nowMs: number
-  scope: LibrarySyncScope
-  forceCalibre: boolean
-  mode: SidecarSyncMode
-  storage: LibraryStorageConfig
-}): Promise<LibrarySyncReport> {
+export async function syncLibraryData(input: Parameters<typeof runLibrary>[0]) {
   try {
-    return syncReportFromCore(
-      await syncRunLibrary(
-        input.taskId,
-        input.configPath,
-        input.sidecarRootPath,
-        input.libraryRootPath,
-        input.libraryId,
-        input.nowMs,
-        input.scope,
-        input.forceCalibre,
-        input.mode,
-        toCoreLibraryStorage(input.storage),
-      ),
-    )
+    return await runLibrary(input)
   } catch (error) {
     throw coreSyncError(error)
   }

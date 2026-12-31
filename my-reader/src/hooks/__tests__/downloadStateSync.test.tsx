@@ -16,6 +16,10 @@ import {
   downloadProgressKeys,
   useDownloadProgressEvents,
 } from "@/hooks/useDownloadProgress"
+import type {
+  BookUploadProgressPayload_Deserialize,
+  DownloadProgressPayload_Deserialize,
+} from "@/lib/tauri-specta"
 
 const tauriEventMock = vi.hoisted(() => {
   const listeners = new Map<string, (event: { payload: unknown }) => void>()
@@ -108,13 +112,27 @@ function DownloadStatus({
   return <span data-testid={testId}>{state?.status ?? "none"}</span>
 }
 
-async function emitGlobalProgress(payload: DownloadProgressEvent) {
+async function emitGlobalProgress(event: DownloadProgressPayload_Deserialize) {
+  const payload: DownloadProgressEvent = {
+    totalBytes: null,
+    error: null,
+    failure: null,
+    ...event,
+  }
   await act(async () => {
     tauriEventMock.listeners.get("download_progress")?.({ payload })
   })
 }
 
-async function emitUploadProgress(payload: BookUploadProgressEvent) {
+async function emitUploadProgress(
+  event: BookUploadProgressPayload_Deserialize,
+) {
+  const payload: BookUploadProgressEvent = {
+    bookUuid: null,
+    error: null,
+    failure: null,
+    ...event,
+  }
   await act(async () => {
     tauriEventMock.listeners.get("book_upload_progress")?.({ payload })
   })

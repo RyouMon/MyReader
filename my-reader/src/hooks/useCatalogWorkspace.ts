@@ -33,7 +33,7 @@ export function useCatalogWorkspace(libraryId: string | null) {
   function update(patch: CatalogLocation) {
     void navigate({
       to: "/",
-      replace: true,
+      replace: Boolean(catalog),
       search: {
         catalog: {
           collection: collectionId,
@@ -77,7 +77,7 @@ export function useCatalogWorkspace(libraryId: string | null) {
     setSortBy,
     browseFacet,
     back,
-    onBack: catalog ? back : undefined,
+    onBack: catalog && !directory ? back : undefined,
     setTokens: (next: CatalogToken[], query = searchQuery) =>
       update({ tokens: next, query, directory: undefined }),
     emptySearch: searchQuery || (tokens.length ? " " : ""),

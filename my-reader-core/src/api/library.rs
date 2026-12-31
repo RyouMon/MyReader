@@ -1,1 +1,1 @@
-pub use crate::services::library::LibraryService;
+pub use crate::{database::LibraryOperation, services::library::LibraryService};

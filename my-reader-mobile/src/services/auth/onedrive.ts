@@ -7,7 +7,9 @@ import {
   ONEDRIVE_REDIRECT_URL,
   ONEDRIVE_SCOPES,
 } from "../../constants/onedrive"
+import { invalidateCachedAuth, setCachedAuth } from "../remote/auth-cache"
 import {
+  deleteSecrets,
   readOneDriveAccessToken,
   readOneDriveRefreshToken,
   writeOneDriveAccessToken,
@@ -39,9 +41,25 @@ type AccessTokenState = {
 }
 
 const EXPIRY_SKEW_MS = 5 * 60 * 1000
-const accessTokens = new Map<string, AccessTokenState>()
-const refreshes = new Map<string, Promise<AccessTokenState>>()
-const rejectedAccessTokens = new Set<string>()
+type OneDriveSession = {
+  token?: AccessTokenState
+  rejected?: boolean
+  removed?: boolean
+  refresh?: Promise<AccessTokenState>
+  writing?: Promise<void>
+}
+
+const sessions = new Map<string, OneDriveSession>()
+
+function sessionFor(id: string): OneDriveSession {
+  const session = sessions.get(id) ?? {}
+  sessions.set(id, session)
+  return session
+}
+
+function requireActive(session: OneDriveSession) {
+  if (session.removed) throw new CredentialError("OneDrive source removed")
+}
 
 function accessTokenExpiresAt(accessToken: string): number | null {
   try {
@@ -79,8 +97,23 @@ function isFresh(
 }
 
 export function invalidateOneDriveAccessToken(dataSourceId: string): void {
-  accessTokens.delete(dataSourceId)
-  rejectedAccessTokens.add(dataSourceId)
+  const session = sessionFor(dataSourceId)
+  session.token = undefined
+  session.rejected = true
+  invalidateCachedAuth(dataSourceId)
+}
+
+export async function deleteOneDriveAuthorization(id: string): Promise<void> {
+  const session = sessionFor(id)
+  if (session.removed) return
+  session.removed = true
+  session.token = undefined
+  invalidateCachedAuth(id)
+  // A native write already in progress must settle before deletion. Slow
+  // reads and OAuth requests will see the retired session when they resume.
+  await session.writing?.catch(() => undefined)
+  await deleteSecrets(id, "onedrive")
+  sessions.delete(id)
 }
 
 export function isUserCancelled(error: unknown): boolean {
@@ -138,63 +171,69 @@ export async function signIn(): Promise<{
 export async function refreshAccessToken(
   dataSourceId: string,
 ): Promise<{ accessToken: string; expiresAt: number }> {
-  const cached = accessTokens.get(dataSourceId)
-  if (isFresh(cached)) return cached
+  const session = sessionFor(dataSourceId)
+  requireActive(session)
+  if (isFresh(session.token)) return session.token
+  if (session.refresh) return session.refresh
 
-  const existingRefresh = refreshes.get(dataSourceId)
-  if (existingRefresh) return existingRefresh
-
-  const pendingRefresh = (async () => {
-    const storedAccessToken = await readOneDriveAccessToken(dataSourceId)
-    const storedExpiresAt = storedAccessToken
-      ? accessTokenExpiresAt(storedAccessToken)
-      : null
-    if (
-      !rejectedAccessTokens.has(dataSourceId) &&
-      storedAccessToken &&
-      storedExpiresAt !== null &&
-      Date.now() < storedExpiresAt
-    ) {
-      const stored = {
-        accessToken: storedAccessToken,
-        expiresAt: storedExpiresAt,
-      }
-      accessTokens.set(dataSourceId, stored)
-      return stored
-    }
-
-    const refreshToken = await readOneDriveRefreshToken(dataSourceId)
-    if (!refreshToken) {
-      throw new CredentialError("No refresh token available")
-    }
-
-    const result = await refresh(authConfig, { refreshToken }).catch(
-      (error: unknown) => {
-        throw normalizeAuthError(error)
-      },
+  session.refresh = readOrRefresh(dataSourceId, session).then((token) => {
+    requireActive(session)
+    session.rejected = false
+    session.token = token
+    setCachedAuth(
+      dataSourceId,
+      { Authorization: `Bearer ${token.accessToken}` },
+      token.expiresAt,
     )
-    const next = {
-      accessToken: result.accessToken,
-      expiresAt: resultExpiresAt(
-        result.accessToken,
-        result.accessTokenExpirationDate,
-      ),
-    }
-    await writeOneDriveAccessToken(dataSourceId, result.accessToken)
-    if (result.refreshToken) {
-      await writeOneDriveRefreshToken(dataSourceId, result.refreshToken)
-    }
-    rejectedAccessTokens.delete(dataSourceId)
-    accessTokens.set(dataSourceId, next)
-    return next
-  })()
-  refreshes.set(dataSourceId, pendingRefresh)
+    return token
+  })
   try {
-    return await pendingRefresh
+    return await session.refresh
   } finally {
-    if (refreshes.get(dataSourceId) === pendingRefresh) {
-      refreshes.delete(dataSourceId)
-    }
+    session.refresh = undefined
+    session.writing = undefined
+  }
+}
+
+async function readOrRefresh(
+  id: string,
+  session: OneDriveSession,
+): Promise<AccessTokenState> {
+  const stored = await readOneDriveAccessToken(id)
+  requireActive(session)
+  const expiresAt = stored ? accessTokenExpiresAt(stored) : null
+  if (
+    !session.rejected &&
+    stored &&
+    expiresAt !== null &&
+    Date.now() < expiresAt
+  ) {
+    return { accessToken: stored, expiresAt }
+  }
+
+  const refreshToken = await readOneDriveRefreshToken(id)
+  requireActive(session)
+  if (!refreshToken) throw new CredentialError("No refresh token available")
+
+  const result = await refresh(authConfig, { refreshToken }).catch(
+    (error: unknown) => {
+      throw normalizeAuthError(error)
+    },
+  )
+  requireActive(session)
+  session.writing = writeOneDriveAccessToken(id, result.accessToken)
+  await session.writing
+  if (result.refreshToken) {
+    requireActive(session)
+    session.writing = writeOneDriveRefreshToken(id, result.refreshToken)
+    await session.writing
+  }
+  return {
+    accessToken: result.accessToken,
+    expiresAt: resultExpiresAt(
+      result.accessToken,
+      result.accessTokenExpirationDate,
+    ),
   }
 }
 

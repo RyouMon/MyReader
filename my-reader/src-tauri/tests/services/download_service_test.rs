@@ -417,7 +417,7 @@ async fn check_file_state_should_cover_local_present_missing_and_sidecar_size() 
     )
     .await
     .expect("check should succeed");
-    assert_eq!(dto.local_state, "present");
+    assert_eq!(dto.local_state.as_str(), "present");
     assert_eq!(dto.path, "It/It.epub");
 
     let sidecar_root = library_container_dir(app_data.path(), &lib.id);
@@ -448,7 +448,7 @@ async fn check_file_state_should_cover_local_present_missing_and_sidecar_size() 
     )
     .await
     .expect("check should succeed");
-    assert_eq!(dto.local_state, "remote_only");
+    assert_eq!(dto.local_state.as_str(), "remote_only");
     assert!(dto.local_size.is_none());
 }
 
@@ -473,7 +473,7 @@ async fn check_file_state_should_require_present_sidecar_row_for_remote_librarie
     )
     .await
     .expect("check should succeed");
-    assert_eq!(dto.local_state, "remote_only");
+    assert_eq!(dto.local_state.as_str(), "remote_only");
 
     let sidecar_root = library_container_dir(app_data.path(), &lib.id);
     let db = TestFileStateRepository::open(&sidecar_root.to_string_lossy())
@@ -492,7 +492,7 @@ async fn check_file_state_should_require_present_sidecar_row_for_remote_librarie
     )
     .await
     .expect("check should succeed");
-    assert_eq!(dto.local_state, "present");
+    assert_eq!(dto.local_state.as_str(), "present");
     assert_eq!(dto.local_size, Some(12));
 
     TestFileStateRepository::upsert(&db, "It/It.epub", "remote_only", None, None)
@@ -507,11 +507,11 @@ async fn check_file_state_should_require_present_sidecar_row_for_remote_librarie
     )
     .await
     .expect("check should succeed");
-    assert_eq!(dto.local_state, "remote_only");
+    assert_eq!(dto.local_state.as_str(), "remote_only");
 }
 
 #[tokio::test]
-async fn should_preserve_local_only_state_when_remote_file_exists() {
+async fn remote_file_state_should_agree_between_detail_and_batch_for_an_existing_file() {
     let app_data = tempfile::tempdir().unwrap();
     let lib = remote_test_library("lib-local-only-state");
     let lib_root = library_container_dir(app_data.path(), &lib.id);
@@ -525,8 +525,13 @@ async fn should_preserve_local_only_state_when_remote_file_exists() {
         .await
         .expect("open sidecar db");
 
-    for local_state in ["local_only", "dirty_push"] {
-        TestFileStateRepository::upsert(&db, "It/It.epub", local_state, Some(12), None)
+    for (stored, expected, size) in [
+        ("local_only", "local_only", Some(12)),
+        ("dirty_push", "dirty_push", Some(12)),
+        ("source_missing", "source_missing", None),
+        ("future_state", "remote_only", None),
+    ] {
+        TestFileStateRepository::upsert(&db, "It/It.epub", stored, Some(12), None)
             .await
             .expect("upsert state");
 
@@ -539,7 +544,8 @@ async fn should_preserve_local_only_state_when_remote_file_exists() {
         )
         .await
         .expect("check detail state");
-        assert_eq!(detail.local_state, local_state);
+        assert_eq!(detail.local_state.as_str(), expected);
+        assert_eq!(detail.local_size, size);
 
         let rows = DownloadService::check_file_states(
             app_data.path(),
@@ -553,7 +559,16 @@ async fn should_preserve_local_only_state_when_remote_file_exists() {
         .await
         .expect("check list state");
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].local_state, local_state);
+        assert_eq!(
+            serde_json::to_value(&rows[0]).unwrap(),
+            serde_json::json!({
+                "bookId": seeded.book_id,
+                "format": seeded.format.to_uppercase(),
+                "path": detail.path,
+                "localState": expected,
+                "localSize": size,
+            })
+        );
     }
 }
 
@@ -585,7 +600,7 @@ async fn check_file_state_with_active_download_should_overlay_downloading_state(
         .await
         .expect("check should succeed");
 
-    assert_eq!(dto.local_state, "downloading");
+    assert_eq!(dto.local_state.as_str(), "downloading");
 }
 
 #[tokio::test]

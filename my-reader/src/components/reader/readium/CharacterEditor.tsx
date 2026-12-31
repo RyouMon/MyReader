@@ -27,7 +27,7 @@ import type {
   BookCharacterDto,
   TtsConfigDto,
   TtsVoiceRefDto,
-} from "@/lib/tauri-specta"
+} from "@/lib/tauri-api"
 import { archetypeLabel } from "@/lib/tts/archetypeLabels"
 
 function voiceSupportsInstructions(

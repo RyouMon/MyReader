@@ -1,6 +1,12 @@
 package com.myreader.readium.reader
 
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
+import com.myreader.readium.Types.TtsEngineConfigRecord
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertSame
 import android.media.PlaybackParams
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.Implementation
@@ -233,6 +239,95 @@ class NarrationPlaybackTest {
     assertEquals(listOf(requests.single().requestId), cancelled)
     assertEquals(listOf("flushed"), events.events)
     assertTrue(events.ranges.isEmpty())
+    engine.close()
+  }
+
+  @Test
+  fun speech_focus_is_released_after_failed_start_and_on_close() = runTest {
+    val app = RuntimeEnvironment.getApplication()
+    val audio = shadowOf(requireNotNull(app.getSystemService(AudioManager::class.java)))
+    val states = mutableListOf<String>()
+    val controller = EpubTtsController(
+      application = app, publication = mockk(), visualNavigator = mockk(), scope = this,
+      config = TtsEngineConfigRecord(kind = "provider", profileId = null),
+      onStateChange = { states += it["state"].toString() },
+      onSynthesisRequest = {}, onSynthesisCancel = {}, navigateForFollow = {},
+      shouldFollowText = { false }, onFollowTextNavigation = { _, _, _ -> },
+    )
+    controller.start(Locator(requireNotNull(Url("chapter.xhtml")), MediaType.XHTML))
+    assertEquals(listOf("loading", "error"), states)
+    val failed = audio.lastAudioFocusRequest.audioFocusRequest
+    assertEquals(AudioAttributes.CONTENT_TYPE_SPEECH, failed.audioAttributes.contentType)
+    assertSame(failed, audio.lastAbandonedAudioFocusRequest)
+
+    controller.play()
+    val retry = audio.lastAudioFocusRequest.audioFocusRequest
+    assertTrue(retry !== failed)
+    audio.lastAudioFocusRequest.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+    controller.close()
+    assertSame(retry, audio.lastAbandonedAudioFocusRequest)
+    assertEquals("stopped", states.last())
+  }
+
+  @Test
+  fun leaving_paused_speech_cancels_pending_synthesis_exactly_once() {
+    val requests = mutableListOf<RemoteTtsSynthesisRequest>()
+    val cancelled = mutableListOf<String>()
+    val engine = engine(requests, cancelled)
+    engine.speak(TtsEngine.RequestId("first"), "First.", null)
+    engine.markPausing()
+    engine.stop()
+    assertTrue(cancelled.isEmpty())
+    engine.clearPausedState()
+    engine.clearPausedState()
+    assertEquals(listOf(requests.first().requestId), cancelled)
+
+    engine.speak(TtsEngine.RequestId("second"), "Second.", null)
+    engine.markPausing()
+    engine.stop()
+    engine.speak(TtsEngine.RequestId("third"), "Third.", null)
+    assertEquals(requests.take(2).map { it.requestId }, cancelled)
+    engine.close()
+    assertEquals(requests.map { it.requestId }, cancelled)
+  }
+
+  @Test
+  fun pausing_multi_segment_narration_resumes_at_interrupted_segment_without_resynthesizing() {
+    val players = mutableListOf<MediaPlayer>()
+    ShadowMediaPlayer.setCreateListener { player, _ -> players += player }
+    ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource("/fixture.wav"), ShadowMediaPlayer.MediaInfo(1000, 0))
+    val requests = mutableListOf<RemoteTtsSynthesisRequest>()
+    val events = Events()
+    val engine = engine(requests)
+    engine.setListener(events)
+    engine.speak(TtsEngine.RequestId("source-1"), "她说：你好", null)
+    engine.complete(
+      TtsSynthesisCompletionRecord(
+        requestId = requests.single().requestId,
+        segments = listOf(segment("她说：", 0, 3), segment("你好", 3, 5)),
+      ),
+    )
+    shadowOf(Looper.getMainLooper()).idle()
+    // Complete segment 0 so segment 1 starts playing, then pause.
+    shadowOf(players[0]).invokeCompletionListener()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(2, players.size)
+    assertEquals(listOf(0 until 3, 3 until 5), events.ranges)
+
+    shadowOf(players[1]).setCurrentPosition(350)
+    engine.markPausing()
+    engine.stop()
+    assertEquals(1, requests.size)
+
+    // Resuming the same utterance text should replay from segment 1 instead of segment 0 or re-requesting synthesis.
+    engine.speak(TtsEngine.RequestId("source-2"), "她说：你好", null)
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(1, requests.size)
+    assertEquals(3, players.size)
+    assertEquals(350, players[2].currentPosition)
+    assertEquals(listOf(0 until 3, 3 until 5, 3 until 5), events.ranges)
+    shadowOf(players[2]).invokeCompletionListener()
+    assertEquals(listOf("start", "interrupted", "start", "done"), events.events)
     engine.close()
   }
 

@@ -37,6 +37,7 @@ import type { BookItem } from "@/src/domain/types"
 import {
   resolveLibraryGridColumns,
   resolveLibraryGridCardWidth,
+  useMeasuredGridWidth,
 } from "./utils/cover-thumbnail-profiles"
 
 function SeriesItem({
@@ -242,8 +243,10 @@ export default function CatalogDirectoryScreen() {
       )}
     </View>
   )
-  const columns = resolveLibraryGridColumns(width)
-  const cardWidth = resolveLibraryGridCardWidth(width, columns)
+  const { availableWidth: availableGridWidth, onInnerRowLayout } =
+    useMeasuredGridWidth(width, insets.left, insets.right, viewMode === "grid")
+  const columns = resolveLibraryGridColumns(availableGridWidth)
+  const cardWidth = resolveLibraryGridCardWidth(availableGridWidth, columns)
   return (
     <View
       collapsable={false}
@@ -252,7 +255,9 @@ export default function CatalogDirectoryScreen() {
       {kind === "series" ? (
         <FlashList
           ref={seriesList}
-          ListHeaderComponent={searchField}
+          ListHeaderComponent={
+            <View onLayout={onInnerRowLayout}>{searchField}</View>
+          }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           key={viewMode + columns}

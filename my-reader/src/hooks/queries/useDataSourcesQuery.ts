@@ -94,6 +94,7 @@ async function fetchDataSources(): Promise<DataSource[]> {
 }
 
 export type OAuthDataSourceInput = {
+  id?: string
   type: "gdrive" | "dropbox"
   rootFolderId?: string | null
 }
@@ -122,6 +123,7 @@ export function useDataSourceMutations() {
     mutationFn: async (input: CreateDataSourceInput) => {
       if (input.type === "webdav") {
         const raw = await api.addWebdavDataSource({
+          ...(input.id ? { id: input.id } : {}),
           name: input.name,
           endpoint: input.endpoint,
           username: input.username,
@@ -133,6 +135,7 @@ export function useDataSourceMutations() {
 
       if (input.type === "gdrive" || input.type === "dropbox") {
         const raw = await api.connectCloudSource({
+          ...(input.id ? { id: input.id } : {}),
           provider: input.type,
           rootFolderId:
             input.type === "gdrive" ? (input.rootFolderId ?? null) : null,
@@ -141,6 +144,7 @@ export function useDataSourceMutations() {
       }
       if (input.type === "s3") {
         const raw = await api.addS3Source({
+          ...(input.id ? { id: input.id } : {}),
           name: input.name,
           endpoint: input.endpoint,
           bucket: input.bucket,
@@ -156,6 +160,7 @@ export function useDataSourceMutations() {
 
       if (input.type === "onedrive") {
         const raw = await api.addOnedriveDataSource({
+          ...(input.id ? { id: input.id } : {}),
           name: input.name,
           clientId: input.clientId || null,
           tenantId: input.tenantId ?? null,
@@ -189,6 +194,7 @@ export function useDataSourceMutations() {
     ): Promise<DataSourceConnectionTestResult> => {
       try {
         await api.testWebdavConnection({
+          id: input.id || null,
           endpoint: input.endpoint,
           username: input.username,
           password: input.password ?? "",

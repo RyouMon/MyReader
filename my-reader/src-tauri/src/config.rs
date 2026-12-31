@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::error::AppError;
 use crate::models::AppConfig;
@@ -15,7 +15,7 @@ pub fn load_config(path: &Path) -> Result<AppConfig, AppError> {
         path.display()
     );
     let core_config = my_reader_core::api::config::ConfigService::load_or_initialize(path, None)?;
-    let config = from_core_config(core_config)?;
+    let config = from_core_config(core_config);
     info!(
         "Success to load config from disk. library count: {}, active library id: {:?}",
         config.libraries.len(),
@@ -38,33 +38,37 @@ pub fn save_config(path: &Path, config: &AppConfig) -> Result<(), AppError> {
     Ok(())
 }
 
-fn from_core_config(
-    mut core_config: my_reader_core::models::AppConfig,
-) -> Result<AppConfig, AppError> {
+fn from_core_config(mut core_config: my_reader_core::models::AppConfig) -> AppConfig {
     let desktop_reader_ui = core_config
         .desktop
         .as_ref()
         .and_then(|desktop| desktop.get("readerUi"))
         .cloned();
     let legacy_reader_ui = core_config.extensions.remove("readerUi");
-    let uses_legacy_preferences = desktop_reader_ui.is_none() && legacy_reader_ui.is_some();
-    let mut reader_ui: crate::reader_ui_prefs::ReaderUiPreferences = desktop_reader_ui
-        .or(legacy_reader_ui)
-        .map(serde_json::from_value)
-        .transpose()?
-        .unwrap_or_default();
-    if !uses_legacy_preferences {
+    let has_desktop_preferences = desktop_reader_ui.is_some();
+    let decoded = desktop_reader_ui.or(legacy_reader_ui).and_then(|value| {
+        match serde_json::from_value(value) {
+            Ok(prefs) => Some(prefs),
+            Err(error) => {
+                warn!("Ignoring invalid reader UI preferences: {error}");
+                None
+            }
+        }
+    });
+    let use_common_preferences = has_desktop_preferences || decoded.is_none();
+    let mut reader_ui: crate::reader_ui_prefs::ReaderUiPreferences = decoded.unwrap_or_default();
+    if use_common_preferences {
         reader_ui.app_theme = core_config.preferences.theme;
         reader_ui.app_language = core_config.preferences.language;
     }
 
-    Ok(AppConfig {
+    AppConfig {
         libraries: core_config.libraries.iter().map(Into::into).collect(),
         active_library_id: core_config.active_library_id,
         data_sources: core_config.data_sources.iter().map(Into::into).collect(),
         reader_ui,
         device_id: core_config.device_id,
-    })
+    }
 }
 
 #[cfg(test)]

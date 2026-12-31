@@ -1,5 +1,5 @@
-use my_reader_core::api::catalog::CatalogService;
-use my_reader_core::models::{CatalogQuery, LibraryType};
+use my_reader_core::api::catalog::CatalogLibrary;
+use my_reader_core::models::CatalogQuery;
 use std::path::Path;
 
 fn seed(root: &Path) {
@@ -38,7 +38,8 @@ fn seed(root: &Path) {
 }
 
 async fn query(root: &Path, request: CatalogQuery) -> my_reader_core::models::PaginatedBooks {
-    CatalogService::query_library_books(LibraryType::Calibre, root, root, request)
+    CatalogLibrary::calibre(root)
+        .query_library_books(request)
         .await
         .unwrap()
 }
@@ -145,10 +146,10 @@ async fn filters_intersect_every_value_before_counting_and_paging() {
 async fn directories_count_books_and_pick_at_most_four_covers_in_series_order() {
     let dir = tempfile::tempdir().unwrap();
     seed(dir.path());
-    let navigation =
-        CatalogService::catalog_navigation(LibraryType::Calibre, dir.path(), dir.path())
-            .await
-            .unwrap();
+    let navigation = CatalogLibrary::calibre(dir.path())
+        .catalog_navigation()
+        .await
+        .unwrap();
     assert_eq!(navigation.authors.len(), 2);
     assert_eq!(navigation.authors[0].book_count, 6);
     assert!(navigation.authors[0].covers.is_empty());
@@ -176,10 +177,10 @@ async fn absent_optional_metadata_is_empty_and_cannot_match_a_selected_token() {
     )
     .unwrap();
     drop(db);
-    let navigation =
-        CatalogService::catalog_navigation(LibraryType::Calibre, dir.path(), dir.path())
-            .await
-            .unwrap();
+    let navigation = CatalogLibrary::calibre(dir.path())
+        .catalog_navigation()
+        .await
+        .unwrap();
     assert!(
         navigation.authors.is_empty() && navigation.tags.is_empty() && navigation.series.is_empty()
     );

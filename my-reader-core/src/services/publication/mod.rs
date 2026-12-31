@@ -15,6 +15,12 @@ pub struct PreparedPublication {
     pub parser_url: Option<String>,
 }
 
+impl PreparedPublication {
+    pub fn package_path(&self) -> PathBuf {
+        self.directory.join(webpub::PACKAGE_NAME)
+    }
+}
+
 fn invalid(reason: impl std::fmt::Display) -> CoreError {
     CoreError::DataIntegrity(format!("PUBLICATION_FORMAT: {reason}"))
 }

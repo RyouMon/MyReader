@@ -11,11 +11,13 @@ if (!rustInstalled) {
 }
 
 // Export the generated bindings to the app.
+export * from "./generated/my_reader_core";
 export * from "./generated/my_reader_core_ffi";
 
 // Now import the bindings so we can:
 // - intialize them
 // - export them as namespaced objects as the default export.
+import * as my_reader_core from "./generated/my_reader_core";
 import * as my_reader_core_ffi from "./generated/my_reader_core_ffi";
 
 // Initialize the generated bindings: mostly checksums, but also callbacks.
@@ -23,6 +25,7 @@ import * as my_reader_core_ffi from "./generated/my_reader_core_ffi";
 //   is reloaded (e.g. during development with metro).
 let initialized = false;
 if (!initialized) {
+  my_reader_core.default.initialize();
   my_reader_core_ffi.default.initialize();
   initialized = true;
 }
@@ -36,5 +39,6 @@ export async function uniffiInitAsync() {
 
 // Export the crates as individually namespaced objects.
 export default {
+  my_reader_core,
   my_reader_core_ffi,
 };

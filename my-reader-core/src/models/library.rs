@@ -49,6 +49,7 @@ impl MyReaderLibraryMarker {
     }
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalLibraryRequest {
@@ -68,6 +69,7 @@ pub struct LocalLibraryRequest {
     pub security_scoped_bookmark: Option<SecurityScopedBookmark>,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedLocalLibraryRequest {
@@ -79,6 +81,7 @@ pub struct ManagedLocalLibraryRequest {
     pub added_at: Option<f64>,
 }
 
+#[cfg_attr(feature = "mobile-bindings", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteLibraryRequest {

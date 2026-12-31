@@ -182,12 +182,12 @@ impl NarrationService {
     }
 
     pub async fn clear_reading_plan(
-        root: &Path,
+        sidecar_root: &Path,
         book_id: i64,
         content_version: &str,
         ids: Vec<String>,
     ) -> Result<(), CoreError> {
-        let context = LibraryContext::open(root).await?;
+        let context = LibraryContext::open(sidecar_root).await?;
         let repository = NarrationRepository::new(context.database());
         let session = repository.session(book_id, content_version).await?;
         let ranges = ids

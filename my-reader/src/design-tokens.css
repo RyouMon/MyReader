@@ -6,20 +6,20 @@
  */
 
 :root {
-  --primary: #b5651d;
-  --secondary: #a87e62;
+  --primary: #9e5218;
+  --secondary: #866047;
   --bg: #f5efe6;
   --bg-secondary: #f0e8db;
   --ink-1: #3b2f2f;
-  --ink-2: #7a6b5d;
+  --ink-2: #706255;
   --ink-inverse: #faf5ef;
-  --success: #3a7d5a;
-  --warning: #c4922d;
-  --danger: #b44a3a;
+  --success: #307452;
+  --warning: #8b6008;
+  --danger: #ad4637;
   --border: #ddd2c0;
   --border-strong: #d9cebb;
   --brand-onedrive: #0078d4;
-  --data-source-local: #64748b;
+  --data-source-local: #5a697e;
   --data-source-webdav: #0f766e;
   --window-close-background: #c42b1c;
   --window-close-foreground: #ffffff;
@@ -28,7 +28,7 @@
   --overlay-strong: rgba(59, 47, 47, 0.5);
   --cover-scrim-rest: rgba(0, 0, 0, 0.15);
   --cover-scrim-hover: rgba(0, 0, 0, 0.45);
-  --focus-ring: 0 0 0 2px rgba(181, 101, 29, 0.35);
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent);
 
   --background: var(--bg);
   --foreground: var(--ink-1);
@@ -39,7 +39,7 @@
   --primary-foreground: var(--ink-inverse);
   --secondary-foreground: var(--ink-inverse);
   --muted: #ebe3d5;
-  --muted-foreground: #7a6b5d;
+  --muted-foreground: var(--ink-2);
   --accent: #e2d8c8;
   --accent-foreground: var(--ink-1);
   --destructive: var(--danger);
@@ -52,7 +52,7 @@
   --sidebar-primary-foreground: var(--ink-inverse);
   --sidebar-accent: var(--accent);
   --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: #d9cebb;
+  --sidebar-border: var(--border-strong);
   --sidebar-ring: var(--primary);
   --progress: var(--primary);
   --progress-track: #e3d8c8;
@@ -60,8 +60,8 @@
 }
 
 .dark {
-  --primary: #d4803a;
-  --secondary: #b8895a;
+  --primary: #db863f;
+  --secondary: #c09161;
   --bg: #1f1b17;
   --bg-secondary: #2a2520;
   --ink-1: #f5efe6;
@@ -69,7 +69,7 @@
   --ink-inverse: #3b2f2f;
   --success: #5aad7e;
   --warning: #d4a844;
-  --danger: #d46a5a;
+  --danger: #e77b69;
   --border: rgba(245, 239, 230, 0.12);
   --border-strong: rgba(245, 239, 230, 0.22);
   --data-source-local: #a8b3c1;
@@ -77,7 +77,7 @@
 
   --overlay: rgba(0, 0, 0, 0.38);
   --overlay-strong: rgba(0, 0, 0, 0.65);
-  --focus-ring: 0 0 0 2px rgba(212, 128, 58, 0.4);
+  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent);
 
   --background: var(--bg);
   --foreground: var(--ink-1);
@@ -88,7 +88,7 @@
   --primary-foreground: var(--ink-inverse);
   --secondary-foreground: var(--ink-inverse);
   --muted: #36302a;
-  --muted-foreground: #b8afa6;
+  --muted-foreground: var(--ink-2);
   --accent: #3a332c;
   --accent-foreground: var(--ink-1);
   --destructive: var(--danger);

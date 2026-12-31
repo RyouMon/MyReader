@@ -14,7 +14,7 @@ use crate::{
     models::{
         QwenTtsModel, TtsAudioArtifact, TtsCachePolicy, TtsConfig, TtsEngineSelection,
         TtsPlaybackPreferences, TtsProvider, TtsProviderCapabilities, TtsProviderKind,
-        TtsProviderProfile, TtsSynthesisRequest, TtsVoice, TtsVoiceRef,
+        TtsProviderProfile, TtsSynthesisRequest, TtsVoice, TtsVoiceRef, VoiceArchetype,
     },
     CoreError,
 };
@@ -220,7 +220,7 @@ impl TtsService {
 
     pub fn set_archetype_voice(
         config_path: &Path,
-        archetype: crate::models::VoiceArchetype,
+        archetype: VoiceArchetype,
         voice: Option<TtsVoiceRef>,
     ) -> Result<TtsConfig, CoreError> {
         let state = ConfigService::mutate_config(config_path, move |state| {

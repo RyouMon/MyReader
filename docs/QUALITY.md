@@ -3,40 +3,47 @@
 本文是测试策略、QA 命令和债务管理的维护入口。包的 `package.json`、各工具配置和
 `.gitea/workflows/quality.yml` 是执行权威；Agent 规则只负责引导，不另存一套配置示例。
 
-Quality 在 PR、主分支推送和手动执行时运行；其他分支的普通推送不触发。静态门禁始终运行。
-PR 按共同祖先到当前提交的完整差异选择 JS、Rust、Swift、Android 测试与覆盖率、共享工具变异测试、
-联网依赖审计及 iOS 无缓存依赖安装。选择规则见 `scripts/quality/changed-areas.mjs`，包括源码、测试、
-构建配置、生成脚本与依赖文件；原生源码改动不重复执行独立的 iOS 无缓存依赖安装。
-主分支、手动及发布调用仍运行全量检查，主分支保存后续 PR 使用的基准。
+## 两条质量检查路径
 
-主分支要求 `QA`、`Unit tests` 和 `Changed-line coverage` 三个聚合检查成功；所依赖的任务失败、取消或意外跳过均不会
-放行；仅接受路径检测明确判定无需运行的跳过结果。`QA` 汇总静态检查、iOS 依赖安装、变异测试、Rust 门禁和安全审计，`Unit tests` 汇总六个 JS 包与
-Cargo workspace 完整单测、原生覆盖率测试及报告任务的执行结果。覆盖率任务独立运行、上传报告，
-PR 按语言展示全量和增量行覆盖率；JS/TS、Rust、Swift、Java/Kotlin 的增量行覆盖率分别必须达到 80%。
-`Changed-line coverage` 拒绝任一语言低于门槛，不按跨语言平均值放行，也不将 79.99% 四舍五入为通过。
-其中的测试、编译、采集、必需报告或基准制品上传失败仍会阻止合入。
-80% 是最低要求，不是测试完备的证明；达到门槛后仍须补齐未保护的重要行为，不写无意义测试凑数字。
-通过后仍需人工审核合入。
+| 触发条件 | 检查内容 |
+|---|---|
+| 普通 MR | 轻轨。检查工作流、改动文件格式、QA 脚本和生成文件。按改动选择文档、类型、Lint、依赖边界、绑定、单测和覆盖率 |
+| 进入 `main` 的 `release/*` MR 或手动运行 Quality | 重轨。运行完整静态 QA、六个 JS 包、整个 Cargo workspace、Swift 和 Android 原生测试、Clippy、变异、依赖审计以及 iOS 无缓存解析。发布 MR 还需同一提交的候选包证明 |
+| Gitea 正式发布成功后 | 独立运行桌面及移动 E2E。异常汇总到该版本的 Issue，由人工判断是否修复 |
 
-Rust 门禁在 Linux 和 Windows MSVC 上运行相同的格式检查、Clippy 和完整 Cargo workspace 测试。
-Windows 集成测试通过 `my-reader/src-tauri/build.rs` 单独嵌入 Common Controls v6 清单，
-避免测试程序启动时报 `STATUS_ENTRYPOINT_NOT_FOUND`；应用程序仍使用 Tauri 默认清单。
+合入 `main` 后不再重复执行 Quality。更新同一 MR 会取消旧提交的检查。运行器用 MR 的共同祖先到当前
+HEAD 的完整差异选包，重命名同时考虑新旧路径。具体规则见
+[改动分类](../scripts/quality/changed-areas.mjs)和[执行计划](../scripts/quality/ci.mjs)。
+
+改动桌面或移动 JS 时运行对应包的完整单测。共享包还会带上所有直接和间接使用方。
+根依赖清单和锁文件单独变动时覆盖六个 JS 包。Rust 适配器单独改动时只测对应 crate，
+内核和共享契约改动覆盖整个 workspace。Swift、Android 按原生源码、补丁及构建输入选择。
+纯文档变更跳过应用测试和覆盖率采集。手动运行 Quality 可补做全量检查。
+
+### 合入门禁
+
+Gitea 保留 `Quality / QA (pull_request)`、`Quality / Unit tests (pull_request)` 和
+`Quality / Changed-line coverage (pull_request)`。三个检查共用一次检出和安装，按实际步骤结果分别判定。
+计算计划失败、必需步骤取消、缺失或意外跳过均无法通过，手动运行也不能代替 MR 门禁。
+每个选中包只运行一轮带覆盖率的单测。JS/TS、Rust、Swift、Java/Kotlin 的改动行覆盖率各自必须达到
+80%，直接比较行数，不对百分比取整。总覆盖率仅供参考。满足下限后仍需覆盖重要行为并由人工审阅。
 
 ## Gitea 运行器
 
-Linux 任务使用 `ubuntu-24.04` 容器，支持 x86_64 和 ARM64。Windows 构建与单测使用 `windows-latest`，需要 MSVC、WebView2 和 Git Bash。
-macOS 和 Windows 宿主机需要预装 rustup。工作流用 `RUSTUP_TOOLCHAIN` 为单个任务选择版本，保留宿主机默认工具链。`Swatinem/rust-cache` 仅在临时 Linux 容器中运行，避免清理宿主机的 Cargo 目录。
-`macos-latest` 使用 Apple Silicon 宿主机，需准备 Xcode、iOS 26.5 模拟器、Ruby、CocoaPods、Homebrew、JDK 17 和 Android SDK。
-如需加速 CocoaPods 下载，可在仓库变量 `MACOS_HTTPS_PROXY` 中设置该运行器的本地代理。
-移动端 Jest 单测和覆盖率在 `macos-latest` 上直接运行，避免容器负载导致测试清理超时。
-Android 设备测试使用 API 35 的 `google_apis;arm64-v8a` 镜像，创建临时 AVD，关闭窗口和声音。开发机上的模拟器无需退出。
-
-Playwright 默认无头运行。Tauri 原生测试需要真实的窗口焦点，macOS 任务只调度到 `macmini`，Windows 任务只调度到 `windows-e2e`。
-仅对有独立图形会话的运行器配置这些标签。专用运行器不可用时任务等待，不能回退到开发者桌面。
-Rust 的 `reader_images_native` 会打开 WebView 并覆盖系统剪贴板。它只在显式启用 `e2e` 和 `MYREADER_NATIVE_DESKTOP=1` 时执行，归入 Mac mini 的 Rust 覆盖率和 Windows 专用桌面的原生测试。普通 `cargo test` 和 Windows 开发机覆盖率均不运行它。
-Mac mini 需要已登录的桌面、Rust 1.95.0、Xcode、CocoaPods 1.16.2 和 iOS 26.5。Swift 覆盖率与 iOS Maestro 在该机创建临时模拟器。
-Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit tests (pull_request)` 和
-`Quality / Changed-line coverage (pull_request)`，手动运行结果不能替代 PR 检查。
+- `mbpm5m` 是当前 Mac 的专属标签。Quality、镜像、移动构建和发布编排均使用该机。
+  保持宿主模式、并发数 1 和同一用户。仅同仓 MR 能使用这个执行环境。需要 Node、锁定版 pnpm、
+  Rust 和 LLVM 工具、actionlint、Lychee、Xcode、CocoaPods、JDK 17 和 Android SDK。
+  Swift 使用临时 iOS 26.5 模拟器。Android 使用无界面的 API 35 arm64 模拟器。
+- [运行器准备脚本](../scripts/quality/runner.sh)在 `~/Library/Caches/MyReader-ci/quality` 检出已验证的提交。
+  不在开发目录执行检出或清理。Node 版本、架构、pnpm、包清单、补丁及锁文件决定依赖能否复用。
+  依赖树独立，pnpm store、Cargo registry、Gradle 和 CocoaPods 使用当前用户的缓存。
+  Cargo 优先使用 `CARGO_TARGET_DIR`，其次使用 `$MYREADER_DEV_ROOT/target`（默认 `~/Projects/MyReader/target`），
+  不存在时用 CI 缓存目录。编译缓存可复用，覆盖率报告每次重新采集。
+- WorkPC 构建 Windows 安装程序，需要 MSVC、WebView2、Git Bash 和 Rust 1.95.0。
+  两台专机预装 Node、项目指定的 pnpm、Rust 和 Python。只有 `macmini` 和
+  `wen-work-pc-windows` 可以执行原生桌面测试。测试会打开窗口、抢占焦点并写入系统剪贴板。
+  `reader_images_native` 需要 `e2e` feature 和 `MYREADER_NATIVE_DESKTOP=1`，只在发布后专机任务中开启。
+  无可用专机时按[发布手册](./RELEASE.md)跳过该机。
 
 ## 日常命令
 
@@ -44,25 +51,26 @@ Gitea 的主分支保护要求 `Quality / QA (pull_request)`、`Quality / Unit t
 
 | 命令 | 用途 | 定位 |
 |---|---|---|
-| `pnpm qa` | Lint、六个 JS 包类型检查、依赖边界、未使用代码、重复率、文档、生成漂移、QA 脚本测试 | PR 静态门禁 |
+| `pnpm qa` | Lint、六个 JS 包类型检查、依赖边界、未使用代码、重复率、文档、生成漂移、QA 脚本测试 | 重轨全量，轻轨按改动选择 |
 | `pnpm qa:docs` | markdownlint 格式与 Lychee 本地链接、图片引用、标题锚点 | 离线门禁；需安装 Lychee |
 | `pnpm test:unit` | 六个 JS 包的完整单元测试及 QA 脚本测试 | 回归门禁 |
 | `pnpm qa:coverage` | 六个 JS 包的完整测试及显式源码范围的 Vitest/Jest 覆盖率 | 基线报告，非合入硬指标 |
-| `pnpm qa:mutation` | 共享路径、进度、计时、TTS 状态与语言逻辑的 Stryker 变异测试 | 测试有效性门禁 |
+| `pnpm qa:mutation` | 共享路径、进度、计时、TTS 状态与语言逻辑的 Stryker 变异测试 | 重轨测试有效性门禁 |
+| `pnpm bindings:check` | 在临时目录比对移动 JSI、原生注册和桌面 TS 绑定 | 相关移动契约改动时校验 JSI，桌面随 Cargo 测试执行 |
 | `pnpm qa:rust` | rustfmt、Clippy、Cargo workspace 完整测试 | Rust 门禁 |
 | `pnpm qa:rust:complexity` | Rust 认知复杂度检查 | 超限返回非零；同时纳入 Rust 门禁 |
-| `pnpm qa:rust:coverage` | Core 与移动 FFI 的 cargo-llvm-cov LCOV | PR 报告；需工具及 llvm-tools-preview |
+| `pnpm qa:rust:coverage` | 绑定生成器、Core 与移动 FFI 的 cargo-llvm-cov LCOV | PR 报告；需工具及 llvm-tools-preview |
 | `node scripts/quality/coverage-reports.mjs` | 校验并合并 CI 制品，统一路径和原生补丁行号 | 缺少或损坏的必需报告返回非零 |
-| `pnpm qa:unused` | Knip 扫描未使用文件、依赖、导出与未解析引用 | PR 门禁；新增发现需核实用途 |
+| `pnpm qa:unused` | Knip 扫描未使用文件、依赖、导出与未解析引用 | 重轨门禁，新增发现需核实用途 |
 | `pnpm lint:report` | 输出原始 ESLint JSON | 有发现时返回非零 |
-| `pnpm qa:security` | npm 生产依赖漏洞审计 | PR 门禁；中危及以上返回非零 |
-| `pnpm qa:rust:security` | Cargo 锁文件通告与撤包状态审计 | PR 门禁；需 cargo-audit 和联网 |
-| `pnpm qa:workflows` | actionlint 校验 Actions 语法、表达式与 action 输入 | 需安装 actionlint；CI 校验官方固定版本的 SHA-256 |
-| `ruby scripts/quality/readium-ios-dependencies.rb` | 从 Readium.podspec 读取版本，在空 specs、下载缓存和无锁文件的目录执行 CocoaPods 安装 | PR 联网门禁；需 macOS、Xcode 和 CocoaPods 1.16.2；不代替原生编译 |
+| `pnpm qa:security` | npm 生产依赖漏洞审计 | 重轨门禁，中危及以上返回非零 |
+| `pnpm qa:rust:security` | Cargo 锁文件通告与撤包状态审计 | 重轨门禁，需 cargo-audit 和联网 |
+| `pnpm qa:workflows` | actionlint 校验 Actions 语法、表达式与 action 输入 | 使用本机 actionlint |
+| `ruby scripts/quality/readium-ios-dependencies.rb` | 从 Readium.podspec 读取版本，在空 specs、下载缓存和无锁文件的目录执行 CocoaPods 安装 | 重轨联网门禁，使用本机 CocoaPods |
 | `pnpm format:check` | Biome 全仓格式检查 | PR 检查改动文件；历史差异单独治理 |
 
 PR 的 Biome 格式门禁使用 `pnpm exec biome format --changed --since=origin/main --no-errors-on-unmatched`
-（工作流按实际目标分支替换 `main`），检查本次改动的受支持文件。Rust 格式由 rustfmt 检查，
+（工作流使用 MR 目标提交 SHA），检查本次改动的受支持文件。Rust 格式由 rustfmt 检查，
 Markdown 格式由 markdownlint 检查；不通过重写全仓格式或扩大排除范围处理历史差异。
 
 `reports/` 和包内 `coverage/` 是忽略的本地报告。Gitea Actions 上传报告制品，不上传源码到
@@ -76,7 +84,7 @@ Knip 的入口包含 Expo 路由、原生模块和字体准备脚本；动态加
 
 文档门禁与 `pnpm test:qa` 使用真实的 Lychee CLI。当前验证版本为 **0.24.2**；macOS 可用
 `brew install lychee`，其他平台使用 [官方安装方式](https://lychee.cli.rs/guides/getting-started/)
-安装同一版本。CI 固定该版本并校验发布二进制的 SHA-256。工具缺失、配置错误或扫描失败都会
+安装同一版本。CI 使用宿主机版本。工具缺失、配置错误或扫描失败都会
 返回非零，不会静默跳过；升级版本时应重新运行 `pnpm test:qa` 和 `pnpm qa:docs`。
 
 ## 每个指标回答什么
@@ -123,8 +131,7 @@ Knip 的入口包含 Expo 路由、原生模块和字体准备脚本；动态加
 移动端 Expo Router 路由装配均纳入采集。i18n 排除翻译 JSON 与入口 re-export。没有被测试
 导入的范围内源码仍计入分母。纯声明与 re-export 文件没有可执行计数，不视为报告缺失；
 同一文件新增可执行代码时仍需覆盖率报告。i18n 的翻译完整性另有单元测试，100% 覆盖率
-不表示翻译质量已经验证。Rust LCOV 覆盖 Core/FFI 与 Tauri crate，合并 Linux、macOS 和
-Windows 的计数；macOS 同时采集 Core 测试，包含 Apple 系统代理处理。
+不表示翻译质量已经验证。Rust LCOV 来自该 Mac 上选中的 crate，包含对应平台可执行的代码。
 actionlint 当前仅校验工作流本身，显式关闭其可选 ShellCheck / Pyflakes 集成，以保持本地与 CI 范围一致。
 无补丁的已接受风险按通告编号配置在 `pnpm-workspace.yaml` 的 `audit.ignore` 和
 `.cargo/audit.toml`，本地与 CI 使用相同配置；升级依赖时复核并移除已解决的豁免。
@@ -138,15 +145,15 @@ dependency-cruiser 使用独立的 `scripts/quality/tsconfig.mobile.json` 适配
 ## PR 覆盖率报告与主分支基准
 
 Gitea Actions 将归一化的 LCOV 和各语言计数保存为 `normalized-coverage-reports`。
-报告任务回下载当前制品并核对计数，使用最近可用的主分支成功报告计算全量覆盖率变化。
+报告任务回下载当前制品并核对计数，仅与最近一次手动运行 `main` 时同范围的成功报告比较。
 同仓 PR 更新一条汇总评论。按语言独立检查增量覆盖率是否达到 80%，全量百分比只供参考。
-`Changed-line coverage` 仅由 PR 事件产生；推送和手动执行使用独立的 `Coverage report integrity`
+`Changed-line coverage` 仅由 PR 事件产生；手动执行使用独立的 `Coverage report integrity`
 检查名，不能用没有 PR 差异的手动运行覆盖增量门禁结果。
 
 采集范围：
 
-- JS / TS：现有六个包的 Vitest / Jest 源码范围，不额外运行一套报告专用测试。
-- Rust：Core / FFI 与 Tauri 的 LLVM 行覆盖率；Tauri 在 macOS / Windows 运行完整原生测试并合并命中。
+- JS / TS：本次选中包的 Vitest / Jest 源码范围，不额外运行一套报告专用测试。
+- Rust：Core / FFI 与 Tauri 的 LLVM 行覆盖率，采集时不打开桌面窗口。
 - Swift：完整 `Readium-Unit-Tests` scheme，插桩 Readium 和 ExpoSharing，
   从 Xcode 生成的 LLVM profile 导出 LCOV。运行入口见 [原生测试](../my-reader-mobile/modules/readium/README.md#native-tests)。
 - Android：Readium、Google Authorization 与 patched ExpoSharing 的完整 JVM 测试，以及模拟器上的 Readium 设备测试。
@@ -163,10 +170,10 @@ Swift / Android 暂不代表 book-transition、security-scoped-bookmarks 或生�
 改动行计算。没有测得新增可执行行时，汇总评论显示 N/A。变更的手写产品源码如果没有报告会失败，
 不能把漏采文件当作 N/A；不包含可执行逻辑的类型声明、模块声明、翻译表和生成文件除外。
 尚未采集的模块有代码变更时，必须先补采集。
-首次将工作流合入主分支后才会生成该分支的新基准，不能把特性分支结果冒充主分支基准。
+要刷新基准，在 `main` 手动运行 Quality。
 
 报告任务使用 `GITEA_TOKEN` 读取 Actions 制品并更新本仓 PR 评论。
-fork PR 仅在作业内校验并上传报告，不请求写入权限，也不执行 `pull_request_target`。
+外部 fork 不在开发机上运行。
 制品上传失败、缺失必需的语言报告或增量低于 80% 均阻断合入。
 
 `native-coverage.py` 的 `prepare-swift` 和 `swift-llvm` 子命令用于准备插桩 scheme、导出 Xcode
@@ -176,16 +183,14 @@ Android 采集通过 `scripts/quality/android-coverage.init.gradle` 显式开启
 CI 中的完整采集命令以 `.gitea/workflows/quality.yml` 为准。
 
 PR 报告仅要求本次选中的语言制品和状态，未运行的语言明确标为 `Not run`。
-Swift 任务使用 Apple Silicon runner，启用 React Native 官方 ccache 支持，并缓存 CocoaPods 下载、
-安装结果与 Xcode DerivedData。缓存按 Xcode、架构及依赖隔离；每次仍执行 `pod install`
+Swift 任务复用本机 CocoaPods 下载和独立的 Xcode DerivedData。每次执行 `pod install`
 以更新源文件列表和生成代码，并运行完整原生测试。
 覆盖率数据在测试前清空，编译失败也保存已完成的编译缓存，后续修复可以复用；缓存不代替测试结果。
 
 ## 按风险选择验证
 
 - 桌面 React：完整 `pnpm test:desktop`；交互流程使用现有 Playwright + IPC mock。
-  发布时 Windows、macOS 还运行 `test:integration:frontend`、`test:e2e:frontend` 和 `test:e2e:native`。
-  Ubuntu 继续运行 Rust 等质量检查。发布流程不再构建 Linux 安装包。
+  成功发布后 Windows、macOS 还运行 `test:integration:frontend`、`test:e2e:frontend` 和 `test:e2e:native`。
   原生套件通过可选 `e2e` Cargo feature 操作独立 Release 应用、真实 Core 和窗口；生产包不含测试服务。
   桌面 Rust 单元测试和 `e2e` 构建仅在进程内保存凭据，退出即清空。系统钥匙串和文件对话框需要另行人工验证。
 - 移动 React Native：完整 `pnpm test:mobile`；日常使用 dev build 直接操作模拟器/真机。
@@ -197,7 +202,7 @@ Swift 任务使用 Apple Silicon runner，启用 React Native 官方 ccache 支�
   再决定测试层；不为每个组件强制建测试，不固定容易调整的像素或 utility class。
 - 改动包必须运行完整单元套件。聚焦测试可用于开发，不能替代最终全包回归。
 
-在发布 MR 中记录 E2E 失败、跳过和缺失的报告，供审阅者判断是否需要修复。
+发布后 E2E 失败或缺失报告时，按版本在 Gitea Issue 记录警告。
 质量检查、构建及产物校验是合并门禁。具体步骤见[发布手册](./RELEASE.md)。
 
 当前变异集合只覆盖配置中指定的共享 TS 模块（实际列表见

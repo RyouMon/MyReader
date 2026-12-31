@@ -1,13 +1,21 @@
-import type { DataSourceWebdav } from "@my-reader/tools/types/data-source"
+import type {
+  DataSource,
+  DataSourceWebdav,
+} from "@my-reader/tools/types/data-source"
 import { act, renderHook } from "@testing-library/react-native"
+import { CoreFfiError } from "my-reader-core/src/generated/my_reader_core_ffi"
 
 import { removeAppDataSource } from "@/src/services/core/app-config"
+import { getCachedAuth, setCachedAuth } from "@/src/services/remote/auth-cache"
 import { deleteSecrets } from "@/src/services/storage/credentials"
 
 import { useDataSourceActions } from "./use-data-source-actions"
 
 const mockSetDataSources = jest.fn()
-let mockDataSources: DataSourceWebdav[] = []
+let mockDataSources: DataSource[] = []
+let mockLibraries: { name: string; dataSourceId: string }[] = []
+
+jest.mock("react-native-app-auth", () => ({ refresh: jest.fn() }))
 
 jest.mock("@/src/services/core/app-config", () => ({
   initializeAppConfig: jest.fn(),
@@ -32,7 +40,7 @@ jest.mock("@/src/store/app-store", () => ({
     getState: () => ({
       activeLibraryId: null,
       dataSources: mockDataSources,
-      libraries: [],
+      libraries: mockLibraries,
       setDataSources: mockSetDataSources,
       setStoreReady: jest.fn(),
     }),
@@ -43,6 +51,47 @@ describe("useDataSourceActions", () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockDataSources = []
+    mockLibraries = []
+  })
+
+  it("keeps OneDrive authorization until the last library and its source are removed", async () => {
+    const id = "shared-onedrive"
+    const headers = { Authorization: "Bearer valid" }
+    setCachedAuth(id, headers, null)
+    mockDataSources = [
+      {
+        id,
+        type: "onedrive",
+        name: "OneDrive",
+        enabled: true,
+        clientId: "client",
+        hasRefreshToken: true,
+      },
+    ]
+    mockLibraries = [{ name: "Remaining", dataSourceId: id }]
+    jest
+      .mocked(removeAppDataSource)
+      .mockRejectedValueOnce(new CoreFfiError.DataSourceInUse("source in use"))
+    const { result } = renderHook(() => useDataSourceActions())
+    await expect(result.current.deleteDataSource(id)).rejects.toMatchObject({
+      name: "DataSourceInUseError",
+    })
+    expect(deleteSecrets).not.toHaveBeenCalled()
+    expect(getCachedAuth(id)).toEqual(headers)
+
+    mockLibraries = []
+    jest.mocked(removeAppDataSource).mockResolvedValueOnce({
+      schemaVersion: 1,
+      deviceId: null,
+      preferences: { theme: "system", language: "system" },
+      activeLibraryId: null,
+      dataSources: [],
+      libraries: [],
+      mobileJson: null,
+    })
+    await result.current.deleteDataSource(id)
+    expect(getCachedAuth(id)).toBeNull()
+    expect(deleteSecrets).toHaveBeenCalledWith(id, "onedrive")
   })
 
   it("should resolve before credential cleanup finishes when deleting a data source", async () => {

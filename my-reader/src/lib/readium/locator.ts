@@ -2,6 +2,23 @@ import { canonicalizeReaderLocatorForStorage } from "@my-reader/tools/reader-boo
 import type { ReaderLocator } from "@my-reader/tools/reader-toc"
 import { Locator } from "@readium/shared"
 
+// Check the required Readium fields while preserving extension keys such as domRange.
+export function requireReaderLocator(data: unknown): ReaderLocator {
+  if (
+    data == null ||
+    typeof data !== "object" ||
+    !("href" in data) ||
+    typeof data.href !== "string" ||
+    !data.href.trim() ||
+    !("type" in data) ||
+    typeof data.type !== "string" ||
+    !data.type.trim()
+  ) {
+    throw new TypeError("Reading locator is invalid")
+  }
+  return data as ReaderLocator
+}
+
 export function parseSavedLocator(data: unknown): Locator | null {
   if (data == null || typeof data !== "object") return null
   return Locator.deserialize(data) ?? null

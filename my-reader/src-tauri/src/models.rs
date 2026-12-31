@@ -3,31 +3,7 @@ use specta::Type;
 
 use crate::reader_ui_prefs::ReaderUiPreferences;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "lowercase")]
-pub enum LibraryType {
-    #[default]
-    Calibre,
-    MyReader,
-}
-
-impl From<LibraryType> for my_reader_core::models::LibraryType {
-    fn from(value: LibraryType) -> Self {
-        match value {
-            LibraryType::Calibre => Self::Calibre,
-            LibraryType::MyReader => Self::MyReader,
-        }
-    }
-}
-
-impl From<my_reader_core::models::LibraryType> for LibraryType {
-    fn from(value: my_reader_core::models::LibraryType) -> Self {
-        match value {
-            my_reader_core::models::LibraryType::Calibre => Self::Calibre,
-            my_reader_core::models::LibraryType::MyReader => Self::MyReader,
-        }
-    }
-}
+pub use my_reader_core::models::{LibrarySourceType, LibraryType};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -38,7 +14,7 @@ pub struct LibraryConfig {
     #[serde(default)]
     pub library_type: LibraryType,
     #[serde(default)]
-    pub source_type: Option<String>,
+    pub source_type: Option<LibrarySourceType>,
     #[serde(default)]
     pub data_source_id: Option<String>,
     #[serde(default)]
@@ -47,11 +23,13 @@ pub struct LibraryConfig {
 
 impl LibraryConfig {
     pub fn is_local(&self) -> bool {
-        self.source_type.as_deref() == Some("local")
+        self.source_type == Some(LibrarySourceType::Local)
     }
 
     pub fn is_remote(&self) -> bool {
-        my_reader_core::models::is_remote_library_source_type(self.source_type.as_deref())
+        self.source_type
+            .as_ref()
+            .is_some_and(LibrarySourceType::is_remote)
     }
 
     pub fn is_myreader(&self) -> bool {
@@ -65,12 +43,12 @@ impl From<&LibraryConfig> for my_reader_core::models::Library {
             id: value.id.clone(),
             name: value.name.clone(),
             path: value.path.clone(),
-            library_type: value.library_type.into(),
+            library_type: value.library_type,
             book_count: 0,
             metadata_uri: None,
             added_at: None,
             data_source_id: value.data_source_id.clone(),
-            source_type: value.source_type.clone().map(Into::into),
+            source_type: value.source_type.clone(),
             source_path: value.source_path.clone(),
             metadata_etag: None,
             security_scoped_bookmark: None,
@@ -84,8 +62,8 @@ impl From<&my_reader_core::models::Library> for LibraryConfig {
             id: value.id.clone(),
             name: value.name.clone(),
             path: value.path.clone(),
-            library_type: value.library_type.into(),
-            source_type: value.source_type.clone().map(Into::into),
+            library_type: value.library_type,
+            source_type: value.source_type.clone(),
             data_source_id: value.data_source_id.clone(),
             source_path: value.source_path.clone(),
         }
@@ -104,70 +82,97 @@ pub struct DataSourceConfig {
     pub detail: DataSourceDetail,
 }
 
-/// Data source type and its connection parameters.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum DataSourceDetail {
-    Local {
-        root_path: String,
-    },
+// Only the persisted model contains a credential account. The command DTO
+// replaces it with the provider's availability flag at the same position.
+macro_rules! data_source_details {
+    ($($variant:ident {
+        $($key:ident: $ty:ty,)*
+        @credential_account => $flag:ident,
+        $($optional:ident: $optional_ty:ty,)*
+    })+) => {
+        #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+        #[serde(tag = "kind", rename_all = "camelCase")]
+        pub enum DataSourceDetail {
+            Local { root_path: String },
+            $($variant {
+                $($key: $ty,)*
+                #[serde(default)]
+                credential_account: Option<String>,
+                $(#[serde(default)] $optional: $optional_ty,)*
+            },)+
+        }
+
+        #[derive(Debug, Clone, Serialize, Type)]
+        #[serde(tag = "kind", rename_all = "camelCase")]
+        pub enum DataSourceDetailDto {
+            Local { root_path: String },
+            $($variant {
+                $($key: $ty,)*
+                $flag: bool,
+                $($optional: $optional_ty,)*
+            },)+
+        }
+
+        impl From<&DataSourceDetail> for DataSourceDetailDto {
+            fn from(detail: &DataSourceDetail) -> Self {
+                match detail {
+                    DataSourceDetail::Local { root_path } => Self::Local { root_path: root_path.clone() },
+                    $(DataSourceDetail::$variant { $($key,)* credential_account, $($optional,)* } =>
+                        Self::$variant {
+                            $($key: $key.clone(),)*
+                            $flag: has_credential(credential_account.as_deref()),
+                            $($optional: Clone::clone($optional),)*
+                        },)+
+                }
+            }
+        }
+    };
+}
+
+data_source_details! {
     Webdav {
         endpoint: String,
         username: String,
-        #[serde(default)]
-        credential_account: Option<String>,
-        #[serde(default)]
+        @credential_account => has_password,
         root_path: Option<String>,
-    },
+    }
     Onedrive {
         client_id: String,
         tenant_id: String,
-        #[serde(default)]
-        credential_account: Option<String>,
-        #[serde(default)]
+        @credential_account => has_refresh_token,
         root_path: Option<String>,
-        #[serde(default)]
         user_name: Option<String>,
-        #[serde(default)]
         user_email: Option<String>,
-    },
+    }
     Gdrive {
         account_id: Option<String>,
         client_id: String,
-        #[serde(default)]
-        credential_account: Option<String>,
-        #[serde(default)]
+        @credential_account => has_refresh_token,
         root_path: Option<String>,
-        #[serde(default)]
         root_folder_id: Option<String>,
-        #[serde(default)]
         user_name: Option<String>,
-        #[serde(default)]
         user_email: Option<String>,
-    },
+    }
     Dropbox {
         account_id: Option<String>,
         client_id: String,
-        #[serde(default)]
-        credential_account: Option<String>,
-        #[serde(default)]
+        @credential_account => has_refresh_token,
         root_path: Option<String>,
-        #[serde(default)]
         user_name: Option<String>,
-        #[serde(default)]
         user_email: Option<String>,
-    },
+    }
     S3 {
         endpoint: String,
         bucket: String,
         region: String,
-        #[serde(default)]
-        credential_account: Option<String>,
-        #[serde(default)]
+        @credential_account => has_credentials,
         root_path: Option<String>,
-        #[serde(default)]
         virtual_host_style: bool,
-    },
+    }
+}
+
+fn has_credential(account: Option<&str>) -> bool {
+    account.is_some_and(|value| !value.trim().is_empty())
 }
 
 impl From<&DataSourceConfig> for my_reader_core::models::DataSource {
@@ -193,9 +198,7 @@ impl From<&DataSourceConfig> for my_reader_core::models::DataSource {
                 endpoint: endpoint.clone(),
                 username: username.clone(),
                 root_path: root_path.clone(),
-                has_password: credential_account
-                    .as_ref()
-                    .is_some_and(|account| !account.trim().is_empty()),
+                has_password: has_credential(credential_account.as_deref()),
                 credential_reference: credential_account.clone(),
                 readonly: None,
                 created_at: None,
@@ -216,9 +219,7 @@ impl From<&DataSourceConfig> for my_reader_core::models::DataSource {
                 display_name: user_name.clone(),
                 email: user_email.clone(),
                 root_path: root_path.clone(),
-                has_refresh_token: credential_account
-                    .as_ref()
-                    .is_some_and(|account| !account.trim().is_empty()),
+                has_refresh_token: has_credential(credential_account.as_deref()),
                 credential_reference: credential_account.clone(),
                 readonly: None,
                 created_at: None,
@@ -240,9 +241,7 @@ impl From<&DataSourceConfig> for my_reader_core::models::DataSource {
                 display_name: user_name.clone(),
                 email: user_email.clone(),
                 root_path: root_path.clone(),
-                has_refresh_token: credential_account
-                    .as_ref()
-                    .is_some_and(|a| !a.trim().is_empty()),
+                has_refresh_token: has_credential(credential_account.as_deref()),
                 root_folder_id: root_folder_id.clone(),
                 credential_reference: credential_account.clone(),
                 readonly: None,
@@ -264,9 +263,7 @@ impl From<&DataSourceConfig> for my_reader_core::models::DataSource {
                 display_name: user_name.clone(),
                 email: user_email.clone(),
                 root_path: root_path.clone(),
-                has_refresh_token: credential_account
-                    .as_ref()
-                    .is_some_and(|a| !a.trim().is_empty()),
+                has_refresh_token: has_credential(credential_account.as_deref()),
                 credential_reference: credential_account.clone(),
                 readonly: None,
                 created_at: None,
@@ -287,9 +284,7 @@ impl From<&DataSourceConfig> for my_reader_core::models::DataSource {
                 region: region.clone(),
                 root_path: root_path.clone(),
                 virtual_host_style: *virtual_host_style,
-                has_credentials: credential_account
-                    .as_ref()
-                    .is_some_and(|a| !a.trim().is_empty()),
+                has_credentials: has_credential(credential_account.as_deref()),
                 credential_reference: credential_account.clone(),
                 readonly: None,
                 created_at: None,
@@ -460,22 +455,34 @@ pub struct AppConfig {
     pub device_id: Option<String>,
 }
 
-impl AppConfig {
-    pub fn to_core_config(&self) -> my_reader_core::models::AppConfig {
-        let mut reader_ui = serde_json::to_value(&self.reader_ui)
-            .expect("ReaderUiPreferences must serialize to JSON");
+impl ReaderUiPreferences {
+    pub(crate) fn to_core_preferences(
+        &self,
+    ) -> (my_reader_core::models::AppPreferences, serde_json::Value) {
+        let mut reader_ui =
+            serde_json::to_value(self).expect("ReaderUiPreferences must serialize to JSON");
         if let Some(reader_ui) = reader_ui.as_object_mut() {
             reader_ui.remove("appTheme");
             reader_ui.remove("appLanguage");
         }
 
+        (
+            my_reader_core::models::AppPreferences {
+                theme: self.app_theme.clone(),
+                language: self.app_language.clone(),
+            },
+            reader_ui,
+        )
+    }
+}
+
+impl AppConfig {
+    pub fn to_core_config(&self) -> my_reader_core::models::AppConfig {
+        let (preferences, reader_ui) = self.reader_ui.to_core_preferences();
         my_reader_core::models::AppConfig {
             schema_version: my_reader_core::models::APP_CONFIG_SCHEMA_VERSION,
             device_id: self.device_id.clone(),
-            preferences: my_reader_core::models::AppPreferences {
-                theme: self.reader_ui.app_theme.clone(),
-                language: self.reader_ui.app_language.clone(),
-            },
+            preferences,
             data_sources: self.data_sources.iter().map(Into::into).collect(),
             libraries: self.libraries.iter().map(Into::into).collect(),
             active_library_id: self.active_library_id.clone(),
@@ -497,7 +504,7 @@ impl AppConfig {
     }
 }
 
-/// Data source DTO for the frontend. For WebDAV only whether a password is configured is returned, to avoid echoing plaintext secrets on the settings page.
+/// The settings UI only sees whether a credential has been configured.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DataSourceDto {
@@ -508,276 +515,26 @@ pub struct DataSourceDto {
     pub detail: DataSourceDetailDto,
 }
 
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum DataSourceDetailDto {
-    Local {
-        root_path: String,
-    },
-    Webdav {
-        endpoint: String,
-        username: String,
-        has_password: bool,
-        root_path: Option<String>,
-    },
-    Onedrive {
-        client_id: String,
-        tenant_id: String,
-        has_refresh_token: bool,
-        root_path: Option<String>,
-        user_name: Option<String>,
-        user_email: Option<String>,
-    },
-    Gdrive {
-        account_id: Option<String>,
-        client_id: String,
-        has_refresh_token: bool,
-        root_path: Option<String>,
-        root_folder_id: Option<String>,
-        user_name: Option<String>,
-        user_email: Option<String>,
-    },
-    Dropbox {
-        account_id: Option<String>,
-        client_id: String,
-        has_refresh_token: bool,
-        root_path: Option<String>,
-        user_name: Option<String>,
-        user_email: Option<String>,
-    },
-    S3 {
-        endpoint: String,
-        bucket: String,
-        region: String,
-        has_credentials: bool,
-        root_path: Option<String>,
-        virtual_host_style: bool,
-    },
-}
-
 impl From<&DataSourceConfig> for DataSourceDto {
     fn from(value: &DataSourceConfig) -> Self {
-        let detail = match &value.detail {
-            DataSourceDetail::Local { root_path } => DataSourceDetailDto::Local {
-                root_path: root_path.clone(),
-            },
-            DataSourceDetail::Webdav {
-                endpoint,
-                username,
-                credential_account,
-                root_path,
-            } => DataSourceDetailDto::Webdav {
-                endpoint: endpoint.clone(),
-                username: username.clone(),
-                has_password: credential_account
-                    .as_ref()
-                    .is_some_and(|account| !account.trim().is_empty()),
-                root_path: root_path.clone(),
-            },
-            DataSourceDetail::Onedrive {
-                client_id,
-                tenant_id,
-                credential_account,
-                root_path,
-                user_name,
-                user_email,
-            } => DataSourceDetailDto::Onedrive {
-                client_id: client_id.clone(),
-                tenant_id: tenant_id.clone(),
-                has_refresh_token: credential_account
-                    .as_ref()
-                    .is_some_and(|account| !account.trim().is_empty()),
-                root_path: root_path.clone(),
-                user_name: user_name.clone(),
-                user_email: user_email.clone(),
-            },
-            DataSourceDetail::Gdrive {
-                account_id,
-                client_id,
-                credential_account,
-                root_path,
-                root_folder_id,
-                user_name,
-                user_email,
-            } => DataSourceDetailDto::Gdrive {
-                account_id: account_id.clone(),
-                client_id: client_id.clone(),
-                has_refresh_token: credential_account
-                    .as_ref()
-                    .is_some_and(|a| !a.trim().is_empty()),
-                root_path: root_path.clone(),
-                root_folder_id: root_folder_id.clone(),
-                user_name: user_name.clone(),
-                user_email: user_email.clone(),
-            },
-            DataSourceDetail::Dropbox {
-                account_id,
-                client_id,
-                credential_account,
-                root_path,
-                user_name,
-                user_email,
-            } => DataSourceDetailDto::Dropbox {
-                account_id: account_id.clone(),
-                client_id: client_id.clone(),
-                has_refresh_token: credential_account
-                    .as_ref()
-                    .is_some_and(|a| !a.trim().is_empty()),
-                root_path: root_path.clone(),
-                user_name: user_name.clone(),
-                user_email: user_email.clone(),
-            },
-            DataSourceDetail::S3 {
-                endpoint,
-                bucket,
-                region,
-                credential_account,
-                root_path,
-                virtual_host_style,
-            } => DataSourceDetailDto::S3 {
-                endpoint: endpoint.clone(),
-                bucket: bucket.clone(),
-                region: region.clone(),
-                has_credentials: credential_account
-                    .as_ref()
-                    .is_some_and(|a| !a.trim().is_empty()),
-                root_path: root_path.clone(),
-                virtual_host_style: *virtual_host_style,
-            },
-        };
-
         Self {
             id: value.id.clone(),
             name: value.name.clone(),
             enabled: value.enabled,
-            detail,
+            detail: (&value.detail).into(),
         }
     }
 }
 
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PaginatedBooks {
-    pub items: Vec<BookEntry>,
-    pub total: usize,
-}
-
-/// Flattened book entry from Calibre's metadata.db with all related data pre-joined.
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct BookEntry {
-    pub id: i64,
-    pub title: String,
-    pub author_sort: String,
-    pub authors: Vec<String>,
-    pub tags: Vec<String>,
-    pub series: Option<String>,
-    pub series_index: Option<f64>,
-    pub formats: Vec<String>,
-    pub readable_formats: Vec<String>,
-    pub preferred_format: Option<String>,
-    pub has_cover: bool,
-    pub path: String,
-    pub timestamp: Option<String>,
-    pub pubdate: Option<String>,
-    pub last_modified: Option<String>,
-    pub comment: Option<String>,
-    pub publisher: Option<String>,
-    pub languages: Vec<String>,
-    pub rating: Option<i32>,
-    pub uuid: Option<String>,
-}
+pub use my_reader_core::models::{
+    BookDetail, BookEntry, BookIdentifier, FormatSize, PaginatedBooks,
+};
 
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportBookOutcome {
     pub queued: bool,
     pub book: Option<BookEntry>,
-}
-
-/// Extended book detail with format sizes and identifiers pre-loaded.
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct BookDetail {
-    #[serde(flatten)]
-    pub book: BookEntry,
-    pub format_sizes: Vec<FormatSize>,
-    pub identifiers: Vec<BookIdentifier>,
-}
-
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FormatSize {
-    pub format: String,
-    pub size_bytes: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct BookIdentifier {
-    pub id_type: String,
-    pub value: String,
-}
-
-impl From<my_reader_core::models::BookEntry> for BookEntry {
-    fn from(value: my_reader_core::models::BookEntry) -> Self {
-        let policy = my_reader_core::models::ReadingFormatPolicy::from_formats(&value.formats);
-        Self {
-            id: value.id,
-            title: value.title,
-            author_sort: value.author_sort,
-            authors: value.authors,
-            tags: value.tags,
-            series: value.series,
-            series_index: value.series_index,
-            formats: value.formats,
-            readable_formats: policy.readable_formats,
-            preferred_format: policy.preferred_format,
-            has_cover: value.has_cover,
-            path: value.path,
-            timestamp: value.timestamp,
-            pubdate: value.pubdate,
-            last_modified: value.last_modified,
-            comment: value.comment,
-            publisher: value.publisher,
-            languages: value.languages,
-            rating: value.rating,
-            uuid: value.uuid,
-        }
-    }
-}
-
-impl From<my_reader_core::models::PaginatedBooks> for PaginatedBooks {
-    fn from(value: my_reader_core::models::PaginatedBooks) -> Self {
-        Self {
-            items: value.items.into_iter().map(Into::into).collect(),
-            total: value.total,
-        }
-    }
-}
-
-impl From<my_reader_core::models::BookDetail> for BookDetail {
-    fn from(value: my_reader_core::models::BookDetail) -> Self {
-        Self {
-            book: value.book.into(),
-            format_sizes: value
-                .format_sizes
-                .into_iter()
-                .map(|item| FormatSize {
-                    format: item.format,
-                    size_bytes: item.size_bytes,
-                })
-                .collect(),
-            identifiers: value
-                .identifiers
-                .into_iter()
-                .map(|item| BookIdentifier {
-                    id_type: item.id_type,
-                    value: item.value,
-                })
-                .collect(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -788,7 +545,7 @@ pub struct LibraryInfo {
     pub path: String,
     pub library_type: LibraryType,
     pub book_count: usize,
-    pub source_type: Option<String>,
+    pub source_type: Option<LibrarySourceType>,
     pub data_source_id: Option<String>,
     pub source_path: Option<String>,
 }
@@ -808,58 +565,57 @@ pub struct OnedriveFolderEntry {
     pub item_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct OnedriveAuthResultDto {
-    pub access_token: String,
-    pub refresh_token: String,
-    pub user_name: String,
-    pub user_email: Option<String>,
-}
+pub use crate::auth::onedrive::OnedriveAuthResult as OnedriveAuthResultDto;
 
 /// Returned by `get_reading_progress`: JSON of a Readium `Locator` (compatible with `@readium/shared`).
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadingProgressDto {
     pub library_id: String,
-    pub book_id: i64,
-    pub format: String,
-    #[specta(type = specta_typescript::Any)]
-    pub locator: serde_json::Value,
-    pub display_progression: Option<f64>,
-    pub updated_at: f64,
+    #[serde(flatten)]
+    pub position: my_reader_core::models::ReadingPosition,
+}
+
+impl std::ops::Deref for ReadingProgressDto {
+    type Target = my_reader_core::models::ReadingPosition;
+
+    fn deref(&self) -> &Self::Target {
+        &self.position
+    }
 }
 
 /// A durable Readium Locator saved by the reader as an explicit bookmark.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderBookmarkDto {
-    pub id: String,
     pub library_id: String,
-    pub book_id: i64,
-    pub format: String,
-    pub locator_key: String,
-    #[specta(type = specta_typescript::Any)]
-    pub locator: serde_json::Value,
-    pub created_at: f64,
-    pub updated_at: f64,
+    #[serde(flatten)]
+    pub bookmark: my_reader_core::models::ReaderBookmark,
+}
+
+impl std::ops::Deref for ReaderBookmarkDto {
+    type Target = my_reader_core::models::ReaderBookmark;
+
+    fn deref(&self) -> &Self::Target {
+        &self.bookmark
+    }
 }
 
 /// A local reader highlight with an optional note attached to its Readium Locator.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderAnnotationDto {
-    pub id: String,
     pub library_id: String,
-    pub book_id: i64,
-    pub format: String,
-    pub kind: String,
-    #[specta(type = specta_typescript::Any)]
-    pub locator: serde_json::Value,
-    pub color: String,
-    pub note: Option<String>,
-    pub created_at: f64,
-    pub updated_at: f64,
+    #[serde(flatten)]
+    pub annotation: my_reader_core::models::ReaderAnnotation,
+}
+
+impl std::ops::Deref for ReaderAnnotationDto {
+    type Target = my_reader_core::models::ReaderAnnotation;
+
+    fn deref(&self) -> &Self::Target {
+        &self.annotation
+    }
 }
 
 /// Returned by `check_book_file_state`: describes whether a book file is cached locally.
@@ -867,17 +623,12 @@ pub struct ReaderAnnotationDto {
 #[serde(rename_all = "camelCase")]
 pub struct FileStateDto {
     pub path: String,
-    pub local_state: String,
+    pub local_state: my_reader_core::models::FileLocalState,
     pub local_size: Option<i64>,
 }
 
 /// Request item for `check_book_file_states`.
-#[derive(Debug, Clone, Deserialize, Serialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FileStateRequestDto {
-    pub book_id: i64,
-    pub format: String,
-}
+pub use my_reader_core::models::BookFilePathRequest as FileStateRequestDto;
 
 /// Returned by `check_book_file_states`: keyed file cache state for a book format.
 #[derive(Debug, Clone, Serialize, Type)]
@@ -885,21 +636,15 @@ pub struct FileStateRequestDto {
 pub struct BookFileStateDto {
     pub book_id: i64,
     pub format: String,
-    pub path: String,
-    pub local_state: String,
-    pub local_size: Option<i64>,
+    #[serde(flatten)]
+    pub state: FileStateDto,
 }
 
 /// Wrapper around `serde_json::Value` that exports as TypeScript `any` via specta.
 /// The inner value is public so callers can access `.0` directly.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, Type)]
+#[specta(inline, type = specta_typescript::Any)]
 pub struct JsonAny(pub serde_json::Value);
-
-impl specta::Type for JsonAny {
-    fn definition(_types: &mut specta::Types) -> specta::datatype::DataType {
-        specta::datatype::DataType::Reference(specta_typescript::define("any"))
-    }
-}
 
 // ── Inline tests ──────────────────────────────────────────────────────
 
@@ -922,17 +667,48 @@ mod tests {
             let dto: LibraryConfig = serde_json::from_value(value).unwrap();
             let core = my_reader_core::models::Library::from(&dto);
             assert_eq!(core.is_remote(), dto.is_remote());
-            let returned = LibraryConfig::from(&core);
-            assert_eq!(
-                serde_json::to_value(returned).unwrap(),
-                serde_json::to_value(dto).unwrap()
-            );
+            let returned = serde_json::to_value(LibraryConfig::from(&core)).unwrap();
+            assert_eq!(returned["sourceType"], serde_json::json!(wire));
+            assert_eq!(returned, serde_json::to_value(dto).unwrap());
         }
     }
 
     #[test]
     fn default_data_source_enabled_should_return_true_when_data_source_is_added() {
         assert!(default_data_source_enabled());
+    }
+
+    #[test]
+    fn remote_config_preserves_credential_references_but_commands_only_expose_flags() {
+        for (kind, flag) in [
+            ("webdav", "has_password"),
+            ("onedrive", "has_refresh_token"),
+            ("gdrive", "has_refresh_token"),
+            ("dropbox", "has_refresh_token"),
+            ("s3", "has_credentials"),
+        ] {
+            let core: my_reader_core::models::DataSource =
+                serde_json::from_value(serde_json::json!({
+                    "type": kind, "id": "source", "name": "Library", "enabled": false,
+                    "endpoint": "https://books.example", "username": "reader",
+                    "credentialReference": "private-keychain-id", "rootPath": "/Books",
+                    "clientId": "client", "accountId": "account", "rootFolderId": "folder",
+                    "bucket": "bucket", "region": "region", "virtualHostStyle": true,
+                }))
+                .unwrap();
+            let source = DataSourceConfig::from(&core);
+            let restored = my_reader_core::models::DataSource::from(&source);
+            let stored = serde_json::to_value(restored).unwrap();
+            assert_eq!(stored["credentialReference"], "private-keychain-id");
+            let public = serde_json::to_value(DataSourceDto::from(&source)).unwrap();
+            assert_eq!(public["kind"], kind);
+            assert_eq!(public[flag], true, "{kind}");
+            assert_eq!(public["enabled"], false);
+            assert!(!public.to_string().contains("private-keychain-id"));
+            if kind == "onedrive" {
+                assert_eq!(public["tenant_id"], "consumers");
+            }
+        }
     }
 
     #[test]

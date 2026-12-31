@@ -4,8 +4,35 @@ import { describe, expect, it } from "vitest"
 import {
   locatorDisplayPosition,
   locatorToJson,
+  requireReaderLocator,
   resolveInitialEpubPosition,
 } from "../readium/locator"
+
+describe("requireReaderLocator", () => {
+  it("rejects malformed JSON locators before canonicalization", () => {
+    for (const invalid of [
+      null,
+      [],
+      { href: "chapter.xhtml" },
+      { href: " ", type: "application/xhtml+xml" },
+      { href: "chapter.xhtml", type: 2 },
+    ]) {
+      expect(() => requireReaderLocator(invalid)).toThrow(TypeError)
+    }
+  })
+
+  it("preserves extension fields in a stored text selection", () => {
+    const locator = {
+      href: "chapter.xhtml",
+      type: "application/xhtml+xml",
+      locations: {
+        domRange: { start: { cssSelector: "#p", textNodeIndex: 0 } },
+      },
+      text: { highlight: "selected" },
+    }
+    expect(requireReaderLocator(locator)).toEqual(locator)
+  })
+})
 
 describe("locatorToJson", () => {
   it("should persist a canonical locator when a desktop asset href is saved", () => {

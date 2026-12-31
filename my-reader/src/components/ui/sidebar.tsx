@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { cva, type VariantProps } from "class-variance-authority"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
@@ -45,6 +46,7 @@ type SidebarContextProps = {
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+const SidebarSheetContext = React.createContext(false)
 
 function useSidebar() {
   const context = React.useContext(SidebarContext)
@@ -203,7 +205,7 @@ function Sidebar({
     )
   }
 
-  if (isMobile) {
+  if (isMobile || forceCollapsed) {
     return (
       <>
         <div
@@ -324,6 +326,7 @@ function SidebarSheet({
         data-sidebar="sidebar"
         data-slot="sidebar"
         data-mobile="true"
+        showCloseButton={false}
         className={cn(
           "h-auto w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground",
           isWindowsPlatform() ? "top-8" : "top-11"
@@ -347,7 +350,9 @@ function SidebarSheet({
           <SheetTitle>Sidebar</SheetTitle>
           <SheetDescription>Displays the mobile sidebar.</SheetDescription>
         </SheetHeader>
-        <div className="flex h-full w-full flex-col">{children}</div>
+        <SidebarSheetContext.Provider value={true}>
+          <div className="flex h-full w-full flex-col">{children}</div>
+        </SidebarSheetContext.Provider>
       </SheetContent>
     </Sheet>
   )
@@ -358,7 +363,11 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
+  const { t } = useTranslation()
+  const { state, toggleSidebar } = useSidebar()
+  const label = t(
+    state === "expanded" ? "sidebar.collapse" : "sidebar.expand",
+  )
 
   return (
     <Button
@@ -374,22 +383,26 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">{label}</span>
     </Button>
   )
 }
 
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
-  const { toggleSidebar } = useSidebar()
+  const { t } = useTranslation()
+  const { state, toggleSidebar } = useSidebar()
+  const label = t(
+    state === "expanded" ? "sidebar.collapse" : "sidebar.expand",
+  )
 
   return (
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label={label}
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title={label}
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
@@ -616,7 +629,9 @@ const SidebarMenuButton = React.forwardRef<
     ref,
   ) => {
     const Comp = asChild ? Slot.Root : "button"
-    const { isMobile, state } = useSidebar()
+    const { isMobile, openMobile, forceCollapsed, state } = useSidebar()
+    const inSheet = React.useContext(SidebarSheetContext)
+    const isOverlayMode = isMobile || forceCollapsed
 
     const button = (
       <Comp
@@ -630,7 +645,7 @@ const SidebarMenuButton = React.forwardRef<
       />
     )
 
-    if (!tooltip) {
+    if (!tooltip || inSheet) {
       return button
     }
 
@@ -646,7 +661,7 @@ const SidebarMenuButton = React.forwardRef<
         <TooltipContent
           side="right"
           align="center"
-          hidden={state !== "collapsed" || isMobile}
+          hidden={isOverlayMode ? openMobile : state !== "collapsed"}
           {...tooltip}
         />
       </Tooltip>
