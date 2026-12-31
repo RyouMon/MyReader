@@ -19,7 +19,7 @@ case "${EAS_BUILD_PLATFORM:-}" in
       aarch64-linux-android \
       armv7-linux-androideabi \
       x86_64-linux-android
-    cargo install cargo-ndk --locked
+    command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
     bash "$SCRIPT_DIR/build-bindings.sh" android
     ;;
   *)

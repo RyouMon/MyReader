@@ -36,17 +36,22 @@ test("only release PRs into main can build or promote; no tag or manual entry po
   assert.ok(
     !Object.values(release.jobs).some((j) => j.uses?.includes("mobile-build")),
   )
-  assert.equal(
-    workflow("desktop-build").jobs.windows["runs-on"],
-    "windows-latest",
+  assert.equal(workflow("desktop-build").jobs.windows["runs-on"], "windows-11")
+  const steps = release.jobs.publish.steps
+  const publish = steps.findIndex((step) =>
+    step.run?.includes("publish.mjs publish"),
   )
-  assert.equal(release.jobs["desktop-e2e"].with.platform, "windows")
-  assert.equal(release.jobs["macos-e2e"].with.platform, "macos")
-  for (const job of ["desktop-e2e", "macos-e2e"]) {
-    assert.ok(release.jobs[job].with.advisory)
-    assert.ok(release.jobs.report.needs.includes(job))
+  const schedule = steps.findIndex((step) =>
+    step.run?.includes("post-release.mjs dispatch"),
+  )
+  assert.ok(publish >= 0 && schedule > publish)
+  assert.equal(steps[schedule]["continue-on-error"], true)
+  for (const name of ["quality", "release", "mobile-build", "desktop-build"]) {
+    assert.doesNotMatch(
+      JSON.stringify(workflow(name).jobs),
+      /test:e2e|advisory\.sh|simulator\.tar|build:e2e|workflow.*-e2e\.yml/,
+    )
   }
-  assert.match(release.jobs.report.if, /always\(\)/)
   const verifyRun = release.jobs.verify.steps.find((s) =>
     s.run?.includes("CHANGELOG.md"),
   )?.run
@@ -54,12 +59,20 @@ test("only release PRs into main can build or promote; no tag or manual entry po
   assert.match(verifyRun, /CHANGELOG_EN\.md/)
 })
 test("automated desktop tests keep native windows off development machines", () => {
-  const desktop = workflow("desktop-e2e").jobs.desktop
-  assert.equal(desktop["runs-on"], "${{ matrix.host }}")
-  const runners = desktop.strategy.matrix.host
-  assert.match(runners, /"macmini"/)
-  assert.match(runners, /"windows-e2e"/)
-  assert.doesNotMatch(runners, /macos-latest|windows-latest/)
+  const post = workflow("post-release")
+  assert.deepEqual(Object.keys(post.on), ["workflow_dispatch"])
+  const desktop = post.jobs.suites
+  assert.match(desktop.if, /refs\/tags\/v/)
+  assert.match(desktop["runs-on"], /'macmini' .*'windows-11'/)
+  assert.doesNotMatch(desktop["runs-on"], /latest|mbpm5m/)
+  assert.match(desktop.steps[0].run, /wen-work-pc-windows/)
+  assert.ok(
+    desktop.steps.some((s) => s.run?.includes("post-release.mjs verify")),
+  )
+  assert.equal(post.jobs.warn.needs, "suites")
+  assert.match(post.jobs.warn.if, /needs.suites.result == 'failure'/)
+  assert.equal(post.jobs.watch.needs, undefined)
+  assert.equal(post.jobs.watch["runs-on"], "mbpm5m")
   const pkg = JSON.parse(
     readFileSync(
       new URL("../../my-reader/package.json", import.meta.url),
@@ -81,19 +94,20 @@ test("native image tests need a dedicated desktop and explicit Cargo opt-in", ()
     .split("[[test]]")
     .find((target) => target.includes('name = "reader_images_native"'))
   assert.match(imageTest, /required-features\s*=\s*\["e2e"\]/)
-  const coverage = workflow("quality").jobs["rust-desktop-coverage"]
-  assert.match(coverage["runs-on"], /'macos-latest' && 'macmini'/)
-  const windows = workflow("desktop-e2e").jobs.desktop.steps.find((step) =>
+  assert.doesNotMatch(
+    JSON.stringify(workflow("quality").jobs),
+    /MYREADER_NATIVE_DESKTOP/,
+  )
+  const images = workflow("post-release").jobs.suites.steps.find((step) =>
     step.run?.includes("--test reader_images_native"),
   )
-  assert.match(windows.if, /matrix.host == 'windows-e2e'/)
-  assert.equal(windows.env.MYREADER_NATIVE_DESKTOP, "1")
+  assert.equal(images.env.MYREADER_NATIVE_DESKTOP, "1")
 })
 
 test("persistent runners keep their Cargo binaries and default toolchain", () => {
   for (const name of [
     "desktop-build",
-    "desktop-e2e",
+    "post-release",
     "mobile-build",
     "quality",
   ]) {

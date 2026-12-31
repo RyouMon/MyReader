@@ -1,0 +1,159 @@
+name: Post-release E2E
+run-name: E2E ${{ github.ref_name }} / ${{ inputs.host }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: Dedicated test host for the selected release tag
+        required: true
+        type: choice
+        options: [macmini, workpc]
+
+permissions:
+  contents: read
+
+env:
+  HOST: ${{ inputs.host }}
+  CI: 'true'
+  HUSKY: '0'
+
+jobs:
+  watch:
+    timeout-minutes: 4
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: mbpm5m
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Skip this host if no dedicated runner picks up its job
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: node scripts/release/post-release.mjs watch
+
+  suites:
+    name: Release suites
+    if: startsWith(github.ref, 'refs/tags/v') && (inputs.host == 'macmini' || inputs.host == 'workpc')
+    runs-on: ${{ inputs.host == 'macmini' && 'macmini' || 'windows-11' }}
+    timeout-minutes: 300
+    env:
+      APPLE_SIGNING_IDENTITY: '-'
+      E2E_REPORT_DIR: ${{ github.workspace }}/reports/desktop-native
+      E2E_PREVIEW: '1'
+    steps:
+      - name: Require the dedicated GUI session
+        shell: bash
+        run: |
+          if [[ "$HOST" == macmini ]]; then
+            test "$RUNNER_NAME" = macmini
+            test "$(stat -f %u /dev/console)" = "$(id -u)"
+            cache="$HOME/Library/Caches/MyReader-release"
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            echo "TAURI_E2E_BINARY=$cache/desktop-e2e/release/my-reader" >> "$GITHUB_ENV"
+          else
+            test "$RUNNER_NAME" = wen-work-pc-windows
+            cache="$(cygpath -m "$LOCALAPPDATA")/MyReader-release"
+            echo "TAURI_E2E_BINARY=$cache/desktop-e2e/release/my-reader.exe" >> "$GITHUB_ENV"
+          fi
+          echo "CARGO_TARGET_DIR=$cache/desktop-e2e" >> "$GITHUB_ENV"
+          echo "RELEASE_CACHE=$cache" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require a published release at this exact commit
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: node scripts/release/post-release.mjs verify
+      - name: Prepare desktop and mobile dependencies once
+        id: deps
+        run: pnpm install --frozen-lockfile --prefer-offline
+      - name: Build the Release application with test transport
+        id: build
+        run: pnpm --filter my-reader build:e2e:native
+      - name: Ensure browser engines are available
+        id: engines
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: pnpm --filter my-reader exec playwright install chromium webkit
+      - name: Browser integration
+        if: ${{ !cancelled() && steps.engines.outcome == 'success' }}
+        run: pnpm --filter my-reader test:integration:frontend
+      - name: Browser E2E
+        if: ${{ !cancelled() && steps.engines.outcome == 'success' }}
+        run: pnpm --filter my-reader test:e2e:frontend
+      - name: Native desktop
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter my-reader test:e2e:native
+      - name: Native image capture and clipboard
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          MYREADER_NATIVE_DESKTOP: '1'
+        run: cargo test --locked --release -p my-reader --features e2e --test reader_images_native
+      - name: Require browser and native reports
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        shell: bash
+        run: |
+          test -s my-reader/integration-frontend/reports/integration.json
+          test -s my-reader/e2e-frontend/reports/report.json
+          test -s reports/desktop-native/passed.json
+      - name: Prepare cached Maestro and Python tools
+        id: mobile
+        if: ${{ !cancelled() && inputs.host == 'macmini' && steps.deps.outcome == 'success' }}
+        run: |
+          bash scripts/release/advisory.sh prepare "$RUNNER_TEMP/mobile" "$RELEASE_CACHE"
+      - name: Verify the published APK and checksum
+        id: apk
+        if: ${{ !cancelled() && steps.mobile.outcome == 'success' }}
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
+          bash scripts/quality/android-env.sh
+          node scripts/release/post-release.mjs apk
+      - name: Android Maestro
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        run: bash scripts/release/advisory.sh android "$RUNNER_TEMP/mobile" "$RELEASE_CACHE"
+      - name: Build one Release simulator app for both iOS devices
+        id: simulator
+        if: ${{ !cancelled() && steps.mobile.outcome == 'success' }}
+        env:
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+        run: bash scripts/release/build-local.sh simulator "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/mobile/assets" "$RELEASE_CACHE"
+      - name: iPhone Maestro
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: bash scripts/release/advisory.sh iPhone "$RUNNER_TEMP/mobile" "$RELEASE_CACHE"
+      - name: iPad Maestro
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        run: bash scripts/release/advisory.sh iPad "$RUNNER_TEMP/mobile" "$RELEASE_CACHE"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        with:
+          name: e2e-${{ inputs.host }}
+          path: |
+            reports/
+            my-reader/integration-frontend/reports/
+            my-reader/e2e-frontend/reports/
+            my-reader/test-results/
+            my-reader/playwright-report/
+          if-no-files-found: error
+          retention-days: 30
+
+  warn:
+    needs: suites
+    if: ${{ !cancelled() && needs.suites.result == 'failure' }}
+    runs-on: mbpm5m
+    permissions:
+      actions: read
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Record the failure in the release's triage issue
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: node scripts/release/post-release.mjs warn

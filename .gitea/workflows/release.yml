@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verify:
     if: github.event.action != 'closed' && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: mbpm5m
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,52 +42,10 @@ jobs:
     needs: verify
     uses: ./.gitea/workflows/desktop-build.yml
 
-  desktop-e2e:
-    name: Windows E2E
-    needs: verify
-    uses: ./.gitea/workflows/desktop-e2e.yml
-    with:
-      platform: windows
-      advisory: true
-
-  macos-e2e:
-    name: macOS E2E
-    needs: verify
-    uses: ./.gitea/workflows/desktop-e2e.yml
-    with:
-      platform: macos
-      advisory: true
-
-  report:
-    needs: [verify, windows, desktop-e2e, macos-e2e]
-    if: always() && needs.verify.result == 'success'
-    runs-on: ubuntu-24.04
-    permissions:
-      pull-requests: write
-      issues: write
-    env:
-      GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
-      E2E: ${{ needs.desktop-e2e.outputs.result }}
-      MACOS_E2E: ${{ needs.macos-e2e.outputs.result }}
-      WINDOWS: ${{ needs.windows.result }}
-    steps:
-      - name: Report desktop results on the release PR
-        run: |
-          outcome() {
-            if [[ "$1" == success ]]; then printf 'passed'; else printf '⚠️ %s' "${1:-no result reported}"; fi
-          }
-          printf 'Windows installers: %s. Windows E2E: %s. macOS E2E: %s.\n\nCommit `%s` · [CI logs and reports](%s/%s/actions/runs/%s). E2E is advisory.\n' \
-            "$WINDOWS" "$(outcome "$E2E")" "$(outcome "$MACOS_E2E")" "$SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/report.md"
-          jq -n --rawfile body "$RUNNER_TEMP/report.md" '{body: $body}' |
-            curl -fsS -X POST -H "Authorization: token $GITEA_TOKEN" -H 'Content-Type: application/json' \
-              --data-binary @- "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/issues/$PR/comments" > /dev/null
-
   stage:
     name: Verify merged candidate and stage public installers
     if: github.event.action == 'closed' && github.event.pull_request.merged && startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: mbpm5m
     permissions:
       contents: write
       actions: read
@@ -110,7 +68,7 @@ jobs:
   submit-ios:
     name: Submit the verified IPA to TestFlight
     needs: stage
-    runs-on: ubuntu-24.04
+    runs-on: mbpm5m
     permissions:
       contents: write
     env:
@@ -126,15 +84,9 @@ jobs:
       - name: Check for a previous submission of the same IPA
         id: prior
         run: node scripts/release/publish.mjs prepare
-      - uses: pnpm/action-setup@v4
+      - name: Resolve Expo project plugins only for a new submission
         if: steps.prior.outputs.submitted != 'true'
-      - uses: actions/setup-node@v6
-        if: steps.prior.outputs.submitted != 'true'
-        with:
-          node-version: '22.22.2'
-          cache: pnpm
-      - if: steps.prior.outputs.submitted != 'true'
-        run: pnpm install --frozen-lockfile --prefer-offline
+        run: HUSKY=0 pnpm install --frozen-lockfile --prefer-offline
       - name: Submit the same binary and record Apple's accepted submission
         if: steps.prior.outputs.submitted != 'true'
         working-directory: my-reader-mobile
@@ -148,9 +100,11 @@ jobs:
   publish:
     name: Publish at the merge commit
     needs: [stage, submit-ios]
-    runs-on: ubuntu-24.04
+    runs-on: mbpm5m
     permissions:
       contents: write
+      actions: write
+      issues: write
     env:
       GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
       EXPECTED: ${{ needs.stage.outputs.public_assets }}
@@ -164,3 +118,7 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
       - name: Check staged bytes and publish the final tag
         run: node scripts/release/publish.mjs publish
+      - name: Schedule independent checks of the published tag
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node scripts/release/post-release.mjs dispatch

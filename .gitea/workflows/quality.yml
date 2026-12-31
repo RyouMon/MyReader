@@ -1,683 +1,153 @@
 name: Quality
 
 on:
-  workflow_call:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.ref }}
+  group: quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  NODE_VERSION: 22.22.2
-
 jobs:
-  changed-areas:
-    name: Detect required quality areas
-    runs-on: ubuntu-24.04
-    outputs:
-      android: ${{ steps.detect.outputs.android }}
-      coverage: ${{ steps.detect.outputs.coverage }}
-      ios: ${{ steps.detect.outputs.ios }}
-      js: ${{ steps.detect.outputs.js }}
-      mutation: ${{ steps.detect.outputs.mutation }}
-      rust: ${{ steps.detect.outputs.rust }}
-      security: ${{ steps.detect.outputs.security }}
-      swift: ${{ steps.detect.outputs.swift }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
-      - name: Detect required quality areas
-        id: detect
-        run: node scripts/quality/changed-areas.mjs
-
-  static:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Validate Gitea workflow syntax and expressions
-        run: |
-          case "$(uname -m)" in
-            x86_64) arch=amd64; sha=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 ;;
-            aarch64) arch=arm64; sha=325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6 ;;
-            *) exit 1 ;;
-          esac
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_$arch.tar.gz"
-          echo "$sha  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
-          "$RUNNER_TEMP/actionlint" -config-file .gitea/actionlint.yaml -shellcheck= -pyflakes= .gitea/workflows/*.yml
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - name: Check formatting of changed files
-        env:
-          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
-        run: pnpm exec biome format --changed --since="origin/$BASE_REF" --no-errors-on-unmatched
-      - name: Install Lychee 0.24.2
-        run: |
-          mkdir -p "$RUNNER_TEMP/docs-qa"
-          cd "$RUNNER_TEMP/docs-qa"
-          arch=$(uname -m)
-          case "$arch" in
-            x86_64) sha=73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5 ;;
-            aarch64) sha=5d0b0e3aeab240f41920c633a6eaf97599be6eedda034b36e858ede7dba5e535 ;;
-            *) exit 1 ;;
-          esac
-          curl -fsSL --retry 3 -o lychee.tar.gz "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-$arch-unknown-linux-musl.tar.gz"
-          echo "$sha  lychee.tar.gz" | sha256sum --check
-          tar -xzf lychee.tar.gz --strip-components=1
-          sudo install -m 755 lychee /usr/local/bin/
-      - run: pnpm qa
-      - name: Raw ESLint report
-        if: always()
-        run: pnpm lint:report
-      - name: Unused code report
-        if: always()
-        run: |
-          mkdir -p reports
-          pnpm exec knip --reporter json > reports/knip.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: static-quality-reports
-          path: reports/
-          retention-days: 14
-
-  ios-dependencies:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.ios == 'true'
-    name: iOS dependencies (no cache)
-    runs-on: macos-latest
-    env:
-      HTTPS_PROXY: ${{ vars.MACOS_HTTPS_PROXY }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install CocoaPods in the job directory
-        run: |
-          export GEM_HOME="$RUNNER_TEMP/gems"
-          gem install cocoapods -v 1.16.2 --no-document
-          echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
-          echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
-      - name: Install Readium from official sources without caches
-        run: ruby scripts/quality/readium-ios-dependencies.rb
-
-  unit:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.js == 'true'
-    name: Unit tests / ${{ matrix.package }}
-    runs-on: ${{ matrix.package == 'my-reader-mobile' && 'macos-latest' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - package: "@my-reader/fonts"
-            command: test
-          - package: "@my-reader/i18n"
-            command: test
-          - package: "@my-reader/tools"
-            command: test
-          - package: my-reader
-            command: test:unit
-          - package: my-reader-mobile
-            command: test:ci
-          - package: "@my-reader/reader-formats"
-            command: test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm --filter '${{ matrix.package }}' '${{ matrix.command }}'
-
-  coverage:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.js == 'true'
-    name: Coverage / ${{ matrix.package }}
-    runs-on: ${{ matrix.package == 'my-reader-mobile' && 'macos-latest' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - package: "@my-reader/fonts"
-            command: test:coverage
-            directory: packages/fonts
-            artifact: coverage-0
-          - package: "@my-reader/i18n"
-            command: test:coverage
-            directory: packages/i18n
-            artifact: coverage-1
-          - package: "@my-reader/tools"
-            command: test:coverage
-            directory: packages/tools
-            artifact: coverage-2
-          - package: my-reader
-            command: test:unit:coverage
-            directory: my-reader
-            artifact: coverage-3
-          - package: my-reader-mobile
-            command: test:coverage
-            directory: my-reader-mobile
-            artifact: coverage-4
-          - package: "@my-reader/reader-formats"
-            command: test:coverage
-            directory: packages/reader-formats
-            artifact: coverage-5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - name: Collect Vitest coverage without a percentage gate
-        if: matrix.package != 'my-reader-mobile'
-        run: >-
-          pnpm --filter '${{ matrix.package }}' '${{ matrix.command }}'
-          --coverage.thresholds.lines=0 --coverage.thresholds.statements=0
-          --coverage.thresholds.functions=0 --coverage.thresholds.branches=0
-      - name: Collect Jest coverage without a percentage gate
-        if: matrix.package == 'my-reader-mobile'
-        run: pnpm --filter '${{ matrix.package }}' '${{ matrix.command }}' --coverageThreshold='{}'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.directory }}/coverage/
-          if-no-files-found: error
-          retention-days: 14
-
-  mutation:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.mutation == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm qa:mutation
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mutation-report
-          path: reports/mutation/
-          retention-days: 14
-
-  rust:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.rust == 'true'
-    name: Rust / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-latest]
-    timeout-minutes: 45
-    env:
-      RUSTUP_TOOLCHAIN: '1.95.0'
-      CARGO_BUILD_JOBS: "1"
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
-      CARGO_PROFILE_TEST_DEBUG: "0"
-      CARGO_PROFILE_DEV_CODEGEN_UNITS: "16"
-      CARGO_PROFILE_TEST_CODEGEN_UNITS: "4"
-      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
-      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.95.0
-        if: runner.os == 'Linux'
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-        if: runner.os == 'Linux'
-      - if: runner.os == 'Windows'
-        run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --no-self-update
-      - name: Install Tauri build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev lld patchelf xdg-utils
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings -D clippy::cognitive_complexity
-      - run: cargo test --locked --workspace --no-fail-fast
-
-  rust-coverage:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.rust == 'true'
-    name: Rust coverage
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      RUSTUP_TOOLCHAIN: '1.95.0'
-      CARGO_BUILD_JOBS: "1"
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
-      CARGO_PROFILE_TEST_DEBUG: "0"
-      CARGO_PROFILE_DEV_CODEGEN_UNITS: "16"
-      CARGO_PROFILE_TEST_CODEGEN_UNITS: "4"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: dtolnay/rust-toolchain@1.95.0
-        with:
-          components: llvm-tools-preview
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-llvm-cov@0.9.1
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Compare generated JSI and TurboModule bindings
-        run: |
-          python -m pip install clang-format==23.1.5
-          pnpm core:check-bindings
-      - run: mkdir -p reports/rust
-        if: always()
-      - run: pnpm qa:rust:coverage
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: rust-coverage-report
-          path: reports/rust/
-          if-no-files-found: error
-          retention-days: 14
-
-  rust-desktop-coverage:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.rust == 'true'
-    name: Rust desktop coverage / ${{ matrix.os }}
-    runs-on: ${{ matrix.os == 'macos-latest' && 'macmini' || matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    env:
-      RUSTUP_TOOLCHAIN: '1.95.0'
-      CARGO_BUILD_JOBS: "2"
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
-      CARGO_PROFILE_TEST_DEBUG: "0"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Prepare coverage tools without changing the host default or Cargo binaries
-        shell: bash
-        run: |
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            test "$RUNNER_NAME" = macmini
-            test "$(stat -f %u /dev/console)" = "$(id -u)"
-            export PATH="$HOME/.cargo/bin:$PATH"
-            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          fi
-          rustup toolchain install 1.95.0 --profile minimal --component llvm-tools-preview --no-self-update
-          if ! cargo llvm-cov --version 2>/dev/null | grep -qx 'cargo-llvm-cov 0\.9\.1'; then
-            cargo install --locked --root "$RUNNER_TEMP/tools" cargo-llvm-cov --version '=0.9.1'
-            echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
-          fi
-      - name: Collect desktop compiler coverage
-        shell: bash
-        run: |
-          mkdir -p reports/rust-desktop
-          coverage_packages=(-p my-reader)
-          # Only the dedicated Mac may present a WebView and replace the clipboard.
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            export MYREADER_NATIVE_DESKTOP=1
-            coverage_packages+=(-p my-reader-core --features my-reader/e2e)
-          fi
-          cargo llvm-cov --locked "${coverage_packages[@]}" --lcov --output-path reports/rust-desktop/lcov.info
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: rust-desktop-coverage-${{ matrix.os }}
-          path: reports/rust-desktop/
-          if-no-files-found: error
-          retention-days: 14
-
-  security:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.security == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit@0.22.2
-      - if: ${{ !cancelled() }}
-        run: mkdir -p reports
-      - name: npm production dependency audit
-        if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        run: pnpm audit --prod --audit-level moderate --json > reports/npm-audit.json
-      - name: Cargo dependency audit
-        if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        run: cargo-audit audit --json > reports/cargo-audit.json
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: security-reports
-          path: reports/
-          retention-days: 14
-
-  android-coverage:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.android == 'true'
-    name: Android native coverage
-    runs-on: macos-latest
-    timeout-minutes: 60
-    env:
-      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.workers.max=2
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: bash scripts/quality/android-env.sh
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm --filter my-reader-mobile exec expo prebuild --platform android --no-install
-      - name: Run JVM and device tests on the Apple Silicon runner
-        run: |
-          cd my-reader-mobile/android
-          bash ../../scripts/quality/android-emulator.sh ./gradlew -I ../tests/native-sharing/android.init.gradle -I ../../scripts/quality/android-coverage.init.gradle :my-reader-readium:createDebugUnitTestCoverageReport :google-authorization:createDebugUnitTestCoverageReport :expo-sharing:createDebugUnitTestCoverageReport :my-reader-readium:createDebugAndroidTestCoverageReport -PreactNativeArchitectures=arm64-v8a --console=plain
-      - name: Export Android compiler coverage
-        run: |
-          python3 scripts/quality/native-coverage.py jacoco my-reader-mobile/modules/readium/android/build/reports/coverage/test/debug/report.xml reports/native/android/readium-unit.info my-reader-mobile/modules/readium/android/src/main/java
-          python3 scripts/quality/native-coverage.py jacoco my-reader-mobile/modules/readium/android/build/reports/coverage/androidTest/debug/connected/report.xml reports/native/android/readium-device.info my-reader-mobile/modules/readium/android/src/main/java
-          python3 scripts/quality/native-coverage.py jacoco my-reader-mobile/node_modules/expo-sharing/android/build/reports/coverage/test/debug/report.xml reports/native/android/sharing.info my-reader-mobile/node_modules/expo-sharing/android/src/main/java
-          python3 scripts/quality/native-coverage.py jacoco my-reader-mobile/modules/google-authorization/android/build/reports/coverage/test/debug/report.xml reports/native/android/google-authorization.info my-reader-mobile/modules/google-authorization/android/src/main/java
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: android-coverage-report
-          path: reports/native/android/
-          if-no-files-found: error
-          retention-days: 14
-
-  swift-coverage:
-    needs: changed-areas
-    if: needs.changed-areas.outputs.swift == 'true'
-    name: Swift native coverage
-    runs-on: macmini
-    timeout-minutes: 60
-    env:
-      LANG: en_US.UTF-8
-      USE_CCACHE: "1"
-      CCACHE_COMPILERCHECK: content
-      CCACHE_MAXSIZE: 3G
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - name: Install ccache
-        run: |
-          if ! command -v ccache >/dev/null 2>&1; then
-            brew install ccache
-          fi
-          ccache --version
-          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/ccache"
-      - name: Check native tools on the Mac mini
-        run: |
-          test "$RUNNER_NAME" = macmini
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          pod --version
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm --filter my-reader-mobile exec expo prebuild --platform ios --no-install
-      - name: Identify the native toolchain and dependencies
-        id: native-cache
-        env:
-          DEPENDENCIES_HASH: ${{ hashFiles('my-reader-mobile/package.json', 'my-reader-mobile/app.json', 'my-reader-mobile/app.config.*', 'my-reader-mobile/ios/Podfile*', 'my-reader-mobile/modules/**/package.json', 'my-reader-mobile/modules/**/expo-module.config.json', 'my-reader-mobile/modules/**/*.podspec', 'my-reader-mobile/modules/**/*.rb', 'my-reader-mobile/plugins/**', 'patches/**', 'pnpm-lock.yaml') }}
-        run: |
-          xcodebuild -version
-          xcode_version=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f 1)
-          echo "key=${{ runner.os }}-${{ runner.arch }}-$xcode_version-$DEPENDENCIES_HASH" >> "$GITHUB_OUTPUT"
-      - name: Restore compiler cache
-        id: ccache-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: swift-ccache-v1-${{ steps.native-cache.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            swift-ccache-v1-${{ steps.native-cache.outputs.key }}-
-      - name: Restore CocoaPods installation
-        id: pods-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/Library/Caches/CocoaPods
-            ~/Library/Caches/ReactNative
-            my-reader-mobile/ios/Pods
-            my-reader-mobile/ios/MyReader.xcworkspace
-            my-reader-mobile/ios/Podfile.lock
-          key: swift-pods-v2-${{ steps.native-cache.outputs.key }}
-      - name: Install CocoaPods dependencies
-        working-directory: my-reader-mobile/ios
-        # Refresh source membership and codegen even when dependencies are cached.
-        run: pod install
-      - name: Save CocoaPods installation
-        if: steps.pods-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/Library/Caches/CocoaPods
-            ~/Library/Caches/ReactNative
-            my-reader-mobile/ios/Pods
-            my-reader-mobile/ios/MyReader.xcworkspace
-            my-reader-mobile/ios/Podfile.lock
-          key: ${{ steps.pods-cache.outputs.cache-primary-key }}
-      - run: python3 scripts/quality/native-coverage.py prepare-swift
-      - name: Restore Xcode derived data
-        id: xcode-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/myreader-native
-          key: swift-derived-data-v2-${{ steps.native-cache.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            swift-derived-data-v2-${{ steps.native-cache.outputs.key }}-
-      - name: Run the full native test scheme with compiler coverage
-        id: native-tests
-        run: |
-          READER_SIMULATOR=$(xcrun simctl create "MyReader Coverage $GITHUB_RUN_ID" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-26-5)
-          trap 'xcrun simctl delete "$READER_SIMULATOR"' EXIT
-          XCODE_JOBS=$(sysctl -n hw.ncpu)
-          # CocoaPods test hosts lack PODS_ROOT, which RN's ccache wrappers otherwise rely on.
-          READER_REACT_NATIVE_PATH=$(node --print "require('path').dirname(require.resolve('react-native/package.json', { paths: ['./my-reader-mobile'] }))")
-          # Start the cold simulator while xcodebuild compiles the test host.
-          xcrun simctl bootstatus "$READER_SIMULATOR" -b
-          ccache --zero-stats
-          # Compilation may be reused, but coverage must come from this run.
-          rm -rf "$RUNNER_TEMP/myreader-native/Build/ProfileData"
-          mkdir -p reports/native/swift
-          xcodebuild test -quiet -showBuildTimingSummary -jobs "$XCODE_JOBS" -workspace my-reader-mobile/ios/MyReader.xcworkspace -scheme Reader-Coverage -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$READER_SIMULATOR" -derivedDataPath "$RUNNER_TEMP/myreader-native" -resultBundlePath reports/native/swift/Reader.xcresult -only-testing:Readium-Unit-Tests REACT_NATIVE_PATH="$READER_REACT_NATIVE_PATH" ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
-          python3 scripts/quality/native-coverage.py swift-llvm "$RUNNER_TEMP/myreader-native" "$READER_SIMULATOR" reports/native/swift/lcov.info
-      - name: Show compiler cache statistics
-        if: always() && steps.native-tests.outcome != 'skipped'
-        run: ccache --show-stats
-      - name: Save compiler cache
-        if: >-
-          always() && steps.ccache-cache.outcome == 'success' &&
-          steps.ccache-cache.outputs.cache-hit != 'true' &&
-          steps.native-tests.outcome != 'skipped'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: ${{ steps.ccache-cache.outputs.cache-primary-key }}
-      - name: Save Xcode derived data
-        if: >-
-          always() && steps.xcode-cache.outcome == 'success' &&
-          steps.xcode-cache.outputs.cache-hit != 'true' &&
-          steps.native-tests.outcome != 'skipped'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/myreader-native
-          key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: swift-coverage-report
-          path: reports/native/swift/
-          if-no-files-found: error
-          retention-days: 14
-
-  coverage-report:
-    name: Coverage report
-    if: always() && needs.changed-areas.outputs.coverage == 'true'
-    needs: [changed-areas, coverage, rust-coverage, rust-desktop-coverage, android-coverage, swift-coverage]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+  checks:
+    name: Check selected packages
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: mbpm5m
+    timeout-minutes: 150
     permissions:
       contents: read
       actions: read
-      pull-requests: write
       issues: write
+      pull-requests: write
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      LANG: en_US.UTF-8
+      CI: 'true'
+    outputs:
+      plan: ${{ steps.plan.outcome }}
+      static: ${{ steps.static.outcome }}
+      heavy: ${{ steps.plan.outputs.heavy }}
+      deep: ${{ steps.deep.outcome }}
+      unit: ${{ steps.unit.outcome }}
+      coverage: ${{ steps.plan.outputs.coverage }}
+      report: ${{ steps.publish.outcome }}
+      threshold: ${{ steps.threshold.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
-      - uses: pnpm/action-setup@v4
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: '*coverage*'
-          path: reports/coverage-input
-      - name: Determine active coverage reports
+          persist-credentials: false
+      - name: Reuse the host toolchains and frozen dependencies
+        run: bash scripts/quality/runner.sh
+      - name: Select packages from the merge base
+        id: plan
         run: |
-          groups=()
-          [ '${{ needs.changed-areas.outputs.js }}' = true ] && groups+=(js)
-          [ '${{ needs.changed-areas.outputs.rust }}' = true ] && groups+=(rust)
-          [ '${{ needs.changed-areas.outputs.swift }}' = true ] && groups+=(swift)
-          [ '${{ needs.changed-areas.outputs.android }}' = true ] && groups+=(android)
-          (IFS=,; echo "COVERAGE_GROUPS=${groups[*]}") >> "$GITHUB_ENV"
-      - name: Validate and normalize all compiler reports
+          cd "$CI_SOURCE"
+          node scripts/quality/ci.mjs plan
+      - if: contains(steps.plan.outputs.groups, 'android')
+        run: bash scripts/quality/android-env.sh
+      - name: Run each selected suite once with compiler coverage
+        id: unit
+        run: |
+          cd "$CI_SOURCE"
+          node scripts/quality/ci.mjs test
+      - name: Check reports and map changed lines
+        if: steps.plan.outputs.coverage == 'true'
         id: normalize
         env:
-          COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/quality/coverage-reports.mjs
+          COVERAGE_BASE_SHA: ${{ env.BASE_SHA }}
+        run: |
+          cd "$CI_SOURCE"
+          node scripts/quality/ci.mjs normalize
+          cp -R reports/coverage "$GITHUB_WORKSPACE/normalized"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: steps.plan.outputs.coverage == 'true'
         with:
           name: normalized-coverage-reports
-          path: reports/coverage/
+          path: normalized/
           if-no-files-found: error
           retention-days: 14
       - name: Verify stored report and update the PR summary
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' }}
+        if: steps.plan.outputs.coverage == 'true'
+        id: publish
         env:
+          COVERAGE_GROUPS: ${{ steps.plan.outputs.groups }}
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
-        run: node scripts/quality/publish-coverage.mjs
+        run: |
+          cd "$CI_SOURCE"
+          node scripts/quality/publish-coverage.mjs
       - name: Enforce 80% changed-line coverage independently per language
-        if: ${{ !cancelled() && steps.normalize.outcome == 'success' }}
-        run: >-
-          node --input-type=module -e '
-          import { readFileSync } from "node:fs";
-          import { parseCoverageGroups, requireChangedCoverage } from "./scripts/quality/coverage-reports.mjs";
-          requireChangedCoverage(JSON.parse(readFileSync("reports/coverage/summary.json", "utf8")), parseCoverageGroups());'
+        if: steps.plan.outputs.coverage == 'true'
+        id: threshold
+        run: |
+          cd "$CI_SOURCE"
+          node scripts/quality/ci.mjs enforce
+      - name: Check formatting, architecture, types and contracts
+        if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
+        id: static
+        run: |
+          cd "$CI_SOURCE"
+          node scripts/quality/ci.mjs static
+      - name: Check mutation, Clippy, advisories and cold iOS resolution
+        if: ${{ !cancelled() && steps.plan.outputs.heavy == 'true' }}
+        id: deep
+        run: |
+          cd "$CI_SOURCE"
+          cargo clippy --locked --workspace --all-targets -- -D warnings -D clippy::cognitive_complexity
+          pnpm qa:mutation
+          pnpm qa:security
+          pnpm qa:rust:security
+          GEM_HOME="$(brew --prefix cocoapods)/libexec" ruby scripts/quality/readium-ios-dependencies.rb
+
+  unit-gate:
+    name: Unit tests
+    needs: checks
+    if: ${{ !cancelled() }}
+    runs-on: mbpm5m
+    steps:
+      - run: |
+          test '${{ needs.checks.outputs.plan }}' = success
+          test '${{ needs.checks.outputs.unit }}' = success
 
   changed-coverage-gate:
     name: ${{ github.event_name == 'pull_request' && 'Changed-line coverage' || 'Coverage report integrity' }}
-    if: always()
-    needs: [changed-areas, coverage-report]
-    runs-on: ubuntu-24.04
+    needs: checks
+    if: ${{ !cancelled() }}
+    runs-on: mbpm5m
     steps:
-      - name: Require all language thresholds and reports to pass
-        run: |
-          test '${{ needs.changed-areas.result }}' = success
-          if [ '${{ needs.changed-areas.outputs.coverage }}' = true ]; then
-            test '${{ needs.coverage-report.result }}' = success
-          else
-            test '${{ needs.coverage-report.result }}' = skipped
-          fi
+      - run: |
+          test '${{ needs.checks.outputs.plan }}' = success
+          test '${{ needs.checks.outputs.unit }}' = success
+          case '${{ needs.checks.outputs.coverage }}' in
+            true)
+              test '${{ needs.checks.outputs.report }}' = success
+              test '${{ needs.checks.outputs.threshold }}' = success ;;
+            false)
+              test '${{ needs.checks.outputs.report }}' = skipped
+              test '${{ needs.checks.outputs.threshold }}' = skipped ;;
+            *) exit 1 ;;
+          esac
 
   qa-gate:
     name: QA
-    if: always()
-    needs: [changed-areas, static, ios-dependencies, mutation, rust, security]
-    runs-on: ubuntu-24.04
+    needs: checks
+    if: ${{ !cancelled() }}
+    runs-on: mbpm5m
     steps:
-      - name: Require every QA job to succeed
-        run: |
-          test '${{ needs.changed-areas.result }}' = success
-          test '${{ needs.static.result }}' = success
-          if [ '${{ needs.changed-areas.outputs.ios }}' = true ]; then test '${{ needs.ios-dependencies.result }}' = success; else test '${{ needs.ios-dependencies.result }}' = skipped; fi
-          if [ '${{ needs.changed-areas.outputs.mutation }}' = true ]; then test '${{ needs.mutation.result }}' = success; else test '${{ needs.mutation.result }}' = skipped; fi
-          if [ '${{ needs.changed-areas.outputs.rust }}' = true ]; then test '${{ needs.rust.result }}' = success; else test '${{ needs.rust.result }}' = skipped; fi
-          if [ '${{ needs.changed-areas.outputs.security }}' = true ]; then test '${{ needs.security.result }}' = success; else test '${{ needs.security.result }}' = skipped; fi
-
+      - run: |
+          test '${{ needs.checks.outputs.plan }}' = success
+          test '${{ needs.checks.outputs.static }}' = success
+          case '${{ needs.checks.outputs.heavy }}' in
+            true) test '${{ needs.checks.outputs.deep }}' = success ;;
+            false) test '${{ needs.checks.outputs.deep }}' = skipped ;;
+            *) exit 1 ;;
+          esac
       - name: Require release candidate for this commit
         if: github.base_ref == 'main' && startsWith(github.head_ref, 'release/')
         env:
@@ -697,31 +167,3 @@ jobs:
             fi
             page=$((page + 1))
           done
-
-  unit-gate:
-    name: Unit tests
-    if: always()
-    needs: [changed-areas, unit, coverage, rust, rust-coverage, rust-desktop-coverage, android-coverage, swift-coverage, coverage-report]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Require every unit test job to succeed
-        run: |
-          test '${{ needs.changed-areas.result }}' = success
-          if [ '${{ needs.changed-areas.outputs.js }}' = true ]; then
-            test '${{ needs.unit.result }}' = success
-            test '${{ needs.coverage.result }}' = success
-          else
-            test '${{ needs.unit.result }}' = skipped
-            test '${{ needs.coverage.result }}' = skipped
-          fi
-          if [ '${{ needs.changed-areas.outputs.rust }}' = true ]; then test '${{ needs.rust.result }}' = success; else test '${{ needs.rust.result }}' = skipped; fi
-          if [ '${{ needs.changed-areas.outputs.rust }}' = true ]; then
-            test '${{ needs.rust-coverage.result }}' = success
-            test '${{ needs.rust-desktop-coverage.result }}' = success
-          else
-            test '${{ needs.rust-coverage.result }}' = skipped
-            test '${{ needs.rust-desktop-coverage.result }}' = skipped
-          fi
-          if [ '${{ needs.changed-areas.outputs.android }}' = true ]; then test '${{ needs.android-coverage.result }}' = success; else test '${{ needs.android-coverage.result }}' = skipped; fi
-          if [ '${{ needs.changed-areas.outputs.swift }}' = true ]; then test '${{ needs.swift-coverage.result }}' = success; else test '${{ needs.swift-coverage.result }}' = skipped; fi
-          if [ '${{ needs.changed-areas.outputs.coverage }}' = true ]; then test '${{ needs.coverage-report.result }}' = success; else test '${{ needs.coverage-report.result }}' = skipped; fi

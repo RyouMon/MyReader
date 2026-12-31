@@ -6,8 +6,8 @@ MOBILE_DIR="$(cd "$MODULE_DIR/../.." && pwd)"
 CLI="$MOBILE_DIR/node_modules/uniffi-bindgen-react-native/crates/ubrn_cli/Cargo.toml"
 MODE="${1:---write}"
 case "$MODE" in
-  --check|--write) ;;
-  *) echo "Usage: $0 [--check|--write]" >&2; exit 1 ;;
+  --check|--check-jsi|--write) ;;
+  *) echo "Usage: $0 [--check|--check-jsi|--write]" >&2; exit 1 ;;
 esac
 case "$(uname -s)" in
   Darwin) extension=dylib ;;
@@ -16,11 +16,12 @@ case "$(uname -s)" in
 esac
 
 cd "$MODULE_DIR/rust"
+# CI uses --check-jsi after the full FFI suite has checked the enum contract.
 # UBRN library mode reads the crate's own TOML before generating TypeScript.
 enum_tests=(cargo test --locked -p my-reader-core-ffi --lib)
 if [[ "$MODE" == --check ]]; then
   "${enum_tests[@]}" types::tests::string_enums_match_core -- --exact
-else
+elif [[ "$MODE" == --write ]]; then
   "${enum_tests[@]}" types::tests::export_string_enums -- --exact --ignored
 fi
 cargo build --locked -p my-reader-core-ffi
@@ -35,7 +36,7 @@ ln -s "$MODULE_DIR/rust" "$out/rust"
 # An existing, non-Kotlin Gradle file tells UBRN to emit the Java module.
 touch "$out/android/build.gradle"
 generate_jsi() {
-  cargo run --quiet --manifest-path "$CLI" -- generate jsi "$@"
+  CARGO_TARGET_DIR="$target" cargo run --quiet --manifest-path "$CLI" -- generate jsi "$@"
 }
 generate_jsi bindings --library --no-format \
   --ts-dir "$out/src/generated" --cpp-dir "$out/cpp/bindings" \
@@ -57,7 +58,7 @@ node "$MOBILE_DIR/node_modules/prettier/bin/prettier.cjs" --write 'src/**/*.ts'
 files=(src cpp MyReaderCore.podspec ios/MyReaderCore.{h,mm} android/{CMakeLists.txt,build.gradle,cpp-adapter.cpp,src/main/AndroidManifest.xml,src/main/java})
 failed=0
 for file in "${files[@]}"; do
-  if [[ "$MODE" == --check ]]; then
+  if [[ "$MODE" != --write ]]; then
     diff -qr "$MODULE_DIR/$file" "$file" || failed=1
   elif [[ -d "$file" ]]; then
     mkdir -p "$MODULE_DIR/$file"

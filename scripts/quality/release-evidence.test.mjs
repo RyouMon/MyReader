@@ -53,19 +53,16 @@ test("release PRs bind the repo, version, SHA, PR number and built tree", () => 
 test("promotion verifies every file, exact architecture, checksum, PR and tree", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "reader-candidate-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const { installers, ipa, simulator, checksum } = releaseFiles(
-    identity.version,
-  )
+  const { installers, ipa, checksum } = releaseFiles(identity.version)
   const apk = checksum.slice(0, -7)
-  for (const f of [...installers, ipa, simulator])
-    writeFileSync(join(dir, f), f)
+  for (const f of [...installers, ipa]) writeFileSync(join(dir, f), f)
   const apkHash = digest(join(dir, apk))
   writeFileSync(join(dir, checksum), apkHash + "  " + apk + "\n")
   const manifest = manifestFor(dir, identity, 215)
   writeFileSync(join(dir, evidenceFile), JSON.stringify(manifest))
   const seal = digest(join(dir, evidenceFile))
   assert.deepEqual(verifyCandidate(dir, identity, seal), manifest)
-  assert.equal(manifest.e2e.policy, "advisory")
+  assert.deepEqual(Object.keys(manifest.privateAssets), [ipa])
   assert.ok(!Object.hasOwn(manifest.assets, ipa))
   for (const name of [
     "MyReader_1.2.3_amd64.AppImage",

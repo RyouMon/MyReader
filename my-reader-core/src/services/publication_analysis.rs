@@ -514,19 +514,16 @@ fn analyze_pdf(source_path: &Path, include_cover: bool) -> Result<PublicationAna
     })
 }
 
-#[allow(clippy::chunks_exact_to_as_chunks)]
 fn decode_pdf_string(bytes: &[u8]) -> Option<String> {
     let decoded = if let Some(bytes) = bytes.strip_prefix(&[0xfe, 0xff]) {
-        let units = bytes
-            .chunks_exact(2)
-            .map(|pair| u16::from_be_bytes([pair[0], pair[1]]));
+        let (pairs, _) = bytes.as_chunks::<2>();
+        let units = pairs.iter().copied().map(u16::from_be_bytes);
         char::decode_utf16(units)
             .map(|value| value.unwrap_or(char::REPLACEMENT_CHARACTER))
             .collect()
     } else if let Some(bytes) = bytes.strip_prefix(&[0xff, 0xfe]) {
-        let units = bytes
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]));
+        let (pairs, _) = bytes.as_chunks::<2>();
+        let units = pairs.iter().copied().map(u16::from_le_bytes);
         char::decode_utf16(units)
             .map(|value| value.unwrap_or(char::REPLACEMENT_CHARACTER))
             .collect()
@@ -625,7 +622,17 @@ mod tests {
     use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
-    use super::{analyze_sync, natural_cmp, resolve_epub_href};
+    use super::{analyze_sync, decode_pdf_string, natural_cmp, resolve_epub_href};
+
+    #[test]
+    fn pdf_metadata_preserves_utf16_byte_order_and_ignores_a_trailing_byte() {
+        for bytes in [
+            [0xfe, 0xff, 0x4e, 0x66, 0xd8, 0x3d, 0xdc, 0xda, 0x01],
+            [0xff, 0xfe, 0x66, 0x4e, 0x3d, 0xd8, 0xda, 0xdc, 0x01],
+        ] {
+            assert_eq!(decode_pdf_string(&bytes).as_deref(), Some("书📚"));
+        }
+    }
 
     fn png(color: [u8; 3]) -> Vec<u8> {
         let image = DynamicImage::ImageRgb8(RgbImage::from_pixel(8, 12, Rgb(color)));

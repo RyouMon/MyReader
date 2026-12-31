@@ -58,7 +58,6 @@ mkdirSync(releaseRoot, { recursive: true, mode: 0o700 })
 const assets = join(releaseRoot, "assets")
 mkdirSync(assets, { recursive: true })
 const lock = join(releaseRoot, "running")
-const e2eDone = join(releaseRoot, "e2e-done")
 function acquireLock(dir) {
   if (existsSync(dir)) {
     const pidFile = join(dir, "pid")
@@ -96,9 +95,8 @@ function checkout(name) {
   return dir
 }
 function cleanupWorktrees() {
-  for (const name of ["src", "sim-src"]) {
-    const dir = join(releaseRoot, name)
-    if (!existsSync(dir)) continue
+  const dir = join(releaseRoot, "src")
+  if (existsSync(dir)) {
     try {
       git("worktree", "remove", "--force", dir)
     } catch {
@@ -160,29 +158,6 @@ function comment(name, body) {
   writeFileSync(path, body)
   return api(`issues/${number}/comments`, "POST", { body })
 }
-async function advise(src) {
-  const result = []
-  for (const suite of ["android", "iPhone", "iPad"]) {
-    try {
-      await run(
-        "e2e-" + suite,
-        "bash",
-        ["scripts/release/advisory.sh", suite, releaseRoot, cache],
-        src,
-      )
-      result.push(`- ${suite}: passed`)
-    } catch {
-      result.push(
-        `- ⚠️ ${suite}: failed or unavailable. Release Mac log: e2e-${suite}.log`,
-      )
-    }
-    await comment(
-      "e2e-" + suite,
-      `Local E2E for \`${commit}\`\n\n${result.at(-1)}\n\nLogs: release Mac, \`pr-${number}-${commit}/\`.\n`,
-    )
-  }
-  writeFileSync(e2eDone, `${commit}\n`)
-}
 async function refreshQA() {
   // Only retry the single gate that ran before the Mac finished uploading.
   const deadline = Date.now() + 3 * 3600_000
@@ -210,7 +185,6 @@ async function refreshQA() {
 }
 async function main() {
   const source = checkout("src")
-  const simulator = checkout("sim-src")
   const appVersion = readJson(join(source, "my-reader-mobile/app.json")).expo
     .version
   assert.equal(version, appVersion)
@@ -222,12 +196,12 @@ async function main() {
   const vars = await api("actions/variables")
   const sentry = vars.find((v) => v.name === "EXPO_PUBLIC_SENTRY_DSN")
   if (sentry) env.EXPO_PUBLIC_SENTRY_DSN = sentry.data
-  const install = (dir) =>
+  const install = () =>
     run(
-      dir === source ? "dependencies" : "sim-dependencies",
+      "dependencies",
       "pnpm",
       ["install", "--frozen-lockfile", "--prefer-offline"],
-      dir,
+      source,
     )
   const previous = await getStatus(commit, statusContext)
   if (previous?.status === "success" && previous.target_url === pr.html_url) {
@@ -240,19 +214,14 @@ async function main() {
       previous.description,
       `sha256:${digest(join(assets, evidenceFile))}`,
     )
-    if (!existsSync(e2eDone)) {
-      await install(source)
-      await Promise.all([refreshQA(), advise(source)])
-    } else {
-      await refreshQA()
-    }
+    await refreshQA()
     cleanupWorktrees()
     return
   }
   await setStatus(identity, "pending", "Building release candidate")
   let ready = false
   try {
-    const sharedInstall = install(source)
+    const sharedInstall = install()
     const windows = join(releaseRoot, "windows")
     rmSync(windows, { recursive: true, force: true })
     mkdirSync(windows, { recursive: true })
@@ -264,7 +233,6 @@ async function main() {
       windowsDownload(identity, windows),
       sharedInstall.then(() => build("macos", source)),
       mobileBuilds,
-      install(simulator).then(() => build("simulator", simulator)),
     ]
     const results = await Promise.allSettled(pending)
     const failures = results.filter((r) => r.status === "rejected")
@@ -305,9 +273,9 @@ async function main() {
     ready = true
     await comment(
       "candidate",
-      `Candidate for **v${version}** at \`${commit}\` uploaded. All five installers, the APK checksum, IPA and simulator archive passed SHA-256 verification after download. [Windows build](${repoUrl}/actions/runs/${manifest.windowsRun}). Local E2E reports follow as advisory comments.\n`,
+      `Candidate for **v${version}** at \`${commit}\` uploaded. All five installers, the APK checksum and IPA passed SHA-256 verification after download. [Windows build](${repoUrl}/actions/runs/${manifest.windowsRun}). E2E runs after publication.\n`,
     )
-    await Promise.all([refreshQA(), advise(source)])
+    await refreshQA()
     cleanupWorktrees()
   } catch (error) {
     if (!ready)

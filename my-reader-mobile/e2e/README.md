@@ -8,7 +8,7 @@
 
 `release-suite.json` 是发布套件清单。Android 全部执行；iOS 在 iPhone 和 iPad 各执行全部流程，
 包括原生阅读设置弹层中的字体切换和位置保持。
-失败保留并记入发布 MR；没有 `wip`、排除标签、AI 视觉断言或整例自动重试。
+失败保留并记入版本警告 Issue；没有 `wip`、排除标签、AI 视觉断言或整例自动重试。
 
 iOS 使用官方 `snapshotKeyHonorModalViews: false`，让 iPad 系统文件选择器的跨进程控件进入
 可访问性快照。选择器内的返回、取消操作限定在 `Browse View (Picker)`，并等待选择器关闭后
@@ -145,7 +145,7 @@ Core 远程书库关键合同位于 `my-reader-core/src/services/library.rs`：
 
 ## 发布流水线
 
-在 `release/<版本>` MR 上，Android 测试使用候选 APK，iPhone 和 iPad 使用同提交的 Release simulator app。Windows 和 macOS 执行桌面浏览器与原生套件。失败、缺失报告和跳过项记录到 MR，附提交号及报告位置；审阅者按实际产品风险决定是否修复。发版入口、产物校验与失败处理见[发布手册](../../docs/RELEASE.md)。
+正式发布后，Mac mini 下载经过校验的正式 APK，并从同一标签构建 iPhone 和 iPad 共用的 Release 模拟器应用。专机不可用时跳过。失败或缺失报告时，按版本在 Gitea Issue 中记录警告及报告位置，由维护者判断是否修复。发版入口与重跑步骤见[发布手册](../../docs/RELEASE.md)。
 
 ## 维护要求
 

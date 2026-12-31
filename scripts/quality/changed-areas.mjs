@@ -183,7 +183,7 @@ export function classifyChangedPaths(paths, options = {}) {
   return areas
 }
 
-function changedContext() {
+export function changedContext() {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"))
   const pullRequest = event.pull_request
   if (
@@ -206,8 +206,6 @@ function changedContext() {
     }
   }
 
-  // Pushes, workflow calls and workflow dispatches are complete quality runs.
-  // A PR is the only event where unrelated checks may be skipped safely.
   return null
 }
 

@@ -1,2 +1,2 @@
 self-hosted-runner:
-  labels: [macmini, windows-e2e]
+  labels: [mbpm5m, macmini, windows-11]
